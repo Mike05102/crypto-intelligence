@@ -8,7 +8,18 @@ BIT_PRIMITIVE = 'https://github.com/Bit-Primitive/open-data/releases/download/20
 ETH_FEES = BIT_PRIMITIVE + 'ethereum-transaction-fees-sample.parquet'
 SOL_PRICES = BIT_PRIMITIVE + 'solana-onchain-token-prices-sample.parquet'
 
+MAKETO = 'https://raw.githubusercontent.com/Maketocom/bitcoin-historical-returns/refs/heads/main/bitcoin_daily_prices.csv'
+
+VERO = 'https://gitlab.com/bitcoinvero/bitcoinvero-data/-/raw/v2.0.0/data/onchain_daily.csv'
+
 SOURCES = {
+    VERO: dict(publisher='BitcoinVero / Kirill Kiselev', title='BitcoinVero daily UTXO dataset v2.0.0',
+        terms='https://bitcoinvero.com/data/v2.0.0/', license='CC BY 4.0', reviewed_at='2026-12-02',
+        scope='Price-independent daily UTXO observations. Final partial day excluded.'),
+    MAKETO: dict(publisher='Maketo', title='Bitcoin Historical Prices and Returns',
+        terms='https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit',
+        license='CC BY 4.0', reviewed_at='2026-12-02',
+        scope='Historical BTC/USD candles only. Commercial reuse expressly granted with credit.'),
     FSA: {
         'publisher': '金融庁 / Japan Financial Services Agency',
         'title': '暗号資産交換業者登録一覧',

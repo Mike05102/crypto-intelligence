@@ -40,3 +40,9 @@ GCFI main の `cd7ffe0f9b31bd5a98d77f551516ef483c2fff32` を読み取り取得�
 - CI-S01〜CI-S08、CI-07、CI-08。8条件の画面、日足2エンジンと板価格差エンジンを保持。商用許諾を確認できた必要入力が不足し、現行エンドポイントでは8分析とも観測による評価なし。CI-S02〜S05・S08の条件判定を実装し、許諾・時点・比較条件を満たす入力だけを処理する。これら5種の公式入力接続、実データ検証、独立期間と前向き検証は未完。
 - CI-11、CI-12。BTC・ETH・SOLに日英の独自解説を追加。国内取扱は登録資料の記載で購入確定とは区別。キャラクター完成0。
 - CI-13〜CI-15。既存の設定ファイル生成に加え、独立Cloudflare Pagesへデプロイ・コミット照合する手順とCIを実装。Cloudflare認証未接続。本番、公開環境の疎通、広告配信と認定CMPは未検証。詳細は [DEPLOYMENT.md](DEPLOYMENT.md) と [SOURCES.md](SOURCES.md)。
+
+## Cloudflare Git連携後
+
+本番 `https://crypto-intelligence.pages.dev/` の日英、snapshot.json、ads.txt、サイトマップがHTTP 200。Cloudflareの `CF_PAGES_COMMIT_SHA` を使うよう修正し、公開版照合と標準GitHubトークンだけでの6時間枠更新を追加。Direct Upload設定は廃止。CIの公開照合結果はGitHub Actionsで確認する。
+
+Maketoの商用許諾付きBTC/USD日足730日でCI-S06を6件検出。24時間後リターンの検証件数5件。1h/6hは日足で測定不能。国内JPY価格の許諾確認済みカバレッジには算入しない。BitcoinVeroの対象UTXO供給量の過去標本を追加。残るシグナル7種類は許諾済み入力または実データ検証が未完。キャラクター完成0、日英通貨解説3件。

@@ -12,3 +12,6 @@
 | bitFlyer、bitbank、Coincheck、OKJ | 商用取得・再配布の許諾を公式条件で確認できず。 | 取得、分析、配信を保留。 |
 | Coin Metrics Community、CoinGecko Demo、CoinPaprika Free | [Coin Metrics](https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md)、[CoinGecko](https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses)、[CoinPaprika](https://coinpaprika.com/api)。無料枠で商用配信に必要な権利が不足。 | 保留。 |
 | CoinMarketCap Basic | [商用規約](https://pro.coinmarketcap.com/user-agreement-commercial/) と [プラン](https://coinmarketcap.com/api/pricing/)。無料商用枠の案内あり。 | 静的公開データの再配布可否と登録が未確認。保留。 |
+| Maketo Bitcoin Historical Prices and Returns | [CC BY 4.0・商用の明示許諾と帰属](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)。[Maketo](https://maketo.com/bitcoin/historical-returns) のUTC日足を抽出・整形。 | BTC/USDの過去終値。出来高、国内円価格、取引所別気配は収録範囲外。 |
+| BitcoinVero / Kirill Kiselev UTXO v2.0.0 | [CC BY 4.0 適用範囲](https://bitcoinvero.com/data/v2.0.0/)。価格に依存しないデータのみ。 | 署名ではなくSHA-256で固定リリースを照合し、最終の部分日を除外。対象UTXOの供給量と件数は現在の流通量とは区別。 |
+| Binance公開履歴、CoinLore、DIA | [Binanceの非商用規約](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md)、[CoinLore API](https://www.coinlore.com/cryptocurrency-data-api/terms)、[DIAのデータ規約](https://www.diadata.org/data-usage/)。 | 前二者のうちBinanceは非商用、CoinLoreは許諾未確認。DIAは第三者公開に別途許諾。採用保留。 |

@@ -89,3 +89,24 @@ def collect_samples():
                 continue
             results[symbol] = dict(source_url=source, status='historical_sample', retrieved_at=retrieved, rows=rows)
     return results
+
+
+
+def collect_supply():
+    from ci.market import get, numeric
+    from ci.sources import VERO
+
+    try:
+        body, retrieved = get(VERO, 365 * 86400)
+        if sha256(body).hexdigest() != '3ad5f40c86988e525f06b3e7db67a5494c9e911f0bcba9abc31c6dda9be54d0b':
+            raise ValueError('BitcoinVero release checksum mismatch')
+        rows = list(csv.DictReader(StringIO(body.decode('utf-8-sig'))))
+        if len(rows) != 6473 or rows[-1]['date'] != '2026-09-23':
+            raise ValueError('Unexpected BitcoinVero date coverage')
+        latest = rows[-2]
+        return dict(status='historical', source_url=VERO, attribution='https://bitcoinvero.com/data/v2.0.0/',
+                    observed_date=latest['date'], retrieved_at=retrieved,
+                    utxo_supply_btc=numeric(latest['supply_btc']),
+                    live_utxo_count=int(float(latest['live_utxo_count'])))
+    except (ValueError, KeyError, URLError, TimeoutError):
+        return dict(status='missing', source_url=VERO, observed_date=None, retrieved_at=None)

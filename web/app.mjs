@@ -122,7 +122,7 @@ function render(market) {
   }
   const catalog = symbols.map(symbol => {
     const rows = history[symbol]?.rows ?? [];
-    const change = rows.length >= 2 && rows.at(-1).end - rows.at(-2).end === 86400
+    const change = history[symbol]?.currency !== 'USD' && rows.length >= 2 && rows.at(-1).end - rows.at(-2).end === 86400
       ? rows.at(-1).close / rows.at(-2).close - 1 : null;
     const observations = current.filter(row => row.symbol === symbol);
     const turnover = observations.length ? observations.reduce((sum, row) => sum + row.price * row.volume, 0) : 0;
@@ -175,13 +175,21 @@ function render(market) {
     const entry = history[$('asset').value];
     const box = $('series');
     box.replaceChildren();
-    const rows = entry?.rows ?? [];
+    const rows = entry?.rows.slice(-90) ?? [];
     if (!rows.length) {
       box.append(node('p', missing));
       return;
     }
-    bars(box, t('日足終値（円）', 'Daily close (JPY)'), rows, 'close', jpy);
-    bars(box, t('日足出来高（暗号資産単位）', 'Daily volume (base units)'), rows, 'volume', format.format);
+    const usd = entry.currency === 'USD';
+    bars(box, usd ? t('BTC 日足終値（米ドル）', 'BTC daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)'),
+      rows, 'close', usd ? value => '$' + format.format(value) : jpy);
+    if (rows.every(row => row.volume != null)) {
+      bars(box, t('日足出来高（暗号資産単位）', 'Daily volume (base units)'), rows, 'volume', format.format);
+    } else {
+      box.append(node('p', t('出来高は未収録。国内円建て価格の算出には使用しません。',
+        'Volume is unavailable. This series is not used for domestic JPY prices.'), 'caption'));
+    }
+    if (entry.attribution) box.append(link('Maketo · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
     box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
   }
   $('asset').addEventListener('change', chart);
@@ -248,6 +256,15 @@ function render(market) {
       link('bitcoin-data · CC0 1.0', onchain.source_url));
   } else {
     $('onchain').append(node('p', missing));
+  }
+  if (market.supply?.status === 'historical') {
+    const supply = market.supply;
+    const box = $('onchain');
+    box.append(node('h3', t('BTC UTXO供給量', 'BTC UTXO supply')));
+    box.append(node('p', format.format(supply.utxo_supply_btc) + ' BTC · ' + supply.observed_date + ' UTC'),
+      node('p', t('対象UTXOの残高を集計した過去値。現在の流通量とは区別します。',
+        'Historical balance of eligible UTXOs, distinct from current circulating supply.'), 'caption'),
+      link('BitcoinVero / Kirill Kiselev · CC BY 4.0', supply.attribution));
   }
   const samples = market.samples ?? {};
   for (const [symbol, sample] of Object.entries(samples)) {

@@ -23,9 +23,10 @@ def daily_events(symbol, rows):
         previous = rows[max(0, index-30):index]
         if not previous or today['end'] - previous[0]['end'] != len(previous) * 86400:
             continue
-        ratio = median(row['volume'] for row in previous[-20:])
+        volumes = [row['volume'] for row in previous[-20:]]
+        ratio = median(volumes) if len(volumes) == 20 and all(value is not None for value in volumes) else None
         change = today['close'] / previous[-1]['close'] - 1
-        if len(previous) >= 20 and ratio > 0 and today['volume'] >= 2 * ratio and abs(change) <= .03:
+        if ratio and today['volume'] is not None and today['volume'] >= 2 * ratio and abs(change) <= .03:
             events.append(dict(id='CI-S01', symbol=symbol, time=today['end'],
                                values=dict(volume_ratio=today['volume']/ratio, close_change=change)))
         if len(previous) == 30:
@@ -92,7 +93,11 @@ def analyze(market):
                      for event in daily_events(symbol, history['rows'])),
                     key=lambda event: (event['time'], event['symbol'], event['id']))
     performance = evaluate(events, market['history'])
-    evaluated = ['CI-S01', 'CI-S06'] if any(market['history'].values()) else []
+    datasets = [series['rows'] for series in market['history'].values() if series]
+    evaluated = ['CI-S06'] if any(len(rows) >= 31 for rows in datasets) else []
+    if any(any(all(item['volume'] is not None for item in rows[i:i+21])
+               for i in range(len(rows) - 20)) for rows in datasets):
+        evaluated.append('CI-S01')
     if market['spreads']['compared']:
         evaluated.append('CI-S07')
         events.extend(market['spreads']['events'])
