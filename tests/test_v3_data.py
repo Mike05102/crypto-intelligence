@@ -1,9 +1,11 @@
 import json
 import unittest
 from datetime import date
+from unittest.mock import patch
+from urllib.error import URLError
 from xml.etree import ElementTree
 
-from ci.news import parse, parse_releases
+from ci.news import collect, parse, parse_releases
 from ci.reference import rates
 
 
@@ -42,3 +44,13 @@ class V3DataTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertFalse(any('Raw release notes' in str(row) for row in records))
         self.assertIsNone(records[0]['event_date'])
+
+
+    def test_preserves_official_release_archive_when_upstream_is_down(self):
+        with patch('ci.news.get', side_effect=URLError('offline')):
+            snapshot = collect({'BTC'})
+        self.assertEqual(snapshot['release_state']['BTC'], 'unavailable')
+        bitcoin = [item for item in snapshot['items'] if item['symbol'] == 'BTC']
+        self.assertTrue(bitcoin)
+        self.assertTrue(all(item['url'].startswith('https://github.com/bitcoin/bitcoin/releases/')
+                            and item['retrieved_at'] > item['published_at'] for item in bitcoin))

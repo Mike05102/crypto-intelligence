@@ -4,6 +4,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
@@ -121,6 +122,14 @@ def collect(symbols):
     for symbol, status, items in collect_releases(symbols):
         release_state[symbol] = status
         entries.extend(items)
+    # Keep previously collected publication facts and their original retrieval times
+    # when a shared GitHub API address hits a limit or a release rolls out of the feed.
+    cached = json.loads(Path('data/official-release-archive.json').read_text(encoding='utf-8'))
+    live_ids = {entry['id'] for entry in entries}
+    for symbol in sorted(cached.keys() & release_state.keys()):
+        record = cached[symbol]
+        notes = parse_releases(json.dumps(record['releases']), symbol, record['retrieved_at'])
+        entries.extend(note for note in notes if note['id'] not in live_ids)
     entries.append(XRP)
     if 'SNPT' in symbols:
         entries.append(dict(
