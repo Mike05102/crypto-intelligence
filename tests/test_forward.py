@@ -1,13 +1,13 @@
 import unittest
 
-from ci.forward import DAY, RETENTION_DAYS, merge, summarize
+from ci.forward import DAY, MAX_OBSERVATION_AGE, RETENTION_DAYS, merge, summarize
 
 
 class ProspectiveSignals(unittest.TestCase):
     def test_ledger_keeps_first_capture_without_backfilling(self):
         capture = (RETENTION_DAYS + 5) * DAY
         recent = dict(id='CI-S06', symbol='BTC', time=capture, values={'close': 100})
-        older = dict(recent, time=capture - DAY - 1)
+        older = dict(recent, time=capture - MAX_OBSERVATION_AGE - 1)
         future = dict(recent, time=capture + 1)
         records = merge([], [recent, older, future], capture)
         self.assertEqual(len(records), 1)

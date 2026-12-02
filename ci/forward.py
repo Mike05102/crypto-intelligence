@@ -8,6 +8,7 @@ from ci.signals import RULES, evaluate
 
 DAY = 86400
 RETENTION_DAYS = 90
+MAX_OBSERVATION_AGE = 2 * DAY
 LEDGER = Path('data/forward-ledger.json')
 
 
@@ -27,7 +28,7 @@ def merge(records, events, captured_at):
     for event in events:
         rule, symbol, observed = event['id'], event['symbol'], event['time']
         if (rule not in RULES or not re.fullmatch(r'[A-Z0-9]{2,15}', symbol)
-                or not captured_at - DAY <= observed <= captured_at):
+                or not captured_at - MAX_OBSERVATION_AGE <= observed <= captured_at):
             continue
         key = rule, symbol, observed
         retained.setdefault(key, dict(id=rule, symbol=symbol, time=observed,
