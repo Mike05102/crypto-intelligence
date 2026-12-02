@@ -2,7 +2,7 @@
 
 ## 公開判定
 
-本番は独立した Cloudflare Pages Free プロジェクトを使用する候補。既存GCFI、GPD、Spatial Signのプロジェクト、DNS、トークンは流用しない。公開ホスト名はプロジェクト作成時に確定する。GitHub PagesのプロジェクトURLは別サイトとホスト名のルートを共有し、独立したルート `ads.txt` の設置に適さない。
+本番は独立した Cloudflare Pages Free プロジェクト。既存GCFI、GPD、Spatial Signのプロジェクト、DNS、トークンは流用しない。公開ホスト名は `crypto-intelligence.pages.dev`。GitHub PagesのプロジェクトURLは別サイトとホスト名のルートを共有し、独立したルート `ads.txt` の設置に適さない。
 
 2026-12-02時点で Public Suffix List に `pages.dev` を確認した。Googleはリスト掲載プラットフォームのサブドメインをサイト追加対象に挙げている。プロジェクトのルートでファイルを配信できる候補。所有権確認、ポリシー審査と承認はGoogleが行う。
 
@@ -11,7 +11,7 @@
 - [Cloudflare Pagesの制限](https://developers.cloudflare.com/pages/platform/limits/)
 - [Googleの ads.txt FAQ](https://support.google.com/adsense/answer/9785052)
 
-実データの公開前に各出典の商用表示・再配布条件を確認し、出典別に許可範囲を記録する。旧版の `dist/market.json` は評価用データを含んでいたため除去。現行ビルドは [ソース台帳](SOURCES.md) に登録された許諾済みソースのみ。GitHubの検証ジョブは取得と検証だけを実行し、キャッシュとデータの成果物はアップロードしない。CIのスケジュールは1日4回。Cloudflare公開・自動更新は未接続。
+実データの公開前に各出典の商用表示・再配布条件を確認し、出典別に許可範囲を記録する。旧版の `dist/market.json` は評価用データを含んでいたため除去。現行ビルドは [ソース台帳](SOURCES.md) に登録された許諾済みソースのみ。GitHubの検証ジョブは取得と検証だけを実行し、キャッシュとデータの成果物はアップロードしない。CIのスケジュールは1日4回。Cloudflareへの初回公開済み。定期更新の設定と検証は下記に記載。
 
 ## データ利用条件
 
@@ -40,13 +40,14 @@
 - [Google AdSenseのサイト接続](https://support.google.com/adsense/answer/7584263)
 - [GoogleのCMP要件](https://support.google.com/adsense/answer/13554116)
 
-## 独立Cloudflareプロジェクトへの接続
+## Git連携と定期更新
 
-`.github/workflows/verify.yml` に独立プロジェクト用のDirect Uploadと公開後HTTP検証を追加した。Cloudflare Pages Freeで `crypto-intelligence` のDirect Uploadプロジェクト（本番ブランチ `main`）を用意し、GitHubの当該リポジトリだけに下記を設定する。既存サービスの資格情報は使用しない。
+本番は [Crypto Intelligence](https://crypto-intelligence.pages.dev/) の Cloudflare Pages Free プロジェクト。`main` にGit連携済み。
 
-- Actionsシークレット `CI_CLOUDFLARE_ACCOUNT_ID` と `CI_CLOUDFLARE_API_TOKEN`。トークンは対象CloudflareアカウントのPages編集に限定する。
-- Actions変数 `CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev`。所有権とホスト割当をCloudflareで確認してから登録する。
+- ビルドコマンドは `pip install -r requirements.txt && CI_PUBLIC_BUILD=1 CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev python -m ci.build`。出力は `dist`。
+- `CF_PAGES_COMMIT_SHA` を公開版に記録し、GitHub Actions がコミット、日英ルート、ads.txt、サイトマップ、市場データの生成時刻と出典を照合する。
+- 定期ジョブは1日4回。収集・試験が成功すると、そのUTC 6時間枠を示すマーカーを `main` に書き込み、既存のGit連携を通じてCloudflareを起動する。マーカーは観測データを含まない。登録済み連携とActionsの標準トークンを使う。
+- 手動更新は `gh workflow run verify.yml --repo Mike05102/crypto-intelligence --ref main -f refresh=true`。6時間枠で重複抑止し、通常月の定期ビルドは最大124回。現行のFree枠は500ビルド/月（アカウント全体）。追加の手動コードpushと他プロジェクトの消費は別途カウントされる。
+- 公開版照合は `python -m ci.live <Git SHA>`。Cloudflare側のビルド失敗時は直前の公開版が残り、GitHubで照合が失敗する。
 
-設定後は `gh workflow run verify.yml --repo Mike05102/crypto-intelligence --ref main`。検証ジョブは8分上限、公開リポジトリの標準ランナー、1日4回、同時1件、配布データ8 MiB上限。公開先で同じコミットの `snapshot.json`、日英ルート、`ads.txt`、サイトマップを照合する。定期収集用のシークレットは不要で、旧取引所APIは収集許可リストに含まれない。
-
-現環境にはCloudflare資格情報の環境変数がない。GitHub連携でActionsシークレット・変数の一覧操作はHTTP 403。Pages APIはHTTP 404。想定 `pages.dev` URLへのCloudプロキシ接続はHTTP 403で、公開済みの証拠にはできない。接続は本人のCloudflareアカウントとリポジトリ設定が必要。
+AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと広告表示は別途検証する。未発行のIDは空欄のまま。

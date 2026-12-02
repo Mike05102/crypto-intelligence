@@ -27,7 +27,7 @@ def main():
     output.mkdir(exist_ok=True)
     shutil.copytree('web', output, dirs_exist_ok=True)
     metadata(output)
-    revision = os.getenv('GITHUB_SHA', '')
+    revision = os.getenv('CF_PAGES_COMMIT_SHA') or os.getenv('GITHUB_SHA', '')
     if revision and not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise ValueError('Invalid Git revision')
     (output / 'snapshot.json').write_text(json.dumps(dict(revision=revision or None,

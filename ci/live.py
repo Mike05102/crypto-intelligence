@@ -1,0 +1,65 @@
+"""Check the connected Pages production revision, index routes and data."""
+import json
+import re
+import sys
+import time
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+from xml.etree import ElementTree
+
+ORIGIN = 'https://crypto-intelligence.pages.dev'
+MAX_BYTES = 8 * 1024 * 1024
+
+
+def get(path, revision):
+    request = Request(f'{ORIGIN}{path}?revision={revision}', headers={'Cache-Control': 'no-cache'})
+    with urlopen(request, timeout=12) as response:
+        if response.status != 200 or not response.url.startswith(ORIGIN + '/'):
+            raise ValueError(f'Unexpected response for {path}')
+        body = response.read(MAX_BYTES + 1)
+        if len(body) > MAX_BYTES:
+            raise ValueError(f'Oversized response for {path}')
+        return body
+
+
+def verify(revision):
+    snapshot = json.loads(get('/snapshot.json', revision))
+    if snapshot.get('revision') != revision:
+        raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
+    for route, language in (('/', 'ja'), ('/en/', 'en')):
+        page = get(route, revision).decode('utf-8')
+        if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
+            raise ValueError(f'Language/canonical mismatch on {route}')
+        if 'noindex,nofollow' in page:
+            raise ValueError(f'Unexpected noindex on {route}')
+    ads = get('/ads.txt', revision).decode()
+    if not (ads.startswith('# No authorized sellers configured.') or
+            re.fullmatch(r'google\.com, pub-[0-9]{16}, DIRECT, f08c47fec0942fa0\n', ads)):
+        raise ValueError('Invalid ads.txt')
+    sitemap = ElementTree.fromstring(get('/sitemap.xml', revision))
+    urls = {node.text for node in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
+    if urls != {ORIGIN + '/', ORIGIN + '/en/'}:
+        raise ValueError('Sitemap language URLs mismatch')
+    market = json.loads(get('/market.json', revision))
+    if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
+        raise ValueError('Production snapshot and market data disagree')
+    print(f"Verified {revision} at {ORIGIN}, data built {snapshot['built_at']}")
+
+
+def main():
+    revision = sys.argv[1]
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('Expected a full Git commit SHA')
+    for attempt in range(16):
+        try:
+            verify(revision)
+            return
+        except (ValueError, KeyError, URLError, TimeoutError) as error:
+            print(error, flush=True)
+            if attempt < 15:
+                time.sleep(12)
+    raise SystemExit('Pages did not serve the expected production revision')
+
+
+if __name__ == '__main__':
+    main()
