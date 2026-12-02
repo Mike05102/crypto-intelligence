@@ -27,6 +27,8 @@ try {
     await page.locator('#market-sort').selectOption('venues');
     await page.locator('#quotes input[type="checkbox"]').first().check();
     await page.waitForSelector('#comparison tbody tr');
+    await page.waitForSelector('#comparison-chart svg path');
+    assert(await page.locator('#map button').count() >= 20);
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
@@ -42,7 +44,7 @@ try {
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.waitForSelector('#onchain table');
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 6);
+    assert.equal(await portraits.count(), 9);
     const pause = page.getByRole('button', {name: 'Pause animation'});
     await pause.click();
     const layer = page.locator('#profiles .portrait-hair').first();
@@ -50,6 +52,23 @@ try {
     await page.locator('#profiles .asset-portrait').first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('.asset-portrait img').naturalWidth > 0);
     const figure = page.locator('#profiles .asset-portrait').first();
+    const moving = await page.locator('#profiles .portrait-layer').evaluateAll(layers => layers.map(element => {
+      const animation = element.getAnimations()[0];
+      if (!animation || animation.playState !== 'paused') return false;
+      const duration = animation.effect.getTiming().duration;
+      const signature = () => {
+        const css = getComputedStyle(element);
+        return css.transform + ':' + css.opacity;
+      };
+      animation.currentTime = 0;
+      const initial = signature();
+      animation.currentTime = duration * (element.classList.contains('portrait-blink') ? .93 : .5);
+      const changed = signature() !== initial;
+      animation.currentTime = 0;
+      return changed;
+    }));
+    assert.equal(moving.length, 36);
+    assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];
       animation.currentTime = 0;

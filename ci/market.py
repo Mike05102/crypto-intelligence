@@ -135,7 +135,7 @@ def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
-    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, OFFICIAL
+    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL
     from ci.reference import collect as collect_reference
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
@@ -158,7 +158,9 @@ def collect():
     history = {**collect_history(now), **indices}
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
-                              confirmed_purchase_count=None),
+                              confirmed_purchase_count=None,
+                              migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
+                                          for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=capitalization,
                 ether_supply=ether_supply, signal_inputs={'CI-S03': activity_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

@@ -36,3 +36,10 @@ OFFICIAL = {
 HISTORICAL_NOTICES = {
     '4010001173138': {'kind': 'halt_announced', 'published_date': '2023-01-18', 'source_url': COINBASE_NOTICE},
 }
+
+# Preserve both FSA symbols. A project migration is not evidence about any venue.
+MIGRATIONS = (
+    ('MATIC', 'POL', 'https://support.polygon.technology/support/solutions/articles/82000912953-how-can-i-migrate-to-pol-'),
+    ('RNDR', 'RENDER', 'https://know.rendernetwork.com/general-render-network/rndr-to-render-what-you-need-to-know/render-network-upgrade-portal-faq'),
+    ('KLAY', 'KAIA', 'https://docs.kaia.io/misc/kaia-transition/faq-chain-transition/'),
+)

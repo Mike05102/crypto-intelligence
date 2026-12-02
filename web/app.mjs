@@ -128,18 +128,25 @@ function render(market) {
     card.append(node('small', label), node('strong', value == null ? missing : format.format(value)));
     $('summary').append(card);
   }
-  const indexDays = Object.values(history).filter(series => series.currency === 'USD' && series.rows.length)
-    .map(series => series.rows.at(-1).end);
-  const indexDay = indexDays.length ? Math.max(...indexDays) : null;
+  const usdHistories = Object.entries(history).filter(([, series]) => series.currency === 'USD' && series.rows.length);
+  const latestDays = usdHistories.map(([, series]) => series.rows.at(-1).end);
+  const latest = latestDays.length ? Math.max(...latestDays) : null;
+  const changesByDay = new Map();
+  for (const [symbol, series] of usdHistories) {
+    for (const [index, row] of series.rows.entries()) {
+      const previous = series.rows[index - 1];
+      if (!previous || row.end < latest - 2 * 86400 || row.end - previous.end !== 86400) continue;
+      if (!changesByDay.has(row.end)) changesByDay.set(row.end, []);
+      changesByDay.get(row.end).push({symbol, change: row.close / previous.close - 1});
+    }
+  }
+  const [indexDay, comparable] = [...changesByDay].sort(([a, first], [b, second]) =>
+    second.length - first.length || b - a)[0] ?? [null, []];
   $('map-date').textContent = indexDay
-    ? t('対象日足終了 ', 'Close time ') + date(indexDay * 1000) : missing;
-  const catalog = symbols.map(symbol => {
-    const rows = history[symbol]?.rows ?? [];
-    const change = history[symbol]?.currency === 'USD' && rows.length >= 2 && rows.at(-1).end === indexDay && rows.at(-1).end - rows.at(-2).end === 86400
-      ? rows.at(-1).close / rows.at(-2).close - 1 : null;
-    return {symbol, change};
-  });
-  const ranked = catalog.filter(row => row.change != null).sort((a, b) => b.change - a.change);
+    ? t('対象日足終了 ', 'Close time ') + date(indexDay * 1000) + ' · ' +
+      t('同一日で比較可能 ', 'Comparable on the same day ') + format.format(comparable.length)
+    : missing;
+  const ranked = comparable.sort((a, b) => b.change - a.change);
   function choose(symbol) {
     if (!Object.hasOwn(history, symbol)) return;
     $('asset').value = symbol;
@@ -469,6 +476,9 @@ function render(market) {
     XRP: ['asset-trio-2.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
     ADA: ['asset-trio-2.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
     DOGE: ['asset-trio-2.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
+    LTC: ['asset-trio-3.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
+    LINK: ['asset-trio-3.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
+    AVAX: ['asset-trio-3.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
   };
   const biography = $('profile-list');
   const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
@@ -545,6 +555,13 @@ function render(market) {
       const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
       evidence.append(operatorLinks(namesOnFile));
       region.prepend(heading, evidence);
+      for (const migration of registry.migrations ?? []) {
+        if (migration.previous !== selected && migration.current !== selected) continue;
+        const notice = node('p', t('公式移行情報 ', 'Official migration information '));
+        notice.append(document.createTextNode(migration.previous + ' → ' + migration.current + ' · '),
+          link(t('公式資料・出典（外部）', 'Official sources (external)'), migration.official_url));
+        region.append(notice);
+      }
       if (!guides[selected]) region.append(node('p', t('通貨解説は編集中です。', 'The original guide is pending.')));
     }
   }

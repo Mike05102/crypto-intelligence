@@ -68,3 +68,6 @@
 #map button small { font-size:.65rem; }
 .comparison-plot { display:block; width:100%; max-width:60rem; margin-top:.55rem; background:#101a2a; border-radius:.45rem; }
 .comparison-legend { display:flex; flex-wrap:wrap; gap:.35rem 1.25rem; font-variant-numeric:tabular-nums; }
+.asset-portrait[data-character="LTC"] { --hair-mask:polygon(11% 25%,31% 13%,54% 13%,66% 19%,44% 31%,31% 43%,22% 46%); --body-mask:inset(43% 5% 41% 63% round 13%); --companion-mask:polygon(3% 57%,19% 54%,38% 59%,40% 67%,33% 74%,12% 70%); --eye-left:51%; --eye-top:35%; --eye-width:33%; }
+.asset-portrait[data-character="LINK"] { --hair-mask:polygon(6% 30%,30% 16%,56% 15%,67% 22%,41% 36%,24% 44%,8% 42%); --body-mask:inset(45% 18% 40% 43% round 18%); --companion-mask:polygon(2% 67%,6% 59%,19% 59%,34% 63%,36% 70%,19% 74%); --eye-left:41%; --eye-top:33%; --eye-width:32%; --eyelid:#8e5a52; }
+.asset-portrait[data-character="AVAX"] { --hair-mask:polygon(6% 28%,30% 17%,56% 13%,75% 18%,61% 25%,43% 35%,19% 41%,5% 39%); --body-mask:inset(42% 18% 40% 44% round 15%); --companion-mask:polygon(2% 64%,15% 60%,35% 62%,40% 70%,31% 77%,12% 74%); --eye-left:52%; --eye-top:31%; --eye-width:26%; }
