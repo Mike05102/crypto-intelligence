@@ -195,6 +195,15 @@ const records = [
   ['BERA', 'Berachain', 'https://docs.berachain.com/',
     ['Berachainは2025年にメインネットを公開したEVM互換チェーン。','Proof of Liquidityはバリデーターと報酬配分をアプリの流動性供給に結び付ける。','BERAはガス代とバリデーターのステークに使う。ガバナンス報酬を担うBGTと区別する。','流動性を誘導する一方、報酬への依存、契約リスク、ロック解除や発行の影響を受ける。'],
     ['Berachain is an EVM-compatible chain that launched its mainnet in 2025.','Proof of Liquidity links validator and reward decisions with liquidity supplied to applications.','BERA pays gas and supports validator stake. BGT has a separate governance-reward role.','Liquidity incentives can attract capital. Reward dependency, contract risks, unlocks and issuance matter.']],
+  ['POL', 'Polygon Ecosystem Token', 'https://docs.polygon.technology/pos/concepts/tokens/pol/',
+    ['Polygonは2024年にPolygon PoSの基本資産をMATICからPOLへ切り替えた。','Polygon PoSではステークしたバリデーターがブロック生成とチェックポイントに関与する。','POLはネットワークのガス代やステーキングに使う。移行による交換と追加発行を区別する。','低コストなEVM実行環境が広く使われる。チェーン間の移動、異なる記号での取引、バリデーターのリスクがある。'],
+    ['Polygon replaced MATIC with POL as the base token of Polygon PoS in 2024.','Staked validators participate in block production and checkpointing.','POL supports gas and staking. Migration supply and additional issuance are distinct.','The EVM environment supports low-cost execution. Bridging, venue ticker differences and validator risks remain.']],
+  ['RENDER', 'Render', 'https://know.rendernetwork.com/',
+    ['Render NetworkはGPUの描画処理を接続する市場を開発し、旧RNDRからSolanaのRENDERへの移行を開始した。','ジョブの調達・処理はネットワーク上で手配され、RENDERの決済はSolanaに依存する。','利用者の支払いに伴う焼却とノード報酬の発行を組み合わせる。旧RNDRとの同一記号扱いを避ける。','外部のGPU能力を使える。処理品質、需要、トークン移行と取引所の対応に注意。'],
+    ['Render Network built a market for GPU rendering and started migration from legacy RNDR to RENDER on Solana.','The network coordinates jobs while token settlement relies on Solana.','The design combines burns from use with issuance for node rewards. RENDER and legacy RNDR use different identifiers.','External GPU capacity is available. Job quality, demand, migrations and venue support carry risk.']],
+  ['SKY', 'Sky', 'https://developers.sky.money/',
+    ['SkyはMakerの仕組みを引き継ぐプロトコルで、MKRからSKYへの移行が導入された。','SKYはEthereum上のガバナンス資産。担保と債務の契約を使うプロトコルの意思決定に関与する。','SKYの流通はMKRからの移行やプロトコルの配分に左右される。安定資産USDSとは用途が異なる。','ガバナンスへの参加手段。担保不足、契約、投票の集中、移行条件がリスクとなる。'],
+    ['Sky continued the Maker protocol and introduced a migration from MKR to SKY.','SKY is an Ethereum governance token for decisions affecting collateral and debt contracts.','Circulation depends on MKR migration and protocol allocations. SKY has a different role from the USDS stablecoin.','It supports governance participation. Collateral shortfalls, contract risk, voting concentration and migration terms matter.']],
 ];
 
 export const protocolGuides = Object.fromEntries(records.map(([symbol, name, source, ja, en]) => [symbol, {name, source, ja, en}]));

@@ -48,7 +48,11 @@ try {
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.waitForSelector('#onchain table');
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 9);
+    assert.equal(await portraits.count(), 13);
+    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA']) {
+      const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
+      assert.equal(await portrait.locator('.portrait-layer').count(), 4);
+    }
     const pause = page.getByRole('button', {name: 'Pause animation'});
     await pause.click();
     const layer = page.locator('#profiles .portrait-hair').first();
@@ -71,7 +75,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 36);
+    assert.equal(moving.length, 52);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];
@@ -85,6 +89,17 @@ try {
     await layer.evaluate(element => { element.getAnimations()[0].currentTime = 0; });
     const second = await figure.screenshot({animations: 'allow'});
     assert(!first.equals(second), 'Independent hair layer changes the rendered frame');
+    for (const portrait of await page.locator('.asset-portrait-single').all()) {
+      await portrait.scrollIntoViewIfNeeded();
+      await portrait.evaluate(async element => {
+        await element.querySelector('img').decode();
+      });
+      const before = await portrait.screenshot({animations: 'allow'});
+      const companion = portrait.locator('.portrait-companion');
+      await companion.evaluate(element => { element.getAnimations()[0].currentTime = 2800; });
+      const after = await portrait.screenshot({animations: 'allow'});
+      assert(!before.equals(after), 'Independent companion layer changes the rendered frame');
+    }
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
     assert.equal(await page.locator('.asset-portrait:visible').count(), 0);

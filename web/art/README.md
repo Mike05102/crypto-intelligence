@@ -5,3 +5,5 @@ Original generated figurine concepts commissioned for this project on 2026-12-02
 A second original set created for this project depicts the XRP bridge keeper with a silver origami crane, ADA astrolabe engineer with an owl, and DOGE pilot with a Shiba Inu. The source request used only original design descriptions. Both image sets are WebP, lazy-loaded in the asset guide and share the reduced-motion and pause controls.
 
 A third original set depicts the LTC courier and snow hare, LINK oracle engineer and blue wolf, and AVAX mountain cartographer and snow leopard. Its three figures have distinct manually placed hair, breathing, companion and eyelid animation regions. The core portrait remains stationary.
+
+The fourth original set covers POL, RENDER, SKY and KAIA. It depicts an orbital explorer with a gem tortoise, an art director with a crystal peacock, an engineer with a brass flying squirrel, and a navigator with a water qilin. Each portrait has its own WebP and measured animation regions for hair, breathing, eyelids and the companion.

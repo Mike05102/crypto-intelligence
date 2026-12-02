@@ -502,6 +502,10 @@ function render(market) {
     LTC: ['asset-trio-3.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
     LINK: ['asset-trio-3.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
     AVAX: ['asset-trio-3.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
+    POL: ['pol.webp', null, t('軌道探査員と宝石ガメ', 'Orbital explorer and gem tortoise')],
+    RENDER: ['render.webp', null, t('映像監督と水晶クジャク', 'Art director and crystal peacock')],
+    SKY: ['sky.webp', null, t('整備士と真鍮のムササビ', 'Engineer and brass flying squirrel')],
+    KAIA: ['kaia.webp', null, t('航海士と水の麒麟', 'Navigator and water qilin')],
   };
   const biography = $('profile-list');
   const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
@@ -528,8 +532,10 @@ function render(market) {
       art.alt = caption;
       art.loading = 'lazy';
       art.decoding = 'async';
-      art.width = 1536;
-      art.height = 1024;
+      const individual = panel === null;
+      art.width = individual ? 512 : 1536;
+      art.height = individual ? 512 : 1024;
+      portrait.classList.toggle('asset-portrait-single', individual);
       portrait.style.setProperty('--portrait-offset', (-100 * panel) + '%');
       portrait.dataset.character = symbol;
       art.addEventListener('load', () => portrait.style.setProperty('--layer-image', 'url("' + art.src + '")'), {once: true});

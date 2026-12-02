@@ -27,3 +27,8 @@
 | CryptoKeyholeの無料USD価格指数 | [無料APIと商用再利用条件](https://cryptokeyhole.com/data-access/)・[独自系列の利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)。 | FSA候補のASCII記号116件を監査して57件の指数を確認。移行・別資産等の照合を要する7記号を保留し50件を採用。値・単位・算出元・UTC時刻・非縮約・確定値を毎回検証。以前からのBTC系列はMaketo。 |
 | 公式OSSリポジトリのリリース | [GitHub API利用条件](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms)。 | 公式リポジトリ18件の公開日、バージョン識別子と公式リンクのみ。本文・資産・作者情報は配信せず、発行日をネットワーク上での有効化日と見なさない。 |
 | CryptoKeyhole独自の時価総額系列 | [無料データと帰属条件](https://cryptokeyhole.com/methodology/#license-and-reuse)。 | 既に照合した銘柄群で公開している固有系列を検証。38系列の取得対象のうち36系列で確定日足があり観測時刻と公式チャートを表示。価格×供給の独自推定による埋め合わせなし。 |
+
+#### 次の優先入力の確認
+
+- CoinMarketCapのKeyless Public APIは試作・評価向け。無料Basicの商用条件は認証付き一製品への組み込みと独立データ再配信を区別する。公開JSONへ接続せず、採用は保留。条件は公式の [Keyless APIガイド](https://coinmarketcap.com/api/resources/coinmarketcap-keyless-public-api-guide-developers-guide/) と [料金・ライセンス](https://coinmarketcap.com/api/pricing/) を参照。
+- Bit PrimitiveのCC BY 4.0 Solana DEXスワップ標本は14,015行、2026-10-22 07:05:09〜07:06:13 UTC。CI-S01の連続21日比較に使えないため、出来高や検出の補完には使用しない。 [公式リリース](https://github.com/Bit-Primitive/open-data/releases/tag/2026-10-22)
