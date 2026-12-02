@@ -383,7 +383,15 @@ function render(market) {
       const events = signals.events.filter(event => event.id === id).reverse();
       details.append(node('h3', t('検出記録', 'Detections')), table([
         t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'),
-      ], events.map(event => [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')])));
+      ], events.map(event => {
+        if (id === 'CI-S08') {
+          const details = node('span');
+          details.append(document.createTextNode(t('現物取扱開始 ', 'Spot listing ') + date(event.values.listing_time * 1000)));
+          if (event.sources?.length) details.append(document.createTextNode(' · '), link(t('公式発表', 'Official announcement'), event.sources[0]));
+          return [event.symbol, date(event.time * 1000), details];
+        }
+        return [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')];
+      })));
       details.append(node('h3', t('価格推移の検証', 'Forward-return review')), table([
         t('時間', 'Hours'), t('件数', 'Count'), t('上昇確率', 'Win rate'), t('平均', 'Mean'), t('中央値', 'Median'),
         t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC'),

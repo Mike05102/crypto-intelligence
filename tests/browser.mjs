@@ -47,6 +47,22 @@ try {
     assert.equal(new URL(page.url()).hash, '#signals');
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.waitForSelector('#onchain table');
+    const registry = await page.evaluate(async () => {
+      const response = await fetch('/market.json');
+      if (!response.ok) throw new Error('Unable to read FSA candidate scope');
+      const {operators} = (await response.json()).registry;
+      return [...new Set(operators.flatMap(operator => Object.keys(operator.assets)))].sort();
+    });
+    const profiles = await page.locator('#profiles article.asset-guide').evaluateAll(items =>
+      items.map(item => item.dataset.symbol).sort());
+    assert(registry.length >= 118);
+    assert.deepEqual(registry.filter(symbol => !profiles.includes(symbol)), []);
+    await page.locator('#navigation a[href="#signals"]').click();
+    const listing = page.locator('#rule-list details').filter({hasText: 'CI-S08'});
+    await listing.locator('summary').click();
+    await listing.getByRole('link', {name: 'Official announcement'}).waitFor();
+    assert((await listing.textContent()).includes('SNPT'));
+    await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
     assert.equal(await portraits.count(), 13);
     for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA']) {

@@ -168,3 +168,10 @@ for _symbol, _url in RELEASE_FEEDS.items():
         terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',
         license='Factual public release metadata only', reviewed_at='2026-12-02',
         scope='Version identifiers, published timestamps and release links; release-note text and binaries are not republished.')
+
+ZAIF_SNPT_LISTING = 'https://corp.zaif.jp/info/20241204_1'
+SOURCES[ZAIF_SNPT_LISTING] = dict(
+    publisher='Zaif', title='SNPT spot listing confirmation',
+    terms=ZAIF_SNPT_LISTING, license='Editorial citation of a public historical fact',
+    reviewed_at='2026-12-02',
+    scope='Confirmed listing date and time only. Venue text and pricing data are not reproduced.')
