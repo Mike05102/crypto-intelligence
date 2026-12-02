@@ -15,7 +15,7 @@ RULES = {
     'CI-S05': ('供給増加', 'Supply increase', '次の7日間の公式放出予定が現在の流通量の1%以上', 'Official releases within 7 days total at least 1% of circulating supply'),
     'CI-S06': ('低迷からの回復', 'Recovery from weakness', '前日が30日高値を15%以上下回り、当日終値が前日までの7日高値を上回る', 'Prior close at least 15% below its 30-day high, then a close above the prior 7-day high'),
     'CI-S07': ('取引所価格差', 'Executable venue spread', '同時刻の板・数量・手数料に基づく実質価格差が0.5%以上', 'At least 0.5% net spread at matching size using synchronized books and fees'),
-    'CI-S08': ('上場前後の変化', 'Listing event', '公式発表に基づき現物初回取引時刻を観測', 'Observe an official first spot trading timestamp'),
+    'CI-S08': ('上場前後の変化', 'Listing event', '公式発表で現物取扱開始の日付または時刻を確認', 'Observe an official first spot trading date or timestamp'),
 }
 
 

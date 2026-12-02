@@ -27,3 +27,19 @@ class NetworkSignals(unittest.TestCase):
                    after=dict(price=2, currency='JPY', venue='x', time='2026-12-01T00:01:00Z'))
         _, events = detect_network({'CI-S08': [row]}, {source}, '2026-12-02T00:00:00Z')
         self.assertNotIn('observed_change', events[0]['values'])
+
+
+    def test_listing_day_requires_closes_on_both_sides(self):
+        from ci.listings import collect
+        from ci.network_signals import listing, timestamp
+        records = collect({'TRX'}, {})
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        observed = timestamp(record['observed_at'])
+        self.assertNotIn('observed_change', listing(record, observed))
+        record['daily_prices'] = dict(before=record['day_start'] - 60, after=observed,
+                                      before_close=1, after_close=1.25)
+        self.assertEqual(listing(record, observed)['observed_change'], .25)
+        record['daily_prices']['after'] = record['day_end'] - 1
+        with self.assertRaises(ValueError):
+            listing(record, observed)

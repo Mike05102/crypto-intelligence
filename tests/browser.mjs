@@ -63,12 +63,14 @@ try {
     await page.locator('#navigation a[href="#signals"]').click();
     const listing = page.locator('#rule-list details').filter({hasText: 'CI-S08'});
     await listing.locator('summary').click();
-    await listing.getByRole('link', {name: 'Official announcement'}).waitFor();
+    await listing.getByRole('row').filter({hasText: 'SNPT'}).getByRole('link', {name: 'Official announcement'}).waitFor();
+    await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 17);
-    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ']) {
+    assert.equal(await portraits.count(), 29);
+    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
+                         'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -94,7 +96,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 68);
+    assert.equal(moving.length, 116);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];

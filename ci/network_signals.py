@@ -77,6 +77,16 @@ def release(row, observed):
 
 
 def listing(row, observed):
+    if row.get('listing_day'):
+        if row['market_kind'] != 'spot' or row['day_end'] - row['day_start'] != DAY or row['day_end'] > observed:
+            raise ValueError('Confirmed spot day has not ended')
+        values = dict(listing_day=row['listing_day'])
+        if prices := row.get('daily_prices'):
+            if not prices['before'] <= row['day_start'] < row['day_end'] <= prices['after'] <= observed:
+                raise ValueError('Daily closes must bracket the entire local date')
+            start = amount(prices['before_close'], positive=True)
+            values.update(prices, observed_change=amount(prices['after_close'], positive=True) / start - 1)
+        return values
     started = timestamp(row['first_spot_at'])
     if timestamp(row['published_at']) > observed or started > observed or row['market_kind'] != 'spot':
         raise ValueError('First spot listing is not observable')

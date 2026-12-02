@@ -137,7 +137,7 @@ def collect():
     from ci.news import collect as collect_news
     from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES
     from ci.reference import collect as collect_reference
-    from ci.sources import SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING
+    from ci.listings import collect as collect_listings
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
     body, retrieved = get(FSA, 3600)
@@ -157,13 +157,7 @@ def collect():
     now = datetime.now(timezone.utc)
     indices, activity_inputs, network, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
-    listing_inputs = []
-    if 'SNPT' in symbols:
-        # The announcement's datePublished agrees with the confirmed first spot time.
-        listing_inputs.append(dict(
-            symbol='SNPT', market_kind='spot', first_spot_at=SNPT_LISTED_AT,
-            published_at=SNPT_LISTED_AT, observed_at=SNPT_LISTED_AT,
-            retrieved_at=SNPT_LISTING_REVIEWED_AT, source_urls=[ZAIF_SNPT_LISTING]))
+    listing_inputs = collect_listings(symbols, history)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None,

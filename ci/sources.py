@@ -178,3 +178,14 @@ SOURCES[ZAIF_SNPT_LISTING] = dict(
     terms=ZAIF_SNPT_LISTING, license='Editorial citation of a public historical fact',
     reviewed_at='2026-12-02',
     scope='Confirmed listing date and time only. Venue text and pricing data are not reproduced.')
+
+COINCHECK_LISTINGS = {
+    'TRX': ('2026-01-29', 'https://corporate.coincheck.com/news/66jDFyF4'),
+    'SUI': ('2026-04-23', 'https://corporate.coincheck.com/news/6A22fKmO'),
+}
+for _symbol, (_day, _url) in COINCHECK_LISTINGS.items():
+    SOURCES[_url] = dict(
+        publisher='Coincheck', title=f'{_symbol} spot listing confirmation',
+        terms=_url, license='Editorial citation of a public historical fact',
+        reviewed_at='2026-12-03',
+        scope='Confirmed listing date only. Planned auction times and market data are excluded.')

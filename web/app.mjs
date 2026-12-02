@@ -400,9 +400,16 @@ function render(market) {
         t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'),
       ], events.map(event => {
         if (id === 'CI-S08') {
-          const details = node('span');
-          details.append(document.createTextNode(t('現物取扱開始 ', 'Spot listing ') + date(event.values.listing_time * 1000)));
-          if (event.sources?.length) details.append(document.createTextNode(' · '), link(t('公式発表', 'Official announcement'), event.sources[0]));
+          const details = node('span', null, 'operator-links');
+          const values = event.values;
+          details.append(node('span', t('現物取扱開始 ', 'Spot listing ') +
+            (values.listing_day ? values.listing_day + ' JST' : date(values.listing_time * 1000))));
+          if (event.sources?.length) details.append(link(t('公式発表', 'Official announcement'), event.sources[0]));
+          if (values.observed_change != null) {
+            details.append(node('span', t('開始日前後のUSD終値変化 ', 'USD close change around listing date ') + pct(values.observed_change)),
+              node('small', date(values.before * 1000) + ' → ' + date(values.after * 1000)),
+              link(t('価格指数の出典', 'Price-index source'), market.sources[event.sources[1]]?.attribution ?? event.sources[1]));
+          }
           return [event.symbol, date(event.time * 1000), details];
         }
         return [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')];
@@ -549,6 +556,18 @@ function render(market) {
     DOT: ['dot.webp', null, t('中継を指揮する導師と七色の蝶', 'Relay conductor and iridescent butterfly')],
     SUI: ['sui.webp', null, t('水路の技師と水晶のアホロートル', 'Waterway engineer and crystal axolotl')],
     XTZ: ['xtz.webp', null, t('仕立て職人と回路角のヒツジ', 'Tailor and circuit-horned ram')],
+    ALGO: ['algo.webp', null, t('幾何学者と折り紙の雪フクロウ', 'Geometer and origami snow owl')],
+    NEAR: ['near.webp', null, t('道案内人と黄金のセンザンコウ', 'Wayfinder and golden pangolin')],
+    HBAR: ['hbar.webp', null, t('評議会の案内役と斑点のジェネット', 'Council steward and spotted genet')],
+    FIL: ['fil.webp', null, t('記録保管士と装甲アルマジロ', 'Archivist and armored armadillo')],
+    APT: ['apt.webp', null, t('資料司書と真紅のハチドリ', 'Resource librarian and crimson hummingbird')],
+    ARB: ['arb.webp', null, t('橋の設計士と白いヤギ', 'Bridge architect and white mountain goat')],
+    OP: ['op.webp', null, t('公共基盤の技師と赤いパフィン', 'Public-goods engineer and red puffin')],
+    XLM: ['xlm.webp', null, t('星間配達人と銀のアマツバメ', 'Interstellar courier and silver swift')],
+    TRX: ['trx.webp', null, t('通信管制員と黄金のチーター', 'Network dispatcher and golden cheetah')],
+    BNB: ['bnb.webp', null, t('整備士と真鍮色のラーテル', 'Mechanic and brass honey badger')],
+    ETC: ['etc.webp', null, t('記録の守り手と緑のイグアナ', 'Continuity keeper and green iguana')],
+    TON: ['ton.webp', null, t('シャードの航海士と氷のイッカク', 'Shard navigator and icy narwhal')],
   };
   const biography = $('profile-list');
   const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));

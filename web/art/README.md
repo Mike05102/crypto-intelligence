@@ -9,3 +9,5 @@ A third original set depicts the LTC courier and snow hare, LINK oracle engineer
 The fourth original set covers POL, RENDER, SKY and KAIA. It depicts an orbital explorer with a gem tortoise, an art director with a crystal peacock, an engineer with a brass flying squirrel, and a navigator with a water qilin. Each portrait has its own WebP and measured animation regions for hair, breathing, eyelids and the companion.
 
 The fifth original set covers ATOM, DOT, SUI and XTZ. The pairs are an astronomer and red panda, a relay conductor and butterfly, a waterway engineer and axolotl, and a tailor and ram. Each uses its own authored mask positions for the four portrait animations.
+
+Two additional six-panel sets cover ALGO, NEAR, HBAR, FIL, APT, ARB, OP, XLM, TRX, BNB, ETC and TON. Twelve individually framed WebPs use separate authored hair, body, eyelid and animal masks. The geometric owl is an origami-style design distinct from the earlier ADA owl.
