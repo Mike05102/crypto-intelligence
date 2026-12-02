@@ -45,4 +45,49 @@ export const guides = {
       'Frequent small transactions are practical. Outages, congestion, validator operating demands and application defects remain risks.',
     ],
   },
+  XRP: {
+    source: 'https://xrpl.org/docs/introduction/what-is-xrp',
+    ja: [
+      'XRP Ledgerは2012年に稼働を始めた。XRPはその台帳で手数料や価値移転に使うネイティブ資産。',
+      'サーバーが信頼するバリデーターの投票を参照して台帳を確定する。組み込みの分散型取引機能と発行トークンを備える。',
+      '発足時に1,000億XRPが作られ、追加発行は行われない。取引手数料のXRPは焼却され、エスクローの解放は流通の構成を変え得る。',
+      '少額の取引費用と短い台帳確定時間が特徴。保有集中、取引相手の発行資産の信用、取引所の流動性は別に検討する必要がある。',
+    ],
+    en: [
+      'The XRP Ledger began operating in 2012. XRP is its native asset for fees and transferring value.',
+      'Servers use votes from trusted validators to finalize the ledger. The protocol supports issued assets and an integrated decentralized exchange.',
+      'The initial supply of 100 billion XRP was created at launch. Fees are burned, while escrow releases can change how much is available to circulate.',
+      'Low transaction fees and short settlement times are features. Concentrated holdings, issuer credit risk and venue liquidity remain relevant.',
+    ],
+  },
+  ADA: {
+    source: 'https://docs.cardano.org/about-cardano/learn/monetary-policy',
+    ja: [
+      'Cardanoは2017年に稼働を始め、段階的にステーキング、スマートコントラクト、オンチェーンの統治を導入した。',
+      'Ouroboros系のプルーフ・オブ・ステークと拡張UTXOを使う。スマートコントラクトの状態は明示的な入出力に結び付く。',
+      'ADAは手数料・委任・ガバナンスに使われる。上限は450億ADAで、準備金からの配分と手数料が報酬を構成する。',
+      '入出力モデルは検証可能性に利点がある。アプリや市場の流動性、ステーク集中、利用するコントラクトの実装には固有のリスクがある。',
+    ],
+    en: [
+      'Cardano launched in 2017. Staking, smart contracts and on-chain governance were introduced in successive phases.',
+      'It combines Ouroboros proof of stake with an extended UTXO ledger. Smart-contract state is attached to explicit inputs and outputs.',
+      'ADA pays fees and supports delegation and governance. Supply is capped at 45 billion ADA. Reserves and transaction fees fund rewards.',
+      'The input-output model supports verifiable execution. Application liquidity, stake concentration and contract implementation carry risks.',
+    ],
+  },
+  DOGE: {
+    source: 'https://dogecoin.com/dogepedia/articles/history-of-dogecoin/',
+    ja: [
+      'Dogecoinは2013年に登場。コミュニティの寄付や少額の送金で普及した。',
+      'Scryptのプルーフ・オブ・ワークを採用し、対応する採掘者はLitecoinなどとのマージマイニングで同じ計算作業を利用できる。',
+      'DOGEは送金やチップに使われる。現行の新規発行は1ブロックあたり1万DOGEで、固定の総供給上限を置かない。',
+      '低額の送金に使える一方、価格は話題性や市場流動性に影響される。秘密鍵や取引所での保管にもリスクがある。',
+    ],
+    en: [
+      'Dogecoin launched in 2013 and became known for community fundraising and small transfers.',
+      'It uses Scrypt proof of work. Compatible miners can reuse work through merged mining with networks including Litecoin.',
+      'DOGE is used for payments and tipping. The current subsidy is 10,000 DOGE per block, with no fixed total supply cap.',
+      'It can serve small transfers. Attention and market liquidity affect price. Key management and exchange custody carry separate risks.',
+    ],
+  },
 };

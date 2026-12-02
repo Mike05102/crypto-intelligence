@@ -333,26 +333,41 @@ function render(market) {
     $('onchain').after(panel);
   }
   $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
-  const companions = {
-    BTC: t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion'),
-    ETH: t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon'),
-    SOL: t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon'),
+  const portraits = {
+    BTC: ['asset-trio.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
+    ETH: ['asset-trio.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
+    SOL: ['asset-trio.webp', 2, t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon')],
+    XRP: ['asset-trio-2.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
+    ADA: ['asset-trio-2.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
+    DOGE: ['asset-trio-2.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
   };
+  const biography = $('profile-list');
+  const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
+  toggle.type = 'button';
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.addEventListener('click', () => {
+    const paused = biography.dataset.animation !== 'paused';
+    biography.dataset.animation = paused ? 'paused' : 'playing';
+    toggle.setAttribute('aria-pressed', String(paused));
+    toggle.textContent = paused ? t('アニメーションを再開', 'Resume animation') : t('アニメーションを一時停止', 'Pause animation');
+  });
+  biography.append(toggle);
   for (const [symbol, guide] of Object.entries(guides)) {
     if (!names.has(symbol)) continue;
     const item = node('article', null, 'motion-panel');
     item.classList.add('asset-guide');
     item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
-    if (Object.hasOwn(companions, symbol)) {
+    if (Object.hasOwn(portraits, symbol)) {
+      const [file, panel, caption] = portraits[symbol];
       const portrait = node('figure', null, 'asset-portrait');
       const art = node('img');
-      art.src = new URL('./art/asset-trio.webp', import.meta.url);
-      art.alt = companions[symbol];
+      art.src = new URL('./art/' + file, import.meta.url);
+      art.alt = caption;
       art.loading = 'lazy';
       art.decoding = 'async';
       art.width = 1536;
       art.height = 1024;
-      portrait.style.setProperty('--portrait-offset', (-100 * Object.keys(companions).indexOf(symbol)) + '%');
+      portrait.style.setProperty('--portrait-offset', (-100 * panel) + '%');
       portrait.append(art);
       item.append(portrait);
     }

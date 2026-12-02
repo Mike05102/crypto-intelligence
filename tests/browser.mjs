@@ -5,6 +5,7 @@ const {chromium} = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch({
   executablePath: process.env.CI_CHROMIUM ?? undefined,
   args: ['--no-sandbox'],
+  ...(process.env.CI_BROWSER_PROXY ? {proxy: {server: process.env.CI_BROWSER_PROXY}} : {}),
 });
 try {
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
@@ -32,7 +33,10 @@ try {
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.waitForSelector('#onchain table');
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 3);
+    assert.equal(await portraits.count(), 6);
+    const pause = page.getByRole('button', {name: 'Pause animation'});
+    await pause.click();
+    assert.equal(await portraits.first().evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
     await page.locator('#profiles .asset-portrait').first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('.asset-portrait img').naturalWidth > 0);
     await page.locator('#navigation a[href="#home"]').click();

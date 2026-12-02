@@ -26,3 +26,4 @@
   from { transform:translateY(0) scale(1.02); }
   to { transform:translateY(-.65%) scale(1.035); }
 }
+#profile-list[data-animation="paused"] .asset-portrait img { animation-play-state:paused; }
