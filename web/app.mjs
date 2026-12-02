@@ -241,7 +241,19 @@ function render(market) {
         t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC'),
       ], signals.performance[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
         pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
-      details.append(node('p', t('手数料控除、独立期間、前向き検証は未評価。', 'Net results, independent periods, and prospective tests are pending.'), 'caption'));
+      const windows = signals.windows;
+      if (windows && ['CI-S01', 'CI-S06'].includes(id)) {
+        details.append(node('h3', t('過去データの期間別比較', 'Retrospective period comparison')));
+        details.append(node('p', t('区切りは2026年7月1日 UTC。前半では区切りをまたぐ取引結果を除外。',
+          'Split on 1 July 2026 UTC. Outcomes crossing the boundary are excluded from the earlier period.'), 'caption'));
+        details.append(table([t('時間', 'Hours'), t('前半件数', 'Earlier count'), t('前半平均', 'Earlier mean'),
+          t('後半件数', 'Later count'), t('後半平均', 'Later mean')],
+          windows.early[id].map((row, index) => {
+            const late = windows.late[id][index];
+            return [row.hours, row.count, pct(row.mean), late.count, pct(late.mean)];
+          })));
+      }
+      details.append(node('p', t('手数料控除と前向き検証は未評価。', 'Net returns after fees and prospective tests are pending.'), 'caption'));
     }
     $('rule-list').append(details);
   }

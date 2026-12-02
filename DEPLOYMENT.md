@@ -51,3 +51,5 @@
 - 公開版照合は `python -m ci.live <Git SHA>`。Cloudflare側のビルド失敗時は直前の公開版が残り、GitHubで照合が失敗する。
 
 AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと広告表示は別途検証する。未発行のIDは空欄のまま。
+
+公開版が更新されない場合は Cloudflare Pages の **Deployments** で最新 `main` SHA の有無を調べる。SHAの記録がなければ **Settings → Builds & deployments** のproduction branchと自動デプロイを確認する。ビルド記録が失敗なら記録の最初のエラーを診断する。既存のGit連携を使用し、APIトークンの新規発行は不要。公開検証クライアントは[Cloudflare公式ガイド](https://developers.cloudflare.com/pages/platform/known-issues/#browser-integrity-check-on-pages)に合わせてアプリ名を識別する。

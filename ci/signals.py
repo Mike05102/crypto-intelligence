@@ -1,10 +1,12 @@
 """Fixed rules. Absent inputs leave a rule unevaluated."""
+from datetime import datetime, timezone
 from math import sqrt
 from statistics import mean, median
 
 from ci.network_signals import detect_network
 
 HORIZONS = (1, 6, 24, 72, 168, 720)
+HOLDOUT_START = int(datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp())
 RULES = {
     'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
     'CI-S02': ('大口残高増加', 'Large-holder balances', '同一追跡アドレス群の残高が7日で2%以上増加', 'Tracked large-holder cohort balance up at least 2% in 7 days'),
@@ -50,14 +52,14 @@ def wilson(success, count):
     return [max(0., center-spread), min(1., center+spread)]
 
 
-def evaluate(events, histories):
+def evaluate(events, histories, *, from_event=0, before_exit=None):
     prices = {symbol: {row['end']: row['close'] for row in history['rows']}
               for symbol, history in histories.items() if history}
     benchmark = prices.get('BTC', {})
     summary = {}
     for rule in RULES:
         results = []
-        candidates = [event for event in events if event['id'] == rule]
+        candidates = [event for event in events if event['id'] == rule and event['time'] >= from_event]
         for hours in HORIZONS:
             gross, relative, adverse = [], [], []
             last_exit = {}
@@ -66,6 +68,8 @@ def evaluate(events, histories):
                 # Start one full bar after detection, so the signal close is not a fill.
                 start = detected + 86400
                 end = start + hours * 3600
+                if before_exit is not None and end >= before_exit:
+                    continue
                 points = prices.get(symbol, {})
                 window = range(start, end + 1, 86400)
                 if start <= last_exit.get(symbol, 0) or end not in points or any(p not in points for p in window):
@@ -105,4 +109,7 @@ def analyze(market):
     evaluated.extend(sorted(checked))
     events.extend(network_events)
     events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
-    return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance)
+    windows = dict(start=HOLDOUT_START,
+                   early=evaluate(events, market['history'], before_exit=HOLDOUT_START),
+                   late=evaluate(events, market['history'], from_event=HOLDOUT_START))
+    return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance, windows=windows)
