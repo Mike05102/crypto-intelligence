@@ -289,7 +289,8 @@ function render(market) {
       card.append(node('h2', display(entry.title)));
       card.append(node('p', [
         entry.symbol ?? t('市場全体', 'Market-wide'),
-        entry.state === 'published' ? t('公表済み', 'Published') : t('有効化日未確認', 'Activation date unverified'),
+        entry.state === 'published' ? t('公表済み', 'Published')
+          : t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
         t('公表 ', 'Published ') + date(entry.published_at),
         t('発生日 ', 'Event date ') + (entry.event_date ?? missing),
         t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
@@ -300,6 +301,8 @@ function render(market) {
       card.append(node('h3', t('次の確認点', 'What to check next')), node('p', display(entry.next)),
         link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
       if (entry.related) card.append(document.createTextNode(' · '), link('XLS-66', entry.related));
+      if (entry.amendments) card.append(document.createTextNode(' · '),
+        link(t('公式改正一覧（外部）', 'Official amendments (external)'), entry.amendments));
       parent.append(card);
     }
     if (!entries.length) parent.append(node('p', empty, 'caption'));
