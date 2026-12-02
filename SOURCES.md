@@ -26,3 +26,4 @@
 | 業者公式リンク照合 | [JVCEA会員の公式リンク一覧](https://jvcea.or.jp/member/)・[Coinbase Japanの公式停止通知](https://www.coinbase.com/en-ca/blog/halting-operations-in-japan)。 | 業者サイトへのリンクと停止告知の事実を人手で照合。会員サイトの本文・価格データは取得系統に追加しない。 |
 | CryptoKeyholeの無料USD価格指数 | [無料APIと商用再利用条件](https://cryptokeyhole.com/data-access/)・[独自系列の利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)。 | FSA候補のASCII記号116件を監査して57件の指数を確認。移行・別資産等の照合を要する7記号を保留し50件を採用。値・単位・算出元・UTC時刻・非縮約・確定値を毎回検証。以前からのBTC系列はMaketo。 |
 | 公式OSSリポジトリのリリース | [GitHub API利用条件](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms)。 | 公式リポジトリ18件の公開日、バージョン識別子と公式リンクのみ。本文・資産・作者情報は配信せず、発行日をネットワーク上での有効化日と見なさない。 |
+| CryptoKeyhole独自の時価総額系列 | [無料データと帰属条件](https://cryptokeyhole.com/methodology/#license-and-reuse)。 | 既に照合した銘柄群で公開している固有系列を検証。38系列の取得対象のうち36系列で確定日足があり観測時刻と公式チャートを表示。価格×供給の独自推定による埋め合わせなし。 |

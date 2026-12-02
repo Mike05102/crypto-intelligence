@@ -64,10 +64,35 @@ KEYHOLE_PRICE_SYMBOLS = (
     'SAND', 'SEI', 'SHIB', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRX',
     'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
 )
-KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.MarketCapUSD', 'eth.CirculatingSupply')
+KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply')
+KEYHOLE_CAP_GROUPS = {
+    'CryptoKeyhole supply and valuation': (
+        'ADA', 'ALGO', 'ARB', 'ATOM', 'AVAX', 'BNB', 'DOT', 'ETC', 'FIL',
+        'HBAR', 'NEAR', 'SOL', 'SUI', 'TAO', 'THETA', 'TRX', 'XLM', 'XRP',
+        'XTZ',
+    ),
+    'CryptoKeyhole price index': (
+        'APE', 'AXS', 'BAT', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
+        'MASK', 'MNT', 'PEPE', 'SAND', 'SHIB', 'WBTC',
+    ),
+    'CryptoKeyhole Bitcoin Cash node': (
+        'BCH',
+    ),
+    'CryptoKeyhole Dogecoin node': (
+        'DOGE',
+    ),
+    'CryptoKeyhole Ethereum archive node': (
+        'ETH',
+    ),
+    'CryptoKeyhole Litecoin node': (
+        'LTC',
+    ),
+}
+KEYHOLE_CAPS = {symbol: method for method, members in KEYHOLE_CAP_GROUPS.items() for symbol in members}
 KEYHOLE = {
     metric: f'{KEYHOLE_PAGE}/api/v1/series?metric={metric}&interval=24h&limit=20000'
-    for metric in (*(symbol.lower() + '.PriceUSD' for symbol in KEYHOLE_PRICE_SYMBOLS), *KEYHOLE_NETWORK)
+    for metric in (*(symbol.lower() + '.PriceUSD' for symbol in KEYHOLE_PRICE_SYMBOLS),
+                   *(symbol.lower() + '.MarketCapUSD' for symbol in KEYHOLE_CAPS), *KEYHOLE_NETWORK)
 }
 for _metric, _url in KEYHOLE.items():
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,

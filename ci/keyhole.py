@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.market import get, numeric
-from ci.sources import KEYHOLE, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
+from ci.sources import KEYHOLE, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 DAY = 86400
 SPEC = {
@@ -13,7 +13,7 @@ SPEC = {
        for symbol in KEYHOLE_PRICE_SYMBOLS},
     'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
     'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
-    'eth.MarketCapUSD': ('USD', 'CryptoKeyhole Ethereum archive node'),
+    **{symbol.lower() + '.MarketCapUSD': ('USD', source) for symbol, source in KEYHOLE_CAPS.items()},
     'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
 }
 
@@ -56,7 +56,9 @@ def collect(now, symbols):
                             attribution=SOURCES[url]['attribution'])
 
     eligible = sorted(set(KEYHOLE_PRICE_SYMBOLS) & symbols)
-    metrics = [symbol.lower() + '.PriceUSD' for symbol in eligible] + list(KEYHOLE_NETWORK)
+    metrics = [symbol.lower() + '.PriceUSD' for symbol in eligible]
+    metrics.extend(symbol.lower() + '.MarketCapUSD' for symbol in sorted(KEYHOLE_CAPS.keys() & symbols))
+    metrics.extend(KEYHOLE_NETWORK)
     with ThreadPoolExecutor(max_workers=4) as pool:
         feeds = dict(pool.map(fetch, metrics))
 
@@ -73,7 +75,6 @@ def collect(now, symbols):
     network = None
     addresses = feeds['eth.ActiveAddresses']
     transactions = feeds['eth.TransactionCount']
-    cap = feeds['eth.MarketCapUSD']
     if addresses and transactions:
         dates = sorted(addresses['rows'].keys() & transactions['rows'].keys())
         retrieved = max(addresses['retrieved_at'], transactions['retrieved_at'])
@@ -87,19 +88,21 @@ def collect(now, symbols):
         if observations:
             network = dict(symbol='ETH', source_urls=sources, retrieved_at=retrieved,
                            latest=observations[-1], dates=len(observations))
-    capitalization = None
-    if cap:
-        end, value = next(reversed(cap['rows'].items()))
-        capitalization = dict(symbol='ETH', time=stamp(end), amount_usd=value,
-                              source_url=cap['source_url'], attribution=cap['attribution'],
-                              retrieved_at=cap['retrieved_at'])
+    caps = {}
+    for symbol in sorted(KEYHOLE_CAPS.keys() & symbols):
+        record = feeds[symbol.lower() + '.MarketCapUSD']
+        if record:
+            end, value = next(reversed(record['rows'].items()))
+            caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
+                                source_url=record['source_url'], attribution=record['attribution'],
+                                retrieved_at=record['retrieved_at'])
     supply = feeds['eth.CirculatingSupply']
     if supply:
         end, value = next(reversed(supply['rows'].items()))
         supply = dict(symbol='ETH', time=stamp(end), amount_eth=value,
                       source_url=supply['source_url'], attribution=supply['attribution'],
                       retrieved_at=supply['retrieved_at'])
-    return history, inputs, network, capitalization, supply
+    return history, inputs, network, caps, supply
 
 
 def stamp(epoch):

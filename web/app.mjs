@@ -247,16 +247,25 @@ function render(market) {
     $('comparison').hidden = !compared.size;
     $('comparison-table').replaceChildren(table([
       t('銘柄', 'Asset'), t('取扱記載の業者数', 'Reported operators'), t('参考円換算', 'Indicative JPY'),
-      t('円換算の対象日（UTC）', 'Conversion date (UTC)'), t('国内購入可否', 'Domestic purchase availability'),
+      t('円換算の対象日（UTC）', 'Conversion date (UTC)'), t('時価総額（USD）', 'Market cap (USD)'), t('国内購入可否', 'Domestic purchase availability'),
     ], [...compared].map(symbol => {
       const reference = referenceFor(symbol);
-      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, t('未確認', 'Unverified')];
+      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, marketCap(symbol), t('未確認', 'Unverified')];
     })));
     compareIndices($('comparison-chart'), [...compared], history, indexDay, {
       heading: t('30日間のUSD指数比較', '30-day USD index comparison'),
       note: t('初日を100に換算。欠測日は線をつなぎません。', 'Rebased to 100 on day one. Lines break on missing days.'),
       missing,
     });
+  }
+  function marketCap(symbol) {
+    const record = market.market_caps?.[symbol];
+    if (!record) return missing;
+    const box = node('span', null, 'operator-links');
+    box.append(node('span', '$' + format.format(record.amount_usd)),
+      node('small', date(record.time)),
+      link(t('CryptoKeyhole 出典', 'CryptoKeyhole source'), record.attribution));
+    return box;
   }
   function operatorLinks(operators) {
     const group = node('span', null, 'operator-links');
@@ -283,7 +292,7 @@ function render(market) {
     }
     $('quotes').replaceChildren(table([
       t('銘柄', 'Asset'), t('取扱記載の業者', 'Reported operators'), t('国内現物価格', 'Domestic spot price'),
-      t('参考円換算（UTC日付）', 'Indicative JPY (UTC date)'), t('購入可否・取引方式', 'Availability and market type'), t('比較', 'Compare'),
+      t('参考円換算（UTC日付）', 'Indicative JPY (UTC date)'), t('時価総額（USD）', 'Market cap (USD)'), t('購入可否・取引方式', 'Availability and market type'), t('比較', 'Compare'),
     ], rows.map(symbol => {
       const reference = referenceFor(symbol);
       const checkbox = node('input');
@@ -298,7 +307,7 @@ function render(market) {
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
       return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
-        reference ? jpy(reference.close) + ' · ' + reference.day : missing, t('未確認', 'Unverified'), checkbox];
+        reference ? jpy(reference.close) + ' · ' + reference.day : missing, marketCap(symbol), t('未確認', 'Unverified'), checkbox];
     })));
   }
   $('search').addEventListener('input', search);

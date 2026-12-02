@@ -154,13 +154,13 @@ def collect():
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     now = datetime.now(timezone.utc)
-    indices, activity_inputs, network, capitalization, ether_supply = collect_keyhole(now, symbols)
+    indices, activity_inputs, network, caps, ether_supply = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None,
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
-                venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=capitalization,
+                venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
                 ether_supply=ether_supply, signal_inputs={'CI-S03': activity_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())
