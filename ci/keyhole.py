@@ -8,6 +8,14 @@ from ci.market import get, numeric
 from ci.sources import KEYHOLE, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 DAY = 86400
+# Use a full UTC day after the current asset began trading. Some source
+# histories explicitly include a converted legacy token before that date.
+PRICE_START = {
+    'kaia.PriceUSD': '2024-11-01',
+    'pol.PriceUSD': '2024-09-05',
+    'render.PriceUSD': '2024-07-27',
+    'sky.PriceUSD': '2025-07-11',
+}
 SPEC = {
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
        for symbol in KEYHOLE_PRICE_SYMBOLS},
@@ -28,13 +36,15 @@ def parse(body, metric, cutoff):
             method['timestampConvention'] != 'utc_period_start_exclusive_end' or
             document['reduction']['method'] != 'exact'):
         raise ValueError('Unexpected or reduced daily observation series')
+    minimum_start = (datetime.fromisoformat(PRICE_START[metric]).replace(tzinfo=timezone.utc).timestamp()
+                     if metric in PRICE_START else 0)
     final = {}
     for point in document['points']:
         start = point['t']
         if type(start) is not int or start % DAY:
             raise ValueError('Invalid UTC day')
         end = start + DAY
-        if point['finality'] != 'final' or end > cutoff:
+        if point['finality'] != 'final' or start < minimum_start or end > cutoff:
             continue
         if end in final:
             raise ValueError('Duplicate observation')

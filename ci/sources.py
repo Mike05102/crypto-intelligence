@@ -59,9 +59,9 @@ KEYHOLE_PAGE = 'https://cryptokeyhole.com'
 KEYHOLE_PRICE_SYMBOLS = (
     'ADA', 'ALGO', 'APE', 'APT', 'ARB', 'ATOM', 'AVAX', 'AXS', 'BAT',
     'BCH', 'BNB', 'CHZ', 'CYBER', 'DOGE', 'DOT', 'ENJ', 'ETC', 'ETH',
-    'FIL', 'GALA', 'GRT', 'HBAR', 'IMX', 'JASMY', 'LINK', 'LPT', 'LTC',
-    'MANA', 'MASK', 'MNT', 'NEAR', 'NEO', 'OKB', 'ONT', 'OP', 'PEPE',
-    'SAND', 'SEI', 'SHIB', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRX',
+    'FIL', 'GALA', 'GRT', 'HBAR', 'IMX', 'JASMY', 'KAIA', 'LINK', 'LPT', 'LTC',
+    'MANA', 'MASK', 'MNT', 'NEAR', 'NEO', 'OKB', 'ONT', 'OP', 'PEPE', 'POL', 'RENDER',
+    'SAND', 'SEI', 'SHIB', 'SKY', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRX',
     'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
 )
 KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply')

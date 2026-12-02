@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import datetime, timezone
 
 from ci.keyhole import DAY, parse
 
@@ -17,3 +18,14 @@ class DailyIndexTests(unittest.TestCase):
         sample['reduction']['method'] = 'downsampled'
         with self.assertRaises(ValueError):
             parse(json.dumps(sample), 'eth.PriceUSD', DAY*3)
+
+
+    def test_excludes_pre_migration_index_history(self):
+        start = int(datetime(2025, 7, 11, tzinfo=timezone.utc).timestamp())
+        sample = dict(interval='24h', metric=dict(id='sky.PriceUSD', unit='USD/SKY', method=dict(
+            sourceName='CryptoKeyhole price index', timestampConvention='utc_period_start_exclusive_end')),
+            reduction=dict(method='exact'), points=[
+                dict(t=start-DAY, v='0.01', finality='final'),
+                dict(t=start, v='0.02', finality='final'),
+            ])
+        self.assertEqual(parse(json.dumps(sample), 'sky.PriceUSD', start+DAY), {start+DAY: 0.02})
