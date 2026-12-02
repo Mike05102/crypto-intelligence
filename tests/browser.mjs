@@ -32,6 +32,9 @@ try {
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
+    await page.locator('#news-asset').selectOption('SNPT');
+    await page.locator('#news-category').selectOption('listing');
+    await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();
@@ -64,8 +67,8 @@ try {
     assert((await listing.textContent()).includes('SNPT'));
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 13);
-    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA']) {
+    assert.equal(await portraits.count(), 17);
+    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -91,7 +94,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 52);
+    assert.equal(moving.length, 68);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];

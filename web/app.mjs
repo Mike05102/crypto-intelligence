@@ -250,7 +250,7 @@ function render(market) {
       t('円換算の対象日（UTC）', 'Conversion date (UTC)'), t('時価総額（USD）', 'Market cap (USD)'), t('国内購入可否', 'Domestic purchase availability'),
     ], [...compared].map(symbol => {
       const reference = referenceFor(symbol);
-      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, marketCap(symbol), t('未確認', 'Unverified')];
+      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, marketCap(symbol), venueEvidence(symbol)];
     })));
     compareIndices($('comparison-chart'), [...compared], history, indexDay, {
       heading: t('30日間のUSD指数比較', '30-day USD index comparison'),
@@ -282,6 +282,20 @@ function render(market) {
     }
     return operators.length ? group : missing;
   }
+  function venueEvidence(symbol) {
+    const entries = (registry.venue_notices ?? []).filter(notice => notice.symbol === symbol);
+    if (!entries.length) return t('未確認', 'Unverified');
+    const evidence = node('span', null, 'operator-links');
+    for (const notice of entries) {
+      const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
+      const state = notice.state === 'delisted'
+        ? t('取扱廃止 ', 'Delisted ') + notice.date
+        : t('公式の現物板取引一覧に掲載 ', 'Listed in official spot order book ') + notice.reviewed_at;
+      evidence.append(link([name, state].filter(Boolean).join(' · '), notice.source_url));
+    }
+    evidence.append(node('small', t('他業者の購入可否は未確認', 'Availability at other venues is unverified')));
+    return evidence;
+  }
   function search() {
     const term = $('search').value.trim().toLowerCase();
     const operator = $('operator').value;
@@ -307,7 +321,7 @@ function render(market) {
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
       return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
-        reference ? jpy(reference.close) + ' · ' + reference.day : missing, marketCap(symbol), t('未確認', 'Unverified'), checkbox];
+        reference ? jpy(reference.close) + ' · ' + reference.day : missing, marketCap(symbol), venueEvidence(symbol), checkbox];
     })));
   }
   $('search').addEventListener('input', search);
@@ -514,6 +528,10 @@ function render(market) {
     RENDER: ['render.webp', null, t('映像監督と水晶クジャク', 'Art director and crystal peacock')],
     SKY: ['sky.webp', null, t('整備士と真鍮のムササビ', 'Engineer and brass flying squirrel')],
     KAIA: ['kaia.webp', null, t('航海士と水の麒麟', 'Navigator and water qilin')],
+    ATOM: ['atom.webp', null, t('旅する天文学者と星のレッサーパンダ', 'Traveling astronomer and stellar red panda')],
+    DOT: ['dot.webp', null, t('中継を指揮する導師と七色の蝶', 'Relay conductor and iridescent butterfly')],
+    SUI: ['sui.webp', null, t('水路の技師と水晶のアホロートル', 'Waterway engineer and crystal axolotl')],
+    XTZ: ['xtz.webp', null, t('仕立て職人と回路角のヒツジ', 'Tailor and circuit-horned ram')],
   };
   const biography = $('profile-list');
   const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
@@ -591,7 +609,9 @@ function render(market) {
       const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
       const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
       evidence.append(operatorLinks(namesOnFile));
-      region.prepend(heading, evidence);
+      const status = node('p', t('購入可否・取引方式 ', 'Purchase availability and market type '), 'caption');
+      status.append(venueEvidence(selected));
+      region.prepend(heading, evidence, status);
       for (const migration of registry.migrations ?? []) {
         if (migration.previous !== selected && migration.current !== selected) continue;
         const notice = node('p', t('公式移行情報 ', 'Official migration information '));

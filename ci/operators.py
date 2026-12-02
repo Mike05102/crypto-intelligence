@@ -43,3 +43,15 @@ MIGRATIONS = (
     ('RNDR', 'RENDER', 'https://know.rendernetwork.com/general-render-network/rndr-to-render-what-you-need-to-know/render-network-upgrade-portal-faq'),
     ('KLAY', 'KAIA', 'https://docs.kaia.io/misc/kaia-transition/faq-chain-transition/'),
 )
+
+# Individual editorial observations from the operator's public disclosures.
+# Current status is only asserted for the named operator and product.
+SBI_DELIST = 'https://www.sbivc.co.jp/newsview/zh--nrtfbqj4'
+SBI_SPOT = 'https://www.sbivc.co.jp/auction'
+VENUE_NOTICES = (
+    *({'symbol': symbol, 'operator_id': '8011001116594', 'state': 'delisted',
+       'date': '2026-10-28', 'reviewed_at': '2026-12-02', 'source_url': SBI_DELIST}
+      for symbol in ('APT', 'ETC', 'OAS')),
+    {'symbol': 'NIDT', 'operator_id': '8011001116594', 'state': 'spot_orderbook_listed',
+     'date': None, 'reviewed_at': '2026-12-02', 'source_url': SBI_SPOT},
+)

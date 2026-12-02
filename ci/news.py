@@ -9,7 +9,8 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import FSA_NEWS, RELEASE_FEEDS, RELEASE_REPOSITORIES
+from ci.sources import (FSA_NEWS, RELEASE_FEEDS, RELEASE_REPOSITORIES,
+                        SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 XRP = {
     'id': 'xrpl-xls-66-update-2026-12-01', 'symbol': 'XRP', 'category': 'protocol',
@@ -121,5 +122,16 @@ def collect(symbols):
         release_state[symbol] = status
         entries.extend(items)
     entries.append(XRP)
+    if 'SNPT' in symbols:
+        entries.append(dict(
+            id=ZAIF_SNPT_LISTING, url=ZAIF_SNPT_LISTING, symbol='SNPT', category='listing', state='published',
+            published_at=SNPT_LISTED_AT, event_date=SNPT_LISTED_AT[:10], retrieved_at=SNPT_LISTING_REVIEWED_AT,
+            title=['ZaifでSNPTの現物取扱い開始', 'Zaif started SNPT spot trading'],
+            change=['Zaifは2024年12月4日18時（日本時間）の取扱開始を公表した。',
+                    'Zaif confirmed an opening time of 18:00 JST on December 4, 2024.'],
+            why=['上場分析の基準時刻に使える国内取扱いの記録。',
+                 'The confirmation anchors a historical analysis of the domestic listing.'],
+            next=['上場前後の価格推移には、別途時刻付きの許諾済み取引データが必要。',
+                  'Price changes around the listing require separate licensed trade observations.']))
     entries.sort(key=lambda row: row['published_at'] or '', reverse=True)
     return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, items=entries)

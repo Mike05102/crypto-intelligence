@@ -98,3 +98,27 @@
   --companion-mask:polygon(84% 65%,92% 60%,98% 63%,99% 79%,92% 85%,84% 81%);
   --eye-left:33%; --eye-top:26%; --eye-width:15%;
 }
+.asset-portrait[data-character="ATOM"] {
+  --hair-mask:polygon(16% 23%,22% 10%,42% 6%,50% 11%,39% 18%,29% 28%);
+  --body-mask:inset(35% 46% 49% 27% round 15%);
+  --companion-mask:polygon(70% 69%,83% 68%,89% 75%,87% 84%,66% 82%);
+  --eye-left:32%; --eye-top:23%; --eye-width:16%;
+}
+.asset-portrait[data-character="DOT"] {
+  --hair-mask:polygon(40% 8%,53% 6%,61% 12%,62% 28%,55% 41%,48% 43%,49% 30%,52% 21%);
+  --body-mask:inset(34% 42% 51% 26% round 15%);
+  --companion-mask:polygon(69% 62%,83% 65%,98% 61%,96% 75%,86% 84%,72% 79%);
+  --eye-left:31%; --eye-top:24%; --eye-width:15%;
+}
+.asset-portrait[data-character="SUI"] {
+  --hair-mask:polygon(16% 13%,28% 6%,46% 6%,50% 16%,44% 22%,28% 20%,18% 28%);
+  --body-mask:inset(34% 48% 49% 26% round 15%);
+  --companion-mask:polygon(67% 69%,74% 65%,83% 69%,94% 73%,91% 84%,68% 82%);
+  --eye-left:32%; --eye-top:21%; --eye-width:15%;
+}
+.asset-portrait[data-character="XTZ"] {
+  --hair-mask:polygon(9% 35%,23% 39%,28% 55%,22% 67%,15% 73%,4% 65%,7% 58%,15% 58%);
+  --body-mask:inset(35% 44% 49% 34% round 15%);
+  --companion-mask:polygon(67% 67%,81% 62%,96% 66%,97% 78%,89% 83%,69% 79%);
+  --eye-left:39%; --eye-top:21%; --eye-width:15%;
+}

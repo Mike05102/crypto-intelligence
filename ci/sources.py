@@ -170,6 +170,8 @@ for _symbol, _url in RELEASE_FEEDS.items():
         scope='Version identifiers, published timestamps and release links; release-note text and binaries are not republished.')
 
 ZAIF_SNPT_LISTING = 'https://corp.zaif.jp/info/20241204_1'
+SNPT_LISTED_AT = '2024-12-04T09:00:00+00:00'
+SNPT_LISTING_REVIEWED_AT = '2026-12-02T13:51:09+00:00'
 SOURCES[ZAIF_SNPT_LISTING] = dict(
     publisher='Zaif', title='SNPT spot listing confirmation',
     terms=ZAIF_SNPT_LISTING, license='Editorial citation of a public historical fact',

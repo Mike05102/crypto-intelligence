@@ -135,9 +135,9 @@ def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
-    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL
+    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES
     from ci.reference import collect as collect_reference
-    from ci.sources import ZAIF_SNPT_LISTING
+    from ci.sources import SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
     body, retrieved = get(FSA, 3600)
@@ -160,14 +160,14 @@ def collect():
     listing_inputs = []
     if 'SNPT' in symbols:
         # The announcement's datePublished agrees with the confirmed first spot time.
-        bulletin_time = '2024-12-04T09:00:00+00:00'
         listing_inputs.append(dict(
-            symbol='SNPT', market_kind='spot', first_spot_at='2024-12-04T18:00:00+09:00',
-            published_at=bulletin_time, observed_at=bulletin_time,
-            retrieved_at='2026-12-02T13:51:09+00:00', source_urls=[ZAIF_SNPT_LISTING]))
+            symbol='SNPT', market_kind='spot', first_spot_at=SNPT_LISTED_AT,
+            published_at=SNPT_LISTED_AT, observed_at=SNPT_LISTED_AT,
+            retrieved_at=SNPT_LISTING_REVIEWED_AT, source_urls=[ZAIF_SNPT_LISTING]))
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None,
+                              venue_notices=[notice for notice in VENUE_NOTICES if notice['symbol'] in symbols],
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
