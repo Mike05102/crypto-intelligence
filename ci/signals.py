@@ -2,6 +2,8 @@
 from math import sqrt
 from statistics import mean, median
 
+from ci.network_signals import detect_network
+
 HORIZONS = (1, 6, 24, 72, 168, 720)
 RULES = {
     'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
@@ -94,4 +96,8 @@ def analyze(market):
     if market['spreads']['compared']:
         evaluated.append('CI-S07')
         events.extend(market['spreads']['events'])
+    checked, network_events = detect_network(market.get('signal_inputs', {}), market['sources'], market['built_at'])
+    evaluated.extend(sorted(checked))
+    events.extend(network_events)
+    events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance)

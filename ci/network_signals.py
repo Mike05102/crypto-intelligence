@@ -1,0 +1,119 @@
+"""Detectors for licensed, attributable observations beyond price and books."""
+from datetime import datetime
+from math import isfinite
+from statistics import median
+
+DAY = 86400
+
+
+def timestamp(value):
+    moment = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if moment.tzinfo is None:
+        raise ValueError('Missing time zone')
+    return int(moment.timestamp())
+
+
+def amount(value, *, positive=False):
+    quantity = float(value)
+    if not isfinite(quantity) or quantity < 0 or (positive and quantity == 0):
+        raise ValueError('Invalid measurement')
+    return quantity
+
+
+def large_holders(row, observed):
+    start = timestamp(row['start'])
+    if observed - start != 7 * DAY or not row['cohort_id'] or row['classification_changed']:
+        raise ValueError('Holder cohort is not comparable')
+    previous = amount(row['previous_balance'], positive=True)
+    current = amount(row['current_balance'])
+    increase = current / previous - 1
+    if increase >= .02:
+        return dict(previous_balance=previous, current_balance=current, increase=increase)
+
+
+def usage_surge(row, observed):
+    baseline = row['baseline']
+    dates = [timestamp(item['time']) for item in baseline]
+    if dates != list(range(observed - 30 * DAY, observed, DAY)):
+        raise ValueError('Daily baseline has gaps')
+    ratios = {}
+    for metric in ('active_addresses', 'transactions'):
+        previous = median(amount(item[metric]) for item in baseline)
+        if previous <= 0:
+            raise ValueError('Baseline is zero')
+        ratios[metric] = amount(row[metric]) / previous
+    if min(ratios.values()) >= 1.5:
+        return ratios
+
+
+def valuation(row, observed):
+    peers = row['peers']
+    identities = {item['asset_id'] for item in peers}
+    if len(peers) < 5 or len(identities) != len(peers) or row['asset_id'] in identities:
+        raise ValueError('Not enough unique peers')
+    if any(item['category'] != row['category'] or item['usage_metric'] != row['usage_metric']
+           or item['currency'] != row['currency'] or timestamp(item['time']) != observed for item in peers):
+        raise ValueError('Peer measurements are not comparable')
+
+    def multiple(item):
+        return amount(item['capitalization'], positive=True) / amount(item['usage'], positive=True)
+
+    peer_median = median(multiple(item) for item in peers)
+    value = multiple(row)
+    if value <= .5 * peer_median:
+        return dict(multiple=value, peer_median=peer_median, peers=len(peers))
+
+
+def release(row, observed):
+    events = row['releases']
+    if len({item['release_id'] for item in events}) != len(events):
+        raise ValueError('Duplicate release')
+    scheduled = sum(amount(item['quantity']) for item in events
+                    if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY
+                    and item['kind'] == 'newly_circulating')
+    supply = amount(row['circulating_supply'], positive=True)
+    if scheduled / supply >= .01:
+        return dict(scheduled=scheduled, circulating_supply=supply, ratio=scheduled / supply)
+
+
+def listing(row, observed):
+    started = timestamp(row['first_spot_at'])
+    if timestamp(row['published_at']) > observed or started > observed or row['market_kind'] != 'spot':
+        raise ValueError('First spot listing is not observable')
+    values = dict(listing_time=started)
+    before = row.get('before')
+    after = row.get('after')
+    if before and after and before['currency'] == after['currency'] and before['venue'] == after['venue']:
+        if timestamp(before['time']) < started <= timestamp(after['time']) <= observed:
+            values['observed_change'] = amount(after['price'], positive=True) / amount(before['price'], positive=True) - 1
+    return values
+
+
+DETECTORS = {
+    'CI-S02': large_holders, 'CI-S03': usage_surge, 'CI-S04': valuation,
+    'CI-S05': release, 'CI-S08': listing,
+}
+
+
+def detect_network(inputs, approved_sources, built_at):
+    events = []
+    checked = set()
+    cutoff = timestamp(built_at)
+    for rule, detector in DETECTORS.items():
+        for row in inputs.get(rule, []):
+            try:
+                sources = row['source_urls']
+                observed = timestamp(row['observed_at'])
+                retrieved = timestamp(row['retrieved_at'])
+                if not isinstance(sources, list) or not sources or any(source not in approved_sources for source in sources):
+                    continue
+                if not observed <= retrieved <= cutoff or not row['symbol']:
+                    continue
+                values = detector(row, observed)
+            except (ValueError, TypeError, KeyError, OverflowError):
+                continue
+            checked.add(rule)
+            if values:
+                events.append(dict(id=rule, symbol=row['symbol'], time=observed, values=values,
+                                   sources=sources, retrieved_at=row['retrieved_at']))
+    return checked, events
