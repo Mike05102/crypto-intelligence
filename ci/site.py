@@ -18,6 +18,8 @@ def metadata(output):
     if publisher and not PUBLISHER.fullmatch(publisher):
         raise ValueError('CI_ADSENSE_PUBLISHER must match the publisher ID from Google')
     page = (output / 'index.html').read_text(encoding='utf-8')
+    if os.getenv('CI_PUBLIC_BUILD') == '1':
+        page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
     files = {'ja': '/', 'en': '/en/'}
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
@@ -42,7 +44,7 @@ def metadata(output):
     urls = ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in files.values())
     (output / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>\n', encoding='utf-8')
-    # The research build keeps noindex. The verification tag and ads.txt do not load ads.
+    # Publisher verification is independent of loading advertising scripts.
     (output / 'ads.txt').write_text(
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',
         encoding='utf-8')

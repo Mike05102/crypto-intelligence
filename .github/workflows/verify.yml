@@ -29,3 +29,29 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node --check web/app.mjs
       - run: python -m ci.build
+      - name: Publish independent Cloudflare Pages project
+        if: github.ref == 'refs/heads/main' && vars.CI_SITE_ORIGIN != ''
+        env:
+          CI_SITE_ORIGIN: ${{ vars.CI_SITE_ORIGIN }}
+          CI_ADSENSE_PUBLISHER: ${{ vars.CI_ADSENSE_PUBLISHER }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CI_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CI_CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?CI_CLOUDFLARE_ACCOUNT_ID is required}"
+          : "${CLOUDFLARE_API_TOKEN:?CI_CLOUDFLARE_API_TOKEN is required}"
+          [[ "$CI_SITE_ORIGIN" == https://crypto-intelligence.pages.dev ]]
+          CI_PUBLIC_BUILD=1 python -m ci.build
+          npx --yes wrangler@4.47.0 pages deploy dist --project-name crypto-intelligence --branch main --commit-hash "$GITHUB_SHA"
+          for attempt in 1 2 3 4 5; do
+            if curl --max-time 15 -fsS "$CI_SITE_ORIGIN/snapshot.json?sha=$GITHUB_SHA" |
+              jq -e --arg sha "$GITHUB_SHA" '.revision == $sha' >/dev/null; then
+              curl --max-time 15 -fsS "$CI_SITE_ORIGIN/en/" | grep -F '<html lang="en">' >/dev/null
+              curl --max-time 15 -fsS "$CI_SITE_ORIGIN/ads.txt" >/dev/null
+              curl --max-time 15 -fsS "$CI_SITE_ORIGIN/sitemap.xml" >/dev/null
+              exit 0
+            fi
+            sleep 8
+          done
+          exit 1

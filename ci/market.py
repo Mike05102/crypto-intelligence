@@ -132,7 +132,7 @@ def daily(symbol, now):
 
 
 def collect():
-    from ci.onchain import collect_stale_blocks
+    from ci.onchain import collect_samples, collect_stale_blocks
 
     body, retrieved = get(FSA, 3600)
     edition, operators = registry(body)
@@ -145,4 +145,4 @@ def collect():
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None),
                 venues={}, quotes=[], history={}, spreads=dict(eligible=0, compared=[], events=[], books={}),
-                sources=SOURCES, onchain=onchain, built_at=datetime.now(timezone.utc).isoformat())
+                sources=SOURCES, onchain=onchain, samples=collect_samples(), built_at=datetime.now(timezone.utc).isoformat())

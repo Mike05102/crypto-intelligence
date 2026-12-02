@@ -1,0 +1,14 @@
+# ソース台帳
+
+確認日 2026-12-02。取得・分析・公開の対象は `ci/sources.py` に登録した完全一致のHTTPSエンドポイント。入力ごとの許可条件を変更した場合は、同じ台帳と試験を更新する。
+
+| ソース | 根拠と帰属 | 対象・限界 |
+| --- | --- | --- |
+| 金融庁 暗号資産交換業者登録一覧 | [金融庁ウェブサイト利用ルール](https://www.fsa.go.jp/rules/)、PDL 1.0。金融庁の資料をもとに当サイトが記号・業者情報を抽出・整形。 | [登録一覧Excel](https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx)。登録上の取扱記載。現在の購入可否や価格の裏付けには使わない。 |
+| bitcoin-data Bitcoin stale blocks | [CC0 1.0](https://github.com/bitcoin-data/stale-blocks/blob/master/LICENSE-DATA)。サイトに bitcoin-data とデータURLを表示。 | [CSV](https://raw.githubusercontent.com/bitcoin-data/stale-blocks/refs/heads/master/stale-blocks.csv)。提供元が収録したstaleブロック。ヘッダー時刻は観測者の受信時刻ではない。取引数や活動アドレス数の代用にしない。 |
+| Bit Primitive Ethereum transaction fees sample | [CC BY 4.0および指定帰属](https://github.com/Bit-Primitive/open-data#licence)。Bit Primitive（2026）によるサンプルを集計・加工。 | [配布バージョン](https://github.com/Bit-Primitive/open-data/releases/tag/2026-10-22)。実行手数料、取引ハッシュと送信アドレスの件数。抽出範囲に限る。 |
+| Bit Primitive Solana on-chain token prices sample | [CC BY 4.0および指定帰属](https://github.com/Bit-Primitive/open-data#licence)。Bit Primitive（2026）によるサンプルからSOL行を抽出・整形。 | [配布バージョン](https://github.com/Bit-Primitive/open-data/releases/tag/2026-10-22)。凍結済みのオンチェーンUSD参考価格。国内円価格やライブ価格とは区別する。 |
+| GMOコイン | [取引所サービス約款](https://coin.z.com/corp_imgs/policy/torihikijo-yakkan.pdf?ver=20261114) 第3条12項・第26条3項。 | 取得、分析、配信を停止。 |
+| bitFlyer、bitbank、Coincheck、OKJ | 商用取得・再配布の許諾を公式条件で確認できず。 | 取得、分析、配信を保留。 |
+| Coin Metrics Community、CoinGecko Demo、CoinPaprika Free | [Coin Metrics](https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md)、[CoinGecko](https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses)、[CoinPaprika](https://coinpaprika.com/api)。無料枠で商用配信に必要な権利が不足。 | 保留。 |
+| CoinMarketCap Basic | [商用規約](https://pro.coinmarketcap.com/user-agreement-commercial/) と [プラン](https://coinmarketcap.com/api/pricing/)。無料商用枠の案内あり。 | 静的公開データの再配布可否と登録が未確認。保留。 |

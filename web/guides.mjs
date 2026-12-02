@@ -1,0 +1,48 @@
+// Original descriptions, based on project documentation.
+export const guides = {
+  BTC: {
+    source: 'https://bitcoin.org/bitcoin.pdf',
+    ja: [
+      '2008年の論文発表を経て2009年にネットワークが稼働した。中央発行者を必要としない電子的な価値移転を目指した。',
+      '未使用トランザクション出力（UTXO）を署名で使用し、プルーフ・オブ・ワークでブロックの順序を確定していく。',
+      '主な用途は価値の保有と送金。新規発行はブロック報酬として配分され、21万ブロックごとに補助金が半減する。発行上限は約2,100万BTC。',
+      '単純な発行規則と検証可能性が強み。価格変動、秘密鍵紛失、混雑時の手数料、採掘の集中に注意が必要。',
+    ],
+    en: [
+      'A 2008 paper preceded the network launch in 2009. Bitcoin was designed for electronic value transfer without a central issuer.',
+      'Transactions spend signed unspent outputs (UTXOs). Proof of work determines the ordering of blocks.',
+      'BTC is used for holding and transferring value. The block subsidy halves every 210,000 blocks, with issuance capped at roughly 21 million BTC.',
+      'Verifiable issuance is a strength. Price volatility, lost keys, congestion fees and mining concentration are risks.',
+    ],
+  },
+  ETH: {
+    source: 'https://ethereum.org/en/what-is-ethereum/',
+    ja: [
+      '2015年にネットワークが稼働し、2022年にプルーフ・オブ・ステークへ移行した。',
+      'Ethereum Virtual Machineがスマートコントラクトを実行し、バリデーターがステークを使って合意を形成する。',
+      '送金、トークン発行、分散型金融などに使われる。ETHには固定の最大供給量がなく、報酬による発行と基本手数料の焼却が供給を変える。',
+      '公開されたプログラムを組み合わせやすい。コントラクトの欠陥、ブリッジ障害、手数料変動、ステーキングの集中がリスクとなる。',
+    ],
+    en: [
+      'Ethereum launched in 2015 and switched to proof of stake in 2022.',
+      'The Ethereum Virtual Machine runs smart contracts, while validators use staked ETH to participate in consensus.',
+      'The network supports transfers, token issuance and decentralized finance. Validator issuance and base-fee burning shape ETH supply, which has no fixed cap.',
+      'Public contracts can be combined into new applications. Contract bugs, bridge failures, variable fees and staking concentration are material risks.',
+    ],
+  },
+  SOL: {
+    source: 'https://solana.com/docs',
+    ja: [
+      'Solanaのメインネットベータは2020年に始動した。取引処理量と応答速度を重視する汎用チェーン。',
+      'プルーフ・オブ・ステークを基盤とし、Proof of Historyで順序付けを補助する。競合しないアカウントを使う命令は並列処理できる。',
+      'SOLは手数料やステーキングに使う。ネットワークは決済、取引、NFT等を扱い、供給はインフレ報酬と手数料の仕組みで変動する。',
+      '小さな取引を頻繁に実行しやすい。ネットワーク障害、混雑、バリデーター運用負荷、アプリ固有の欠陥がリスクとなる。',
+    ],
+    en: [
+      'Solana launched its mainnet beta in 2020. The general-purpose network prioritizes transaction throughput and responsiveness.',
+      'Proof of stake supports consensus, and Proof of History helps order events. Instructions using non-conflicting accounts can execute in parallel.',
+      'SOL is used for fees and staking. The network supports payments, trading and NFTs. Inflation rewards and fee mechanics affect supply.',
+      'Frequent small transactions are practical. Outages, congestion, validator operating demands and application defects remain risks.',
+    ],
+  },
+};

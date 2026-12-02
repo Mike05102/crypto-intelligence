@@ -11,7 +11,7 @@
 - [Cloudflare Pagesの制限](https://developers.cloudflare.com/pages/platform/limits/)
 - [Googleの ads.txt FAQ](https://support.google.com/adsense/answer/9785052)
 
-実データの公開前に各出典の商用表示・再配布条件を確認し、出典別に許可範囲を記録する。現行の `dist/market.json` は評価用データを含むため公開対象外。GitHubの検証ジョブは取得と検証だけを実行し、キャッシュとデータの成果物はアップロードしない。CIのスケジュールは1日4回。Cloudflare公開・自動更新は未接続。
+実データの公開前に各出典の商用表示・再配布条件を確認し、出典別に許可範囲を記録する。旧版の `dist/market.json` は評価用データを含んでいたため除去。現行ビルドは [ソース台帳](SOURCES.md) に登録された許諾済みソースのみ。GitHubの検証ジョブは取得と検証だけを実行し、キャッシュとデータの成果物はアップロードしない。CIのスケジュールは1日4回。Cloudflare公開・自動更新は未接続。
 
 ## データ利用条件
 
@@ -39,3 +39,14 @@
 
 - [Google AdSenseのサイト接続](https://support.google.com/adsense/answer/7584263)
 - [GoogleのCMP要件](https://support.google.com/adsense/answer/13554116)
+
+## 独立Cloudflareプロジェクトへの接続
+
+`.github/workflows/verify.yml` に独立プロジェクト用のDirect Uploadと公開後HTTP検証を追加した。Cloudflare Pages Freeで `crypto-intelligence` のDirect Uploadプロジェクト（本番ブランチ `main`）を用意し、GitHubの当該リポジトリだけに下記を設定する。既存サービスの資格情報は使用しない。
+
+- Actionsシークレット `CI_CLOUDFLARE_ACCOUNT_ID` と `CI_CLOUDFLARE_API_TOKEN`。トークンは対象CloudflareアカウントのPages編集に限定する。
+- Actions変数 `CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev`。所有権とホスト割当をCloudflareで確認してから登録する。
+
+設定後は `gh workflow run verify.yml --repo Mike05102/crypto-intelligence --ref main`。検証ジョブは8分上限、公開リポジトリの標準ランナー、1日4回、同時1件、配布データ8 MiB上限。公開先で同じコミットの `snapshot.json`、日英ルート、`ads.txt`、サイトマップを照合する。定期収集用のシークレットは不要で、旧取引所APIは収集許可リストに含まれない。
+
+現環境にはCloudflare資格情報の環境変数がない。GitHub連携でActionsシークレット・変数の一覧操作はHTTP 403。Pages APIはHTTP 404。想定 `pages.dev` URLへのCloudプロキシ接続はHTTP 403で、公開済みの証拠にはできない。接続は本人のCloudflareアカウントとリポジトリ設定が必要。

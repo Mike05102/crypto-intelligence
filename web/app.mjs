@@ -1,3 +1,5 @@
+import {guides} from './guides.mjs';
+
 const url = new URL(location.href);
 const english = (url.searchParams.get('lang') ?? document.documentElement.lang) === 'en';
 const t = (ja, en) => english ? en : ja;
@@ -93,6 +95,13 @@ function bars(panel, title, rows, field, valueFormat) {
 function render(market) {
   const {quotes, history, registry, signals} = market;
   const names = new Map(registry.operators.flatMap(operator => Object.entries(operator.assets)));
+  const reported = new Map();
+  for (const operator of registry.operators) {
+    for (const symbol of Object.keys(operator.assets)) {
+      if (!reported.has(symbol)) reported.set(symbol, []);
+      reported.get(symbol).push(operator.name);
+    }
+  }
   const venues = new Map(registry.operators.map(operator => [operator.id, operator.name]));
   const symbols = [...new Set([...names.keys(), ...quotes.map(row => row.symbol)])].sort();
   const quotesBySymbol = Map.groupBy ? Map.groupBy(quotes, row => row.symbol) : new Map(symbols.map(symbol => [symbol, quotes.filter(row => row.symbol === symbol)]));
@@ -182,12 +191,12 @@ function render(market) {
     const term = $('search').value.trim().toLowerCase();
     const rows = symbols.filter(symbol => (symbol + ' ' + names.get(symbol)).toLowerCase().includes(term))
       .flatMap(symbol => (quoteSymbols.has(symbol) ? quotesBySymbol.get(symbol) : [null]).map(quote => {
-        if (!quote) return [symbol, missing, missing, missing, missing, missing, missing, missing, missing];
+        if (!quote) return [symbol, reported.get(symbol)?.join(' / ') ?? missing, missing, missing, missing, missing, missing, missing, missing];
         return [symbol, venues.get(quote.venue) ?? quote.venue, jpy(quote.price), jpy(quote.bid),
           jpy(quote.ask), date(quote.observed_at), date(quote.retrieved_at), current.includes(quote) ? t('新鮮', 'Fresh') : t('古い観測', 'Stale'), link(t('API出典', 'API source'), quote.source_url)];
       }));
     $('quotes').replaceChildren(table([
-      t('銘柄', 'Asset'), t('取引所', 'Venue'), t('価格', 'Price'), t('買気配', 'Bid'), t('売気配', 'Ask'),
+      t('銘柄', 'Asset'), t('取扱記載・価格取引所', 'Reported handling / quote venue'), t('価格', 'Price'), t('買気配', 'Bid'), t('売気配', 'Ask'),
       t('観測', 'Observed'), t('取得', 'Retrieved'), t('鮮度', 'Freshness'), t('出典', 'Source'),
     ], rows));
   }
@@ -240,7 +249,45 @@ function render(market) {
   } else {
     $('onchain').append(node('p', missing));
   }
-  $('profile-list').append(node('p', t('通貨解説・オリジナルキャラクターは制作準備中です。', 'Asset guides and original characters are pending.')));
+  const samples = market.samples ?? {};
+  for (const [symbol, sample] of Object.entries(samples)) {
+    const panel = node('section', null, 'motion-panel');
+    panel.append(node('h2', symbol === 'ETH'
+      ? t('ETH 取引手数料サンプル', 'ETH transaction fee sample')
+      : t('SOL オンチェーンUSD価格サンプル', 'SOL on-chain USD price sample')));
+    if (sample.status === 'historical_sample') {
+      panel.append(node('p', t('過去の抽出範囲。市場全体や現在の価格・ネットワーク利用を表しません。',
+        'Historical sample. This does not represent the whole market, live prices or current network usage.'), 'caption'));
+      if (symbol === 'ETH') {
+        const row = sample.rows[0];
+        panel.append(table([t('期間', 'Window'), t('取引', 'Transactions'), t('送信アドレス', 'Senders'),
+          t('実行手数料（wei）', 'Execution fees (wei)')],
+          [[date(row.date_from) + ' – ' + date(row.date_to), format.format(row.transactions),
+            format.format(row.distinct_senders), row.execution_fee_wei]]));
+      } else {
+        panel.append(table([t('対象日', 'Bucket start'), t('参考価格（米ドル）', 'Reference price (USD)'),
+          t('観測数', 'Observations'), t('算出方法', 'Method')],
+          sample.rows.map(row => [date(row.bucket_start), format.format(row.usd_price),
+            format.format(row.observations), row.price_method])));
+      }
+      panel.append(node('p', t('取得 ', 'Retrieved ') + date(sample.retrieved_at), 'caption'),
+        link('Bit Primitive · CC BY 4.0', sample.source_url));
+    } else {
+      panel.append(node('p', missing));
+    }
+    $('onchain').after(panel);
+  }
+  $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
+  for (const [symbol, guide] of Object.entries(guides)) {
+    if (!names.has(symbol)) continue;
+    const item = node('article', null, 'motion-panel');
+    item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
+    for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
+    item.append(node('p', t('金融庁登録一覧の取扱記載 ', 'FSA reported handling ') +
+      (reported.get(symbol)?.join(' / ') ?? missing), 'caption'),
+      link(t('プロジェクト資料', 'Project documentation'), guide.source));
+    $('profile-list').append(item);
+  }
   const list = node('ul', null, 'market-directory');
   for (const symbol of symbols) list.append(node('li', symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol))));
   $('profile-list').append(list);

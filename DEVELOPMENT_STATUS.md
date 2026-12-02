@@ -31,3 +31,12 @@ GCFI main の `cd7ffe0f9b31bd5a98d77f551516ef483c2fff32` を読み取り取得�
 - [GMOコイン公開API](https://api.coin.z.com/docs/)
 - [bitFlyer Lightning API](https://lightning.bitflyer.com/docs?lang=ja)
 - [Googleの ads.txt FAQ](https://support.google.com/adsense/answer/9785052)
+
+## v2.0 許諾確認後の収集範囲
+
+前表の取引所価格・日足・板数とシグナル件数は旧ビルドの履歴。現行の配信可能データと検証成績には算入しない。取得ゲートは公式条件を確認したエンドポイントのみ許容。旧ローカル取得キャッシュと旧市場JSONを除去した。Git履歴のファイル一覧に生データ・DB・キー保存ファイルはなく、GitHub Actionsの保存成果物は0件。過去コミットには収集用コードと検証件数の記録が残る。
+
+- CI-03、CI-04、CI-06。27業者・記号118件を金融庁資料から取得、国内購入可否の確認済み母数は未確定。許諾済み国内円価格0件。Bitcoin CC0のstaleブロック4,197件、Bit Primitive CC BY 4.0のEthereum実行手数料標本、SolanaオンチェーンUSDの過去標本を取得・検証。標本をライブ価格やネットワーク全体として扱わない。
+- CI-S01〜CI-S08、CI-07、CI-08。8条件の画面、日足2エンジンと板価格差エンジンを保持。商用許諾を確認できた必要入力が不足し、現行エンドポイントでは8分析とも観測による評価なし。残り5エンジン、独立期間と前向き検証は未完。
+- CI-11、CI-12。BTC・ETH・SOLに日英の独自解説を追加。国内取扱は登録資料の記載で購入確定とは区別。キャラクター完成0。
+- CI-13〜CI-15。既存の設定ファイル生成に加え、独立Cloudflare Pagesへデプロイ・コミット照合する手順とCIを実装。Cloudflare認証未接続。本番、公開環境の疎通、広告配信と認定CMPは未検証。詳細は [DEPLOYMENT.md](DEPLOYMENT.md) と [SOURCES.md](SOURCES.md)。

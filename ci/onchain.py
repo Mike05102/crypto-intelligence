@@ -38,3 +38,54 @@ def collect_stale_blocks():
         return dict(status='missing', source_url=STALE_BLOCKS, retrieved_at=None, count=None, recent=[])
     return dict(status='observed', source_url=STALE_BLOCKS, retrieved_at=retrieved,
                 count=len(records), recent=records[:12])
+
+
+def collect_samples():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    import duckdb
+
+    from ci.market import get
+    from ci.sources import ETH_FEES, SOL_PRICES
+
+    datasets = (
+        (ETH_FEES, 'e4184d9272eaf19f9ccfcc930c7619b243ab1d1e9b7bc36a36d19a9bf3beb924',
+         """
+         SELECT min(block_timestamp) AS date_from, max(block_timestamp) AS date_to,
+                min(block_number) AS first_block, max(block_number) AS last_block,
+                count(DISTINCT transaction_hash) AS transactions,
+                count(DISTINCT from_address) AS distinct_senders,
+                sum(CAST(execution_fee_wei AS HUGEINT))::VARCHAR AS execution_fee_wei
+           FROM read_parquet(?)
+          WHERE chain = 'ethereum'
+         """),
+        (SOL_PRICES, '63d3d2afca3a31a6b737ee2ea5cb85c5feb4dfa03dae80fb87756be086b976c9',
+         """
+         SELECT bucket_start, usd_price, price_low, price_high, observations, price_method, confidence
+           FROM read_parquet(?)
+          WHERE mint = 'native' AND granularity = 'day' AND usd_price > 0
+          ORDER BY bucket_start
+         """),
+    )
+    results = {}
+    with TemporaryDirectory() as directory, duckdb.connect(config={'threads': 1, 'memory_limit': '128MB'}) as db:
+        path = Path(directory) / 'sample.parquet'
+        for (source, digest, sql), symbol in zip(datasets, ('ETH', 'SOL')):
+            try:
+                body, retrieved = get(source, 86400 * 365)
+                if sha256(body).hexdigest() != digest:
+                    raise ValueError('Pinned sample checksum mismatch')
+                path.write_bytes(body)
+                query = db.execute(sql, [str(path)])
+                columns = [column[0] for column in query.description]
+                rows = [dict(zip(columns, (value.replace(tzinfo=timezone.utc).isoformat()
+                                           if isinstance(value, datetime) else value for value in record)))
+                        for record in query.fetchall()]
+                if not rows or any(value is None for row in rows for value in row.values()):
+                    raise ValueError('Sample has no complete observations')
+            except (ValueError, KeyError, URLError, TimeoutError, duckdb.Error):
+                results[symbol] = dict(source_url=source, status='missing', retrieved_at=None, rows=[])
+                continue
+            results[symbol] = dict(source_url=source, status='historical_sample', retrieved_at=retrieved, rows=rows)
+    return results
