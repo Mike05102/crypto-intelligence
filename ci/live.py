@@ -52,6 +52,9 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    forward = market['signals'].get('forward')
+    if forward is not None and set(forward['counts']) != set(market['signals']['rules']):
+        raise ValueError('Prospective tracking does not cover the signal rules')
     print(f"Verified {revision} at {ORIGIN}, data built {snapshot['built_at']}")
 
 

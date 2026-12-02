@@ -401,7 +401,18 @@ function render(market) {
             return [row.hours, row.count, pct(row.mean), late.count, pct(late.mean)];
           })));
       }
-      details.append(node('p', t('手数料控除と前向き検証は未評価。', 'Net returns after fees and prospective tests are pending.'), 'caption'));
+      details.append(node('p', t('手数料控除後の成績は未評価。', 'Net returns after fees are pending.'), 'caption'));
+    }
+    const forward = signals.forward;
+    if (forward) {
+      details.append(node('h3', t('前向き検証', 'Prospective tracking')),
+        node('p', t('記録件数 ', 'Recorded detections ') + format.format(forward.counts[id]) +
+          t('。直近90日の記録が対象。登録後の最初のUTC日足終値を入口とし、完了した期間だけを集計。',
+            '. Covers the latest 90 days of detections. Entry uses the first UTC daily close after capture, and only completed horizons count.'), 'caption'));
+      details.append(table([t('時間', 'Hours'), t('完了件数', 'Completed count'), t('上昇確率', 'Win rate'),
+        t('平均', 'Mean'), t('中央値', 'Median'), t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC')],
+        forward.results[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
+          pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
     }
     $('rule-list').append(details);
   }

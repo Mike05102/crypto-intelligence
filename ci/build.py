@@ -6,6 +6,7 @@ import shutil
 from decimal import Decimal
 from pathlib import Path
 
+from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
 from ci.signals import analyze
 from ci.site import metadata
@@ -39,6 +40,7 @@ def write_histories(output, history):
 def main():
     market = collect()
     market['signals'] = analyze(market)
+    market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
     market.pop('signal_inputs', None)
     output = Path('dist')
     output.mkdir(exist_ok=True)

@@ -1,0 +1,64 @@
+"""Record signals when first observed, before sampling any subsequent return."""
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from ci.signals import RULES, evaluate
+
+DAY = 86400
+RETENTION_DAYS = 90
+LEDGER = Path('data/forward-ledger.json')
+
+
+def read(path=LEDGER):
+    if not path.exists():
+        return []
+    document = json.loads(path.read_text(encoding='utf-8'))
+    if document['version'] != 1:
+        raise ValueError('Unknown forward ledger version')
+    return document['records']
+
+
+def merge(records, events, captured_at):
+    cutoff = captured_at - RETENTION_DAYS * DAY
+    retained = {(record['id'], record['symbol'], record['time']): record
+                for record in records if record['captured_at'] >= cutoff}
+    for event in events:
+        rule, symbol, observed = event['id'], event['symbol'], event['time']
+        if (rule not in RULES or not re.fullmatch(r'[A-Z0-9]{2,15}', symbol)
+                or not captured_at - DAY <= observed <= captured_at):
+            continue
+        key = rule, symbol, observed
+        retained.setdefault(key, dict(id=rule, symbol=symbol, time=observed,
+                                      captured_at=captured_at, values=event['values'],
+                                      sources=event.get('sources', []),
+                                      retrieved_at=event.get('retrieved_at')))
+    return sorted(retained.values(), key=lambda row: (row['captured_at'], row['id'], row['symbol'], row['time']))
+
+
+def summarize(records, histories):
+    entries = [dict(row, entry=(row['captured_at'] // DAY + 1) * DAY) for row in records]
+    entries.sort(key=lambda row: row['entry'])
+    return dict(retention_days=RETENTION_DAYS,
+                counts={rule: sum(row['id'] == rule for row in entries) for rule in RULES},
+                first_capture=min((row['captured_at'] for row in entries), default=None),
+                latest_capture=max((row['captured_at'] for row in entries), default=None),
+                results=evaluate(entries, histories))
+
+
+def update(snapshot, path=LEDGER):
+    # Use the job clock, so an older snapshot cannot be backdated into the ledger.
+    captured_at = int(datetime.now(timezone.utc).timestamp())
+    records = merge(read(path), snapshot['signals']['events'], captured_at)
+    payload = json.dumps(dict(version=1, records=records), separators=(',', ':'), allow_nan=False) + '\n'
+    if len(payload.encode()) > 512 * 1024:
+        raise ValueError('Forward ledger exceeds its storage budget')
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(payload, encoding='utf-8')
+    temporary.replace(path)
+    print(f'{len(records)} rolling prospective detections')
+
+
+if __name__ == '__main__':
+    update(json.loads(Path('dist/market.json').read_text(encoding='utf-8')))

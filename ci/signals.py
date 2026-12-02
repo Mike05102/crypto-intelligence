@@ -66,7 +66,7 @@ def evaluate(events, histories, *, from_event=0, before_exit=None):
             for event in candidates:
                 symbol, detected = event['symbol'], event['time']
                 # Start one full bar after detection, so the signal close is not a fill.
-                start = detected + 86400
+                start = event.get('entry', detected + 86400)
                 end = start + hours * 3600
                 if before_exit is not None and end >= before_exit:
                     continue
@@ -93,7 +93,8 @@ def evaluate(events, histories, *, from_event=0, before_exit=None):
 
 
 def analyze(market):
-    events = sorted((event for symbol, history in market['history'].items() if history
+    events = sorted((dict(event, sources=[history['source_url']], retrieved_at=history['retrieved_at'])
+                     for symbol, history in market['history'].items() if history
                      for event in daily_events(symbol, history['rows'])),
                     key=lambda event: (event['time'], event['symbol'], event['id']))
     datasets = [series['rows'] for series in market['history'].values() if series]
