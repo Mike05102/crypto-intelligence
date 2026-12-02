@@ -19,4 +19,6 @@ class Metadata(unittest.TestCase):
             self.assertIn('content="noindex,nofollow"', page)
             self.assertIn('https://project.pages.dev/en/', (output / 'sitemap.xml').read_text())
             self.assertNotIn('pagead2', page)
+            self.assertIn('<html lang="en">', (output / 'en/privacy/index.html').read_text())
+            self.assertIn('https://project.pages.dev/en/terms/', (output / 'sitemap.xml').read_text())
             self.assertNotIn('google.com, pub-', (output / 'ads.txt').read_text())

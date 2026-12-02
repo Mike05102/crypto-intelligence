@@ -84,6 +84,12 @@ try {
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
     assert.equal(await page.locator('.asset-portrait:visible').count(), 0);
+    await page.locator('#privacy-page').click();
+    await page.waitForURL('**/en/privacy/');
+    assert(await page.getByRole('heading', {level:1, name:'Privacy policy'}).isVisible());
+    await page.locator('a[lang="ja"]').click();
+    await page.waitForURL(url => url.pathname === '/privacy/');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);

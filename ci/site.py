@@ -4,6 +4,8 @@ import os
 import re
 from html import escape
 
+from ci.policy import write_policies
+
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
 AD_SLOT = re.compile(r'[0-9]{10}')
@@ -22,7 +24,8 @@ def metadata(output):
     if slot and (not publisher or not AD_SLOT.fullmatch(slot)):
         raise ValueError('A guide slot requires a matching publisher and ten-digit slot ID')
     page = (output / 'index.html').read_text(encoding='utf-8')
-    if os.getenv('CI_PUBLIC_BUILD') == '1':
+    public = os.getenv('CI_PUBLIC_BUILD') == '1'
+    if public:
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
     if slot:
         page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
@@ -47,7 +50,8 @@ def metadata(output):
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
-    urls = ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in files.values())
+    paths = [*files.values(), *write_policies(output, origin, public)]
+    urls = ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in paths)
     (output / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>\n', encoding='utf-8')
     # Publisher verification is independent of loading advertising scripts.

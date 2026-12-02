@@ -41,8 +41,14 @@ def verify(revision):
         raise ValueError('Invalid ads.txt')
     sitemap = ElementTree.fromstring(get('/sitemap.xml', revision))
     urls = {node.text for node in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
-    if urls != {ORIGIN + '/', ORIGIN + '/en/'}:
+    expected_routes = {'/', '/en/', '/privacy/', '/en/privacy/', '/terms/', '/en/terms/'}
+    if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
+    for route in sorted(expected_routes - {'/', '/en/'}):
+        page = get(route, revision).decode('utf-8')
+        language = 'en' if route.startswith('/en/') else 'ja'
+        if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
+            raise ValueError(f'Policy language/canonical mismatch on {route}')
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')

@@ -18,6 +18,9 @@ const pct = value => value == null ? missing : percent.format(value);
 const date = value => value ? new Date(value).toLocaleString(locale, {timeZone: 'Asia/Tokyo'}) + ' JST' : missing;
 
 document.documentElement.lang = t('ja', 'en');
+for (const page of ['privacy', 'terms']) {
+  $(page + '-page').href = t('/', '/en/') + page + '/';
+}
 for (const node of document.querySelectorAll('[data-ja]')) node.textContent = t(node.dataset.ja, node.dataset.en);
 $('language').textContent = t('English', '日本語');
 $('language').addEventListener('click', () => {
