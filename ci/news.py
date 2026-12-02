@@ -75,7 +75,10 @@ def parse_releases(body, symbol, retrieved):
         tag = release.get('tag_name') or ''
         url = release.get('html_url') or ''
         address = urlsplit(url)
-        published = datetime.fromisoformat((release.get('published_at') or '').replace('Z', '+00:00'))
+        try:
+            published = datetime.fromisoformat((release.get('published_at') or '').replace('Z', '+00:00'))
+        except (AttributeError, ValueError):
+            continue
         if (not re.fullmatch(r'[A-Za-z0-9._/@+-]{1,96}', tag) or address.scheme != 'https'
                 or address.netloc != 'github.com' or not address.path.lower().startswith(prefix.lower())
                 or address.query or address.fragment or not published.tzinfo or published > cutoff):

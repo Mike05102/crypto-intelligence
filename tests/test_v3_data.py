@@ -36,7 +36,8 @@ class V3DataTests(unittest.TestCase):
         item = dict(tag_name='v29.1', html_url='https://github.com/bitcoin/bitcoin/releases/tag/v29.1',
                     published_at='2026-11-27T00:00:00Z', body='Raw release notes',
                     draft=False, prerelease=False)
-        records = parse_releases(json.dumps([item, dict(item, prerelease=True), dict(item, html_url='https://not.example/')]),
+        records = parse_releases(json.dumps([dict(item, published_at='broken'), item, dict(item, prerelease=True),
+                                             dict(item, html_url='https://not.example/')]),
                                  'BTC', '2026-11-28T00:00:00+00:00')
         self.assertEqual(len(records), 1)
         self.assertFalse(any('Raw release notes' in str(row) for row in records))
