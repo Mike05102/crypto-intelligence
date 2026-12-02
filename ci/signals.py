@@ -96,7 +96,6 @@ def analyze(market):
     events = sorted((event for symbol, history in market['history'].items() if history
                      for event in daily_events(symbol, history['rows'])),
                     key=lambda event: (event['time'], event['symbol'], event['id']))
-    performance = evaluate(events, market['history'])
     datasets = [series['rows'] for series in market['history'].values() if series]
     evaluated = ['CI-S06'] if any(len(rows) >= 31 for rows in datasets) else []
     if any(any(all(item['volume'] is not None for item in rows[i:i+21])
@@ -109,6 +108,7 @@ def analyze(market):
     evaluated.extend(sorted(checked))
     events.extend(network_events)
     events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
+    performance = evaluate(events, market['history'])
     windows = dict(start=HOLDOUT_START,
                    early=evaluate(events, market['history'], before_exit=HOLDOUT_START),
                    late=evaluate(events, market['history'], from_event=HOLDOUT_START))

@@ -52,3 +52,16 @@ def require_approved(url):
     endpoint = urlsplit(url)
     if endpoint.scheme != 'https' or url not in SOURCES:
         raise ValueError('Source has not been cleared for commercial collection')
+
+KEYHOLE_PAGE = 'https://cryptokeyhole.com'
+KEYHOLE = {
+    metric: f'{KEYHOLE_PAGE}/api/v1/series?metric={metric}&interval=24h&limit=20000'
+    for metric in ('eth.PriceUSD', 'sol.PriceUSD', 'eth.TransactionCount',
+                   'eth.ActiveAddresses', 'eth.MarketCapUSD')
+}
+for _metric, _url in KEYHOLE.items():
+    SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,
+        terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse',
+        license='CC BY 4.0', reviewed_at='2026-12-02',
+        scope='Free first-party index or archive-node series; no raw exchange data.',
+        attribution=f'{KEYHOLE_PAGE}/charts/{_metric.split(".")[0]}/?metric={_metric}')

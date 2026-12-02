@@ -15,3 +15,5 @@
 | Maketo Bitcoin Historical Prices and Returns | [CC BY 4.0・商用の明示許諾と帰属](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)。[Maketo](https://maketo.com/bitcoin/historical-returns) のUTC日足を抽出・整形。 | BTC/USDの過去終値。出来高、国内円価格、取引所別気配は収録範囲外。 |
 | BitcoinVero / Kirill Kiselev UTXO v2.0.0 | [CC BY 4.0 適用範囲](https://bitcoinvero.com/data/v2.0.0/)。価格に依存しないデータのみ。 | 署名ではなくSHA-256で固定リリースを照合し、最終の部分日を除外。対象UTXOの供給量と件数は現在の流通量とは区別。 |
 | Binance公開履歴、CoinLore、DIA | [Binanceの非商用規約](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md)、[CoinLore API](https://www.coinlore.com/cryptocurrency-data-api/terms)、[DIAのデータ規約](https://www.diadata.org/data-usage/)。 | 前二者のうちBinanceは非商用、CoinLoreは許諾未確認。DIAは第三者公開に別途許諾。採用保留。 |
+| CryptoKeyhole | [商用再利用可能な無料CC BY 4.0系列](https://cryptokeyhole.com/methodology/#license-and-reuse)。Source: CryptoKeyholeと各チャートのリンクを表示。 | ETH/SOLの独自USD指数、ETHアーカイブノードによる活動アドレス・取引数と時価総額。時間足は確定UTC日足のみ、縮約された応答を拒否。取引所の原データは配信しない。 |
+| growthepie | [一般データ規約](https://www.growthepie.com/data-terms)は原則CC BY 4.0だが[個別案内](https://www.growthepie.com/answers/most-used-ethereum-l2)にCC BY-NC 4.0の表示があり、商用運用前の連絡条項も確認。 | 採用保留。 |

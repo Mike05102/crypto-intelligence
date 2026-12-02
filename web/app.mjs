@@ -181,7 +181,7 @@ function render(market) {
       return;
     }
     const usd = entry.currency === 'USD';
-    bars(box, usd ? t('BTC 日足終値（米ドル）', 'BTC daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)'),
+    bars(box, usd ? t('日足終値（米ドル）', 'Daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)'),
       rows, 'close', usd ? value => '$' + format.format(value) : jpy);
     if (rows.every(row => row.volume != null)) {
       bars(box, t('日足出来高（暗号資産単位）', 'Daily volume (base units)'), rows, 'volume', format.format);
@@ -189,7 +189,7 @@ function render(market) {
       box.append(node('p', t('出来高は未収録。国内円建て価格の算出には使用しません。',
         'Volume is unavailable. This series is not used for domestic JPY prices.'), 'caption'));
     }
-    if (entry.attribution) box.append(link('Maketo · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
+    if (entry.attribution) box.append(link((entry.publisher ?? 'Maketo') + ' · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
     box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
   }
   $('asset').addEventListener('change', chart);
@@ -242,7 +242,7 @@ function render(market) {
       ], signals.performance[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
         pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
       const windows = signals.windows;
-      if (windows && ['CI-S01', 'CI-S06'].includes(id)) {
+      if (windows && ['CI-S01', 'CI-S03', 'CI-S06'].includes(id)) {
         details.append(node('h3', t('過去データの期間別比較', 'Retrospective period comparison')));
         details.append(node('p', t('区切りは2026年7月1日 UTC。前半では区切りをまたぐ取引結果を除外。',
           'Split on 1 July 2026 UTC. Outcomes crossing the boundary are excluded from the earlier period.'), 'caption'));
@@ -277,6 +277,26 @@ function render(market) {
       node('p', t('対象UTXOの残高を集計した過去値。現在の流通量とは区別します。',
         'Historical balance of eligible UTXOs, distinct from current circulating supply.'), 'caption'),
       link('BitcoinVero / Kirill Kiselev · CC BY 4.0', supply.attribution));
+  }
+  const activity = market.network_activity;
+  const cap = market.capitalization;
+  if (activity || cap) {
+    const panel = node('section', null, 'motion-panel');
+    panel.append(node('h2', t('Ethereum ネットワーク観測', 'Ethereum network observations')));
+    if (activity) {
+      panel.append(table([t('UTC日足終了', 'UTC period end'), t('活動アドレス', 'Active addresses'), t('取引数', 'Transactions')],
+        [[date(activity.latest.time), format.format(activity.latest.active_addresses), format.format(activity.latest.transactions)]]));
+      for (const source of activity.source_urls) {
+        panel.append(link(market.sources[source].title, market.sources[source].attribution), document.createTextNode(' · '));
+      }
+    }
+    if (cap) {
+      panel.append(node('p', t('ETH 時価総額（米ドル） ', 'ETH market cap (USD) ') + '$' +
+        format.format(cap.amount_usd) + ' · ' + date(cap.time)),
+        link(t('時価総額の出典', 'Market-cap source'), cap.attribution));
+    }
+    panel.append(node('p', 'Source: CryptoKeyhole · CC BY 4.0', 'caption'));
+    $('onchain').after(panel);
   }
   const samples = market.samples ?? {};
   for (const [symbol, sample] of Object.entries(samples)) {

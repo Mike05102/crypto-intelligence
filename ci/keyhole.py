@@ -1,0 +1,97 @@
+"""Bounded use of CryptoKeyhole's own free daily indices and network data."""
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from urllib.error import URLError
+
+from ci.market import get, numeric
+from ci.sources import KEYHOLE, SOURCES
+
+DAY = 86400
+SPEC = {
+    'eth.PriceUSD': ('USD/ETH', 'CryptoKeyhole price index'),
+    'sol.PriceUSD': ('USD/SOL', 'CryptoKeyhole price index'),
+    'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
+    'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
+    'eth.MarketCapUSD': ('USD', 'CryptoKeyhole Ethereum archive node'),
+}
+
+
+def parse(body, metric, cutoff):
+    document = json.loads(body)
+    definition = document['metric']
+    method = definition['method']
+    unit, source_name = SPEC[metric]
+    if (document['interval'] != '24h' or definition['id'] != metric or definition['unit'] != unit
+            or method['sourceName'] != source_name or
+            method['timestampConvention'] != 'utc_period_start_exclusive_end' or
+            document['reduction']['method'] != 'exact'):
+        raise ValueError('Unexpected or reduced daily observation series')
+    final = {}
+    for point in document['points']:
+        start = point['t']
+        if type(start) is not int or start % DAY:
+            raise ValueError('Invalid UTC day')
+        end = start + DAY
+        if point['finality'] != 'final' or end > cutoff:
+            continue
+        if end in final:
+            raise ValueError('Duplicate observation')
+        final[end] = numeric(point['v'], price=metric.endswith('USD'))
+    if not final:
+        raise ValueError('No completed observations')
+    return dict(sorted(final.items())[-730:])
+
+
+def collect(now):
+    def fetch(metric):
+        url = KEYHOLE[metric]
+        try:
+            body, retrieved = get(url, 21600)
+            rows = parse(body, metric, now.timestamp())
+        except (ValueError, KeyError, TypeError, URLError, TimeoutError):
+            return metric, None
+        return metric, dict(rows=rows, source_url=url, retrieved_at=retrieved,
+                            attribution=SOURCES[url]['attribution'])
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        feeds = dict(pool.map(fetch, SPEC))
+
+    history = {}
+    for symbol in ('ETH', 'SOL'):
+        data = feeds[symbol.lower() + '.PriceUSD']
+        if data:
+            history[symbol] = dict(currency='USD', venue=None, source_url=data['source_url'],
+                                   retrieved_at=data['retrieved_at'], attribution=data['attribution'],
+                                   publisher='CryptoKeyhole', license='CC BY 4.0',
+                                   rows=[dict(start=end-DAY, end=end, close=value, volume=None)
+                                         for end, value in data['rows'].items()])
+    inputs = []
+    network = None
+    addresses = feeds['eth.ActiveAddresses']
+    transactions = feeds['eth.TransactionCount']
+    cap = feeds['eth.MarketCapUSD']
+    if addresses and transactions:
+        dates = sorted(addresses['rows'].keys() & transactions['rows'].keys())
+        retrieved = max(addresses['retrieved_at'], transactions['retrieved_at'])
+        sources = [addresses['source_url'], transactions['source_url']]
+        observations = [dict(time=stamp(day), active_addresses=addresses['rows'][day],
+                             transactions=transactions['rows'][day]) for day in dates]
+        for index, row in enumerate(observations[30:], 30):
+            inputs.append(dict(row, symbol='ETH', observed_at=row['time'],
+                               retrieved_at=retrieved, source_urls=sources,
+                               baseline=observations[index-30:index]))
+        if observations:
+            network = dict(symbol='ETH', source_urls=sources, retrieved_at=retrieved,
+                           latest=observations[-1], dates=len(observations))
+    capitalization = None
+    if cap:
+        end, value = next(reversed(cap['rows'].items()))
+        capitalization = dict(symbol='ETH', time=stamp(end), amount_usd=value,
+                              source_url=cap['source_url'], attribution=cap['attribution'],
+                              retrieved_at=cap['retrieved_at'])
+    return history, inputs, network, capitalization
+
+
+def stamp(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
