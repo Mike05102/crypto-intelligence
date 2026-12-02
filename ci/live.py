@@ -12,7 +12,10 @@ MAX_BYTES = 8 * 1024 * 1024
 
 
 def get(path, revision):
-    request = Request(f'{ORIGIN}{path}?revision={revision}', headers={'Cache-Control': 'no-cache'})
+    request = Request(f'{ORIGIN}{path}?revision={revision}', headers={
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'Crypto-Intelligence-Release-Check/1.0 (+https://github.com/Mike05102/crypto-intelligence)',
+    })
     with urlopen(request, timeout=12) as response:
         if response.status != 200 or not response.url.startswith(ORIGIN + '/'):
             raise ValueError(f'Unexpected response for {path}')
