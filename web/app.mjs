@@ -280,7 +280,8 @@ function render(market) {
   }
   const activity = market.network_activity;
   const cap = market.capitalization;
-  if (activity || cap) {
+  const etherSupply = market.ether_supply;
+  if (activity || cap || etherSupply) {
     const panel = node('section', null, 'motion-panel');
     panel.append(node('h2', t('Ethereum ネットワーク観測', 'Ethereum network observations')));
     if (activity) {
@@ -294,6 +295,11 @@ function render(market) {
       panel.append(node('p', t('ETH 時価総額（米ドル） ', 'ETH market cap (USD) ') + '$' +
         format.format(cap.amount_usd) + ' · ' + date(cap.time)),
         link(t('時価総額の出典', 'Market-cap source'), cap.attribution));
+    }
+    if (etherSupply) {
+      panel.append(node('p', t('ETH 流通供給量 ', 'ETH circulating supply ') +
+        format.format(etherSupply.amount_eth) + ' ETH · ' + date(etherSupply.time)),
+        link(t('供給量の定義・出典', 'Supply definition and source'), etherSupply.attribution));
     }
     panel.append(node('p', 'Source: CryptoKeyhole · CC BY 4.0', 'caption'));
     $('onchain').after(panel);

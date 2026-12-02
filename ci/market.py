@@ -144,10 +144,10 @@ def collect():
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     now = datetime.now(timezone.utc)
-    indices, activity_inputs, network, capitalization = collect_keyhole(now)
+    indices, activity_inputs, network, capitalization, ether_supply = collect_keyhole(now)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None),
                 venues={}, quotes=[], history={**collect_history(now), **indices}, network_activity=network, capitalization=capitalization,
-                signal_inputs={'CI-S03': activity_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
+                ether_supply=ether_supply, signal_inputs={'CI-S03': activity_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

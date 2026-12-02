@@ -57,7 +57,7 @@ KEYHOLE_PAGE = 'https://cryptokeyhole.com'
 KEYHOLE = {
     metric: f'{KEYHOLE_PAGE}/api/v1/series?metric={metric}&interval=24h&limit=20000'
     for metric in ('eth.PriceUSD', 'sol.PriceUSD', 'eth.TransactionCount',
-                   'eth.ActiveAddresses', 'eth.MarketCapUSD')
+                   'eth.ActiveAddresses', 'eth.MarketCapUSD', 'eth.CirculatingSupply')
 }
 for _metric, _url in KEYHOLE.items():
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,

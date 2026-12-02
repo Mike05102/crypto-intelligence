@@ -14,6 +14,7 @@ SPEC = {
     'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
     'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
     'eth.MarketCapUSD': ('USD', 'CryptoKeyhole Ethereum archive node'),
+    'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
 }
 
 
@@ -90,7 +91,13 @@ def collect(now):
         capitalization = dict(symbol='ETH', time=stamp(end), amount_usd=value,
                               source_url=cap['source_url'], attribution=cap['attribution'],
                               retrieved_at=cap['retrieved_at'])
-    return history, inputs, network, capitalization
+    supply = feeds['eth.CirculatingSupply']
+    if supply:
+        end, value = next(reversed(supply['rows'].items()))
+        supply = dict(symbol='ETH', time=stamp(end), amount_eth=value,
+                      source_url=supply['source_url'], attribution=supply['attribution'],
+                      retrieved_at=supply['retrieved_at'])
+    return history, inputs, network, capitalization, supply
 
 
 def stamp(epoch):
