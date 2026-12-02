@@ -1,0 +1,31 @@
+"""Create a local research artifact. External data publication is gated separately."""
+import json
+import shutil
+from pathlib import Path
+
+from ci.market import collect
+from ci.signals import analyze
+
+
+def main():
+    market = collect()
+    if not market['quotes']:
+        raise SystemExit('No official spot quotes obtained')
+    market['signals'] = analyze(market)
+    payload = json.dumps(market, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    if len(payload.encode()) > 8 * 1024 * 1024:
+        raise SystemExit('Market snapshot exceeds the configured artifact budget')
+    output = Path('dist')
+    output.mkdir(exist_ok=True)
+    shutil.copytree('web', output, dirs_exist_ok=True)
+    temporary = output / 'market.tmp'
+    temporary.write_text(payload, encoding='utf-8')
+    temporary.replace(output / 'market.json')
+    print(f"{len(market['registry']['operators'])} FSA operators; "
+          f"{len({row['symbol'] for row in market['quotes']})} quoted symbols; "
+          f"{sum(history is not None for history in market['history'].values())} daily series; "
+          f"{len(market['signals']['events'])} observed rule events")
+
+
+if __name__ == '__main__':
+    main()

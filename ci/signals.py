@@ -1,0 +1,93 @@
+"""Fixed rules. Absent inputs leave a rule unevaluated."""
+from math import sqrt
+from statistics import mean, median
+
+HORIZONS = (1, 6, 24, 72, 168, 720)
+RULES = {
+    'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
+    'CI-S02': ('大口残高増加', 'Large-holder balances', '同一追跡アドレス群の残高が7日で2%以上増加', 'Tracked large-holder cohort balance up at least 2% in 7 days'),
+    'CI-S03': ('利用急増', 'Network usage surge', 'アクティブアドレスと取引件数がともに直前30日中央値の1.5倍以上', 'Both active addresses and transactions reach 1.5× their prior 30-day medians'),
+    'CI-S04': ('評価乖離', 'Network valuation divergence', '時価総額／利用実績が同種5銘柄以上の中央値の半分以下', 'Market cap per usage unit at or below half the median of at least five comparable peers'),
+    'CI-S05': ('供給増加', 'Supply increase', '次の7日間の公式放出予定が現在の流通量の1%以上', 'Official releases within 7 days total at least 1% of circulating supply'),
+    'CI-S06': ('低迷からの回復', 'Recovery from weakness', '前日が30日高値を15%以上下回り、当日終値が前日までの7日高値を上回る', 'Prior close at least 15% below its 30-day high, then a close above the prior 7-day high'),
+    'CI-S07': ('取引所価格差', 'Executable venue spread', '同時刻の板・数量・手数料に基づく実質価格差が0.5%以上', 'At least 0.5% net spread at matching size using synchronized books and fees'),
+    'CI-S08': ('上場前後の変化', 'Listing event', '公式発表に基づき現物初回取引時刻を観測', 'Observe an official first spot trading timestamp'),
+}
+
+
+def daily_events(symbol, rows):
+    events = []
+    for index, today in enumerate(rows):
+        previous = rows[max(0, index-30):index]
+        if not previous or today['end'] - previous[0]['end'] != len(previous) * 86400:
+            continue
+        ratio = median(row['volume'] for row in previous[-20:])
+        change = today['close'] / previous[-1]['close'] - 1
+        if len(previous) >= 20 and ratio > 0 and today['volume'] >= 2 * ratio and abs(change) <= .03:
+            events.append(dict(id='CI-S01', symbol=symbol, time=today['end'],
+                               values=dict(volume_ratio=today['volume']/ratio, close_change=change)))
+        if len(previous) == 30:
+            drawdown = previous[-1]['close'] / max(row['close'] for row in previous) - 1
+            trigger = max(row['close'] for row in previous[-7:])
+            if drawdown <= -.15 and today['close'] > trigger:
+                events.append(dict(id='CI-S06', symbol=symbol, time=today['end'],
+                                   values=dict(drawdown=drawdown, close=today['close'], trigger=trigger)))
+    return events
+
+
+# GCFI gcfi/patterns.py, Wilson score interval.
+def wilson(success, count):
+    if not count:
+        return None
+    p = success / count
+    z = 1.959963984540054
+    denom = 1 + z*z/count
+    center = (p + z*z/(2*count))/denom
+    spread = z*sqrt(p*(1-p)/count + z*z/(4*count*count))/denom
+    return [max(0., center-spread), min(1., center+spread)]
+
+
+def evaluate(events, histories):
+    prices = {symbol: {row['end']: row['close'] for row in history['rows']}
+              for symbol, history in histories.items() if history}
+    benchmark = prices.get('BTC', {})
+    summary = {}
+    for rule in RULES:
+        results = []
+        candidates = [event for event in events if event['id'] == rule]
+        for hours in HORIZONS:
+            gross, relative, adverse = [], [], []
+            last_exit = {}
+            for event in candidates:
+                symbol, detected = event['symbol'], event['time']
+                # Start one full bar after detection, so the signal close is not a fill.
+                start = detected + 86400
+                end = start + hours * 3600
+                points = prices.get(symbol, {})
+                window = range(start, end + 1, 86400)
+                if start <= last_exit.get(symbol, 0) or end not in points or any(p not in points for p in window):
+                    continue
+                entry = points[start]
+                value = points[end] / entry - 1
+                gross.append(value)
+                adverse.append(min(points[p] / entry - 1 for p in window))
+                if start in benchmark and end in benchmark:
+                    relative.append(value - (benchmark[end] / benchmark[start] - 1))
+                last_exit[symbol] = end
+            count = len(gross)
+            wins = sum(value > 0 for value in gross)
+            results.append(dict(hours=hours, count=count, up_probability=wins/count if count else None,
+                                mean=mean(gross) if count else None, median=median(gross) if count else None,
+                                max_adverse=min(adverse) if count else None, wilson_95=wilson(wins,count),
+                                btc_mean_difference=mean(relative) if relative else None, btc_count=len(relative),
+                                net=None, independent=None, prospective=None))
+        summary[rule] = results
+    return summary
+
+
+def analyze(market):
+    events = sorted((event for symbol, history in market['history'].items() if history
+                     for event in daily_events(symbol, history['rows'])),
+                    key=lambda event: (event['time'], event['symbol'], event['id']))
+    return dict(rules=RULES, evaluated=['CI-S01', 'CI-S06'], events=events,
+                performance=evaluate(events, market['history']))

@@ -1,0 +1,229 @@
+const url = new URL(location.href);
+const english = url.searchParams.get('lang') === 'en';
+const t = (ja, en) => english ? en : ja;
+const locale = t('ja-JP', 'en-US');
+const $ = id => document.getElementById(id);
+const missing = t('未収録', 'Unavailable');
+const format = new Intl.NumberFormat(locale, {maximumSignificantDigits: 7});
+const percent = new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 2});
+const jpy = value => value == null ? missing : '¥' + format.format(value);
+const pct = value => value == null ? missing : percent.format(value);
+const date = value => value ? new Date(value).toLocaleString(locale, {timeZone: 'Asia/Tokyo'}) + ' JST' : missing;
+
+document.documentElement.lang = t('ja', 'en');
+for (const node of document.querySelectorAll('[data-ja]')) node.textContent = t(node.dataset.ja, node.dataset.en);
+$('language').textContent = t('English', '日本語');
+$('language').addEventListener('click', () => {
+  url.searchParams.set('lang', t('en', 'ja'));
+  url.hash = location.hash;
+  location.assign(url);
+});
+
+function node(tag, text, style) {
+  const element = document.createElement(tag);
+  if (text != null) element.textContent = text;
+  if (style) element.className = style;
+  return element;
+}
+
+function link(text, href) {
+  const anchor = node('a', text);
+  anchor.href = href;
+  return anchor;
+}
+
+const routes = {
+  home: t('ホーム', 'Home'),
+  directory: t('銘柄一覧', 'Markets'),
+  signals: t('シグナル', 'Signals'),
+  profiles: t('通貨紹介', 'Asset guide'),
+  about: t('出典', 'Sources'),
+};
+for (const [id, title] of Object.entries(routes)) $('navigation').append(link(title, '#' + id));
+
+function route() {
+  const fragment = location.hash.slice(1);
+  const active = Object.hasOwn(routes, fragment) ? fragment : 'home';
+  for (const id of Object.keys(routes)) $(id).hidden = id !== active;
+  for (const anchor of $('navigation').children) {
+    if (anchor.hash === '#' + active) anchor.setAttribute('aria-current', 'page');
+    else anchor.removeAttribute('aria-current');
+  }
+}
+route();
+addEventListener('hashchange', route);
+
+// The table and balance-column renderer follow GCFI web/world.mjs.
+function table(headers, rows) {
+  const wrapper = node('div', null, 'world-scroll');
+  const grid = node('table');
+  const head = grid.createTHead().insertRow();
+  for (const label of headers) {
+    const cell = node('th', label);
+    cell.scope = 'col';
+    head.append(cell);
+  }
+  const body = grid.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().append(value instanceof Node ? value : String(value ?? missing));
+  }
+  wrapper.append(grid);
+  return wrapper;
+}
+
+function bars(panel, title, rows, field, valueFormat) {
+  panel.append(node('h3', title));
+  const area = node('div', null, 'balance-chart');
+  area.setAttribute('role', 'img');
+  area.setAttribute('aria-label', title);
+  const max = Math.max(...rows.map(row => row[field]));
+  for (const row of rows) {
+    const column = node('span', null, 'balance-column');
+    column.title = date(row.end * 1000) + ' · ' + valueFormat(row[field]);
+    const bar = node('i', null, 'up');
+    bar.style.bottom = '0';
+    bar.style.height = (max ? 100 * row[field] / max : 0) + '%';
+    column.append(bar);
+    area.append(column);
+  }
+  panel.append(area, node('p', date(rows[0].end * 1000) + ' → ' + date(rows.at(-1).end * 1000), 'date-range'));
+}
+
+function render(market) {
+  const {quotes, history, registry, signals} = market;
+  const names = new Map(registry.operators.flatMap(operator => Object.entries(operator.assets)));
+  const venues = new Map(registry.operators.map(operator => [operator.id, operator.name]));
+  const symbols = [...new Set([...names.keys(), ...quotes.map(row => row.symbol)])].sort();
+  const quotesBySymbol = Map.groupBy ? Map.groupBy(quotes, row => row.symbol) : new Map(symbols.map(symbol => [symbol, quotes.filter(row => row.symbol === symbol)]));
+  const current = quotes.filter(row => row.status === 'fresh' && Date.now() - Date.parse(row.observed_at) <= 900000);
+  const quoteSymbols = new Set(quotes.map(row => row.symbol));
+  const recent = Date.now() / 1000 - 86400;
+  $('updated').textContent = t('取得処理終了 ', 'Build completed ') + date(market.built_at);
+  for (const [label, value] of [
+    [t('金融庁掲載業者', 'FSA registered operators'), registry.operators.length],
+    [t('円建て価格取得銘柄', 'Symbols with JPY quotes'), quoteSymbols.size],
+    [t('15分以内の観測銘柄', 'Symbols observed within 15 minutes'), new Set(current.map(row => row.symbol)).size],
+    [t('直近24時間の検出', 'Signals in the latest 24h'), signals.events.filter(row => row.time >= recent).length],
+  ]) {
+    const card = node('div');
+    card.dataset.tone = 'flat';
+    card.append(node('small', label), node('strong', format.format(value)));
+    $('summary').append(card);
+  }
+  const catalog = symbols.map(symbol => {
+    const rows = history[symbol]?.rows ?? [];
+    const change = rows.length >= 2 && rows.at(-1).end - rows.at(-2).end === 86400
+      ? rows.at(-1).close / rows.at(-2).close - 1 : null;
+    const observations = current.filter(row => row.symbol === symbol);
+    const turnover = observations.length ? observations.reduce((sum, row) => sum + row.price * row.volume, 0) : 0;
+    return {symbol, change, turnover};
+  });
+  const peak = Math.max(...catalog.map(row => row.turnover));
+  function choose(symbol) {
+    if (!Object.hasOwn(history, symbol)) return;
+    $('asset').value = symbol;
+    chart();
+    $('chart').scrollIntoView({block: 'start'});
+  }
+  for (const row of catalog.filter(row => row.turnover > 0).sort((a, b) => b.turnover - a.turnover)) {
+    const button = node('button', row.symbol);
+    const diameter = Math.max(44, Math.sqrt(row.turnover / peak) * 145);
+    button.style.setProperty('--diameter', diameter + 'px');
+    button.style.setProperty('--glow', (4 + Math.min(22, Math.abs(row.change ?? 0) * 200)) + 'px');
+    button.style.setProperty('--tone', row.change == null || row.change === 0 ? 'var(--cyan)' : row.change > 0 ? 'var(--green)' : 'var(--red)');
+    button.title = row.symbol + ' · ' + jpy(row.turnover) + ' · ' + pct(row.change);
+    button.addEventListener('click', () => choose(row.symbol));
+    $('map').append(button);
+  }
+  if (!peak) $('map').append(node('p', missing));
+  for (const row of catalog.filter(row => row.change != null).sort((a, b) => b.change - a.change)) {
+    const tile = node('button', null, 'market-tile');
+    tile.dataset.sign = row.change >= 0 ? 'in' : 'out';
+    tile.style.setProperty('--tint', Math.min(.65, .13 + Math.abs(row.change) * 4));
+    tile.append(node('b', row.symbol), node('strong', pct(row.change)));
+    tile.addEventListener('click', () => choose(row.symbol));
+    $('heat').append(tile);
+  }
+  const ranking = signals.events.filter(row => row.id === 'CI-S01' && row.time >= recent)
+    .sort((a, b) => b.values.volume_ratio - a.values.volume_ratio);
+  for (const event of ranking) {
+    const row = node('button', null, 'rank-line');
+    row.append(node('b', event.symbol), node('strong', format.format(event.values.volume_ratio) + '×'));
+    row.addEventListener('click', () => choose(event.symbol));
+    $('volume').append(row);
+  }
+  if (!ranking.length) $('volume').append(node('p', t('直近24時間に検出なし', 'No detection in the latest 24h')));
+  for (const symbol of Object.keys(history).sort()) {
+    const option = node('option', symbol);
+    option.value = symbol;
+    $('asset').append(option);
+  }
+  if (Object.hasOwn(history, 'BTC')) $('asset').value = 'BTC';
+  function chart() {
+    const entry = history[$('asset').value];
+    const box = $('series');
+    box.replaceChildren();
+    const rows = entry?.rows ?? [];
+    if (!rows.length) {
+      box.append(node('p', missing));
+      return;
+    }
+    bars(box, t('日足終値（円）', 'Daily close (JPY)'), rows, 'close', jpy);
+    bars(box, t('日足出来高（暗号資産単位）', 'Daily volume (base units)'), rows, 'volume', format.format);
+    box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
+  }
+  $('asset').addEventListener('change', chart);
+  chart();
+
+  function search() {
+    const term = $('search').value.trim().toLowerCase();
+    const rows = symbols.filter(symbol => (symbol + ' ' + names.get(symbol)).toLowerCase().includes(term))
+      .flatMap(symbol => (quoteSymbols.has(symbol) ? quotesBySymbol.get(symbol) : [null]).map(quote => {
+        if (!quote) return [symbol, missing, missing, missing, missing, missing, missing, missing, missing];
+        return [symbol, venues.get(quote.venue) ?? quote.venue, jpy(quote.price), jpy(quote.bid),
+          jpy(quote.ask), date(quote.observed_at), date(quote.retrieved_at), current.includes(quote) ? t('新鮮', 'Fresh') : t('古い観測', 'Stale'), link(t('API出典', 'API source'), quote.source_url)];
+      }));
+    $('quotes').replaceChildren(table([
+      t('銘柄', 'Asset'), t('取引所', 'Venue'), t('価格', 'Price'), t('買気配', 'Bid'), t('売気配', 'Ask'),
+      t('観測', 'Observed'), t('取得', 'Retrieved'), t('鮮度', 'Freshness'), t('出典', 'Source'),
+    ], rows));
+  }
+  $('search').addEventListener('input', search);
+  search();
+
+  for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
+    const details = node('details', null, 'motion-panel');
+    details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
+    if (!signals.evaluated.includes(id)) {
+      details.append(node('p', t('必要データ未接続。未評価。', 'Required observations are pending.')));
+    } else {
+      const events = signals.events.filter(event => event.id === id).reverse();
+      details.append(node('h3', t('検出記録', 'Detections')), table([
+        t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'),
+      ], events.map(event => [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')])));
+      details.append(node('h3', t('価格推移の検証', 'Forward-return review')), table([
+        t('時間', 'Hours'), t('件数', 'Count'), t('上昇確率', 'Win rate'), t('平均', 'Mean'), t('中央値', 'Median'),
+        t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC'),
+      ], signals.performance[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
+        pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
+      details.append(node('p', t('手数料控除、独立期間、前向き検証は未評価。', 'Net results, independent periods, and prospective tests are pending.'), 'caption'));
+    }
+    $('rule-list').append(details);
+  }
+  $('profile-list').append(node('p', t('通貨解説・オリジナルキャラクターは制作準備中です。', 'Asset guides and original characters are pending.')));
+  const list = node('ul', null, 'market-directory');
+  for (const symbol of symbols) list.append(node('li', symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol))));
+  $('profile-list').append(list);
+}
+
+$('load').textContent = t('実データを読込中', 'Loading observations');
+fetch('market.json').then(response => {
+  if (!response.ok) throw Error(response.status);
+  return response.json();
+}).then(market => {
+  render(market);
+  $('load').textContent = '';
+}).catch(() => {
+  $('load').textContent = t('観測データを読み込めませんでした。', 'Observations could not be loaded.');
+});

@@ -1,0 +1,16 @@
+:root { --width: 1280px; }
+[hidden] { display: none !important; }
+.dashboard { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:1rem; margin-top:1rem; }
+.dashboard h2 { font-size:1.15rem; }
+.map { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.7rem; margin-top:1rem; }
+.map button { width:var(--diameter); height:var(--diameter); border-radius:50%; padding:.1rem; color:var(--tone); border-color:currentColor; background:radial-gradient(circle, #203d57, #0a1227); box-shadow:0 0 var(--glow) color-mix(in srgb, currentColor, transparent 65%); font-size:.75rem; overflow-wrap:anywhere; }
+.map button:hover { translate:0 -.15rem; }
+#rule-list { display:grid; gap:.7rem; padding-top:1rem; }
+#rule-list summary { min-height:44px; align-content:center; }
+#chart label { display:block; margin:.6rem 0; }
+#chart select { margin-left:.4rem; }
+#series h3, #volume + h2 { margin-top:1rem; }
+.terminal-nav { overflow-x:auto; margin-top:.3rem; }
+.terminal-nav a { white-space:nowrap; }
+@media(max-width:760px) { .dashboard { grid-template-columns:minmax(0,1fr); } .world-brand { font-size:1rem; } }
+@media(prefers-reduced-motion:no-preference) { .map button { transition:translate .2s, box-shadow .2s; } }
