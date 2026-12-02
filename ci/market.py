@@ -155,7 +155,7 @@ def collect():
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     now = datetime.now(timezone.utc)
-    indices, activity_inputs, network, caps, ether_supply = collect_keyhole(now, symbols)
+    indices, activity_inputs, network, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
     listing_inputs = []
     if 'SNPT' in symbols:
@@ -171,5 +171,5 @@ def collect():
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
-                ether_supply=ether_supply, signal_inputs={'CI-S03': activity_inputs, 'CI-S08': listing_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
+                ether_supply=ether_supply, token_activity=token_activity, signal_inputs={'CI-S03': activity_inputs, 'CI-S08': listing_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

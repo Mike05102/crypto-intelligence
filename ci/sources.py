@@ -59,12 +59,13 @@ KEYHOLE_PAGE = 'https://cryptokeyhole.com'
 KEYHOLE_PRICE_SYMBOLS = (
     'ADA', 'ALGO', 'APE', 'APT', 'ARB', 'ATOM', 'AVAX', 'AXS', 'BAT',
     'BCH', 'BNB', 'CHZ', 'CYBER', 'DOGE', 'DOT', 'ENJ', 'ETC', 'ETH',
-    'FIL', 'GALA', 'GRT', 'HBAR', 'IMX', 'JASMY', 'KAIA', 'LINK', 'LPT', 'LTC',
-    'MANA', 'MASK', 'MNT', 'NEAR', 'NEO', 'OKB', 'ONT', 'OP', 'PEPE', 'POL', 'RENDER',
-    'SAND', 'SEI', 'SHIB', 'SKY', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRX',
+    'FET', 'FIL', 'GALA', 'GRT', 'HBAR', 'IMX', 'JASMY', 'KAIA', 'LINK', 'LPT', 'LTC',
+    'MANA', 'MASK', 'MNT', 'NEAR', 'NEO', 'NIGHT', 'OKB', 'ONT', 'OP', 'PEPE', 'POL', 'RENDER',
+    'SAND', 'SEI', 'SHIB', 'SKY', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRUMP', 'TRX',
     'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
 )
-KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply')
+KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply',
+                   'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply')
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
         'ADA', 'ALGO', 'ARB', 'ATOM', 'AVAX', 'BNB', 'DOT', 'ETC', 'FIL',
@@ -72,7 +73,7 @@ KEYHOLE_CAP_GROUPS = {
         'XTZ',
     ),
     'CryptoKeyhole price index': (
-        'APE', 'AXS', 'BAT', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
+        'APE', 'AXS', 'BAT', 'FET', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
         'MASK', 'MNT', 'PEPE', 'SAND', 'SHIB', 'WBTC',
     ),
     'CryptoKeyhole Bitcoin Cash node': (

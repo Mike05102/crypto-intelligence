@@ -32,3 +32,6 @@
 
 - CoinMarketCapのKeyless Public APIは試作・評価向け。無料Basicの商用条件は認証付き一製品への組み込みと独立データ再配信を区別する。公開JSONへ接続せず、採用は保留。条件は公式の [Keyless APIガイド](https://coinmarketcap.com/api/resources/coinmarketcap-keyless-public-api-guide-developers-guide/) と [料金・ライセンス](https://coinmarketcap.com/api/pricing/) を参照。
 - Bit PrimitiveのCC BY 4.0 Solana DEXスワップ標本は14,015行、2026-10-22 07:05:09〜07:06:13 UTC。CI-S01の連続21日比較に使えないため、出来高や検出の補完には使用しない。 [公式リリース](https://github.com/Bit-Primitive/open-data/releases/tag/2026-10-22)
+
+- FET・NIGHT・TRUMPは金融庁の登録名、プロジェクト資料とCryptoKeyholeの個別指数名を照合。FETは統合後、NIGHTとTRUMPは初日の翌UTC日から確定系列を評価する。 [FET](https://cryptokeyhole.com/fetch-ai-price-history/) · [NIGHT](https://cryptokeyhole.com/midnight-price-history/) · [TRUMP](https://cryptokeyhole.com/official-trump-price-history/)
+- FETの活動アドレス、移転イベント、供給はCryptoKeyholeのEthereumアーカイブノードによる契約内観測。移転イベント数はチェーン取引件数に転用しない。供給には財務・権利確定用の残高を含む。時価評価も対象残高の範囲を明示する。 [データ利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)

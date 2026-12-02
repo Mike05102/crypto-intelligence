@@ -11,10 +11,13 @@ DAY = 86400
 # Use a full UTC day after the current asset began trading. Some source
 # histories explicitly include a converted legacy token before that date.
 PRICE_START = {
+    'fet.PriceUSD': '2024-07-02',
     'kaia.PriceUSD': '2024-11-01',
+    'night.PriceUSD': '2025-12-10',
     'pol.PriceUSD': '2024-09-05',
     'render.PriceUSD': '2024-07-27',
     'sky.PriceUSD': '2025-07-11',
+    'trump.PriceUSD': '2025-01-19',
 }
 SPEC = {
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
@@ -23,6 +26,9 @@ SPEC = {
     'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
     **{symbol.lower() + '.MarketCapUSD': ('USD', source) for symbol, source in KEYHOLE_CAPS.items()},
     'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
+    'fet.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
+    'fet.TransferCount': ('transfers', 'CryptoKeyhole Ethereum archive node'),
+    'fet.CirculatingSupply': ('FET', 'CryptoKeyhole Ethereum archive node'),
 }
 
 
@@ -68,7 +74,7 @@ def collect(now, symbols):
     eligible = sorted(set(KEYHOLE_PRICE_SYMBOLS) & symbols)
     metrics = [symbol.lower() + '.PriceUSD' for symbol in eligible]
     metrics.extend(symbol.lower() + '.MarketCapUSD' for symbol in sorted(KEYHOLE_CAPS.keys() & symbols))
-    metrics.extend(KEYHOLE_NETWORK)
+    metrics.extend(metric for metric in KEYHOLE_NETWORK if metric.split('.')[0].upper() in symbols)
     with ThreadPoolExecutor(max_workers=4) as pool:
         feeds = dict(pool.map(fetch, metrics))
 
@@ -83,8 +89,8 @@ def collect(now, symbols):
                                          for end, value in data['rows'].items()])
     inputs = []
     network = None
-    addresses = feeds['eth.ActiveAddresses']
-    transactions = feeds['eth.TransactionCount']
+    addresses = feeds.get('eth.ActiveAddresses')
+    transactions = feeds.get('eth.TransactionCount')
     if addresses and transactions:
         dates = sorted(addresses['rows'].keys() & transactions['rows'].keys())
         retrieved = max(addresses['retrieved_at'], transactions['retrieved_at'])
@@ -106,13 +112,20 @@ def collect(now, symbols):
             caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
                                 source_url=record['source_url'], attribution=record['attribution'],
                                 retrieved_at=record['retrieved_at'])
-    supply = feeds['eth.CirculatingSupply']
+    token_activity = {}
+    for metric in ('fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply'):
+        record = feeds.get(metric)
+        if record:
+            end, value = next(reversed(record['rows'].items()))
+            token_activity[metric] = dict(value=value, time=stamp(end), source_url=record['source_url'],
+                                          retrieved_at=record['retrieved_at'], attribution=record['attribution'])
+    supply = feeds.get('eth.CirculatingSupply')
     if supply:
         end, value = next(reversed(supply['rows'].items()))
         supply = dict(symbol='ETH', time=stamp(end), amount_eth=value,
                       source_url=supply['source_url'], attribution=supply['attribution'],
                       retrieved_at=supply['retrieved_at'])
-    return history, inputs, network, caps, supply
+    return history, inputs, network, caps, supply, token_activity
 
 
 def stamp(epoch):

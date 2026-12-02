@@ -263,6 +263,7 @@ function render(market) {
     if (!record) return missing;
     const box = node('span', null, 'operator-links');
     box.append(node('span', '$' + format.format(record.amount_usd)),
+      ...(symbol === 'FET' ? [node('small', t('Ethereum上の対象残高を基準', 'Based on measured Ethereum balances'))] : []),
       node('small', date(record.time)),
       link(t('CryptoKeyhole 出典', 'CryptoKeyhole source'), record.attribution));
     return box;
@@ -511,6 +512,22 @@ function render(market) {
     } else {
       panel.append(node('p', missing));
     }
+    $('onchain').after(panel);
+  }
+  const tokenActivity = market.token_activity ?? {};
+  if (Object.keys(tokenActivity).length) {
+    const panel = node('section', null, 'motion-panel');
+    panel.append(node('h2', t('Ethereum上のFETトークン観測', 'FET token observations on Ethereum')));
+    const terms = {
+      'fet.ActiveAddresses': t('活動アドレス', 'Active addresses'),
+      'fet.TransferCount': t('移転イベント数', 'Transfer events'),
+      'fet.CirculatingSupply': t('焼却先を除く供給量', 'Supply excluding burn addresses'),
+    };
+    panel.append(node('p', t('移転イベントは取引1件に複数含まれる場合があります。供給量には財務・権利確定用の保有を含みます。',
+      'A transaction may contain several transfer events. Supply includes treasury and vesting balances.'), 'caption'));
+    panel.append(table([t('指標', 'Metric'), t('値', 'Value'), t('UTC日足終了', 'UTC period end'), t('出典', 'Source')],
+      Object.entries(tokenActivity).map(([metric, record]) => [terms[metric], format.format(record.value), date(record.time),
+        link('CryptoKeyhole · CC BY 4.0', record.attribution)])));
     $('onchain').after(panel);
   }
   $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
