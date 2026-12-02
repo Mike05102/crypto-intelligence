@@ -295,10 +295,29 @@ function render(market) {
     $('onchain').after(panel);
   }
   $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
+  const companions = {
+    BTC: t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion'),
+    ETH: t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon'),
+    SOL: t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon'),
+  };
   for (const [symbol, guide] of Object.entries(guides)) {
     if (!names.has(symbol)) continue;
     const item = node('article', null, 'motion-panel');
+    item.classList.add('asset-guide');
     item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
+    if (Object.hasOwn(companions, symbol)) {
+      const portrait = node('figure', null, 'asset-portrait');
+      const art = node('img');
+      art.src = new URL('./art/asset-trio.webp', import.meta.url);
+      art.alt = companions[symbol];
+      art.loading = 'lazy';
+      art.decoding = 'async';
+      art.width = 1536;
+      art.height = 1024;
+      portrait.style.setProperty('--portrait-offset', (-100 * Object.keys(companions).indexOf(symbol)) + '%');
+      portrait.append(art);
+      item.append(portrait);
+    }
     for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
     item.append(node('p', t('金融庁登録一覧の取扱記載 ', 'FSA reported handling ') +
       (reported.get(symbol)?.join(' / ') ?? missing), 'caption'),

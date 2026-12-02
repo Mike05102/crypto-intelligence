@@ -46,3 +46,5 @@ GCFI main の `cd7ffe0f9b31bd5a98d77f551516ef483c2fff32` を読み取り取得�
 本番 `https://crypto-intelligence.pages.dev/` の日英、snapshot.json、ads.txt、サイトマップがHTTP 200。Cloudflareの `CF_PAGES_COMMIT_SHA` を使うよう修正し、公開版照合と標準GitHubトークンだけでの6時間枠更新を追加。Direct Upload設定は廃止。CIの公開照合結果はGitHub Actionsで確認する。
 
 Maketoの商用許諾付きBTC/USD日足730日でCI-S06を6件検出。24時間後リターンの検証件数5件。1h/6hは日足で測定不能。国内JPY価格の許諾確認済みカバレッジには算入しない。BitcoinVeroの対象UTXO供給量の過去標本を追加。残るシグナル7種類は許諾済み入力または実データ検証が未完。キャラクター完成0、日英通貨解説3件。
+
+BTC・ETH・SOLの固有人物と獅子・竜・隼を含む約204 KiBのオリジナルWebP試作を追加し、通貨紹介内のみで浮遊表示。目視で人物と動物の差を確認した。頭身とレイヤー独立動作は本要件の合格に算入しない。現時点で試作3組、受入完了0組。

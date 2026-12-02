@@ -14,3 +14,15 @@
 .terminal-nav a { white-space:nowrap; }
 @media(max-width:760px) { .dashboard { grid-template-columns:minmax(0,1fr); } .world-brand { font-size:1rem; } }
 @media(prefers-reduced-motion:no-preference) { .map button { transition:translate .2s, box-shadow .2s; } }
+
+.asset-guide { display:flow-root; margin-block:1rem; }
+.asset-guide p { margin-block:.6rem; }
+.asset-portrait { float:inline-start; width:clamp(7rem, 20vw, 12rem); aspect-ratio:1 / 2; margin:.7rem 1rem .7rem 0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }
+.asset-portrait img { display:block; width:300%; max-width:none; height:auto; translate:var(--portrait-offset) 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .asset-portrait img { animation:asset-portrait-float 5s ease-in-out infinite alternate; }
+}
+@keyframes asset-portrait-float {
+  from { transform:translateY(0) scale(1.02); }
+  to { transform:translateY(-.65%) scale(1.035); }
+}

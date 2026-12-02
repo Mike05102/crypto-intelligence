@@ -31,6 +31,12 @@ try {
     assert.equal(new URL(page.url()).hash, '#signals');
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.waitForSelector('#onchain table');
+    const portraits = page.locator('#profiles .asset-portrait img');
+    assert.equal(await portraits.count(), 3);
+    await portraits.first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.asset-portrait img').naturalWidth > 0);
+    await page.locator('#navigation a[href="#home"]').click();
+    assert.equal(await page.locator('.asset-portrait:visible').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);
