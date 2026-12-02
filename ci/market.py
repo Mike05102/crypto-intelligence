@@ -3,7 +3,6 @@ import io
 import json
 import re
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from math import isfinite
 from urllib.error import URLError
@@ -12,7 +11,7 @@ from urllib.parse import urlencode
 from openpyxl import load_workbook
 from ci.http import download
 
-FSA = 'https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx'
+from ci.sources import FSA, SOURCES, require_approved
 GMO = 'https://api.coin.z.com/public/v1/'
 FLYER = 'https://api.bitflyer.com/v1/'
 GMO_ID = '7011001113188'
@@ -43,6 +42,7 @@ def registry(body):
 
 
 def get(url, ttl=0):
+    require_approved(url)
     return download(url, ttl=ttl, timeout=12, max_attempts=2,
                     extra_headers={'User-Agent': 'Crypto-Intelligence/1.0 research'})
 
@@ -132,29 +132,17 @@ def daily(symbol, now):
 
 
 def collect():
-    from ci.books import collect_spreads
-    from ci.venues import ADAPTERS
+    from ci.onchain import collect_stale_blocks
 
     body, retrieved = get(FSA, 3600)
     edition, operators = registry(body)
-    now = datetime.now(timezone.utc)
-    venues = {}
-    quotes = []
-    for venue, fetch in ((GMO_ID, gmo), (FLYER_ID, flyer), *ADAPTERS):
-        try:
-            symbols, records = fetch()
-            venues[venue] = dict(status='observed', spot=sorted(symbols), priced=len(records))
-            quotes.extend(records)
-        except (ValueError, KeyError, TypeError, URLError, TimeoutError) as exc:
-            venues[venue] = dict(status='missing', spot=[], priced=0, error=type(exc).__name__)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        history = dict(pool.map(lambda symbol: daily(symbol, now), venues[GMO_ID]['spot']))
-    spreads = collect_spreads(venues)
-    now = datetime.now(timezone.utc)
-    for row in quotes:
-        age = (now - datetime.fromisoformat(row['observed_at'])).total_seconds() if row['observed_at'] else None
-        # Collection may straddle the start of this build.
-        row['status'] = 'fresh' if age is not None and -120 <= age <= 900 else 'stale'
+    for operator in operators:
+        # The FSA workbook describes reported handling, not current purchase availability.
+        operator['purchase_status'] = 'unverified'
+    onchain = collect_stale_blocks()
+    symbols = {symbol for operator in operators for symbol in operator['assets']}
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
-                              operators=operators), venues=venues, quotes=quotes,
-                history=history, spreads=spreads, built_at=datetime.now(timezone.utc).isoformat())
+                              operators=operators, reported_symbol_count=len(symbols),
+                              confirmed_purchase_count=None),
+                venues={}, quotes=[], history={}, spreads=dict(eligible=0, compared=[], events=[], books={}),
+                sources=SOURCES, onchain=onchain, built_at=datetime.now(timezone.utc).isoformat())

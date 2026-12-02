@@ -1,5 +1,7 @@
 """Create a local research artifact. External data publication is gated separately."""
 import json
+import os
+import re
 import shutil
 from decimal import Decimal
 from pathlib import Path
@@ -17,8 +19,6 @@ def serialize(value):
 
 def main():
     market = collect()
-    if not market['quotes']:
-        raise SystemExit('No official spot quotes obtained')
     market['signals'] = analyze(market)
     payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
@@ -27,6 +27,11 @@ def main():
     output.mkdir(exist_ok=True)
     shutil.copytree('web', output, dirs_exist_ok=True)
     metadata(output)
+    revision = os.getenv('GITHUB_SHA', '')
+    if revision and not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('Invalid Git revision')
+    (output / 'snapshot.json').write_text(json.dumps(dict(revision=revision or None,
+        built_at=market['built_at'], sources=list(market['sources']))) + '\n', encoding='utf-8')
     temporary = output / 'market.tmp'
     temporary.write_text(payload, encoding='utf-8')
     temporary.replace(output / 'market.json')

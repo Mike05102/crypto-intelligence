@@ -90,7 +90,7 @@ def analyze(market):
                      for event in daily_events(symbol, history['rows'])),
                     key=lambda event: (event['time'], event['symbol'], event['id']))
     performance = evaluate(events, market['history'])
-    evaluated = ['CI-S01', 'CI-S06']
+    evaluated = ['CI-S01', 'CI-S06'] if any(market['history'].values()) else []
     if market['spreads']['compared']:
         evaluated.append('CI-S07')
         events.extend(market['spreads']['events'])

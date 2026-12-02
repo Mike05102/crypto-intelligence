@@ -104,11 +104,11 @@ function render(market) {
     [t('金融庁掲載業者', 'FSA registered operators'), registry.operators.length],
     [t('円建て価格取得銘柄', 'Symbols with JPY quotes'), quoteSymbols.size],
     [t('15分以内の観測銘柄', 'Symbols observed within 15 minutes'), new Set(current.map(row => row.symbol)).size],
-    [t('直近24時間の検出', 'Signals in the latest 24h'), signals.events.filter(row => row.time >= recent).length],
+    [t('直近24時間の検出', 'Signals in the latest 24h'), signals.evaluated.length ? signals.events.filter(row => row.time >= recent).length : null],
   ]) {
     const card = node('div');
     card.dataset.tone = 'flat';
-    card.append(node('small', label), node('strong', format.format(value)));
+    card.append(node('small', label), node('strong', value == null ? missing : format.format(value)));
     $('summary').append(card);
   }
   const catalog = symbols.map(symbol => {
@@ -137,6 +137,7 @@ function render(market) {
     $('map').append(button);
   }
   if (!peak) $('map').append(node('p', missing));
+  if (!catalog.some(row => row.change != null)) $('heat').append(node('p', missing));
   for (const row of catalog.filter(row => row.change != null).sort((a, b) => b.change - a.change)) {
     const tile = node('button', null, 'market-tile');
     tile.dataset.sign = row.change >= 0 ? 'in' : 'out';
@@ -153,7 +154,8 @@ function render(market) {
     row.addEventListener('click', () => choose(event.symbol));
     $('volume').append(row);
   }
-  if (!ranking.length) $('volume').append(node('p', t('直近24時間に検出なし', 'No detection in the latest 24h')));
+  if (!ranking.length) $('volume').append(node('p', signals.evaluated.includes('CI-S01')
+    ? t('直近24時間に検出なし', 'No detection in the latest 24h') : missing));
   for (const symbol of Object.keys(history).sort()) {
     const option = node('option', symbol);
     option.value = symbol;
@@ -225,6 +227,18 @@ function render(market) {
       details.append(node('p', t('手数料控除、独立期間、前向き検証は未評価。', 'Net results, independent periods, and prospective tests are pending.'), 'caption'));
     }
     $('rule-list').append(details);
+  }
+  const onchain = market.onchain;
+  if (onchain?.status === 'observed') {
+    const panel = $('onchain');
+    panel.append(node('p', t('収録されたstaleブロック ', 'Recorded stale blocks ') + format.format(onchain.count)));
+    panel.append(table([t('高さ', 'Height'), t('ブロックヘッダー記載時刻', 'Block header time')], onchain.recent.map(row => [
+      format.format(row.height), date(row.header_time),
+    ])));
+    panel.append(node('p', t('取得 ', 'Retrieved ') + date(onchain.retrieved_at), 'caption'),
+      link('bitcoin-data · CC0 1.0', onchain.source_url));
+  } else {
+    $('onchain').append(node('p', missing));
   }
   $('profile-list').append(node('p', t('通貨解説・オリジナルキャラクターは制作準備中です。', 'Asset guides and original characters are pending.')));
   const list = node('ul', null, 'market-directory');

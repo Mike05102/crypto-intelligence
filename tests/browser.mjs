@@ -12,7 +12,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
-    await page.waitForSelector('#series .balance-chart');
+    await page.waitForSelector('#summary strong');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
@@ -23,11 +23,14 @@ try {
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();
-    await page.waitForSelector('#rule-list details[open] table');
+    await page.waitForSelector('#rule-list details[open] p');
+    assert.equal(await page.locator('#rule-list details[open] table').count(), 0);
     await page.locator('#language').click();
     await page.waitForSelector('#rule-list details');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(new URL(page.url()).hash, '#signals');
+    await page.locator('#navigation a[href="#profiles"]').click();
+    await page.waitForSelector('#onchain table');
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);
