@@ -27,14 +27,27 @@
       <section class="motion-panel" id="chart"><h2 data-ja="価格・出来高" data-en="Price and volume"></h2><label><span data-ja="銘柄" data-en="Asset"></span> <select id="asset"></select></label><div id="series"></div></section>
     </div>
   </section>
-  <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" data-ja="金融庁への取扱記載を表示します。現在の購入可否は未確認です。" data-en="This view lists handling reported to the FSA. Current purchase availability is unverified."></p><div class="world-controls"><label><span data-ja="銘柄検索" data-en="Search assets"></span> <input id="search" type="search"></label></div><div id="quotes"></div></section>
+  <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" data-ja="金融庁への取扱記載を表示します。現在の購入可否は未確認です。" data-en="This view lists handling reported to the FSA. Current purchase availability is unverified."></p><div class="world-controls"><label><span data-ja="銘柄検索" data-en="Search assets"></span> <input id="search" type="search"></label>
+<label><span data-ja="取扱記載の業者" data-en="Reported operator"></span> <select id="operator"></select></label>
+<label><span data-ja="表示順" data-en="Sort"></span> <select id="market-sort"><option value="symbol" data-ja="銘柄順" data-en="Symbol"></option><option value="venues" data-ja="取扱記載の業者数順" data-en="Reported operator count"></option></select></label>
+</div><div id="quotes"></div><section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div></section></section>
   <section id="signals" hidden><h1 data-ja="分析シグナル" data-en="Research signals"></h1><p class="caption" data-ja="調査用。取引判断を推奨しません。検証は日足の翌日の日足終値から計測し、最大下落は日次終値ベースです。" data-en="Research only. Returns use the next daily close as entry. Maximum adverse returns use daily closes."></p><div id="rule-list"></div></section>
-  <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div id="profile-list"></div><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
+  <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-news"></div><div id="profile-list"></div><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
+  <section id="news" hidden>
+    <h1 data-ja="ニュース・重要イベント" data-en="News and events"></h1>
+    <p id="news-status" class="caption"></p>
+    <div class="world-controls">
+      <label><span data-ja="通貨" data-en="Asset"></span> <select id="news-asset"></select></label>
+      <label><span data-ja="分類" data-en="Category"></span> <select id="news-category"><option value="" data-ja="すべて" data-en="All"></option><option value="regulation" data-ja="規制" data-en="Regulation"></option><option value="protocol" data-ja="技術・プロトコル" data-en="Protocol"></option></select></label>
+      <label><span data-ja="公表日（以降）" data-en="Published on or after"></span> <input type="date" id="news-date"></label>
+    </div>
+    <div id="news-list"></div>
+  </section>
   <section id="about" hidden class="world-article"><h1 data-ja="出典・利用条件" data-en="Sources and terms"></h1>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>
     <section><h2 data-ja="利用規約・金融情報免責" data-en="Terms and financial disclaimer"></h2><p data-ja="この成果物は暗号資産の市場調査に使用できます。観測値の正確性、完全性、約定可能性は保証されません。運用判断は利用者の責任で行ってください。" data-en="You may use this artifact for crypto market research. Accuracy, completeness, and execution are not guaranteed. Users are responsible for investment decisions."></p></section>
-    <section><h2 data-ja="プライバシー・同意" data-en="Privacy and consent"></h2><p data-ja="言語はURLに保存します。広告、分析用Cookie、アクセス解析はこの検証用成果物で読み込みません。" data-en="Language is stored in the URL. This research artifact loads no advertising, analytics cookies, or tracking."></p></section>
-    <section><h2 data-ja="運営者・お問い合わせ" data-en="Operator and contact"></h2><p><a href="https://github.com/Mike05102">Mike05102 · GitHub</a></p></section>
+    <section><h2 data-ja="プライバシー・同意" data-en="Privacy and consent"></h2><p data-ja="言語の選択はURLと端末のローカルストレージに保存します。広告、分析用Cookie、アクセス解析はこの検証用成果物で読み込みません。" data-en="Language preference is stored in the URL and on this device. This research artifact loads no advertising, analytics cookies, or tracking."></p></section>
+    <section><h2 data-ja="運営者・お問い合わせ" data-en="Operator and contact"></h2><p><a href="https://github.com/Mike05102">Mike05102 · GitHub</a> · <a href="https://github.com/Mike05102/crypto-intelligence/issues" data-ja="問い合わせ・訂正窓口（公開GitHub）" data-en="Contact and corrections (public GitHub)"></a></p></section>
   </section>
 </main>
 <footer class="world-footer"><b>Crypto Intelligence</b><a href="#about" data-ja="出典・利用条件" data-en="Sources and terms"></a></footer>

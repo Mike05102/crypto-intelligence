@@ -19,11 +19,48 @@
 .asset-guide p { margin-block:.6rem; }
 .asset-portrait { float:inline-start; width:clamp(7rem, 20vw, 12rem); aspect-ratio:1 / 2; margin:.7rem 1rem .7rem 0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }
 .asset-portrait img { display:block; width:300%; max-width:none; height:auto; translate:var(--portrait-offset) 0; }
+
+.news-note { margin-block: .65rem; }
+.news-note h3 { margin-top: .55rem; }
+#comparison { margin-top: 1rem; }
+#comparison[hidden], .asset-guide[hidden] { display:none; }
+#operator { max-width:min(70vw, 28rem); }
+.asset-portrait { position:relative; }
+.asset-portrait img { animation:none; }
+.portrait-layer { position:absolute; inset:0; pointer-events:none; }
+.portrait-hair, .portrait-breath, .portrait-companion {
+  background-image:var(--layer-image);
+  background-size:300% 100%;
+  background-position:var(--layer-position) 0;
+  background-repeat:no-repeat;
+  opacity:0;
+}
+.portrait-hair { clip-path:var(--hair-mask); }
+.portrait-breath { clip-path:var(--body-mask); }
+.portrait-companion { clip-path:var(--companion-mask); }
+.portrait-blink {
+  inset:auto;
+  left:var(--eye-left); top:var(--eye-top); width:var(--eye-width); height:1.4%;
+  border-radius:50%;
+  background:var(--eyelid, #a46c56);
+  opacity:0;
+}
+.asset-portrait[data-character="BTC"] { --hair-mask:polygon(8% 12%,33% 7%,46% 16%,21% 34%,7% 31%); --body-mask:inset(29% 35% 55% 23% round 15%); --companion-mask:inset(56% 8% 30% 62% round 25%); --eye-left:42%; --eye-top:22%; --eye-width:24%; }
+.asset-portrait[data-character="ETH"] { --hair-mask:polygon(9% 14%,30% 9%,38% 23%,25% 30%,13% 26%); --body-mask:inset(31% 35% 55% 22% round 15%); --companion-mask:inset(57% 12% 28% 64% round 25%); --eye-left:35%; --eye-top:24%; --eye-width:25%; }
+.asset-portrait[data-character="SOL"] { --hair-mask:polygon(13% 9%,54% 6%,64% 14%,50% 20%,24% 21%); --body-mask:inset(29% 31% 53% 20% round 15%); --companion-mask:inset(45% 6% 40% 73% round 25%); --eye-left:33%; --eye-top:22%; --eye-width:23%; }
+.asset-portrait[data-character="XRP"] { --hair-mask:polygon(2% 33%,18% 27%,23% 40%,17% 52%,3% 51%); --body-mask:inset(48% 44% 34% 16% round 15%); --companion-mask:inset(37% 5% 40% 61% round 25%); --eye-left:19%; --eye-top:42%; --eye-width:29%; --eyelid:#a87873; }
+.asset-portrait[data-character="ADA"] { --hair-mask:polygon(0% 33%,22% 25%,37% 29%,32% 36%,10% 42%); --body-mask:inset(48% 47% 35% 13% round 15%); --companion-mask:inset(39% 3% 39% 56% round 25%); --eye-left:24%; --eye-top:42%; --eye-width:25%; --eyelid:#ad7865; }
+.asset-portrait[data-character="DOGE"] { --hair-mask:polygon(0% 31%,26% 29%,40% 34%,36% 40%,9% 45%); --body-mask:inset(49% 48% 33% 12% round 15%); --companion-mask:inset(44% 3% 36% 57% round 25%); --eye-left:26%; --eye-top:42%; --eye-width:24%; }
 @media (prefers-reduced-motion:no-preference) {
-  .asset-portrait img { animation:asset-portrait-float 5s ease-in-out infinite alternate; }
+  .portrait-hair { animation:portrait-hair 4s ease-in-out infinite; }
+  .portrait-breath { animation:portrait-breath 3.4s ease-in-out infinite; }
+  .portrait-companion { animation:portrait-companion 4.8s ease-in-out infinite; }
+  .portrait-blink { animation:portrait-blink 5.5s linear infinite; }
+  #profile-list[data-animation="paused"] .portrait-layer { animation-play-state:paused; }
 }
-@keyframes asset-portrait-float {
-  from { transform:translateY(0) scale(1.02); }
-  to { transform:translateY(-.65%) scale(1.035); }
-}
-#profile-list[data-animation="paused"] .asset-portrait img { animation-play-state:paused; }
+@keyframes portrait-hair { 0%,100% {opacity:0;transform:translateX(0)} 45%,60% {opacity:.84;transform:translateX(.7%)} }
+@keyframes portrait-breath { 0%,100% {opacity:0;transform:scale(1)} 50% {opacity:.92;transform:scale(1.014)} }
+@keyframes portrait-companion { 0%,100% {opacity:0;transform:translateY(0)} 55%,64% {opacity:.9;transform:translateY(-.75%)} }
+@keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.2)} 93% {opacity:.82;transform:scaleY(1)} }
+.operator-links { display:grid; gap:.3rem; min-width:10rem; }
+.operator-links a { min-height:24px; }

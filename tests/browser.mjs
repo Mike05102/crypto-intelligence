@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-const {chromium} = createRequire(import.meta.url)('playwright');
+const {chromium, webkit} = createRequire(import.meta.url)('playwright');
+const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 
-const browser = await chromium.launch({
-  executablePath: process.env.CI_CHROMIUM ?? undefined,
-  args: ['--no-sandbox'],
+const browser = await engine.launch({
+  ...(engine === chromium ? {executablePath: process.env.CI_CHROMIUM ?? undefined, args: ['--no-sandbox']} : {}),
   ...(process.env.CI_BROWSER_PROXY ? {proxy: {server: process.env.CI_BROWSER_PROXY}} : {}),
 });
 try {
@@ -21,6 +21,16 @@ try {
     await page.locator('#search').fill('BTC');
     assert(await page.locator('#quotes tbody tr').count() > 0);
     assert((await page.locator('#quotes tbody tr').allTextContents()).every(text => text.includes('BTC')));
+    const operator = await page.locator('#operator option').nth(1).getAttribute('value');
+    await page.locator('#operator').selectOption(operator);
+    await page.locator('#operator').selectOption('');
+    await page.locator('#market-sort').selectOption('venues');
+    await page.locator('#quotes input[type="checkbox"]').first().check();
+    await page.waitForSelector('#comparison tbody tr');
+    await page.locator('#navigation a[href="#news"]').click();
+    await page.locator('#news-asset').selectOption('XRP');
+    await page.waitForSelector('#news-list article');
+    assert((await page.locator('#news-list article').textContent()).includes('XLS-66'));
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();
@@ -36,9 +46,23 @@ try {
     assert.equal(await portraits.count(), 6);
     const pause = page.getByRole('button', {name: 'Pause animation'});
     await pause.click();
-    assert.equal(await portraits.first().evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
+    const layer = page.locator('#profiles .portrait-hair').first();
+    assert.equal(await layer.evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
     await page.locator('#profiles .asset-portrait').first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('.asset-portrait img').naturalWidth > 0);
+    const figure = page.locator('#profiles .asset-portrait').first();
+    const transforms = await layer.evaluate(element => {
+      const animation = element.getAnimations()[0];
+      animation.currentTime = 0;
+      const start = getComputedStyle(element).transform;
+      animation.currentTime = 1900;
+      return [start, getComputedStyle(element).transform];
+    });
+    assert.notEqual(transforms[0], transforms[1]);
+    const first = await figure.screenshot({animations: 'allow'});
+    await layer.evaluate(element => { element.getAnimations()[0].currentTime = 0; });
+    const second = await figure.screenshot({animations: 'allow'});
+    assert(!first.equals(second), 'Independent hair layer changes the rendered frame');
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
     assert.equal(await page.locator('.asset-portrait:visible').count(), 0);

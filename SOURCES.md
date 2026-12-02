@@ -19,3 +19,6 @@
 | growthepie | [一般データ規約](https://www.growthepie.com/data-terms)は原則CC BY 4.0だが[個別案内](https://www.growthepie.com/answers/most-used-ethereum-l2)にCC BY-NC 4.0の表示があり、商用運用前の連絡条項も確認。 | 採用保留。 |
 | CryptoKeyhole ETH circulating supply | [無料CC BY 4.0系列と帰属](https://cryptokeyhole.com/methodology/#license-and-reuse)。 | [供給の定義とチャート](https://cryptokeyhole.com/charts/eth/?metric=eth.CirculatingSupply)。完了した日次観測のみ。 |
 | CryptoKeyhole ETH spot volume | [提供条件の個別表示](https://cryptokeyhole.com/charts/eth/?metric=eth.MktSpotVolumeUSD)。 | Proの標本と最新値を無料CC BYデータとして扱えないため採用保留。 |
+| ECB対ユーロ参考為替 | [ECB統計再利用条件](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html)。 | 90日XMLのUSD/EURとJPY/EURの原レートを変えずに参照し、当サイトの算式で参考円換算。休業日の補間なし。 |
+| 金融庁ニュースRSS | [金融庁RSS](https://www.fsa.go.jp/kouhou/rss.html)・[PDL 1.0](https://www.fsa.go.jp/rules/)。 | 記事の日時・リンクと独自日英説明。本文は取込・配信しない。 |
+| XRPL公式改正一覧とXLS-66 | [公式改正一覧](https://xrpl.org/resources/known-amendments#lendingprotocol)・[仕様](https://xls.xrpl.org/xls/XLS-0066-lending-protocol.html)。 | 個別の公開事実を独自文で説明。著者の原文・票数の転載なし。 |

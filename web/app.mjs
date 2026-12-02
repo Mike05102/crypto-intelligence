@@ -1,7 +1,11 @@
 import {guides} from './guides.mjs';
 
 const url = new URL(location.href);
-const english = (url.searchParams.get('lang') ?? document.documentElement.lang) === 'en';
+let savedLanguage;
+try { savedLanguage = localStorage.getItem('ci-language'); } catch {}
+const requestedLanguage = url.searchParams.get('lang');
+const english = (requestedLanguage === 'en' || requestedLanguage === 'ja' ? requestedLanguage
+  : document.documentElement.lang === 'en' ? 'en' : savedLanguage) === 'en';
 const t = (ja, en) => english ? en : ja;
 const locale = t('ja-JP', 'en-US');
 const $ = id => document.getElementById(id);
@@ -16,7 +20,9 @@ document.documentElement.lang = t('ja', 'en');
 for (const node of document.querySelectorAll('[data-ja]')) node.textContent = t(node.dataset.ja, node.dataset.en);
 $('language').textContent = t('English', '日本語');
 $('language').addEventListener('click', () => {
-  url.searchParams.set('lang', t('en', 'ja'));
+  const next = t('en', 'ja');
+  try { localStorage.setItem('ci-language', next); } catch {}
+  url.searchParams.set('lang', next);
   url.hash = location.hash;
   location.assign(url);
 });
@@ -39,12 +45,13 @@ const routes = {
   directory: t('銘柄一覧', 'Markets'),
   signals: t('シグナル', 'Signals'),
   profiles: t('通貨紹介', 'Asset guide'),
+  news: t('ニュース', 'News'),
   about: t('出典', 'Sources'),
 };
 for (const [id, title] of Object.entries(routes)) $('navigation').append(link(title, '#' + id));
 
 function route() {
-  const fragment = location.hash.slice(1);
+  const fragment = location.hash.slice(1).split('/')[0];
   const active = Object.hasOwn(routes, fragment) ? fragment : 'home';
   for (const id of Object.keys(routes)) $(id).hidden = id !== active;
   for (const anchor of $('navigation').children) {
@@ -99,7 +106,7 @@ function render(market) {
   for (const operator of registry.operators) {
     for (const symbol of Object.keys(operator.assets)) {
       if (!reported.has(symbol)) reported.set(symbol, []);
-      reported.get(symbol).push(operator.name);
+      reported.get(symbol).push(operator);
     }
   }
   const venues = new Map(registry.operators.map(operator => [operator.id, operator.name]));
@@ -189,28 +196,125 @@ function render(market) {
       box.append(node('p', t('出来高は未収録。国内円建て価格の算出には使用しません。',
         'Volume is unavailable. This series is not used for domestic JPY prices.'), 'caption'));
     }
+    const reference = market.reference_jpy?.[$('asset').value];
+    if (reference?.rows.length) {
+      bars(box, t('参考円換算（ECB公表日のみ）', 'Indicative JPY (ECB publication days only)'), reference.rows, 'close', jpy);
+      const latest = reference.rows.at(-1);
+      box.append(node('p', t('国内約定価格とは異なる参考値。USD終値 × JPY/EUR ÷ USD/EUR。', 'Informational conversion, not a domestic trade price. USD close × JPY/EUR ÷ USD/EUR.'), 'caption'),
+        node('p', [latest.day, 'ECB JPY/EUR ' + latest.jpy_per_eur, 'USD/EUR ' + latest.usd_per_eur].join(' · ')),
+        link(t('ECB為替出典（外部）', 'ECB reference rates (external)'), reference.source_urls[1]));
+    }
     if (entry.attribution) box.append(link((entry.publisher ?? 'Maketo') + ' · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
     box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
   }
   $('asset').addEventListener('change', chart);
   chart();
 
+  const references = market.reference_jpy ?? {};
+  const referenceFor = symbol => references[symbol]?.rows.at(-1);
+  function selectOptions(element, entries, first) {
+    const options = [['', first], ...entries];
+    element.replaceChildren(...options.map(([value, label]) => {
+      const option = node('option', label);
+      option.value = value;
+      return option;
+    }));
+  }
+  selectOptions($('operator'), registry.operators.map(operator => [operator.id, operator.name]),
+    t('すべての業者', 'All operators'));
+  const compared = new Set();
+  function compare() {
+    $('comparison').hidden = !compared.size;
+    $('comparison-table').replaceChildren(table([
+      t('銘柄', 'Asset'), t('取扱記載の業者数', 'Reported operators'), t('参考円換算', 'Indicative JPY'),
+      t('円換算の対象日（UTC）', 'Conversion date (UTC)'), t('国内購入可否', 'Domestic purchase availability'),
+    ], [...compared].map(symbol => {
+      const reference = referenceFor(symbol);
+      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, t('未確認', 'Unverified')];
+    })));
+  }
+  function operatorLinks(operators) {
+    const group = node('span', null, 'operator-links');
+    for (const operator of operators) {
+      const entry = operator.official_url ? link(operator.name, operator.official_url) : node('span', operator.name);
+      group.append(entry);
+    }
+    return operators.length ? group : missing;
+  }
   function search() {
     const term = $('search').value.trim().toLowerCase();
-    const rows = symbols.filter(symbol => (symbol + ' ' + names.get(symbol)).toLowerCase().includes(term))
-      .flatMap(symbol => (quoteSymbols.has(symbol) ? quotesBySymbol.get(symbol) : [null]).map(quote => {
-        if (!quote) return [symbol, reported.get(symbol)?.join(' / ') ?? missing, missing, missing, missing, missing, missing, missing, missing];
-        return [symbol, venues.get(quote.venue) ?? quote.venue, jpy(quote.price), jpy(quote.bid),
-          jpy(quote.ask), date(quote.observed_at), date(quote.retrieved_at), current.includes(quote) ? t('新鮮', 'Fresh') : t('古い観測', 'Stale'), link(t('API出典', 'API source'), quote.source_url)];
-      }));
+    const operator = $('operator').value;
+    const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guides[symbol]?.name ?? '')).toLowerCase().includes(term) &&
+      (!operator || reported.get(symbol)?.some(venue => venue.id === operator)));
+    if ($('market-sort').value === 'venues') {
+      rows.sort((a, b) => (reported.get(b)?.length ?? 0) - (reported.get(a)?.length ?? 0) || a.localeCompare(b));
+    }
     $('quotes').replaceChildren(table([
-      t('銘柄', 'Asset'), t('取扱記載・価格取引所', 'Reported handling / quote venue'), t('価格', 'Price'), t('買気配', 'Bid'), t('売気配', 'Ask'),
-      t('観測', 'Observed'), t('取得', 'Retrieved'), t('鮮度', 'Freshness'), t('出典', 'Source'),
-    ], rows));
+      t('銘柄', 'Asset'), t('取扱記載の業者', 'Reported operators'), t('国内現物価格', 'Domestic spot price'),
+      t('参考円換算（UTC日付）', 'Indicative JPY (UTC date)'), t('購入可否・取引方式', 'Availability and market type'), t('比較', 'Compare'),
+    ], rows.map(symbol => {
+      const reference = referenceFor(symbol);
+      const checkbox = node('input');
+      checkbox.type = 'checkbox';
+      checkbox.setAttribute('aria-label', t(symbol + 'を比較', 'Compare ' + symbol));
+      checkbox.checked = compared.has(symbol);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) compared.add(symbol);
+        else compared.delete(symbol);
+        compare();
+      });
+      const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
+      return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
+        operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
+        reference ? jpy(reference.close) + ' · ' + reference.day : missing, t('未確認', 'Unverified'), checkbox];
+    })));
   }
   $('search').addEventListener('input', search);
+  $('operator').addEventListener('change', search);
+  $('market-sort').addEventListener('change', search);
   search();
 
+  const news = market.news ?? {feed_state: 'unavailable', items: []};
+  const choices = symbols.map(symbol => [symbol, symbol]);
+  selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
+  selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
+  $('news-status').textContent = news.feed_state === 'observed'
+    ? t('金融庁RSS取得 ', 'FSA feed retrieved ') + date(news.retrieved_at)
+    : t('金融庁RSSは現在取得できません。', 'The FSA feed is unavailable.');
+  function newsCards(parent, entries, empty) {
+    parent.replaceChildren();
+    for (const entry of entries) {
+      const card = node('article', null, 'motion-panel news-note');
+      const display = values => values[english ? 1 : 0];
+      card.append(node('h2', display(entry.title)));
+      card.append(node('p', [
+        entry.symbol ?? t('市場全体', 'Market-wide'),
+        entry.state === 'published' ? t('公表済み', 'Published') : t('有効化日未確認', 'Activation date unverified'),
+        t('公表 ', 'Published ') + date(entry.published_at),
+        t('発生日 ', 'Event date ') + (entry.event_date ?? missing),
+        t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
+      ].join(' · '), 'caption'));
+      for (const [title, text] of [[t('変更点', 'What changed'), entry.change], [t('重要な理由', 'Why it matters'), entry.why]]) {
+        card.append(node('h3', title), node('p', display(text)));
+      }
+      card.append(node('h3', t('次の確認点', 'What to check next')), node('p', display(entry.next)),
+        link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
+      if (entry.related) card.append(document.createTextNode(' · '), link('XLS-66', entry.related));
+      parent.append(card);
+    }
+    if (!entries.length) parent.append(node('p', empty, 'caption'));
+  }
+  function filterNews() {
+    const asset = $('news-asset').value;
+    const category = $('news-category').value;
+    const after = $('news-date').value;
+    const selected = news.items.filter(entry => (!asset || entry.symbol === asset) &&
+      (!category || entry.category === category) &&
+      (!after || (entry.published_at && entry.published_at.slice(0, 10) >= after)));
+    newsCards($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
+  }
+  for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
+  filterNews();
   const bookCount = market.spreads?.compared.length ?? 0;
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
@@ -356,6 +460,7 @@ function render(market) {
     if (!names.has(symbol)) continue;
     const item = node('article', null, 'motion-panel');
     item.classList.add('asset-guide');
+    item.dataset.symbol = symbol;
     item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
     if (Object.hasOwn(portraits, symbol)) {
       const [file, panel, caption] = portraits[symbol];
@@ -368,18 +473,56 @@ function render(market) {
       art.width = 1536;
       art.height = 1024;
       portrait.style.setProperty('--portrait-offset', (-100 * panel) + '%');
+      portrait.dataset.character = symbol;
+      art.addEventListener('load', () => portrait.style.setProperty('--layer-image', 'url("' + art.src + '")'), {once: true});
+      portrait.style.setProperty('--layer-position', (50 * panel) + '%');
       portrait.append(art);
+      for (const part of ['hair', 'breath', 'companion', 'blink']) {
+        const layer = node('span', null, 'portrait-layer portrait-' + part);
+        layer.setAttribute('aria-hidden', 'true');
+        portrait.append(layer);
+      }
       item.append(portrait);
     }
     for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
     item.append(node('p', t('金融庁登録一覧の取扱記載 ', 'FSA reported handling ') +
-      (reported.get(symbol)?.join(' / ') ?? missing), 'caption'),
-      link(t('プロジェクト資料', 'Project documentation'), guide.source));
+      (reported.get(symbol)?.map(venue => venue.name).join(' / ') ?? missing), 'caption'),
+      link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
     $('profile-list').append(item);
   }
   const list = node('ul', null, 'market-directory');
-  for (const symbol of symbols) list.append(node('li', symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol))));
+  for (const symbol of symbols) {
+    const item = node('li');
+    item.append(link(symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol)),
+      '#profiles/' + encodeURIComponent(symbol)));
+    list.append(item);
+  }
   $('profile-list').append(list);
+  const guideSections = [...$('profile-list').querySelectorAll('.asset-guide')];
+  function showProfile() {
+    const raw = /^#profiles\/([A-Z0-9.%_-]+)$/.exec(location.hash)?.[1];
+    const selected = symbols.find(symbol => encodeURIComponent(symbol) === raw);
+    $('profile-asset').value = selected ?? '';
+    for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
+    const namesOnFile = selected ? reported.get(selected) ?? [] : [];
+    const related = selected ? news.items.filter(entry => entry.symbol === selected) : [];
+    const region = $('profile-news');
+    newsCards(region, related, t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.'));
+    region.hidden = !selected;
+    if (selected) {
+      const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
+      const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
+      evidence.append(operatorLinks(namesOnFile));
+      region.prepend(heading, evidence);
+      if (!guides[selected]) region.append(node('p', t('通貨解説は編集中です。', 'The original guide is pending.')));
+    }
+  }
+  $('profile-asset').addEventListener('change', () => {
+    const symbol = $('profile-asset').value;
+    location.hash = symbol ? 'profiles/' + encodeURIComponent(symbol) : 'profiles';
+  });
+  addEventListener('hashchange', showProfile);
+  showProfile();
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');

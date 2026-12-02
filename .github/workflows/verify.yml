@@ -22,7 +22,7 @@ jobs:
   verify:
     if: github.repository == 'Mike05102/crypto-intelligence' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +36,15 @@ jobs:
       - run: CI_PUBLIC_BUILD=1 CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev python -m ci.build
       - if: github.event_name == 'push'
         run: python -m ci.live "$GITHUB_SHA"
+      - name: Verify production in iPhone-sized WebKit
+        if: github.event_name == 'push'
+        env:
+          CI_TEST_URL: https://crypto-intelligence.pages.dev/
+          CI_WEBKIT: '1'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ci-playwright" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/ci-playwright/node_modules/.bin/playwright" install --with-deps webkit
+          NODE_PATH="$RUNNER_TEMP/ci-playwright/node_modules" node tests/browser.mjs
 
   refresh:
     needs: verify

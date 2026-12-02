@@ -65,3 +65,13 @@ for _metric, _url in KEYHOLE.items():
         license='CC BY 4.0', reviewed_at='2026-12-02',
         scope='Free first-party index or archive-node series; no raw exchange data.',
         attribution=f'{KEYHOLE_PAGE}/charts/{_metric.split(".")[0]}/?metric={_metric}')
+
+ECB_FX = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
+FSA_NEWS = 'https://www.fsa.go.jp/fsaNewsListAll_rss2.xml'
+SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign exchange reference rates',
+    terms='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html',
+    license='ECB public statistics reuse policy', reviewed_at='2026-12-02',
+    scope='Publish the unchanged constituent reference rates with credit; separate informational JPY estimate.')
+SOURCES[FSA_NEWS] = dict(publisher='金融庁 / Japan Financial Services Agency', title='Financial Services Agency news feed',
+    terms='https://www.fsa.go.jp/rules/', license='PDL 1.0', reviewed_at='2026-12-02',
+    scope='Publication metadata and original bilingual descriptions for crypto-related official notices.')

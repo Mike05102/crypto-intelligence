@@ -134,6 +134,9 @@ def daily(symbol, now):
 def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
+    from ci.news import collect as collect_news
+    from ci.operators import OFFICIAL
+    from ci.reference import collect as collect_reference
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
     body, retrieved = get(FSA, 3600)
@@ -141,13 +144,15 @@ def collect():
     for operator in operators:
         # The FSA workbook describes reported handling, not current purchase availability.
         operator['purchase_status'] = 'unverified'
+        operator['official_url'] = OFFICIAL.get(operator['id'])
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     now = datetime.now(timezone.utc)
     indices, activity_inputs, network, capitalization, ether_supply = collect_keyhole(now)
+    history = {**collect_history(now), **indices}
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None),
-                venues={}, quotes=[], history={**collect_history(now), **indices}, network_activity=network, capitalization=capitalization,
+                venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(), network_activity=network, capitalization=capitalization,
                 ether_supply=ether_supply, signal_inputs={'CI-S03': activity_inputs}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())
