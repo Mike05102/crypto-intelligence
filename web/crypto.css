@@ -194,3 +194,39 @@
   --companion-mask:polygon(68% 80%,85% 68%,97% 60%,99% 65%,93% 82%,80% 90%,70% 92%);
   --eye-left:40%; --eye-top:19%; --eye-width:16%;
 }
+.asset-portrait[data-character="BCH"] {
+  --hair-mask:polygon(9% 20%,17% 6%,33% 3%,44% 12%,33% 31%,21% 38%,11% 34%);
+  --body-mask:inset(39% 38% 43% 31% round 16%);
+  --companion-mask:polygon(74% 75%,88% 74%,93% 82%,88% 93%,73% 90%);
+  --eye-left:44%; --eye-top:25%; --eye-width:17%;
+}
+.asset-portrait[data-character="ASTR"] {
+  --hair-mask:polygon(9% 16%,26% 8%,37% 13%,29% 33%,24% 56%,9% 60%,4% 48%);
+  --body-mask:inset(37% 36% 43% 32% round 16%);
+  --companion-mask:polygon(71% 64%,85% 61%,88% 69%,83% 79%,72% 75%);
+  --eye-left:44%; --eye-top:22%; --eye-width:9%;
+}
+.asset-portrait[data-character="BERA"] {
+  --hair-mask:polygon(7% 16%,19% 5%,38% 7%,42% 19%,26% 41%,19% 53%,7% 45%);
+  --body-mask:inset(36% 37% 45% 35% round 16%);
+  --companion-mask:polygon(73% 63%,90% 60%,98% 68%,95% 78%,75% 77%);
+  --eye-left:42%; --eye-top:24%; --eye-width:18%;
+}
+.asset-portrait[data-character="GRT"] {
+  --hair-mask:polygon(20% 18%,34% 7%,52% 8%,59% 14%,52% 24%,42% 27%,29% 36%,22% 35%);
+  --body-mask:inset(39% 31% 43% 31% round 16%);
+  --companion-mask:polygon(75% 77%,87% 72%,97% 79%,94% 92%,83% 98%,69% 94%);
+  --eye-left:47%; --eye-top:26%; --eye-width:17%;
+}
+.asset-portrait[data-character="IMX"] {
+  --hair-mask:polygon(9% 10%,31% 2%,50% 5%,59% 13%,49% 19%,27% 21%,15% 32%,7% 25%);
+  --body-mask:inset(41% 39% 42% 31% round 16%);
+  --companion-mask:polygon(79% 82%,92% 79%,98% 85%,97% 94%,86% 98%,75% 93%);
+  --eye-left:40%; --eye-top:31%; --eye-width:15%; --eyelid:#985f48;
+}
+.asset-portrait[data-character="ZIL"] {
+  --hair-mask:polygon(13% 22%,24% 9%,43% 5%,57% 14%,54% 25%,36% 21%,24% 35%,12% 34%);
+  --body-mask:inset(34% 39% 45% 29% round 16%);
+  --companion-mask:polygon(67% 70%,78% 67%,90% 67%,96% 80%,89% 87%,68% 84%);
+  --eye-left:40%; --eye-top:19%; --eye-width:16%;
+}

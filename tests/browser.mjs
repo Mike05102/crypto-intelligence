@@ -68,9 +68,9 @@ try {
     assert((await listing.textContent()).includes('SNPT'));
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 29);
+    assert.equal(await portraits.count(), 35);
     for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
-                         'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON']) {
+                         'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON', 'BCH', 'ASTR', 'BERA', 'GRT', 'IMX', 'ZIL']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -96,7 +96,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 116);
+    assert.equal(moving.length, 140);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];
