@@ -36,7 +36,11 @@ try {
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();
     await page.waitForSelector('#rule-list details[open] p');
-    assert.equal(await page.locator('#rule-list details[open] table').count(), 0);
+    const prospective = page.locator('#rule-list details[open]');
+    assert.equal(await prospective.getByRole('heading', {name: '前向き検証'}).count(), 1);
+    const outcomes = prospective.locator('table').last();
+    assert.equal(await outcomes.locator('tbody tr').count(), 6);
+    assert.equal(await outcomes.locator('tbody tr').first().locator('td').nth(1).textContent(), '0');
     await page.locator('#language').click();
     await page.waitForSelector('#rule-list details');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
