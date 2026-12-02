@@ -21,7 +21,7 @@
     <div class="section-title"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1><span id="updated"></span></div>
     <div id="summary" class="motion-signals"></div>
     <div class="dashboard">
-      <section class="motion-panel"><h2 data-ja="市場マップ" data-en="Market map"></h2><p class="caption" data-ja="円の面積は最小表示サイズ付きの24時間概算円建て取引規模、色は日足終値の変動率。" data-en="Circle area shows approximate 24h JPY turnover, with a minimum display size. Color shows daily close return."></p><div id="map" class="map"></div></section>
+      <section class="motion-panel"><h2 data-ja="市場マップ" data-en="Market map"></h2><p class="caption" data-ja="円は同じ大きさ。色と並び順は同一UTC日足のUSD変動率に対応します。" data-en="Equal-size circles are colored and ordered by USD index returns for the same UTC day."></p><p id="map-date" class="caption"></p><div id="map" class="map"></div></section>
       <section class="motion-panel"><h2 data-ja="出来高急増ランキング" data-en="Volume-surge ranking"></h2><div id="volume"></div><h2 data-ja="大口保有動向" data-en="Large-holder activity"></h2><p data-ja="観測データ未接続" data-en="Observation feed pending"></p></section>
       <section class="motion-panel"><h2 data-ja="市場ヒートマップ" data-en="Market heatmap"></h2><div id="heat" class="market-grid"></div></section>
       <section class="motion-panel" id="chart"><h2 data-ja="価格・出来高" data-en="Price and volume"></h2><label><span data-ja="銘柄" data-en="Asset"></span> <select id="asset"></select></label><div id="series"></div></section>
@@ -30,9 +30,9 @@
   <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" data-ja="金融庁への取扱記載を表示します。現在の購入可否は未確認です。" data-en="This view lists handling reported to the FSA. Current purchase availability is unverified."></p><div class="world-controls"><label><span data-ja="銘柄検索" data-en="Search assets"></span> <input id="search" type="search"></label>
 <label><span data-ja="取扱記載の業者" data-en="Reported operator"></span> <select id="operator"></select></label>
 <label><span data-ja="表示順" data-en="Sort"></span> <select id="market-sort"><option value="symbol" data-ja="銘柄順" data-en="Symbol"></option><option value="venues" data-ja="取扱記載の業者数順" data-en="Reported operator count"></option></select></label>
-</div><div id="quotes"></div><section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div></section></section>
+</div><div id="quotes"></div><section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div><div id="comparison-chart"></div></section></section>
   <section id="signals" hidden><h1 data-ja="分析シグナル" data-en="Research signals"></h1><p class="caption" data-ja="調査用。取引判断を推奨しません。検証は日足の翌日の日足終値から計測し、最大下落は日次終値ベースです。" data-en="Research only. Returns use the next daily close as entry. Maximum adverse returns use daily closes."></p><div id="rule-list"></div></section>
-  <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-news"></div><div id="profile-list"></div><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
+  <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-news"></div><div id="profile-list"></div><aside id="guide-ad-slot" hidden></aside><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
   <section id="news" hidden>
     <h1 data-ja="ニュース・重要イベント" data-en="News and events"></h1>
     <p id="news-status" class="caption"></p>

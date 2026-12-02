@@ -17,14 +17,35 @@ def serialize(value):
     raise TypeError(type(value).__name__)
 
 
+def write_histories(output, history):
+    directory = output / 'history'
+    directory.mkdir(exist_ok=True)
+    files = {}
+    for symbol, series in history.items():
+        if not re.fullmatch(r'[A-Z0-9]{2,15}', symbol):
+            raise ValueError('Invalid market history identifier')
+        filename = f'{symbol}.json'
+        files[filename] = json.dumps(series, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        rows = series['rows']
+        history[symbol] = {**series, 'row_count': len(rows), 'rows': rows[-90:],
+                           'history_path': f'history/{filename}'}
+    for stale in directory.glob('*.json'):
+        if stale.name not in files:
+            stale.unlink()
+    for filename, content in files.items():
+        (directory / filename).write_text(content, encoding='utf-8')
+
+
 def main():
     market = collect()
     market['signals'] = analyze(market)
+    market.pop('signal_inputs', None)
+    output = Path('dist')
+    output.mkdir(exist_ok=True)
+    write_histories(output, market['history'])
     payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')
-    output = Path('dist')
-    output.mkdir(exist_ok=True)
     shutil.copytree('web', output, dirs_exist_ok=True)
     metadata(output)
     revision = os.getenv('CF_PAGES_COMMIT_SHA') or os.getenv('GITHUB_SHA', '')

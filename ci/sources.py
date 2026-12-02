@@ -54,10 +54,20 @@ def require_approved(url):
         raise ValueError('Source has not been cleared for commercial collection')
 
 KEYHOLE_PAGE = 'https://cryptokeyhole.com'
+# Exact free first-party indices observed on 2026-12-02.
+# Migration aliases and ambiguous ticker matches require separate identity evidence.
+KEYHOLE_PRICE_SYMBOLS = (
+    'ADA', 'ALGO', 'APE', 'APT', 'ARB', 'ATOM', 'AVAX', 'AXS', 'BAT',
+    'BCH', 'BNB', 'CHZ', 'CYBER', 'DOGE', 'DOT', 'ENJ', 'ETC', 'ETH',
+    'FIL', 'GALA', 'GRT', 'HBAR', 'IMX', 'JASMY', 'LINK', 'LPT', 'LTC',
+    'MANA', 'MASK', 'MNT', 'NEAR', 'NEO', 'OKB', 'ONT', 'OP', 'PEPE',
+    'SAND', 'SEI', 'SHIB', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRX',
+    'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
+)
+KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.MarketCapUSD', 'eth.CirculatingSupply')
 KEYHOLE = {
     metric: f'{KEYHOLE_PAGE}/api/v1/series?metric={metric}&interval=24h&limit=20000'
-    for metric in ('eth.PriceUSD', 'sol.PriceUSD', 'eth.TransactionCount',
-                   'eth.ActiveAddresses', 'eth.MarketCapUSD', 'eth.CirculatingSupply')
+    for metric in (*(symbol.lower() + '.PriceUSD' for symbol in KEYHOLE_PRICE_SYMBOLS), *KEYHOLE_NETWORK)
 }
 for _metric, _url in KEYHOLE.items():
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,
@@ -75,3 +85,34 @@ SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign ex
 SOURCES[FSA_NEWS] = dict(publisher='金融庁 / Japan Financial Services Agency', title='Financial Services Agency news feed',
     terms='https://www.fsa.go.jp/rules/', license='PDL 1.0', reviewed_at='2026-12-02',
     scope='Publication metadata and original bilingual descriptions for crypto-related official notices.')
+
+# Factual publication metadata from official open-source release repositories.
+RELEASE_REPOSITORIES = {
+    'ADA': 'IntersectMBO/cardano-node',
+    'ALGO': 'algorand/go-algorand',
+    'APT': 'aptos-labs/aptos-core',
+    'ARB': 'OffchainLabs/nitro',
+    'ATOM': 'cosmos/gaia',
+    'AVAX': 'ava-labs/avalanchego',
+    'BTC': 'bitcoin/bitcoin',
+    'DOGE': 'dogecoin/dogecoin',
+    'DOT': 'paritytech/polkadot-sdk',
+    'ETH': 'ethereum/go-ethereum',
+    'LINK': 'smartcontractkit/chainlink',
+    'LTC': 'litecoin-project/litecoin',
+    'NEAR': 'near/nearcore',
+    'OP': 'ethereum-optimism/optimism',
+    'SOL': 'anza-xyz/agave',
+    'SUI': 'MystenLabs/sui',
+    'XLM': 'stellar/stellar-core',
+    'XRP': 'XRPLF/rippled',
+}
+RELEASE_FEEDS = {
+    symbol: f'https://api.github.com/repos/{repo}/releases?per_page=5'
+    for symbol, repo in RELEASE_REPOSITORIES.items()
+}
+for _symbol, _url in RELEASE_FEEDS.items():
+    SOURCES[_url] = dict(publisher=RELEASE_REPOSITORIES[_symbol], title=f'{_symbol} software releases',
+        terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',
+        license='Factual public release metadata only', reviewed_at='2026-12-02',
+        scope='Version identifiers, published timestamps and release links; release-note text and binaries are not republished.')

@@ -55,3 +55,5 @@ AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと�
 公開版が更新されない場合は Cloudflare Pages の **Deployments** で最新 `main` SHA の有無を調べる。SHAの記録がなければ **Settings → Builds & deployments** のproduction branchと自動デプロイを確認する。ビルド記録が失敗なら記録の最初のエラーを診断する。既存のGit連携を使用し、APIトークンの新規発行は不要。公開検証クライアントは[Cloudflare公式ガイド](https://developers.cloudflare.com/pages/platform/known-issues/#browser-integrity-check-on-pages)に合わせてアプリ名を識別する。
 
 権限修復後の初回更新試験では、旧版が未配信のまま残した6時間マーカーと区別するためマーカー形式を `v2:YYYY-MM-DD/N` に変更。既に現行形式で更新済みの枠では書き込みを省略し、チェックアウトした `main` が公開に反映されているか照合する。
+
+紹介タブ末尾の広告予定位置は `CI_ADSENSE_GUIDE_SLOT`（10桁）と既存 `CI_ADSENSE_PUBLISHER` の組み合わせで設定できる。ID未設定または認定CMP未接続の現行構成では枠は非表示で、外部広告スクリプトを読み込まない。

@@ -1,4 +1,7 @@
 """Bilingual factual notes from permitted official sources."""
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.error import URLError
@@ -6,7 +9,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import FSA_NEWS
+from ci.sources import FSA_NEWS, RELEASE_FEEDS, RELEASE_REPOSITORIES
 
 XRP = {
     'id': 'xrpl-xls-66-update-2026-12-01', 'symbol': 'XRP', 'category': 'protocol',
@@ -58,10 +61,62 @@ def parse(body, retrieved):
     return sorted(notes.values(), key=lambda row: row['published_at'], reverse=True)
 
 
-def collect():
+def parse_releases(body, symbol, retrieved):
+    document = json.loads(body)
+    if not isinstance(document, list):
+        raise ValueError('Unexpected release list')
+    cutoff = datetime.fromisoformat(retrieved)
+    repo = RELEASE_REPOSITORIES[symbol]
+    prefix = f'/{repo}/releases/tag/'
+    entries = {}
+    for release in document:
+        if release.get('draft') or release.get('prerelease'):
+            continue
+        tag = release.get('tag_name') or ''
+        url = release.get('html_url') or ''
+        address = urlsplit(url)
+        published = datetime.fromisoformat((release.get('published_at') or '').replace('Z', '+00:00'))
+        if (not re.fullmatch(r'[A-Za-z0-9._/@+-]{1,96}', tag) or address.scheme != 'https'
+                or address.netloc != 'github.com' or not address.path.lower().startswith(prefix.lower())
+                or address.query or address.fragment or not published.tzinfo or published > cutoff):
+            continue
+        entries[url] = dict(
+            id=url, symbol=symbol, category='protocol', state='published', url=url,
+            published_at=published.astimezone(timezone.utc).isoformat(), event_date=None, retrieved_at=retrieved,
+            title=[f'{symbol} 関連クライアントのリリース {tag}', f'{symbol} software release {tag}'],
+            change=[f'{repo} がバージョン {tag} を一般公開した。',
+                    f'{repo} published version {tag}.'],
+            why=['公開バージョンは運用者が更新内容を確認する手掛かり。ネットワーク上の有効化時点は別途確認が必要。',
+                 'A public version lets operators review an update. Network activation requires separate evidence.'],
+            next=['リンク先で変更点、対象ネットワーク、移行や署名確認の手順を確認する。',
+                  'Check the linked release for changes, target networks, migration steps and signatures.'])
+    return list(entries.values())
+
+
+def collect_releases(symbols):
+    def fetch(symbol):
+        try:
+            body, retrieved = get(RELEASE_FEEDS[symbol], 21600)
+            return symbol, 'observed', parse_releases(body, symbol, retrieved)
+        except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError):
+            return symbol, 'unavailable', []
+
+    candidates = sorted(RELEASE_FEEDS.keys() & symbols)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return list(pool.map(fetch, candidates))
+
+
+def collect(symbols):
     try:
         body, retrieved = get(FSA_NEWS, 21600)
         entries = parse(body, retrieved)
+        state = 'observed'
     except (ValueError, TypeError, URLError, TimeoutError, ElementTree.ParseError):
-        return dict(feed_state='unavailable', items=[XRP])
-    return dict(feed_state='observed', retrieved_at=retrieved, items=[*entries, XRP])
+        state, retrieved, entries = 'unavailable', None, []
+    release_state = {}
+    for symbol, status, items in collect_releases(symbols):
+        release_state[symbol] = status
+        entries.extend(items)
+    entries.append(XRP)
+    entries.sort(key=lambda row: row['published_at'] or '', reverse=True)
+    return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, items=entries)

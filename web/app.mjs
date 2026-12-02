@@ -1,4 +1,5 @@
 import {guides} from './guides.mjs';
+import {compareIndices} from './compare.mjs';
 
 const url = new URL(location.href);
 let savedLanguage;
@@ -127,34 +128,39 @@ function render(market) {
     card.append(node('small', label), node('strong', value == null ? missing : format.format(value)));
     $('summary').append(card);
   }
+  const indexDays = Object.values(history).filter(series => series.currency === 'USD' && series.rows.length)
+    .map(series => series.rows.at(-1).end);
+  const indexDay = indexDays.length ? Math.max(...indexDays) : null;
+  $('map-date').textContent = indexDay
+    ? t('対象日足終了 ', 'Close time ') + date(indexDay * 1000) : missing;
   const catalog = symbols.map(symbol => {
     const rows = history[symbol]?.rows ?? [];
-    const change = history[symbol]?.currency !== 'USD' && rows.length >= 2 && rows.at(-1).end - rows.at(-2).end === 86400
+    const change = history[symbol]?.currency === 'USD' && rows.length >= 2 && rows.at(-1).end === indexDay && rows.at(-1).end - rows.at(-2).end === 86400
       ? rows.at(-1).close / rows.at(-2).close - 1 : null;
-    const observations = current.filter(row => row.symbol === symbol);
-    const turnover = observations.length ? observations.reduce((sum, row) => sum + row.price * row.volume, 0) : 0;
-    return {symbol, change, turnover};
+    return {symbol, change};
   });
-  const peak = Math.max(...catalog.map(row => row.turnover));
+  const ranked = catalog.filter(row => row.change != null).sort((a, b) => b.change - a.change);
   function choose(symbol) {
     if (!Object.hasOwn(history, symbol)) return;
     $('asset').value = symbol;
     chart();
     $('chart').scrollIntoView({block: 'start'});
   }
-  for (const row of catalog.filter(row => row.turnover > 0).sort((a, b) => b.turnover - a.turnover)) {
-    const button = node('button', row.symbol);
-    const diameter = Math.max(44, Math.sqrt(row.turnover / peak) * 145);
-    button.style.setProperty('--diameter', diameter + 'px');
+  for (const row of ranked) {
+    const button = node('button');
+    button.append(node('b', row.symbol), node('small', pct(row.change)));
+    button.style.setProperty('--diameter', '64px');
     button.style.setProperty('--glow', (4 + Math.min(22, Math.abs(row.change ?? 0) * 200)) + 'px');
     button.style.setProperty('--tone', row.change == null || row.change === 0 ? 'var(--cyan)' : row.change > 0 ? 'var(--green)' : 'var(--red)');
-    button.title = row.symbol + ' · ' + jpy(row.turnover) + ' · ' + pct(row.change);
+    button.title = row.symbol + ' · ' + pct(row.change) + ' · USD';
     button.addEventListener('click', () => choose(row.symbol));
     $('map').append(button);
   }
-  if (!peak) $('map').append(node('p', missing));
-  if (!catalog.some(row => row.change != null)) $('heat').append(node('p', missing));
-  for (const row of catalog.filter(row => row.change != null).sort((a, b) => b.change - a.change)) {
+  if (!ranked.length) {
+    $('map').append(node('p', missing));
+    $('heat').append(node('p', missing));
+  }
+  for (const row of ranked) {
     const tile = node('button', null, 'market-tile');
     tile.dataset.sign = row.change >= 0 ? 'in' : 'out';
     tile.style.setProperty('--tint', Math.min(.65, .13 + Math.abs(row.change) * 4));
@@ -204,6 +210,10 @@ function render(market) {
         node('p', [latest.day, 'ECB JPY/EUR ' + latest.jpy_per_eur, 'USD/EUR ' + latest.usd_per_eur].join(' · ')),
         link(t('ECB為替出典（外部）', 'ECB reference rates (external)'), reference.source_urls[1]));
     }
+    if (entry.history_path) {
+      box.append(link(t('全日足（JSON、', 'Full daily series (JSON, ') + format.format(entry.row_count) +
+        t('本）', ' rows)'), new URL(entry.history_path, import.meta.url)), document.createTextNode(' · '));
+    }
     if (entry.attribution) box.append(link((entry.publisher ?? 'Maketo') + ' · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
     box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
   }
@@ -232,6 +242,11 @@ function render(market) {
       const reference = referenceFor(symbol);
       return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, t('未確認', 'Unverified')];
     })));
+    compareIndices($('comparison-chart'), [...compared], history, indexDay, {
+      heading: t('30日間のUSD指数比較', '30-day USD index comparison'),
+      note: t('初日を100に換算。欠測日は線をつなぎません。', 'Rebased to 100 on day one. Lines break on missing days.'),
+      missing,
+    });
   }
   function operatorLinks(operators) {
     const group = node('span', null, 'operator-links');
@@ -517,7 +532,13 @@ function render(market) {
     const namesOnFile = selected ? reported.get(selected) ?? [] : [];
     const related = selected ? news.items.filter(entry => entry.symbol === selected) : [];
     const region = $('profile-news');
-    newsCards(region, related, t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.'));
+    const state = news.release_state?.[selected];
+    const empty = state === 'observed'
+      ? t('取得したリリース一覧に公開済みの項目はありません。', 'The retrieved release list contains no published items.')
+      : state === 'unavailable'
+        ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
+        : t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.');
+    newsCards(region, related, empty);
     region.hidden = !selected;
     if (selected) {
       const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));

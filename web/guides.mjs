@@ -1,5 +1,7 @@
 // Original descriptions, based on project documentation.
+import {protocolGuides} from './guides-protocols.mjs';
 export const guides = {
+  ...protocolGuides,
   BTC: {
     source: 'https://bitcoin.org/bitcoin.pdf',
     ja: [

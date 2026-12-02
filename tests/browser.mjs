@@ -29,8 +29,7 @@ try {
     await page.waitForSelector('#comparison tbody tr');
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
-    await page.waitForSelector('#news-list article');
-    assert((await page.locator('#news-list article').textContent()).includes('XLS-66'));
+    await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();

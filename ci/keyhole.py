@@ -5,12 +5,12 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.market import get, numeric
-from ci.sources import KEYHOLE, SOURCES
+from ci.sources import KEYHOLE, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 DAY = 86400
 SPEC = {
-    'eth.PriceUSD': ('USD/ETH', 'CryptoKeyhole price index'),
-    'sol.PriceUSD': ('USD/SOL', 'CryptoKeyhole price index'),
+    **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
+       for symbol in KEYHOLE_PRICE_SYMBOLS},
     'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
     'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
     'eth.MarketCapUSD': ('USD', 'CryptoKeyhole Ethereum archive node'),
@@ -44,7 +44,7 @@ def parse(body, metric, cutoff):
     return dict(sorted(final.items())[-730:])
 
 
-def collect(now):
+def collect(now, symbols):
     def fetch(metric):
         url = KEYHOLE[metric]
         try:
@@ -55,11 +55,13 @@ def collect(now):
         return metric, dict(rows=rows, source_url=url, retrieved_at=retrieved,
                             attribution=SOURCES[url]['attribution'])
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        feeds = dict(pool.map(fetch, SPEC))
+    eligible = sorted(set(KEYHOLE_PRICE_SYMBOLS) & symbols)
+    metrics = [symbol.lower() + '.PriceUSD' for symbol in eligible] + list(KEYHOLE_NETWORK)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        feeds = dict(pool.map(fetch, metrics))
 
     history = {}
-    for symbol in ('ETH', 'SOL'):
+    for symbol in eligible:
         data = feeds[symbol.lower() + '.PriceUSD']
         if data:
             history[symbol] = dict(currency='USD', venue=None, source_url=data['source_url'],

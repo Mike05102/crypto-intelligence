@@ -64,3 +64,7 @@
 @keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.2)} 93% {opacity:.82;transform:scaleY(1)} }
 .operator-links { display:grid; gap:.3rem; min-width:10rem; }
 .operator-links a { min-height:24px; }
+#map button { display:grid; align-content:center; gap:.15rem; }
+#map button small { font-size:.65rem; }
+.comparison-plot { display:block; width:100%; max-width:60rem; margin-top:.55rem; background:#101a2a; border-radius:.45rem; }
+.comparison-legend { display:flex; flex-wrap:wrap; gap:.35rem 1.25rem; font-variant-numeric:tabular-nums; }

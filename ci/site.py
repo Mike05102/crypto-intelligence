@@ -6,20 +6,26 @@ from html import escape
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
+AD_SLOT = re.compile(r'[0-9]{10}')
 
 
 def metadata(output):
     origin = os.getenv('CI_SITE_ORIGIN', '')
     publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')
-    if not origin and not publisher:
+    slot = os.getenv('CI_ADSENSE_GUIDE_SLOT', '')
+    if not origin and not publisher and not slot:
         return
     if not ORIGIN.fullmatch(origin):
         raise ValueError('CI_SITE_ORIGIN must be the project HTTPS origin without a trailing slash')
     if publisher and not PUBLISHER.fullmatch(publisher):
         raise ValueError('CI_ADSENSE_PUBLISHER must match the publisher ID from Google')
+    if slot and (not publisher or not AD_SLOT.fullmatch(slot)):
+        raise ValueError('A guide slot requires a matching publisher and ten-digit slot ID')
     page = (output / 'index.html').read_text(encoding='utf-8')
     if os.getenv('CI_PUBLIC_BUILD') == '1':
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
+    if slot:
+        page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
     files = {'ja': '/', 'en': '/en/'}
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
