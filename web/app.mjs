@@ -237,7 +237,14 @@ function render(market) {
     const group = node('span', null, 'operator-links');
     for (const operator of operators) {
       const entry = operator.official_url ? link(operator.name, operator.official_url) : node('span', operator.name);
-      group.append(entry);
+      if (operator.historical_notice?.kind === 'halt_announced') {
+        const record = node('span');
+        record.append(entry, document.createTextNode(t('（日本事業の取引停止発表 ', ' (Japan trading halt announced ') +
+          operator.historical_notice.published_date + ')'));
+        group.append(record);
+      } else {
+        group.append(entry);
+      }
     }
     return operators.length ? group : missing;
   }

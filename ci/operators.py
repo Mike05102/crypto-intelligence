@@ -1,12 +1,38 @@
-"""Verified official product pages keyed by Japanese corporate number."""
+"""Official destinations matched by FSA corporate number and JVCEA member name."""
+
+MEMBER_DIRECTORY = 'https://jvcea.or.jp/member/'
+COINBASE_NOTICE = 'https://www.coinbase.com/en-ca/blog/halting-operations-in-japan'
 
 OFFICIAL = {
+    '6010401075907': 'https://www.moneypartners.co.jp/',
+    '7010401115356': 'https://www.custodiem.com/',
     '2011101068824': 'https://bitflyer.com/ja-jp/faq/trade_bitcoin',
     '1010801024625': 'https://bitbank.cc/',
     '7011001113188': 'https://coin.z.com/jp/corp/guide/comparison/',
+    '3010401127116': 'https://www.bittrade.co.jp/ja-jp/',
+    '7020001104824': 'https://www.btcbox.co.jp/',
     '8011001116594': 'https://www.sbivc.co.jp/',
+    '8020001084891': 'https://www.coinestate.co.jp/',
+    '2010601046190': 'https://coinhub.co.jp',
     '1010001148860': 'https://coincheck.com/ja/exchange',
     '7010401128837': 'https://www.rakuten-wallet.co.jp/',
+    '6010001188902': 'https://www.sblox.jp/ja-jp/',
+    '4010401125234': 'https://www.gate.com/ja-jp/about-us',
     '8030001122337': 'https://www.okj.com/',
+    '3010001185935': 'https://osl.com/jp/',
+    '4010001193912': 'https://www.digiasset.co.jp/',
+    '4010401133641': 'https://coin-trade.cc/',
+    '4010001192022': 'https://www.backseat-exchange.com/',
+    '3010401136678': 'https://www.tokyohash.co.jp/',
+    '4010001173138': COINBASE_NOTICE,
+    '6011001124112': 'https://cryptogarage.co.jp/',
+    '4010401159950': 'https://www.mercoin.jp/',
     '9120001205916': 'https://www.binance.com/ja',
+    '3010601063904': 'https://www.laserdigital.com/japan',
+    '1120101054642': 'https://zaif.jp/',
+    '8120001128473': 'https://www.gaia-btm.com/',
+}
+
+HISTORICAL_NOTICES = {
+    '4010001173138': {'kind': 'halt_announced', 'published_date': '2023-01-18', 'source_url': COINBASE_NOTICE},
 }

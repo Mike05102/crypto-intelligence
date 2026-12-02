@@ -135,7 +135,7 @@ def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
-    from ci.operators import OFFICIAL
+    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, OFFICIAL
     from ci.reference import collect as collect_reference
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
@@ -145,6 +145,12 @@ def collect():
         # The FSA workbook describes reported handling, not current purchase availability.
         operator['purchase_status'] = 'unverified'
         operator['official_url'] = OFFICIAL.get(operator['id'])
+        if operator['official_url']:
+            operator['link_reviewed_at'] = '2026-12-02'
+            operator['link_source'] = MEMBER_DIRECTORY
+        if notice := HISTORICAL_NOTICES.get(operator['id']):
+            operator['historical_notice'] = notice
+            operator['link_source'] = notice['source_url']
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     now = datetime.now(timezone.utc)

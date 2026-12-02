@@ -23,3 +23,4 @@
 | 金融庁ニュースRSS | [金融庁RSS](https://www.fsa.go.jp/kouhou/rss.html)・[PDL 1.0](https://www.fsa.go.jp/rules/)。 | 記事の日時・リンクと独自日英説明。本文は取込・配信しない。 |
 | XRPL公式改正一覧とXLS-66 | [公式改正一覧](https://xrpl.org/resources/known-amendments#lendingprotocol)・[仕様](https://xls.xrpl.org/xls/XLS-0066-lending-protocol.html)。 | 個別の公開事実を独自文で説明。著者の原文・票数の転載なし。 |
 | XRP Ledger Operationsの個別発表 | [原投稿](https://x.com/XRPLOperations/status/2127809412936925343)。 | 公開時刻・発表の事実のみ公式埋め込みで照合し独自要約。SNS本文・画像は保存・配信しない。 |
+| 業者公式リンク照合 | [JVCEA会員の公式リンク一覧](https://jvcea.or.jp/member/)・[Coinbase Japanの公式停止通知](https://www.coinbase.com/en-ca/blog/halting-operations-in-japan)。 | 業者サイトへのリンクと停止告知の事実を人手で照合。会員サイトの本文・価格データは取得系統に追加しない。 |
