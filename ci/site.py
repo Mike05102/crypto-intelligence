@@ -1,0 +1,48 @@
+"""Generate crawl and publisher verification files for a configured Cloudflare origin."""
+import json
+import os
+import re
+from html import escape
+
+ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
+PUBLISHER = re.compile(r'pub-[0-9]{16}')
+
+
+def metadata(output):
+    origin = os.getenv('CI_SITE_ORIGIN', '')
+    publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')
+    if not origin and not publisher:
+        return
+    if not ORIGIN.fullmatch(origin):
+        raise ValueError('CI_SITE_ORIGIN must be the project HTTPS origin without a trailing slash')
+    if publisher and not PUBLISHER.fullmatch(publisher):
+        raise ValueError('CI_ADSENSE_PUBLISHER must match the publisher ID from Google')
+    page = (output / 'index.html').read_text(encoding='utf-8')
+    files = {'ja': '/', 'en': '/en/'}
+    alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
+                         for language, path in files.items())
+    verification = f'<meta name="google-adsense-account" content="ca-{publisher}">\n' if publisher else ''
+    for language, path in files.items():
+        url = origin + path
+        schema = json.dumps(dict(name='Crypto Intelligence', url=url, inLanguage=language,
+                                   **{'@context': 'https://schema.org', '@type': 'WebSite'}))
+        tags = f'<link rel="canonical" href="{url}">\n{alternates}{verification}'
+        tags += f'<script type="application/ld+json">{schema}</script>\n'
+        content = page.replace('<html lang="ja">', f'<html lang="{language}">')
+        if language == 'en':
+            # Local resources are resolved from the English route without relying on base tags.
+            content = content.replace('href="world.css"', 'href="/world.css"').replace(
+                'href="terminal.css"', 'href="/terminal.css"').replace('href="crypto.css"', 'href="/crypto.css"').replace(
+                'src="app.mjs"', 'src="/app.mjs"')
+            content = content.replace('国内暗号資産の現物市場、公式データ出典、観測シグナルの検証。',
+                                      'Japanese crypto spot markets, official data sources and signal research.')
+        destination = output / path.strip('/') / 'index.html'
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
+    urls = ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in files.values())
+    (output / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>\n', encoding='utf-8')
+    # The research build keeps noindex. The verification tag and ads.txt do not load ads.
+    (output / 'ads.txt').write_text(
+        f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',
+        encoding='utf-8')

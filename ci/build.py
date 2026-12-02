@@ -1,10 +1,18 @@
 """Create a local research artifact. External data publication is gated separately."""
 import json
 import shutil
+from decimal import Decimal
 from pathlib import Path
 
 from ci.market import collect
 from ci.signals import analyze
+from ci.site import metadata
+
+
+def serialize(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(type(value).__name__)
 
 
 def main():
@@ -12,12 +20,13 @@ def main():
     if not market['quotes']:
         raise SystemExit('No official spot quotes obtained')
     market['signals'] = analyze(market)
-    payload = json.dumps(market, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')
     output = Path('dist')
     output.mkdir(exist_ok=True)
     shutil.copytree('web', output, dirs_exist_ok=True)
+    metadata(output)
     temporary = output / 'market.tmp'
     temporary.write_text(payload, encoding='utf-8')
     temporary.replace(output / 'market.json')

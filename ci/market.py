@@ -132,12 +132,15 @@ def daily(symbol, now):
 
 
 def collect():
+    from ci.books import collect_spreads
+    from ci.venues import ADAPTERS
+
     body, retrieved = get(FSA, 3600)
     edition, operators = registry(body)
     now = datetime.now(timezone.utc)
     venues = {}
     quotes = []
-    for venue, fetch in ((GMO_ID, gmo), (FLYER_ID, flyer)):
+    for venue, fetch in ((GMO_ID, gmo), (FLYER_ID, flyer), *ADAPTERS):
         try:
             symbols, records = fetch()
             venues[venue] = dict(status='observed', spot=sorted(symbols), priced=len(records))
@@ -146,10 +149,12 @@ def collect():
             venues[venue] = dict(status='missing', spot=[], priced=0, error=type(exc).__name__)
     with ThreadPoolExecutor(max_workers=2) as pool:
         history = dict(pool.map(lambda symbol: daily(symbol, now), venues[GMO_ID]['spot']))
+    spreads = collect_spreads(venues)
+    now = datetime.now(timezone.utc)
     for row in quotes:
         age = (now - datetime.fromisoformat(row['observed_at'])).total_seconds() if row['observed_at'] else None
         # Collection may straddle the start of this build.
         row['status'] = 'fresh' if age is not None and -120 <= age <= 900 else 'stale'
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators), venues=venues, quotes=quotes,
-                history=history, built_at=datetime.now(timezone.utc).isoformat())
+                history=history, spreads=spreads, built_at=datetime.now(timezone.utc).isoformat())

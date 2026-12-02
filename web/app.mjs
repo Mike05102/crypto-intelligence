@@ -1,5 +1,5 @@
 const url = new URL(location.href);
-const english = url.searchParams.get('lang') === 'en';
+const english = (url.searchParams.get('lang') ?? document.documentElement.lang) === 'en';
 const t = (ja, en) => english ? en : ja;
 const locale = t('ja-JP', 'en-US');
 const $ = id => document.getElementById(id);
@@ -192,9 +192,24 @@ function render(market) {
   $('search').addEventListener('input', search);
   search();
 
+  const bookCount = market.spreads?.compared.length ?? 0;
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
     details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
+    if (id === 'CI-S07') {
+      details.append(node('p', t('比較済み銘柄 ', 'Symbols compared ') + bookCount +
+        t('。約1万円を目安に板を消化し、両会場に事前入金済みと仮定。GMO側の時刻はAPI応答時刻。送金費用・実際の約定は未評価。',
+          '. Book depth is evaluated at a target of about ¥10,000 with both venues pre-funded. GMO uses API response time. Transfers and actual fills are unevaluated.'), 'caption'));
+    }
+    if (id === 'CI-S07' && bookCount) {
+      details.append(table([
+        t('銘柄', 'Asset'), t('買い先', 'Buy venue'), t('売り先', 'Sell venue'),
+        t('数量', 'Quantity'), t('手数料後価格差', 'Net spread'), t('観測', 'Observed'),
+      ], market.spreads.observations.map(event => [
+        event.symbol, venues.get(event.buy), venues.get(event.sell),
+        format.format(event.values.quantity), pct(event.values.net_spread), date(event.time * 1000),
+      ])));
+    }
     if (!signals.evaluated.includes(id)) {
       details.append(node('p', t('必要データ未接続。未評価。', 'Required observations are pending.')));
     } else {
@@ -218,7 +233,7 @@ function render(market) {
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');
-fetch('market.json').then(response => {
+fetch(new URL('market.json', import.meta.url)).then(response => {
   if (!response.ok) throw Error(response.status);
   return response.json();
 }).then(market => {

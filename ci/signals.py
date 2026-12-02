@@ -89,5 +89,9 @@ def analyze(market):
     events = sorted((event for symbol, history in market['history'].items() if history
                      for event in daily_events(symbol, history['rows'])),
                     key=lambda event: (event['time'], event['symbol'], event['id']))
-    return dict(rules=RULES, evaluated=['CI-S01', 'CI-S06'], events=events,
-                performance=evaluate(events, market['history']))
+    performance = evaluate(events, market['history'])
+    evaluated = ['CI-S01', 'CI-S06']
+    if market['spreads']['compared']:
+        evaluated.append('CI-S07')
+        events.extend(market['spreads']['events'])
+    return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance)
