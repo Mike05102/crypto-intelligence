@@ -178,3 +178,4 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - CI-OPS01、CI-14。Actionsの手動実行 47080550652 と定期トリガーの実行 47135345595 が本番へ反映された。定期トリガーで配信した `77c060b` の公開スナップショットに起動種別・実行ID・更新枠が一致。予定時刻と実際の開始時刻は区別し、継続監視する。
 - CI-03、CI-16。bitbankの43銘柄の販売所・現物板取引と、OSL Japanの販売所5銘柄およびDAIの大口取引を照合。Custodiemの現物取引休止を一次資料から記録。bitbankのBCCは同社が使用するビットコインキャッシュの表記として保持。
 - CI-04、CI-06、CI-16。日足のない候補でも許諾済みUSD中央値があれば、ECB為替の公表日を表示した参考円価格を銘柄一覧、比較、市場画面に掲載。
+- CI-03、CI-16、CI-17。OKJ 55、Coin Estate 20、CoinTrade 26、BACKSEAT 4、Laser Digital 6の現物方式を照合。BACKSEATのXRPは方式未確認、Laser Digitalは法人専用。Crypto GarageのSETTLENET Pro休止とGate Japanの旧取引所終了を表示。BACKSEATの12月4日営業時間変更とLaser Digitalの法人向け開始を日英で解説。全業者の網羅は未達。

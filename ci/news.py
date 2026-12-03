@@ -10,9 +10,9 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.operators import (BITPOINT_CLOSURE, BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END,
+from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BITPOINT_CLOSURE, BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END,
                           BITTRADE_SPOT, COINCHECK_END, COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE,
-                          MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
+                          LASER_ASSETS, LASER_LAUNCH, MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
@@ -33,6 +33,26 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol=None, symbols=list(BACKSEAT_MODES), category='listing', state='published', event_date='2026-12-04',
+         url=BACKSEAT_HOURS, published_at='2026-11-27', reviewed_at='2026-12-03',
+         title=['BACKSEAT、12月4日から取引システムの営業時間を平日9〜21時に変更',
+                'BACKSEAT sets weekday trading platform hours to 09:00–21:00 JST from December 4'],
+         change=['祝日と年末年始を除く平日9〜21時が営業時間となる。時間外はログイン、発注と取消し、出金などができないと案内している。',
+                 'The new hours are 09:00–21:00 JST on weekdays, excluding holidays and the year-end break. Login, order entry and cancellation, and withdrawals are unavailable outside those hours.'],
+         why=['営業時間外は業者の提示価格が更新されず、外部市場が指値に達しても事前注文は約定しない。',
+              'The platform does not update its quotes outside business hours, so a pending limit order cannot fill then even if an external market reaches the price.'],
+         next=['利用する取引方式の受付時間と、次の営業日に注文を見直せる時間を確認する。',
+               'Check order hours for the relevant service and when orders can next be reviewed.']),
+    dict(symbol=None, symbols=list(LASER_ASSETS), category='listing', state='published', event_date='2026-09-15',
+         url=LASER_LAUNCH, published_at='2026-09-15', reviewed_at='2026-12-03',
+         title=['Laser Digital Japan、法人向け現物OTCの提供を開始',
+                'Laser Digital Japan launches institutional spot OTC trading'],
+         change=['9月15日に国内登録業者として暗号資産の大口相対取引を開始した。取引説明書には円建て6銘柄が掲載されている。',
+                 'The registered Japanese operator launched bilateral crypto trading on September 15. Its trading guide lists six yen-denominated assets.'],
+         why=['対象は法人。国内登録情報を確認する際に、個人が購入できる販売所や板取引と区別する必要がある。',
+              'The service is limited to institutional clients and does not add retail access to the listed assets.'],
+         next=['取引説明書で対象銘柄、口座要件、決済条件を確認する。',
+               'Check the trading guide for eligible assets, account requirements and settlement terms.']),
     dict(symbol='SHX', category='listing', state='published', event_date='2026-12-01',
          url=BITTRADE_SPOT, published_at='2026-12-01', reviewed_at='2026-12-03',
          title=['BitTradeの取引説明書でSHX/JPYの販売所取扱いを確認',

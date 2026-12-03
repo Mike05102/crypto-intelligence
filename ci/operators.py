@@ -3,6 +3,7 @@ from datetime import datetime
 
 MEMBER_DIRECTORY = 'https://jvcea.or.jp/member/'
 COINBASE_NOTICE = 'https://www.coinbase.com/en-ca/blog/halting-operations-in-japan'
+GATE_JP_END = 'https://www.gate.com/ja-jp/about-us/news/news-20'
 
 OFFICIAL = {
     '6010401075907': 'https://www.moneypartners.co.jp/',
@@ -36,6 +37,8 @@ OFFICIAL = {
 
 HISTORICAL_NOTICES = {
     '4010001173138': {'kind': 'halt_announced', 'published_date': '2023-01-18', 'source_url': COINBASE_NOTICE},
+    '4010401125234': {'kind': 'service_ended', 'published_date': '2026-04-24',
+                      'event_date': '2026-05-29', 'source_url': GATE_JP_END},
 }
 
 # Preserve both FSA symbols. A project migration is not evidence about any venue.
@@ -113,6 +116,32 @@ CUSTODIEM_HALT = ('https://support.custodiem.com/hc/ja/articles/19334744763021-'
                   '%E6%9A%97%E5%8F%B7%E8%B3%87%E7%94%A3%E3%81%AE%E5%8F%96%E5%BC%95-'
                   '%E5%A3%B2%E5%8D%B4%E3%81%AF%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%99%E3%81%8B')
 CUSTODIEM_REPORTED = 'BTC ETH BCH XRP BAT LTC FTT SOL DOT ENJ OMG DOGE AVAX MKR'.split()
+OKJ_ID = '8030001122337'
+OKJ_SPOT = 'https://assets.okj.com/support/doc/clause/1791508740165.pdf'
+OKJ_MARKETS = ('BTC BCH ETH ETC LTC XRP LSK OKB IOST ENJ BAT TRX QTUM PLT AVAX XLM ADA DEP DOT ZIL XTZ EFI '
+               'SAND SHIB POL DAI FIL ARB ASTR FNCT OAS SUI MASK KAIA DOGE APT SOL APE MKR OP NEO GRAM IOTX '
+               'PEPE BNB SEI TRUMP LINK SKY MEME GMT BERA HBAR CC NIGHT').split()
+OKJ_OTC = {'BTC', 'ETH', 'CC'}
+COINESTATE_ID = '8020001084891'
+COINESTATE_SPOT = ('https://coinestate.co.jp/static/resource/'
+                   'service_manual_of_crypto_assets_spot_trading_document_delivered_prior_to_conclusion_of_a_contract_ja.pdf'
+                   '?v=20260108#page=8')
+COINESTATE_OAS_END = 'https://www.coinestate.co.jp/notification_public/351'
+COINESTATE_DEALER = 'BTC ETH XRP BCH XLM DOT LTC SHIB ADA AVAX BNB DOGE PEPE POL SOL TRX ARB LINK HBAR SUI'.split()
+COINTRADE_ID = '4010401133641'
+COINTRADE_SPOT = 'https://coin-trade.cc/assets/pdf/about/rule/rule20261007.pdf#page=10'
+COINTRADE_DEALER = 'BTC LTC XRP ETH BCH ADA DOT XTZ AVAX HBAR POL NEAR ZPG ZPGAG ZPGPT SOL ATOM ARB OP BNB GRAM ALGO SUI IOTX SVL XDC'.split()
+BACKSEAT_ID = '4010001192022'
+BACKSEAT_SPOT = 'https://www.backseat-exchange.com/policy/a2-crypt-trading-instructions'
+BACKSEAT_HOURS = 'https://www.backseat-exchange.com/2026news/info2026112701'
+BACKSEAT_MODES = {'BTC': ['otc'], 'ETH': ['otc'], 'ADA': ['order_book', 'otc'],
+                  'NIDT': ['dealer', 'order_book', 'otc']}
+LASER_ID = '3010601063904'
+LASER_SPOT = 'https://www.laserdigital.com/docs/ldj-crypto-asset-trading-guide-ja#page=9'
+LASER_LAUNCH = 'https://www.laserdigital.com/japan/announcements/laser-digital-japan-launches-otc-trading-service'
+LASER_ASSETS = ('BTC', 'ETH', 'XRP', 'BCH', 'LTC', 'SHIB')
+GARAGE_ID = '6011001124112'
+GARAGE_PRO_PAUSE = 'https://cryptogarage.co.jp/news/20260909/'
 
 # The operator's current regulated product disclosure can be newer than the FSA snapshot.
 SUPPLEMENTAL_ASSETS = {
@@ -215,6 +244,27 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': CUSTODIEM_ID, 'state': 'spot_paused',
        'date': None, 'reviewed_at': '2026-12-03', 'source_url': CUSTODIEM_HALT}
       for symbol in CUSTODIEM_REPORTED),
+    *({'symbol': symbol, 'operator_id': OKJ_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer'] + ([] if symbol == 'PLT' else ['order_book']) + (['otc'] if symbol in OKJ_OTC else []),
+       'date': '2026-10-13', 'reviewed_at': '2026-12-03', 'source_url': OKJ_SPOT}
+      for symbol in OKJ_MARKETS),
+    *({'symbol': symbol, 'operator_id': COINESTATE_ID, 'state': 'spot_modes_listed', 'modes': ['dealer'],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': COINESTATE_SPOT}
+      for symbol in COINESTATE_DEALER),
+    {'symbol': 'OAS', 'operator_id': COINESTATE_ID, 'state': 'delisted',
+     'date': '2026-10-30', 'reviewed_at': '2026-12-03', 'source_url': COINESTATE_OAS_END},
+    *({'symbol': symbol, 'operator_id': COINTRADE_ID, 'state': 'spot_modes_listed', 'modes': ['dealer'],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': COINTRADE_SPOT}
+      for symbol in COINTRADE_DEALER),
+    *({'symbol': symbol, 'operator_id': BACKSEAT_ID, 'state': 'spot_modes_listed', 'modes': modes,
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': BACKSEAT_SPOT}
+      for symbol, modes in BACKSEAT_MODES.items()),
+    *({'symbol': symbol, 'operator_id': LASER_ID, 'state': 'spot_modes_listed', 'modes': ['otc'],
+       'institutional_only': True, 'date': None, 'reviewed_at': '2026-12-03',
+       'source_url': LASER_SPOT, 'eligibility_source_url': LASER_LAUNCH}
+      for symbol in LASER_ASSETS),
+    {'symbol': 'L-BTC', 'operator_id': GARAGE_ID, 'service': 'SETTLENET Pro', 'state': 'spot_paused',
+     'date': '2026-09-09', 'reviewed_at': '2026-12-03', 'source_url': GARAGE_PRO_PAUSE},
 )
 
 SPOT_CUTOFFS = {

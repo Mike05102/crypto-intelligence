@@ -440,6 +440,10 @@ function render(market) {
     }
     return operators.length ? group : missing;
   }
+  const cutoffPassed = notice => notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
+  const availableModes = notice => cutoffPassed(notice)
+    ? notice.modes?.filter(mode => notice.ending_modes && !notice.ending_modes.includes(mode))
+    : notice.modes;
   function venueEvidence(symbol) {
     const entries = (registry.venue_notices ?? []).filter(notice => notice.symbol === symbol);
     if (!entries.length) return t('未確認', 'Unverified');
@@ -460,15 +464,17 @@ function render(market) {
         web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
         cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),
       };
-      const passed = notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
-      const modes = passed ? notice.modes?.filter(mode => notice.ending_modes && !notice.ending_modes.includes(mode))
-        : notice.modes;
+      const passed = cutoffPassed(notice);
+      const modes = availableModes(notice);
       const hasModes = Boolean(modes?.length);
       const review = notice.date && modes ? t('公式表 ', 'Official table ') + notice.date
         : notice.date ?? notice.reviewed_at;
       const state = hasModes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
       evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
         passed && !hasModes ? notice.schedule_source_url : notice.source_url));
+      if (hasModes && notice.institutional_only) {
+        evidence.append(link(t('法人対象・個人対象外', 'Institutional clients only'), notice.eligibility_source_url));
+      }
       if (hasModes && notice.restricted) {
         evidence.append(node('small', t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
       }
@@ -482,6 +488,33 @@ function render(market) {
     }
     evidence.append(node('small', t('他業者の購入可否は未確認', 'Availability at other venues is unverified')));
     return evidence;
+  }
+  function renderOperatorCoverage() {
+    const coverage = $('operator-coverage');
+    const selected = registry.operators.find(row => row.id === $('operator').value);
+    const reference = registry.source_url;
+    coverage.replaceChildren();
+    if (!selected) {
+      const listed = new Set((registry.venue_notices ?? []).filter(row => !row.institutional_only && availableModes(row)?.length)
+        .map(row => row.operator_id));
+      coverage.append(t('公式資料で現物取引方式を確認した業者 ', 'Operators with publicly documented spot trading '),
+        `${listed.size} / ${registry.operators.length} · `, link(t('金融庁の登録資料', 'FSA registry'), reference));
+      return;
+    }
+    if (selected.historical_notice && !Object.keys(selected.assets).length) {
+      const notice = selected.historical_notice;
+      const label = notice.kind === 'service_ended' ? t('旧取引所の終了告知 ', 'Former exchange closure notice ')
+        : t('日本事業の停止発表 ', 'Japan operations halt announcement ');
+      coverage.append(t('金融庁資料の取扱記載なし。 ', 'No assets listed in the FSA registry. '),
+        link(label + (notice.event_date ?? notice.published_date), notice.source_url));
+      return;
+    }
+    const listed = (registry.venue_notices ?? []).filter(row => row.operator_id === selected.id && availableModes(row)?.length);
+    const institutional = listed.length > 0 && listed.every(row => row.institutional_only);
+    const count = new Set(listed.map(row => row.symbol)).size;
+    coverage.append(t('公式資料で取引方式を照合 ', 'Trading modes checked against official disclosures '),
+      `${count} · `, t('金融庁への取扱記載 ', 'Assets reported to the FSA '), `${Object.keys(selected.assets).length}`);
+    if (institutional) coverage.append(' · ', t('法人対象・個人対象外', 'Institutional clients only'));
   }
   function search() {
     const term = $('search').value.trim().toLowerCase();
@@ -512,9 +545,10 @@ function render(market) {
     })));
   }
   $('search').addEventListener('input', search);
-  $('operator').addEventListener('change', search);
+  $('operator').addEventListener('change', () => { search(); renderOperatorCoverage(); });
   $('market-sort').addEventListener('change', search);
   search();
+  renderOperatorCoverage();
 
   const news = market.news ?? {feed_state: 'unavailable', items: []};
   const highlights = news.items.filter(entry => !entry.technical_log && entry.symbol).slice(0, 3);
