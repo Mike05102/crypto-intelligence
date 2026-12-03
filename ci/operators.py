@@ -142,6 +142,22 @@ LASER_LAUNCH = 'https://www.laserdigital.com/japan/announcements/laser-digital-j
 LASER_ASSETS = ('BTC', 'ETH', 'XRP', 'BCH', 'LTC', 'SHIB')
 GARAGE_ID = '6011001124112'
 GARAGE_PRO_PAUSE = 'https://cryptogarage.co.jp/news/20260909/'
+HASHKEY_JP_ID = '3010401136678'
+HASHKEY_JP_SPOT = 'https://www.tokyohash.jp/'
+COINHUB_ID = '2010601046190'
+COINHUB_ATM = 'https://coinhub.co.jp/en/'
+MONEYPARTNERS_ID = '6010401075907'
+MONEYPARTNERS_DISCLOSURE = 'https://moneypartners.co.jp/docs/aboutus/disclosure_2024.pdf#page=5'
+BINANCE_JP_ID = '9120001205916'
+BINANCE_JP_ASSETS = 'https://www.binance.com/ja/legal/tokens-and-products'
+BINANCE_JP_MARKETS = ('BTC ETC DOT QTUM ALGO ETH ADA ENJ SAND ASTR BCH BNB POL XLM ATOM XRP BAT FET XTZ AVAX LTC '
+                      'DAI IOST LINK AXS CHZ DOGE JASMY ZIL SHIB SOL TRX ONT ARB HBAR NEAR OP IMX GALA GRT RENDER '
+                      'MANA A FIL APE KAIA LSK WBTC THETA SUI CYBER MASK APT NEO TAO GRAM PEPE SEI IOTX NEIRO LPT '
+                      'SKY TRUMP GIGGLE TRB MEME').split()
+BINANCE_JP_NEW = {'TRB', 'GIGGLE', 'MEME'}
+BINANCE_JP_LISTING = 'https://www.binance.com/ja/support/announcement/detail/11736f7eb40e480c9d35b93572f8ba4f'
+BINANCE_JP_PAUSED = {'ATOM', 'ETC', 'RENDER', 'THETA', 'XTZ'}
+BINANCE_JP_BOOK_PAUSE = 'https://www.binance.com/ja/support/announcement/detail/95b56ef80213461aaf0a06098a8a1cb6'
 
 # The operator's current regulated product disclosure can be newer than the FSA snapshot.
 SUPPLEMENTAL_ASSETS = {
@@ -265,6 +281,22 @@ VENUE_NOTICES = (
       for symbol in LASER_ASSETS),
     {'symbol': 'L-BTC', 'operator_id': GARAGE_ID, 'service': 'SETTLENET Pro', 'state': 'spot_paused',
      'date': '2026-09-09', 'reviewed_at': '2026-12-03', 'source_url': GARAGE_PRO_PAUSE},
+    *({'symbol': symbol, 'operator_id': HASHKEY_JP_ID, 'state': 'spot_modes_listed', 'modes': ['otc'],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': HASHKEY_JP_SPOT}
+      for symbol in ('BTC', 'ETH')),
+    {'symbol': 'BTC', 'operator_id': COINHUB_ID, 'state': 'atm_locations_unverified',
+     'date': None, 'reviewed_at': '2026-12-03', 'source_url': COINHUB_ATM},
+    {'symbol': 'BTC', 'operator_id': MONEYPARTNERS_ID, 'state': 'not_started_in_disclosure',
+     'date': '2024-03-31', 'reviewed_at': '2026-12-03', 'source_url': MONEYPARTNERS_DISCLOSURE},
+    *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer', 'order_book'], 'date': '2026-06-26', 'reviewed_at': '2026-12-03',
+       'source_url': BINANCE_JP_LISTING} for symbol in sorted(BINANCE_JP_NEW)),
+    *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'order_book_paused',
+       'date': '2026-10-30', 'reviewed_at': '2026-12-03', 'source_url': BINANCE_JP_BOOK_PAUSE}
+      for symbol in sorted(BINANCE_JP_PAUSED)),
+    *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'modes_unverified',
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': BINANCE_JP_ASSETS}
+      for symbol in sorted(set(BINANCE_JP_MARKETS) - BINANCE_JP_NEW - BINANCE_JP_PAUSED)),
 )
 
 SPOT_CUTOFFS = {

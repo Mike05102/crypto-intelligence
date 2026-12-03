@@ -10,9 +10,10 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BITPOINT_CLOSURE, BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END,
-                          BITTRADE_SPOT, COINCHECK_END, COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE,
-                          LASER_ASSETS, LASER_LAUNCH, MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
+from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE, BINANCE_JP_PAUSED, BITPOINT_CLOSURE,
+                          BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
+                          COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE, LASER_ASSETS, LASER_LAUNCH,
+                          MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
@@ -33,6 +34,17 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol=None, symbols=sorted(BINANCE_JP_PAUSED), category='listing', state='published',
+         event_at='2026-10-30T12:00:00+09:00', event_date='2026-10-30',
+         url=BINANCE_JP_BOOK_PAUSE, published_at='2026-10-27', reviewed_at='2026-12-03',
+         title=['Binance Japan、BTC建て6ペアを廃止し5銘柄の板取引を一時停止',
+                'Binance Japan removes six BTC pairs and pauses order-book trading for five assets'],
+         change=['流動性と取引量の低下を理由に、10月30日正午にBTC建て6ペアを廃止。ATOM、ETC、RENDER、THETA、XTZは取引所方式を一時停止対象とした。',
+                 'Citing lower liquidity and volume, the operator removed six BTC pairs at noon JST on October 30 and paused order-book trading for ATOM, ETC, RENDER, THETA and XTZ.'],
+         why=['同じ発表に含まれるTAO/BTCの廃止はペア単位。TAOはこの発表の銘柄単位の板取引休止対象に含まれない。',
+              'The same announcement removed the TAO/BTC pair. Its asset-level pause list does not include TAO.'],
+         next=['板取引の再開告知と、銘柄ごとに利用できる注文方式を確認する。',
+               'Check for a reopening announcement and confirm available order types by asset.']),
     dict(symbol=None, symbols=list(BACKSEAT_MODES), category='listing', state='published', event_date='2026-12-04',
          url=BACKSEAT_HOURS, published_at='2026-11-27', reviewed_at='2026-12-03',
          title=['BACKSEAT、12月4日から取引システムの営業時間を平日9〜21時に変更',

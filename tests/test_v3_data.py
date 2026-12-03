@@ -24,8 +24,8 @@ class V3DataTests(unittest.TestCase):
                                            rates, '2026-12-15T00:00:00Z'))
 
     def test_operator_disclosures_preserve_tickers_and_restricted_modes(self):
-        from ci.operators import (BACKSEAT_ID, BITBANK_ID, COINESTATE_ID, CUSTODIEM_ID, LASER_ID, OKJ_ID,
-                                  OSL_ID, VENUE_NOTICES)
+        from ci.operators import (BACKSEAT_ID, BINANCE_JP_ID, BITBANK_ID, COINESTATE_ID, COINHUB_ID, CUSTODIEM_ID,
+                                  HASHKEY_JP_ID, LASER_ID, OKJ_ID, OSL_ID, VENUE_NOTICES)
 
         rows = {(notice['operator_id'], notice['symbol']): notice for notice in VENUE_NOTICES}
         self.assertEqual(rows[BITBANK_ID, 'BCC']['modes'], ['dealer', 'order_book'])
@@ -38,6 +38,11 @@ class V3DataTests(unittest.TestCase):
         self.assertEqual(rows[BACKSEAT_ID, 'BTC']['modes'], ['otc'])
         self.assertNotIn((BACKSEAT_ID, 'XRP'), rows)
         self.assertTrue(rows[LASER_ID, 'SHIB']['institutional_only'])
+        self.assertEqual(rows[HASHKEY_JP_ID, 'ETH']['modes'], ['otc'])
+        self.assertEqual(rows[COINHUB_ID, 'BTC']['state'], 'atm_locations_unverified')
+        self.assertEqual(rows[BINANCE_JP_ID, 'ATOM']['state'], 'order_book_paused')
+        self.assertEqual(rows[BINANCE_JP_ID, 'TAO']['state'], 'modes_unverified')
+        self.assertEqual(rows[BINANCE_JP_ID, 'TRB']['modes'], ['dealer', 'order_book'])
 
     def test_refresh_proof_requires_the_matching_slot_and_records_trigger(self):
         from ci import refresh_receipt

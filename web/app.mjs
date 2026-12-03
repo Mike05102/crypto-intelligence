@@ -459,7 +459,12 @@ function render(market) {
       const states = {
         delisted: t('取扱廃止', 'Delisted'),
         dealer_paused: t('販売所の売買を停止中', 'Dealer trading paused'),
+        order_book_paused: t('板取引の休止告知・再開未確認', 'Order-book pause announced; resumption unverified'),
         spot_paused: t('現物売買を休止中', 'Spot trading suspended'),
+        atm_locations_unverified: t('BTC対応の案内あり・稼働場所未確認', 'BTC support announced; active ATM locations unverified'),
+        not_started_in_disclosure: t('当時の開示では交換業未開始・現在の購入可否未確認',
+          'Exchange business not launched as of the disclosure; current availability unverified'),
+        modes_unverified: t('公式取扱一覧に掲載・現在の取引方式未確認', 'Listed by the operator; current trading modes unverified'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
         web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
         cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),
@@ -749,12 +754,16 @@ function render(market) {
       details.append(node('h3', t('送金系PoWチェーンの指標照合', 'Payment-oriented PoW networks')),
         node('p', payment.day + ' UTC · ' + t('活動アドレスと時価評価が同日で揃うチェーン ',
           'Networks with both address counts and same-day valuation ') + payment.paired + ' / ' + payment.rows.length),
+        node('p', t('判定には対象1チェーンと比較先5チェーンで同日の観測が必要です。',
+          'The rule requires same-day observations for the target network and five peers.'), 'caption'),
         node('p', t('送受信に関わったアドレスの数。利用者数、決済額、買い需要は計測していません。送信元を公開しない形式が一部あり、測定漏れはチェーンごとに異なります。',
           'Counts addresses involved in sending or receiving. It cannot measure users, payment value or buying demand. Some input types do not reveal the sender, and the resulting undercount varies by network.'), 'caption'),
-        table([t('チェーン', 'Network'), t('活動アドレス', 'Active addresses'), t('同日USD時価評価', 'Same-day USD valuation')],
+        table([t('チェーン', 'Network'), t('活動アドレス', 'Active addresses'), t('同日USD時価評価', 'Same-day USD valuation'),
+          t('時価評価 ÷ 活動アドレス', 'Valuation per active address')],
           payment.rows.map(row => [row.symbol, row.addresses == null ? missing : format.format(row.addresses),
             row.cap_source ? link('$' + format.format(row.cap_usd) + (row.estimated ? t('（発行量推計）', ' (issued-supply estimate)') : ''),
-              row.cap_source) : missing])),
+              row.cap_source) : missing,
+            row.addresses && row.cap_usd != null ? '$' + format.format(row.cap_usd / row.addresses) : missing])),
         node('p', t('取得 ', 'Retrieved ') + date(payment.retrieved_at), 'caption'),
         link('CoinSpectrum · CC BY 4.0', market.sources[payment.source_url].attribution));
     }
@@ -762,7 +771,9 @@ function render(market) {
       details.append(node('p', t('比較済み銘柄 ', 'Symbols compared ') + bookCount +
         t('。同時刻の複数の現物板から、約1万円分を買える数量と、同数量を売った場合の手数料後の差を比較します。',
           '. The method matches contemporaneous spot books at a target of about ¥10,000 and compares the cost and sale proceeds for the same quantity after fees.'), 'caption'));
-      if (!bookCount) details.append(link(t('ZaifのAPI再利用条件', 'Zaif API reuse terms'), 'https://zaif.jp/terms'));
+      if (!bookCount) details.append(link(t('ZaifのAPI再利用条件', 'Zaif API reuse terms'), 'https://zaif.jp/terms'),
+        document.createTextNode(' · '),
+        link(t('OKJのAPI再利用条件', 'OKJ API reuse terms'), 'https://assets.okj.com/support/doc/clause/1783956430526.pdf'));
     }
     if (id === 'CI-S07' && bookCount) {
       details.append(table([
@@ -774,7 +785,8 @@ function render(market) {
       ])));
     }
     if (!signals.evaluated.includes(id)) {
-      details.append(node('p', t('未評価。許諾確認済みの入力は0件。必要データ ', 'Unevaluated. No licensed observations. Needed ') + (gaps[id] ?? ruleJa)));
+      details.append(node('p', t('判定条件を満たす入力が揃っていません。必要データ ',
+        'The inputs required by the rule are incomplete. Needed ') + (gaps[id] ?? ruleJa)));
     } else {
       const events = signals.events.filter(event => event.id === id).reverse();
       if (!events.length) details.append(node('p', t('観測済み。検出0件。', 'Observed. No detections.')));
