@@ -46,8 +46,15 @@ try {
         await portrait.screenshot({path:join(directory, symbol + '-' + phase + '.png')});
       }
     }
+    await page.locator('.asset-portrait').evaluateAll(elements => {
+      for (const element of elements) for (const animation of element.getAnimations({subtree:true})) animation.play();
+    });
     await page.getByRole('button', {name:'アニメーションを一時停止'}).click();
+    assert.equal(await page.locator('[data-character="LINK"] .portrait-hair').evaluate(
+      element => getComputedStyle(element).animationPlayState), 'paused');
     await page.getByRole('button', {name:'アニメーションを再開'}).click();
+    assert.equal(await page.locator('[data-character="LINK"] .portrait-hair').evaluate(
+      element => getComputedStyle(element).animationPlayState), 'running');
     await page.locator('[data-character="LINK"]').scrollIntoViewIfNeeded();
     await page.locator('[data-character="LINK"]').screenshot({path:join(directory,'LINK-resumed.png')});
     await page.emulateMedia({reducedMotion:'reduce'});

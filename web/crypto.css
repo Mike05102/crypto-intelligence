@@ -61,7 +61,6 @@
 @keyframes portrait-hair { 0%,100% {opacity:0;transform:translateX(0)} 45%,60% {opacity:.84;transform:translateX(.7%)} }
 @keyframes portrait-breath { 0%,100% {opacity:0;transform:scale(1)} 50% {opacity:.92;transform:scale(1.014)} }
 @keyframes portrait-companion { 0%,100% {opacity:0;transform:translateY(0)} 55%,64% {opacity:.9;transform:translateY(-.75%)} }
-@keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.2)} 93% {opacity:.82;transform:scaleY(1)} }
 .operator-links { display:grid; gap:.3rem; min-width:10rem; }
 .operator-links a { min-height:24px; }
 #map button { display:grid; align-content:center; gap:.15rem; }
@@ -253,3 +252,15 @@
 #summary [data-tone="down"] strong { color:var(--red); }
 .map button b { display:block; line-height:1.15; font-size:clamp(.67rem,calc(var(--diameter) / 7),1.25rem); }
 .map button small { display:block; }
+
+/* Two separate eyelid accents leave the nose and face silhouette untouched. */
+.portrait-blink {
+  height:1.2%;
+  background:
+    radial-gradient(ellipse at 50% 50%, var(--eyelid,#a46c56) 30%, transparent 72%) left center / 43% 100% no-repeat,
+    radial-gradient(ellipse at 50% 50%, var(--eyelid,#a46c56) 30%, transparent 72%) right center / 43% 100% no-repeat;
+}
+.asset-portrait[data-character="SKY"] .portrait-blink {
+  background:radial-gradient(ellipse at center, var(--eyelid,#a46c56) 30%, transparent 72%);
+}
+@keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.3)} 93% {opacity:.52;transform:scaleY(1)} }
