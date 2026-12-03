@@ -264,3 +264,21 @@
   background:radial-gradient(ellipse at center, var(--eyelid,#a46c56) 30%, transparent 72%);
 }
 @keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.3)} 93% {opacity:.52;transform:scaleY(1)} }
+.map button { width:auto; height:auto; min-width:44px; min-height:44px; border:0; background:none; box-shadow:none; display:grid; justify-items:center; align-content:center; gap:.2rem; padding:.12rem; }
+.map-circle { width:var(--diameter); height:var(--diameter); border:1px solid currentColor; border-radius:50%; display:grid; align-content:center; justify-items:center; background:color-mix(in srgb,currentColor 12%,#10171b); }
+#map-major-status { border-inline-start:2px solid var(--cyan); padding-inline-start:.55rem; }
+.chart-periods { display:flex; flex-wrap:wrap; gap:.2rem; margin:.55rem 0; }
+.chart-periods button { min-height:44px; min-width:44px; padding:.4rem .55rem; }
+.chart-periods [aria-pressed="true"] { background:#21485c; border-color:#79cadc; }
+.chart-price { font-size:1.65rem; font-weight:700; margin:.3rem 0; }
+.price-plot { width:100%; max-width:720px; height:auto; display:block; margin:.6rem 0 .15rem; touch-action:pan-y; }
+.price-grid { stroke:#365268; stroke-width:1; }
+.price-tick { fill:#b7c9d9; font-size:12px; font-variant-numeric:tabular-nums; }
+.price-cursor { stroke:#c8ddeb; stroke-width:1; stroke-dasharray:3 3; opacity:.65; pointer-events:none; }
+.price-readout { font-size:.9rem; color:#dce8f2; display:block; margin-bottom:.8rem; }
+.price-marker { stroke:#132231; stroke-width:1.25; pointer-events:none; }
+.price-plot:focus { outline:none; }
+.price-plot:focus-visible { outline:1px solid var(--cyan); outline-offset:2px; border-radius:.3rem; }
+@media (max-width:480px) {
+  .chart-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

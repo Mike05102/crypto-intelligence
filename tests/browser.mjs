@@ -31,6 +31,27 @@ try {
     await page.locator('#navigation a[href="#home"]').click();
     assert.equal(await page.locator('#heat').count(), 0);
     assert(await page.locator('#map button').count() > 0);
+    const btc = page.locator('#map button[data-symbol="BTC"]');
+    if (await btc.count()) {
+      assert((await btc.textContent()).includes('推計'));
+      assert.equal(await page.locator('#map button').first().getAttribute('data-symbol'), 'BTC');
+    } else assert((await page.locator('#map-major-status').textContent()).includes('BTC'));
+    const small = page.locator('#map button');
+    assert((await small.allTextContents()).every(label => label.trim().length > 0));
+    await page.locator('#asset').selectOption('XRP');
+    const price = page.locator('#series .primary-price-plot');
+    await price.locator('svg path').waitFor();
+    assert.equal(await price.locator('.price-tick').count(), 9);
+    assert.equal(await price.locator('rect').count(), 0);
+    await price.scrollIntoViewIfNeeded();
+    const initial = await price.locator('output').textContent();
+    const bounds = await price.locator('svg').boundingBox();
+    if (viewport.width < 1000) await page.touchscreen.tap(bounds.x + bounds.width * .2, bounds.y + bounds.height * .4);
+    else await page.mouse.click(bounds.x + bounds.width * .2, bounds.y + bounds.height * .4);
+    assert.notEqual(await price.locator('output').textContent(), initial);
+    await page.locator('#price-period').getByRole('button', {name:'1年', exact:true}).click();
+    await price.locator('svg path').waitFor();
+    assert.equal(await page.locator('#price-period [aria-pressed="true"]').textContent(), '1年');
     await page.locator('#map-mode').selectOption('recovery');
     await page.locator('#map-mode').selectOption('all');
     await page.locator('#navigation a[href="#news"]').click();

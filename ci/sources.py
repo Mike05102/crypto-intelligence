@@ -194,3 +194,11 @@ for _symbol, (_day, _url) in COINCHECK_LISTINGS.items():
         terms=_url, license='Editorial citation of a public historical fact',
         reviewed_at='2026-12-03',
         scope='Confirmed listing date only. Planned auction times and market data are excluded.')
+
+BTC_ISSUANCE = KEYHOLE_PAGE + '/api/v1/series?metric=ckh.CumulativeIssued&interval=24h&limit=20000'
+SOURCES[BTC_ISSUANCE] = dict(
+    publisher='CryptoKeyhole', title='Bitcoin cumulative actual issuance (UTC daily)',
+    terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse', license='CC BY 4.0',
+    reviewed_at='2026-12-03', scope='First-party Bitcoin Core-derived issuance, including lost coins.',
+    attribution=KEYHOLE_PAGE + '/charts/btc/?metric=ckh.CumulativeIssued',
+)

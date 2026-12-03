@@ -1,5 +1,6 @@
 import {guides} from './guides.mjs';
 import {compareIndices} from './compare.mjs';
+import {DAY, pricePlot} from './price-chart.mjs';
 
 const url = new URL(location.href);
 let savedLanguage;
@@ -87,22 +88,27 @@ function table(headers, rows) {
   return wrapper;
 }
 
-function bars(panel, title, rows, field, valueFormat) {
-  panel.append(node('h3', title));
-  const area = node('div', null, 'balance-chart');
-  area.setAttribute('role', 'img');
-  area.setAttribute('aria-label', title);
-  const max = Math.max(...rows.map(row => row[field]));
-  for (const row of rows) {
-    const column = node('span', null, 'balance-column');
-    column.title = date(row.end * 1000) + ' · ' + valueFormat(row[field]);
-    const bar = node('i', null, 'up');
-    bar.style.bottom = '0';
-    bar.style.height = (max ? 100 * row[field] / max : 0) + '%';
-    column.append(bar);
-    area.append(column);
+const axisFormat = new Intl.NumberFormat(locale, {notation:'compact', maximumSignificantDigits:5});
+const axisDay = new Intl.DateTimeFormat(locale, {month:'numeric', day:'numeric', timeZone:'UTC'});
+const periods = [
+  [7, t('1週', '1W')], [30, t('1か月', '1M')], [90, t('3か月', '3M')],
+  [180, t('6か月', '6M')], [365, t('1年', '1Y')], [Infinity, t('全期間', 'All')],
+];
+function periodControl(container, selected, onSelect) {
+  const controls = node('div', null, 'chart-periods');
+  controls.setAttribute('aria-label', t('表示期間', 'Chart period'));
+  for (const [days, label] of periods) {
+    const button = node('button', label);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(days === selected));
+    button.onclick = () => onSelect(days);
+    controls.append(button);
   }
-  panel.append(area, node('p', date(rows[0].end * 1000) + ' → ' + date(rows.at(-1).end * 1000), 'date-range'));
+  container.replaceChildren(controls);
+}
+function chartLabels(title, unit, value) {
+  return {title, unit, value, date: seconds => date(seconds * 1000), axis: number => number !== 0 && Math.abs(number) < .00001 ? number.toExponential(2) : axisFormat.format(number),
+    day: seconds => axisDay.format(seconds * 1000)};
 }
 
 function render(market) {
@@ -156,6 +162,18 @@ function render(market) {
     return matched?.amount_usd > 0 ? [{...row, cap: matched.amount_usd}] : [];
   }).sort((a, b) => b.cap - a.cap);
   const capBySymbol = new Map(capRows.map(row => [row.symbol, row.cap]));
+  const majors = ['BTC', 'ETH', 'BNB', 'XRP', 'SOL', 'DOGE', 'ADA'];
+  const comparableSymbols = new Set(ranked.map(row => row.symbol));
+  const missingMajors = majors.filter(symbol => !capBySymbol.has(symbol));
+  const majorStatus = $('map-major-status');
+  if (missingMajors.length) {
+    majorStatus.append(node('strong', t('主要銘柄の欠損', 'Missing major assets')));
+    for (const symbol of missingMajors) majorStatus.append(node('div', symbol + ' · ' +
+      (comparableSymbols.has(symbol) ? t('同日の時価総額なし', 'No same-day market cap')
+        : t('同日の騰落率なし', 'No same-day return')) +
+      (indexDay ? ' · ' + date(indexDay * 1000) : '')));
+  }
+  majorStatus.hidden = !missingMajors.length;
   function drawMap() {
     const recovery = $('map-mode').value === 'recovery';
     const selected = recovery ? capRows.filter(row => latestRecovery.has(row.symbol)) : capRows;
@@ -170,14 +188,22 @@ function render(market) {
       button.style.setProperty('--tone', row.change < 0 ? 'var(--red)' : row.change > 0 ? 'var(--green)' : 'var(--cyan)');
       button.setAttribute('aria-label', row.symbol + ' · ' + pct(row.change));
       button.title = row.symbol + ' · ' + pct(row.change) + ' · $' + format.format(row.cap);
-      if (diameter >= 40) button.append(node('b', row.symbol), node('small', pct(row.change)));
+      const circle = node('span', null, 'map-circle');
+      if (diameter >= 45) circle.append(node('b', row.symbol), node('small', pct(row.change)));
+      button.append(circle);
+      if (diameter < 45) button.append(node('b', row.symbol));
+      if (row.symbol === 'BTC' && market.market_caps.BTC?.estimated) {
+        button.append(node('small', t('時価総額は推計', 'Market-cap estimate')));
+        button.title += t(' · 同日終値×累積発行量', ' · same-day close × issued supply');
+      }
+      button.dataset.symbol = row.symbol;
       button.addEventListener('click', () => choose(row.symbol));
       map.append(button);
     }
     if (!selected.length) map.append(node('p', recovery ? t('対象日に回復シグナルなし', 'No recovery detections on this date') : missing));
     const other = ranked.filter(row => (!recovery || latestRecovery.has(row.symbol)) &&
       (!capBySymbol.has(row.symbol) || (basis && 156 * Math.sqrt((capBySymbol.get(row.symbol) ?? 0) / basis) < 40)));
-    $('map-coverage').textContent = t('時価総額と騰落率を同日で照合 ', 'Same-day price and market cap matched ') +
+    $('map-coverage').textContent = t('同日の価格・時価総額が揃う銘柄に限定 ', 'Map limited to assets with same-day price and market cap ') +
       format.format(capRows.length) + ' / ' + format.format(ranked.length);
     for (const row of other) {
       const reason = capBySymbol.has(row.symbol) ? '' : t(' · 時価総額欠損', ' · market cap missing');
@@ -210,30 +236,72 @@ function render(market) {
     $('asset').append(option);
   }
   if (Object.hasOwn(history, 'BTC')) $('asset').value = 'BTC';
-  function chart() {
-    const entry = history[$('asset').value];
+  const fullHistory = new Map();
+  function loadHistory(symbol) {
+    const entry = history[symbol];
+    if (!entry?.history_path) return Promise.resolve(entry?.rows ?? []);
+    if (!fullHistory.has(symbol)) {
+      fullHistory.set(symbol, fetch(new URL(entry.history_path, import.meta.url)).then(response => {
+        if (!response.ok) throw new Error('History unavailable');
+        return response.json();
+      }).then(series => series.rows).catch(error => {
+        fullHistory.delete(symbol);
+        throw error;
+      }));
+    }
+    return fullHistory.get(symbol);
+  }
+  let chartDays = 90;
+  let chartRevision = 0;
+  async function chart() {
+    const revision = ++chartRevision;
+    const symbol = $('asset').value;
+    const entry = history[symbol];
     const box = $('series');
     box.replaceChildren();
-    const rows = entry?.rows.slice(-90) ?? [];
-    if (!rows.length) {
-      box.append(node('p', missing));
-      return;
+    periodControl($('price-period'), chartDays, days => { chartDays = days; chart(); });
+    let available = entry?.rows ?? [];
+    if (chartDays > 90 && entry?.history_path) {
+      box.append(node('p', t('価格履歴を取得中', 'Loading price history')));
+      try { available = await loadHistory(symbol); }
+      catch {
+        if (revision === chartRevision) box.replaceChildren(node('p', t('全履歴を取得できませんでした。短い期間を選択できます。', 'Full history unavailable. Choose a shorter period.')));
+        return;
+      }
+      if (revision !== chartRevision) return;
+      box.replaceChildren();
     }
+    if (!available.length) { box.append(node('p', missing)); return; }
+    const end = available.at(-1).end;
+    const start = Math.max(available[0].end, end - (chartDays - 1) * DAY);
+    const rows = available.filter(row => row.end >= start);
     const usd = entry.currency === 'USD';
-    bars(box, usd ? t('日足終値（米ドル）', 'Daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)'),
-      rows, 'close', usd ? value => '$' + format.format(value) : jpy);
-    if (rows.every(row => row.volume != null)) {
-      bars(box, t('日足出来高（暗号資産単位）', 'Daily volume (base units)'), rows, 'volume', format.format);
-    } else {
-      box.append(node('p', t('出来高は未収録。国内円建て価格の算出には使用しません。',
-        'Volume is unavailable. This series is not used for domestic JPY prices.'), 'caption'));
-    }
-    const reference = market.reference_jpy?.[$('asset').value];
-    if (reference?.rows.length) {
-      bars(box, t('参考円換算（ECB公表日のみ）', 'Indicative JPY (ECB publication days only)'), reference.rows, 'close', jpy);
-      const latest = reference.rows.at(-1);
-      box.append(node('p', t('国内約定価格とは異なる参考値。USD終値 × JPY/EUR ÷ USD/EUR。', 'Informational conversion, not a domestic trade price. USD close × JPY/EUR ÷ USD/EUR.'), 'caption'),
-        node('p', [latest.day, 'ECB JPY/EUR ' + latest.jpy_per_eur, 'USD/EUR ' + latest.usd_per_eur].join(' · ')),
+    const title = usd ? t('日足終値（米ドル）', 'Daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)');
+    const value = usd ? number => '$' + format.format(number) : jpy;
+    const last = rows.at(-1).close;
+    box.append(node('h3', title), node('p', value(last), 'chart-price'),
+      node('p', t('表示期間の騰落率 ', 'Return over displayed period ') +
+        (rows.length > 1 ? pct(last / rows[0].close - 1) : missing), 'caption'));
+    const plot = node('div', null, 'primary-price-plot');
+    pricePlot(plot, [{rows: rows.map(row => ({end: row.end, value: row.close})), color:'var(--green)'}],
+      {...chartLabels(title, entry.currency, value), start, end});
+    box.append(plot);
+    const traded = rows.filter(row => row.volume != null);
+    const volumeTitle = t('日足出来高（暗号資産単位）', 'Daily volume (base units)');
+    if (traded.length) {
+      box.append(node('h3', volumeTitle));
+      pricePlot(box, [{rows: traded.map(row => ({end: row.end, value: row.volume})), color:'var(--cyan)'}],
+        {...chartLabels(volumeTitle, symbol, format.format), start, end, bars:true});
+    } else box.append(node('p', t('出来高は未収録。', 'Volume is unavailable.'), 'caption'));
+    const reference = market.reference_jpy?.[symbol];
+    const converted = reference?.rows.filter(row => row.end >= start && row.end <= end) ?? [];
+    if (converted.length) {
+      const heading = t('参考円換算（ECB公表日のみ）', 'Indicative JPY (ECB publication days only)');
+      box.append(node('h3', heading));
+      pricePlot(box, [{rows: converted.map(row => ({end: row.end, value: row.close})), color:'var(--cyan)'}],
+        {...chartLabels(heading, 'JPY', jpy), start:converted[0].end, end:converted.at(-1).end});
+      box.append(node('p', t('国内約定価格とは異なる参考値。USD終値 × JPY/EUR ÷ USD/EUR。為替の取得範囲内で表示。',
+        'Informational conversion. USD close × JPY/EUR ÷ USD/EUR, limited to available FX dates.'), 'caption'),
         link(t('ECB為替出典（外部）', 'ECB reference rates (external)'), reference.source_urls[1]));
     }
     if (entry.history_path) {
@@ -259,7 +327,11 @@ function render(market) {
   selectOptions($('operator'), registry.operators.map(operator => [operator.id, operator.name]),
     t('すべての業者', 'All operators'));
   const compared = new Set();
-  function compare() {
+  let compareDays = 30;
+  let compareRevision = 0;
+  $('compare-scale').addEventListener('change', compare);
+  async function compare() {
+    const revision = ++compareRevision;
     $('comparison').hidden = !compared.size;
     $('comparison-table').replaceChildren(table([
       t('銘柄', 'Asset'), t('取扱記載の業者数', 'Reported operators'), t('参考円換算', 'Indicative JPY'),
@@ -268,9 +340,24 @@ function render(market) {
       const reference = referenceFor(symbol);
       return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, marketCap(symbol), venueEvidence(symbol)];
     })));
-    compareIndices($('comparison-chart'), [...compared], history, indexDay, {
-      heading: t('30日間のUSD指数比較', '30-day USD index comparison'),
-      note: t('初日を100に換算。欠測日は線をつなぎません。', 'Rebased to 100 on day one. Lines break on missing days.'),
+    periodControl($('compare-period'), compareDays, days => { compareDays = days; compare(); });
+    const selected = [...compared].filter(symbol => history[symbol]);
+    let records = history;
+    if (compareDays > 90 && selected.length) {
+      $('comparison-chart').replaceChildren(node('p', t('比較用の日足を取得中', 'Loading price histories')));
+      const results = await Promise.allSettled(selected.map(loadHistory));
+      if (revision !== compareRevision) return;
+      records = Object.fromEntries(selected.map((symbol, index) => [symbol, {...history[symbol],
+        rows:results[index].status === 'fulfilled' ? results[index].value : history[symbol].rows}]));
+    }
+    const indexed = $('compare-scale').value === 'indexed';
+    const title = indexed ? t('USD指数比較', 'Rebased USD comparison') : t('USD価格比較', 'USD price comparison');
+    const usd = number => '$' + format.format(number);
+    compareIndices($('comparison-chart'), selected, records, indexDay, compareDays, indexed, {
+      ...chartLabels(title, indexed ? t('初日=100', 'First day = 100') : 'USD', indexed ? format.format : usd), usd,
+      note: indexed ? t('初日を100に換算。初日の価格がない銘柄は対象外。タップで実際のUSD終値も表示。',
+        'Rebased to 100 on the first day. Assets without that close are omitted. Tap to see the actual USD close too.')
+        : t('同じ縦軸でUSD終値を比較。欠測日は線を切断。', 'USD closes share one vertical scale. Lines break on missing days.'),
       missing,
     });
   }
@@ -278,10 +365,11 @@ function render(market) {
     const record = market.market_caps?.[symbol];
     if (!record) return missing;
     const box = node('span', null, 'operator-links');
-    box.append(node('span', '$' + format.format(record.amount_usd)),
+    box.append(node('span', (record.estimated ? t('推計 ', 'Est. ') : '') + '$' + format.format(record.amount_usd)),
       ...(symbol === 'FET' ? [node('small', t('Ethereum上の対象残高を基準', 'Based on measured Ethereum balances'))] : []),
       node('small', date(record.time)),
       link(t('CryptoKeyhole 出典', 'CryptoKeyhole source'), record.attribution));
+    if (record.estimated) box.append(link(t('終値の出典', 'Closing price source'), record.price_source));
     return box;
   }
   function operatorLinks(operators) {

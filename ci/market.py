@@ -132,6 +132,7 @@ def daily(symbol, now):
 
 
 def collect():
+    from ci.btc_cap import collect as collect_btc_cap
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
@@ -157,6 +158,8 @@ def collect():
     now = datetime.now(timezone.utc)
     indices, activity_inputs, network, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
+    if btc_cap := collect_btc_cap(history.get('BTC'), now):
+        caps['BTC'] = btc_cap
     listing_inputs = collect_listings(symbols, history)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),

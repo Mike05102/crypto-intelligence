@@ -35,3 +35,5 @@
 
 - FET・NIGHT・TRUMPは金融庁の登録名、プロジェクト資料とCryptoKeyholeの個別指数名を照合。FETは統合後、NIGHTとTRUMPは初日の翌UTC日から確定系列を評価する。 [FET](https://cryptokeyhole.com/fetch-ai-price-history/) · [NIGHT](https://cryptokeyhole.com/midnight-price-history/) · [TRUMP](https://cryptokeyhole.com/official-trump-price-history/)
 - FETの活動アドレス、移転イベント、供給はCryptoKeyholeのEthereumアーカイブノードによる契約内観測。移転イベント数はチェーン取引件数に転用しない。供給には財務・権利確定用の残高を含む。時価評価も対象残高の範囲を明示する。 [データ利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)
+
+- BTCの市場マップは、MaketoのCC BY 4.0の確定USD終値にCryptoKeyholeのCC BY 4.0の同じUTC日足終了時点における累積実発行量を乗じる。使用不能コインを含む発行量ベースの推計。日付の繰り越しや欠測補完を行わない。 [発行量](https://cryptokeyhole.com/charts/btc/?metric=ckh.CumulativeIssued) · [利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [終値](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)
