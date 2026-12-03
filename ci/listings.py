@@ -22,7 +22,7 @@ def collect(symbols, histories):
             retrieved_at=SNPT_LISTING_REVIEWED_AT, source_urls=[ZAIF_SNPT_LISTING]))
     notices = [
         *((symbol, day, source, 'Coincheck', None, None,
-           RECENTLY_REVIEWED_AT if symbol == 'SOL' else COINCHECK_REVIEWED_AT)
+           RECENTLY_REVIEWED_AT if symbol in ('SOL', 'NAC') else COINCHECK_REVIEWED_AT)
           for symbol, (day, source) in COINCHECK_LISTINGS.items()),
         ('MNT', '2026-10-31', GMO_MNT_NOTICE, 'GMO Coin', '2026-11-18', None, RECENTLY_REVIEWED_AT),
         *((symbol, '2026-09-29', BITFLYER_SEPT_LISTING, 'bitFlyer', None, 'dealer',

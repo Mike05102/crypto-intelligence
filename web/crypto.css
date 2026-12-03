@@ -366,3 +366,76 @@
 .recovery-group dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:.35rem .8rem; margin:.55rem 0; }
 .recovery-group dt { font-size:.8rem; }
 .recovery-group dd { margin:0; font-variant-numeric:tabular-nums; }
+
+.asset-portrait[data-character="JASMY"] {
+  --eye-left:24%; --eye-top:26%; --eye-width:19%;
+  --hair-mask:inset(9% 73% 67% 6% round 18%);
+  --body-mask:inset(39% 56% 43% 22% round 18%);
+  --companion-mask:inset(52% 27% 28% 60% round 18%);
+}
+.asset-portrait[data-character="LPT"] {
+  --eye-left:25%; --eye-top:27%; --eye-width:6%;
+  --hair-mask:inset(5% 70% 76% 7% round 18%);
+  --body-mask:inset(42% 54% 41% 25% round 18%);
+  --companion-mask:inset(22% 3% 36% 77% round 18%);
+}
+.asset-portrait[data-character="MANA"] {
+  --eye-left:21%; --eye-top:25%; --eye-width:20%;
+  --hair-mask:inset(10% 74% 65% 7% round 18%);
+  --body-mask:inset(40% 55% 41% 22% round 18%);
+  --companion-mask:inset(42% 24% 34% 57% round 18%);
+}
+.asset-portrait[data-character="NEO"] {
+  --eye-left:22%; --eye-top:22%; --eye-width:21%;
+  --hair-mask:inset(8% 71% 82% 8% round 18%);
+  --body-mask:inset(38% 59% 41% 20% round 18%);
+  --companion-mask:inset(37% 18% 43% 52% round 18%);
+}
+.asset-portrait[data-character="OKB"] {
+  --eye-left:23%; --eye-top:24%; --eye-width:20%;
+  --hair-mask:inset(8% 74% 76% 7% round 18%);
+  --body-mask:inset(37% 56% 44% 19% round 18%);
+  --companion-mask:inset(40% 26% 38% 51% round 18%);
+}
+.asset-portrait[data-character="ONT"] {
+  --eye-left:19%; --eye-top:22%; --eye-width:21%;
+  --hair-mask:inset(6% 73% 67% 7% round 18%);
+  --body-mask:inset(37% 57% 42% 19% round 18%);
+  --companion-mask:inset(35% 6% 22% 59% round 18%);
+}
+.asset-portrait[data-character="SAND"] {
+  --eye-left:26%; --eye-top:24%; --eye-width:19%;
+  --hair-mask:inset(5% 77% 68% 7% round 18%);
+  --body-mask:inset(38% 52% 42% 22% round 18%);
+  --companion-mask:inset(41% 14% 34% 61% round 18%);
+}
+.asset-portrait[data-character="SEI"] {
+  --eye-left:22%; --eye-top:21%; --eye-width:22%;
+  --hair-mask:inset(9% 76% 69% 7% round 18%);
+  --body-mask:inset(38% 58% 46% 20% round 18%);
+  --companion-mask:inset(44% 2% 29% 66% round 18%);
+}
+.asset-portrait[data-character="SHIB"] {
+  --eye-left:25%; --eye-top:20%; --eye-width:7%;
+  --hair-mask:inset(8% 72% 78% 10% round 18%);
+  --body-mask:inset(31% 55% 54% 23% round 18%);
+  --companion-mask:inset(44% 16% 38% 68% round 18%);
+}
+.asset-portrait[data-character="TAO"] {
+  --eye-left:28%; --eye-top:24%; --eye-width:21%;
+  --hair-mask:inset(6% 75% 68% 6% round 18%);
+  --body-mask:inset(40% 53% 44% 24% round 18%);
+  --companion-mask:inset(50% 17% 33% 56% round 18%);
+}
+.asset-portrait[data-character="THETA"] {
+  --eye-left:21%; --eye-top:19%; --eye-width:18%;
+  --hair-mask:inset(5% 74% 68% 6% round 18%);
+  --body-mask:inset(34% 57% 49% 19% round 18%);
+  --companion-mask:inset(3% 2% 65% 65% round 18%);
+}
+.asset-portrait[data-character="TRUMP"] {
+  --eye-left:23%; --eye-top:16%; --eye-width:18%;
+  --hair-mask:inset(5% 76% 69% 6% round 18%);
+  --body-mask:inset(30% 58% 47% 20% round 18%);
+  --companion-mask:inset(24% 4% 44% 59% round 18%);
+}

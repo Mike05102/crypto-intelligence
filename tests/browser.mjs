@@ -66,8 +66,11 @@ try {
     await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
-    await page.locator('#rule-list summary').first().click();
-    const emptyRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
+    const dexRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
+    if (await dexRule.getAttribute('open') === null) await dexRule.locator('summary').click();
+    await dexRule.getByRole('heading', {name: /GRAM\/USDT/}).waitFor();
+    assert(await dexRule.locator('svg rect').count() >= 21);
+    const emptyRule = page.locator('#rule-list details').filter({hasText: 'CI-S07'});
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
     await page.waitForSelector('#rule-list details');
@@ -101,11 +104,12 @@ try {
 
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 47);
+    assert.equal(await portraits.count(), 59);
     for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
                          'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON', 'BCH', 'ASTR', 'BERA', 'GRT', 'IMX', 'ZIL',
                          'FET', 'NIGHT', 'GALA', 'MASK', 'MNT', 'PEPE',
-                         'APE', 'AXS', 'BAT', 'CHZ', 'CYBER', 'ENJ']) {
+                         'APE', 'AXS', 'BAT', 'CHZ', 'CYBER', 'ENJ',
+                         'JASMY', 'LPT', 'MANA', 'NEO', 'OKB', 'ONT', 'SAND', 'SEI', 'SHIB', 'TAO', 'THETA', 'TRUMP']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -131,7 +135,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 188);
+    assert.equal(moving.length, 236);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];

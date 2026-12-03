@@ -58,3 +58,17 @@ class NetworkSignals(unittest.TestCase):
         self.assertEqual(events[0]['values']['supply_day'], '2024-03-07')
         early = dict(row, observed_at='2024-03-12T16:16:04Z')
         self.assertEqual(detect_network({'CI-S05': [early]}, SOURCES, cutoff), ({'CI-S05'}, []))
+
+    def test_cohort_uses_published_time_for_return_entry(self):
+        from ci.network_signals import timestamp
+
+        source = 'https://example.invalid/verified'
+        row = dict(symbol='TON', cohort_id='fixed', classification_changed=False,
+                   previous_balance=100, current_balance=103,
+                   start='2026-11-24T00:00:00Z', observed_at='2026-12-01T00:00:00Z',
+                   available_at='2026-12-01T01:00:00Z', retrieved_at='2026-12-01T01:00:02Z',
+                   source_urls=[source])
+        _, events = detect_network({'CI-S02': [row]}, {source}, '2026-12-02T00:00:00Z')
+        self.assertEqual(events[0]['time'], timestamp(row['available_at']))
+        self.assertEqual(events[0]['entry'], timestamp('2026-12-02T00:00:00Z'))
+        self.assertEqual(detect_network({'CI-S02': [row]}, {source}, row['observed_at']), (set(), []))

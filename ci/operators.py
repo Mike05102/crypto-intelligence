@@ -39,6 +39,7 @@ HISTORICAL_NOTICES = {
 
 # Preserve both FSA symbols. A project migration is not evidence about any venue.
 MIGRATIONS = (
+    ('TON', 'GRAM', 'https://ton.org/media/'),
     ('MATIC', 'POL', 'https://support.polygon.technology/support/solutions/articles/82000912953-how-can-i-migrate-to-pol-'),
     ('RNDR', 'RENDER', 'https://know.rendernetwork.com/general-render-network/rndr-to-render-what-you-need-to-know/render-network-upgrade-portal-faq'),
     ('KLAY', 'KAIA', 'https://docs.kaia.io/misc/kaia-transition/faq-chain-transition/'),
@@ -56,7 +57,25 @@ BITFLYER_DEALER = set(('BTC ETH ETC LTC BCH MONA LSK XRP BAT XLM XEM XTZ DOT LIN
                        'FLR SHIB PLT SAND AXS MANA IMX APE CHZ DAI AVAX RNDR GRT DOGE MASK ZPGPT '
                        'ZPGAG POL PEPE SKY SOL TRX GRAM ATOM XDC').split())
 BITFLYER_ORDER_BOOK = set('BTC ELF ETH BCH XRP XLM MONA'.split())
+COINCHECK_ID = '1010001148860'
+COINCHECK_MARKETS = 'https://coincheck.com/ja/article/23?category_id=10'
+COINCHECK_DEALER = set(('BTC ETH ETC LSK XRP LTC BCH MONA XLM IOST SAND DOT FNCT CHZ LINK SOL '
+                       'IMX APE AXS WBTC AVAX SHIB BRIL DOGE PEPE MASK MANA GRT FPL TRX SUI ZPG NAC').split())
+COINCHECK_ORDER_BOOK = set(('BTC BRIL MONA WBTC LSK FNCT ETC ETH XRP SHIB XEM IOST AVAX BCH IMX CHZ '
+                           'DOGE PEPE MASK MANA GRT FPL SOL TRX SUI').split())
 VENUE_NOTICES = (
+    *({'symbol': symbol, 'operator_id': COINCHECK_ID, 'state': 'spot_modes_listed',
+       'modes': [mode for mode, market in (('dealer', COINCHECK_DEALER), ('order_book', COINCHECK_ORDER_BOOK))
+                 if symbol in market],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': COINCHECK_MARKETS}
+      for symbol in sorted(COINCHECK_DEALER | COINCHECK_ORDER_BOOK)),
+    {'symbol': 'XEM', 'operator_id': COINCHECK_ID, 'state': 'dealer_paused',
+     'date': None, 'reviewed_at': '2026-12-03', 'source_url': COINCHECK_MARKETS},
+    {'symbol': 'XYM', 'operator_id': COINCHECK_ID, 'state': 'custody_only',
+     'date': '2026-11-02', 'reviewed_at': '2026-12-03',
+     'source_url': 'https://assets.coincheck.com/uploads/agreement/document/japanese_file/coincheck_transaction_manual_20261102_jp.pdf'},
+    *({'symbol': symbol, 'operator_id': COINCHECK_ID, 'state': 'delisted', 'date': None, 'reviewed_at': '2026-12-03',
+       'source_url': 'https://corporate.coincheck.com/news/OZebbIme'} for symbol in ('FLR', 'DAI')),
     *({'symbol': symbol, 'operator_id': '2011101068824', 'state': 'spot_modes_listed',
        'modes': [mode for mode, market in (('dealer', BITFLYER_DEALER), ('order_book', BITFLYER_ORDER_BOOK))
                  if symbol in market],

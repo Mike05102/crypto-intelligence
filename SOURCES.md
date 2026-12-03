@@ -40,3 +40,16 @@
 
 - ARBの初回権利確定は、Arbitrum Foundationの2024年3月12日の固定資料にあるチーム・投資家の数値と3月7日の推定流通量を引用。資料が示す開始日をUTC日付の境界で扱い、実際の配布時刻・売却・実流通量の増加とは区別する。現在の推定流通量には財団の供給方式に基づくCryptoKeyholeの確定日足を用いる。 [固定資料](https://github.com/ArbitrumFoundation/docs/blob/4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md) · [現在の供給系列](https://cryptokeyhole.com/charts/arb/?metric=arb.CirculatingSupply)
 - bitFlyerの販売所と現物板取引は、2026年9月29日更新の公式取引条件表と金融庁の登録資料を照合。注文数量・相場・CFDは掲載範囲外。 [bitFlyerの取引条件](https://bitflyer.com/ja-jp/faq/trade_bitcoin) · [金融庁の登録資料](https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx)
+
+#### 2026-12-03 市場入力の照合
+
+| 要件 | 商用利用と保存・加工 | 観測範囲と判定 |
+| --- | --- | --- |
+| CI-S01 | TON公式仕様が案内するAWS Open Data上の `dex_trades`。レジストリの公開ライセンスとAWSの商用利用条件を確認し、約定を日次に加工。 | STON.fi v2のGRAM/USDT 1プール。60日分から初回40判定日。出来高はUSDT。終値は最後の取引分の加重平均。 |
+| CI-S02 | 同じ配布元の `balances_history`。ネイティブ通貨の履歴だけを日別集計し、継続した確認日は不変メンバーで比較。 | 基準日に更新された高額20アドレス。初回9日、7日差の測定2件。取引所保管・運用目的や売買は推定しない。 |
+| CI-S04 | growthepieの一般条件と、取引件数の個別CC BY-NC表記および商用の事前連絡条項を確認。公開利用を保留。 | 同種5銘柄を比較対象として確保した同一時点の許諾済み利用指標が不足。条件の代用なし。 |
+| CI-S07 | GMO現物約款は取引所APIの商業利用・再配信を原則禁止。bitbank、Coincheck、BitTradeの公開API説明では商用公開・保存に必要な許諾を確定できなかった。 | 同期した国内板データは公開系統に未接続。板・手数料試験は既存の判定ロジックを維持。 |
+
+- [TON公式解析資料](https://docs.ton.org/ecosystem/analytics) · [対象パーティションの仕様](https://github.com/ton-studio/ton-etl/tree/main/datalake) · [AWSデータ登録とライセンス](https://registry.opendata.aws/aws-public-blockchain/) · [AWSの商用利用条件](https://aws.amazon.com/opendata/faqs/) · [USDT発行元のコントラクト](https://tether.to/en/supported-protocols/)
+- [growthepie一般条件](https://www.growthepie.com/data-terms) · [取引件数の個別条件](https://www.growthepie.com/answers/ethereum-l2-transaction-count) · [GMO現物約款](https://coin.z.com/corp_imgs/policy/torihikijo-yakkan.pdf?ver=20261114#page=8)
+- CoinSpectrumのCC BY 4.0を確認し、明示照合済みの銘柄で3市場以上による独自中央値だけを参考USD価格に採用。原市場気配、外部スナップショット、上流の時価総額や出来高は取得対象外。 [CoinSpectrum API利用条件](https://coin-spectrum.com/api/#attribution)

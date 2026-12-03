@@ -74,7 +74,7 @@ KEYHOLE_CAP_GROUPS = {
     ),
     'CryptoKeyhole price index': (
         'APE', 'AXS', 'BAT', 'FET', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
-        'MASK', 'MNT', 'PEPE', 'SAND', 'SHIB', 'WBTC',
+        'MASK', 'MNT', 'PEPE', 'POL', 'SAND', 'SHIB', 'SKY', 'WBTC',
     ),
     'CryptoKeyhole Bitcoin Cash node': (
         'BCH',
@@ -184,7 +184,9 @@ SOURCES[ZAIF_SNPT_LISTING] = dict(
     reviewed_at='2026-12-02',
     scope='Confirmed listing date and time only. Venue text and pricing data are not reproduced.')
 
+COINCHECK_NAC = 'https://corporate.coincheck.com/en/press/s1oKtyyd'
 COINCHECK_LISTINGS = {
+    'NAC': ('2026-10-08', COINCHECK_NAC),
     'SOL': ('2025-12-11', 'https://coincheck.com/ja/article/682'),
     'TRX': ('2026-01-29', 'https://corporate.coincheck.com/news/66jDFyF4'),
     'SUI': ('2026-04-23', 'https://corporate.coincheck.com/news/6A22fKmO'),
@@ -222,3 +224,32 @@ SOURCES[BITFLYER_SEPT_LISTING] = dict(
     publisher='bitFlyer', title='TRX, GRAM, ATOM and XDC dealer opening notice',
     terms=BITFLYER_SEPT_LISTING, license='Editorial citation of public historical facts',
     reviewed_at='2026-12-03', scope='Confirmed launch day, approximate local launch time and dealer channel.')
+
+TON_DEX = 'https://docs.ton.org/ecosystem/analytics'
+TON_DEX_TERMS = 'https://registry.opendata.aws/aws-public-blockchain/'
+TON_DEX_POOL = '0:8649CAD97B5C5BC96A960EF748EA6CCFF8601C01616FE995EE6893AE4AA7A6C6'
+SOURCES[TON_DEX] = dict(
+    publisher='TON Studio / AWS Registry of Open Data',
+    title='Raw TON DEX fills: one STON.fi v2 GRAM/USDT pool',
+    terms=TON_DEX_TERMS, license='MIT license listed for AWS Public Blockchain Data',
+    reviewed_at='2026-12-03',
+    scope='Independent daily summaries of decoded public fills. No raw trader addresses or exchange quotes.')
+
+TON_BALANCES = 'https://github.com/ton-studio/ton-etl/blob/main/datalake/README.md#balances-history'
+SOURCES[TON_BALANCES] = dict(
+    publisher='TON Studio / AWS Registry of Open Data',
+    title='Native TON balance changes from verified daily partitions',
+    terms=TON_DEX_TERMS, license='MIT license listed for AWS Public Blockchain Data',
+    reviewed_at='2026-12-03',
+    scope='Aggregates for a fixed pre-selected sample of large addresses with balance changes on the cohort date.')
+
+SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
+SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
+for _source, _scope in (
+        (SPECTRUM_ASSETS, 'Canonical identifier verification only; upstream prices, supplies and market caps excluded.'),
+        (SPECTRUM_LIVE, 'Originator-computed multi-venue median only; no single-venue quotes or upstream snapshots.'),
+):
+    SOURCES[_source] = dict(
+        publisher='CoinSpectrum', title='CoinSpectrum USD median or asset identity',
+        terms='https://coin-spectrum.com/api/#attribution', license='CC BY 4.0',
+        reviewed_at='2026-12-03', scope=_scope, attribution='https://coin-spectrum.com/api/')

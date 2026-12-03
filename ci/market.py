@@ -138,8 +138,11 @@ def collect():
     from ci.news import collect as collect_news
     from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES
     from ci.reference import collect as collect_reference
+    from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
     from ci.token_releases import collect as collect_token_releases
+    from ci.ton_balances import measure as measure_ton_balances
+    from ci.ton_dex import read_panel as read_dex_panel
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
 
     body, retrieved = get(FSA, 3600)
@@ -166,13 +169,16 @@ def collect():
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
     listing_inputs = collect_listings(symbols, history)
+    holder_activity = measure_ton_balances() if 'TON' in symbols else None
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(symbols),
                               confirmed_purchase_count=None,
                               venue_notices=venue_notices,
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
-                venues={}, quotes=[], history=history, reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
-                ether_supply=ether_supply, token_activity=token_activity, signal_inputs={'CI-S03': activity_inputs, 'CI-S08': listing_inputs,
+                venues={}, quotes=[], history=history, indicative_usd=collect_spectrum(symbols, history, datetime.now(timezone.utc)),
+                reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
+                ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'TON' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
+                    'CI-S03': activity_inputs, 'CI-S08': listing_inputs,
                     'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

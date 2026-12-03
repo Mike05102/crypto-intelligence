@@ -44,3 +44,24 @@ class Signals(unittest.TestCase):
         self.assertEqual(results['nonpositive']['count'], 0)
         self.assertLess(results['positive']['net'], results['positive']['mean'])
         self.assertEqual(recovery_regimes([event], history, before_exit=10 * day)['all']['count'], 0)
+
+    def test_pool_detection_is_available_only_after_a_complete_published_window(self):
+        from datetime import datetime, timezone
+
+        from ci.signals import pool_volume
+
+        def iso(epoch):
+            return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
+
+        day = 86400
+        rows = [dict(end=i * day, close=100, volume=10, swaps=10,
+                     published_at=iso(i * day + 3600), retrieved_at=iso(i * day + 3610),
+                     partitions=['https://example.invalid/date']) for i in range(1, 22)]
+        rows[-1]['volume'] = 30
+        panel = dict(symbol='TON', source_url='https://example.invalid/rules', venue='Test', rows=rows)
+        count, events = pool_volume(panel, iso(22 * day))
+        self.assertEqual(count, 1)
+        self.assertEqual(events[0]['time'], 21 * day + 3600)
+        self.assertEqual(events[0]['entry'], 22 * day)
+        self.assertEqual(pool_volume(panel, iso(21 * day)), (0, []))
+        self.assertEqual(pool_volume(dict(panel, rows=rows[:5] + rows[6:]), iso(22 * day)), (0, []))

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from math import sqrt
 from statistics import mean, median
 
-from ci.network_signals import detect_network
+from ci.network_signals import detect_network, timestamp
 
 HORIZONS = (1, 6, 24, 72, 168, 720)
 RECOVERY_FEE = .005
@@ -27,12 +27,8 @@ def daily_events(symbol, rows):
         previous = rows[max(0, index-30):index]
         if not previous or today['end'] - previous[0]['end'] != len(previous) * 86400:
             continue
-        volumes = [row['volume'] for row in previous[-20:]]
-        ratio = median(volumes) if len(volumes) == 20 and all(value is not None for value in volumes) else None
-        change = today['close'] / previous[-1]['close'] - 1
-        if ratio and today['volume'] is not None and today['volume'] >= 2 * ratio and abs(change) <= .03:
-            events.append(dict(id='CI-S01', symbol=symbol, time=today['end'],
-                               values=dict(volume_ratio=today['volume']/ratio, close_change=change)))
+        if values := volume_surge(previous[-20:], today):
+            events.append(dict(id='CI-S01', symbol=symbol, time=today['end'], values=values))
         if len(previous) == 30:
             drawdown = previous[-1]['close'] / max(row['close'] for row in previous) - 1
             trigger = max(row['close'] for row in previous[-7:])
@@ -40,6 +36,39 @@ def daily_events(symbol, rows):
                 events.append(dict(id='CI-S06', symbol=symbol, time=today['end'],
                                    values=dict(drawdown=drawdown, close=today['close'], trigger=trigger)))
     return events
+
+
+def volume_surge(previous, today):
+    volumes = [row['volume'] for row in previous]
+    if len(volumes) != 20 or any(volume is None for volume in volumes) or today['volume'] is None:
+        return None
+    baseline = median(volumes)
+    change = today['close'] / previous[-1]['close'] - 1
+    if baseline and today['volume'] >= 2 * baseline and abs(change) <= .03:
+        return dict(volume_ratio=today['volume'] / baseline, close_change=change)
+
+
+def pool_volume(panel, built_at):
+    rows = panel['rows']
+    cutoff = timestamp(built_at)
+    published = [timestamp(row['published_at']) for row in rows]
+    evaluated = 0
+    events = []
+    for i in range(20, len(rows)):
+        current, known = rows[i], published[i]
+        prior = rows[i - 20:i]
+        if not current['end'] <= known <= cutoff or max(published[i - 20:i]) > known:
+            continue
+        if [row['end'] for row in prior] != list(range(current['end'] - 20 * DAY, current['end'], DAY)):
+            continue
+        evaluated += 1
+        if values := volume_surge(prior, current):
+            values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'])
+            events.append(dict(id='CI-S01', symbol=panel['symbol'], time=known, observed_end=current['end'],
+                               entry=(known // DAY + 1) * DAY, values=values, venue=panel['venue'],
+                               sources=[panel['source_url'], *current['partitions']],
+                               retrieved_at=current['retrieved_at']))
+    return evaluated, events
 
 
 # GCFI gcfi/patterns.py, Wilson score interval.
@@ -151,8 +180,10 @@ def analyze(market):
                     key=lambda event: (event['time'], event['symbol'], event['id']))
     datasets = [series['rows'] for series in market['history'].values() if series]
     evaluated = ['CI-S06'] if any(len(rows) >= 31 for rows in datasets) else []
-    if any(any(all(item['volume'] is not None for item in rows[i:i+21])
-               for i in range(len(rows) - 20)) for rows in datasets):
+    pool_count, pool_events = pool_volume(panel, market['built_at']) if (panel := market.get('dex_activity')) else (0, [])
+    events.extend(pool_events)
+    if pool_count or any(any(all(item['volume'] is not None for item in rows[i:i+21])
+                             for i in range(len(rows) - 20)) for rows in datasets):
         evaluated.append('CI-S01')
     if market['spreads']['compared']:
         evaluated.append('CI-S07')
@@ -176,4 +207,4 @@ def analyze(market):
                     early=recovery_regimes(events, market['history'], before_exit=HOLDOUT_START),
                     late=recovery_regimes(events, market['history'], from_event=HOLDOUT_START))
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
-                windows=windows, recovery_regimes=recovery)
+                windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count)

@@ -132,16 +132,19 @@ def detect_network(inputs, approved_sources, built_at):
             try:
                 sources = row['source_urls']
                 observed = timestamp(row['observed_at'])
+                available = timestamp(row.get('available_at', row['observed_at']))
                 retrieved = timestamp(row['retrieved_at'])
                 if not isinstance(sources, list) or not sources or any(source not in approved_sources for source in sources):
                     continue
-                if not observed <= retrieved <= cutoff or not row['symbol']:
+                if not observed <= available <= retrieved <= cutoff or not row['symbol']:
                     continue
                 values = detector(row, observed)
             except (ValueError, TypeError, KeyError, OverflowError):
                 continue
             checked.add(rule)
             if values:
-                events.append(dict(id=rule, symbol=row['symbol'], time=observed, values=values,
+                events.append(dict(id=rule, symbol=row['symbol'], time=available, values=values,
                                    sources=sources, retrieved_at=row['retrieved_at']))
+                if available != observed:
+                    events[-1].update(observed_end=observed, entry=(available // DAY + 1) * DAY)
     return checked, events

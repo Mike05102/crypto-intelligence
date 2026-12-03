@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import (FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
+from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 XRP = {
@@ -30,6 +30,17 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol='NAC', category='listing', state='published', event_date='2026-10-08',
+         url=COINCHECK_NAC, published_at='2026-10-08', reviewed_at='2026-12-03',
+         title=['CoincheckがNACを取扱い、NOT A HOTEL DAOに取引基盤を提供',
+                'Coincheck lists NAC and provides trading infrastructure to NOT A HOTEL DAO'],
+         change=['Coincheckは10月8日にNACの取扱いを開始。NOT A HOTEL DAOが同社の組み込み取引基盤を採用したことも公表した。',
+                 'Coincheck began handling NAC on October 8 and announced that NOT A HOTEL DAO adopted its embedded trading infrastructure.'],
+         why=['Coincheckの公式取扱表でNACは販売所に掲載されています。販売所では注文板の指値ではなく、業者の提示価格で取引します。',
+              'Coincheck lists NAC on its dealer service. Customers trade against the operator’s quotes rather than placing limit orders in an order book.'],
+         next=['販売所の提示価格・最低注文額と、NOT A HOTEL DAO側で利用できる機能を確認する。',
+               'Check the dealer quote and minimum order, and verify which features are available within NOT A HOTEL DAO.']),
+
     dict(symbol='ARB', category='protocol', state='published', event_date=None,
          url='https://github.com/OffchainLabs/nitro/releases/tag/v3.12.4',
          published_at='2026-11-19T22:21:44+00:00', reviewed_at='2026-12-03',

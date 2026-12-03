@@ -337,6 +337,16 @@ function render(market) {
 
   const references = market.reference_jpy ?? {};
   const referenceFor = symbol => references[symbol]?.rows.at(-1);
+  function indicativeUsd(symbol) {
+    const quote = market.indicative_usd?.[symbol];
+    if (!quote) return missing;
+    const item = node('span', null, 'operator-links');
+    item.append(node('strong', '$' + format.format(quote.amount_usd)),
+      node('small', date(quote.time) + ' · ' + t('参考USD中央値 ', 'Indicative USD median ') +
+        t('参加市場 ', 'Venues ') + quote.venues),
+      link('CoinSpectrum · CC BY 4.0', market.sources[quote.source_url]?.attribution ?? quote.source_url));
+    return item;
+  }
   function selectOptions(element, entries, first) {
     const options = [['', first], ...entries];
     element.replaceChildren(...options.map(([value, label]) => {
@@ -415,12 +425,16 @@ function render(market) {
     for (const notice of entries) {
       const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
       const labels = {dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book')};
-      const state = notice.modes
-        ? notice.modes.map(mode => labels[mode]).join(' / ') + ' · ' +
-          (notice.date ? t('公式表 ', 'Official table ') + notice.date : notice.reviewed_at)
-        : notice.state === 'delisted'
-        ? t('取扱廃止 ', 'Delisted ') + notice.date
-        : t('公式の現物板取引一覧に掲載 ', 'Listed in official spot order book ') + notice.reviewed_at;
+      const states = {
+        delisted: t('取扱廃止', 'Delisted'),
+        dealer_paused: t('販売所の売買を停止中', 'Dealer trading paused'),
+        custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
+        spot_orderbook_listed: t('公式の現物板取引一覧に掲載', 'Listed in official spot order book'),
+      };
+      const review = notice.date && notice.modes ? t('公式表 ', 'Official table ') + notice.date
+        : notice.date ?? notice.reviewed_at;
+      const state = (notice.modes ? notice.modes.map(mode => labels[mode]).join(' / ') : states[notice.state]) +
+        ' · ' + review;
       evidence.append(link([name, state].filter(Boolean).join(' · '), notice.source_url));
     }
     evidence.append(node('small', t('他業者の購入可否は未確認', 'Availability at other venues is unverified')));
@@ -436,7 +450,7 @@ function render(market) {
     }
     $('quotes').replaceChildren(table([
       t('銘柄', 'Asset'), t('取扱記載の業者', 'Reported operators'), t('国内現物価格', 'Domestic spot price'),
-      t('参考円換算（UTC日付）', 'Indicative JPY (UTC date)'), t('時価総額（USD）', 'Market cap (USD)'), t('購入可否・取引方式', 'Availability and market type'), t('比較', 'Compare'),
+      t('参考価格', 'Indicative price'), t('時価総額（USD）', 'Market cap (USD)'), t('購入可否・取引方式', 'Availability and market type'), t('比較', 'Compare'),
     ], rows.map(symbol => {
       const reference = referenceFor(symbol);
       const checkbox = node('input');
@@ -451,7 +465,7 @@ function render(market) {
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
       return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
-        reference ? jpy(reference.close) + ' · ' + reference.day : missing, marketCap(symbol), venueEvidence(symbol), checkbox];
+        reference ? jpy(reference.close) + ' · ' + reference.day : indicativeUsd(symbol), marketCap(symbol), venueEvidence(symbol), checkbox];
     })));
   }
   $('search').addEventListener('input', search);
@@ -480,7 +494,7 @@ function render(market) {
         entry.symbol ?? t('市場全体', 'Market-wide'),
         entry.state === 'published' ? t('公表済み', 'Published')
           : t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
-        t('公表 ', 'Published ') + date(entry.published_at),
+        t('公表 ', 'Published ') + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
         t('発生日 ', 'Event date ') + (entry.event_date ?? missing),
         t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
       ].join(' · '), 'caption'));
@@ -505,7 +519,7 @@ function render(market) {
     const list = node('ul');
     for (const entry of logs) {
       const item = node('li');
-      item.append(link(entry.title[english ? 1 : 0], entry.url), node('small', ' · ' + date(entry.published_at)));
+      item.append(link(entry.title[english ? 1 : 0], entry.url), node('small', ' · ' + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at))));
       list.append(item);
     }
     section.append(list);
@@ -534,8 +548,12 @@ function render(market) {
     return value;
   };
   const networkSnapshot = market.network_activity;
+  const poolVolume = market.dex_activity;
+  const holderActivity = market.holder_activity;
   const featuredRules = [
     ['CI-S06', t('回復初動', 'Recovery signals')],
+    ['CI-S01', t('現物DEX出来高', 'Spot DEX volume')],
+    ['CI-S02', t('大口アドレス残高', 'Large address balances')],
     ['CI-S08', t('現物上場', 'Spot listings')],
     ['CI-S03', t('ネットワーク利用', 'Network activity')],
   ];
@@ -569,6 +587,18 @@ function render(market) {
         t('日分の照合。直前30日中央値の1.5倍以上が両指標に必要。',
           ' matched daily observations. Both metrics must reach 1.5× their preceding 30-day medians.')));
     }
+    if (rule === 'CI-S01' && poolVolume?.rows.length) {
+      const latest = poolVolume.rows.at(-1);
+      article.append(node('p', poolVolume.pair + ' · ' + poolVolume.venue + ' · ' +
+        format.format(latest.volume) + ' USDT', 'caption'));
+      article.append(node('small', t('観測終了 ', 'Period end ') + date(latest.end * 1000)));
+    }
+    if (rule === 'CI-S02' && holderActivity?.samples.length) {
+      const latest = holderActivity.samples.at(-1);
+      article.append(node('p', 'GRAM · ' + t('固定20アドレスの7日変化 ', 'Seven-day change across 20 addresses ') +
+        pct(latest.current_balance / latest.previous_balance - 1)));
+      article.append(node('small', t('観測終了 ', 'Period end ') + date(latest.observed_at)));
+    }
     article.append(node('small', t('24時間後の価格検証 ', '24-hour outcomes ') + format.format(count)));
     signalLead.append(article);
   }
@@ -583,6 +613,37 @@ function render(market) {
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
     details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
+    if (id === 'CI-S01' && poolVolume?.rows.length) {
+      const rows = poolVolume.rows;
+      const latest = rows.at(-1);
+      const title = t('GRAM/USDT 日足出来高', 'GRAM/USDT daily volume');
+      details.append(node('h3', title), node('p', poolVolume.venue + ' · ' +
+        format.format(latest.volume) + ' USDT · ' + date(latest.end * 1000)));
+      details.append(node('p', t('STON.fi v2の単一プールの現物約定。終値は最後に取引があったUTC分の出来高加重価格。事後成績は公表後最初のUTC日足から、別系列のTON/USD終値で検証。',
+        'Uses spot fills in one STON.fi v2 pool. The close is the VWAP of the last active UTC minute. Forward returns use separate TON/USD closes, beginning at the first UTC close after publication.'), 'caption'));
+      const start = rows[0].end;
+      const end = latest.end;
+      pricePlot(details, [{rows: rows.map(row => ({end:row.end, value:row.volume})), color:'var(--cyan)'}],
+        {...chartLabels(title, 'USDT', format.format), start, end, bars:true});
+      details.append(node('p', format.format(signals.pool_volume_windows) +
+        t('日を条件判定。最終公表 ', ' sessions evaluated. Last published ') + date(latest.published_at) +
+        ' · ' + t('取得 ', 'Retrieved ') + date(latest.retrieved_at), 'caption'),
+        link(t('TON公式データ仕様', 'TON data specification'), poolVolume.source_url),
+        document.createTextNode(' · '), link(t('公開データ利用条件', 'Open dataset terms'), poolVolume.license_url));
+    }
+    if (id === 'CI-S02' && holderActivity?.samples.length) {
+      const latest = holderActivity.samples.at(-1);
+      details.append(node('p', t('基準日に残高更新があった、100,000 GRAM以上の上位20アドレスを固定。取引所の保管口座やコントラクトが含まれる可能性があり、残高変化から購入は判定できません。',
+        'Tracks the same 20 high-balance addresses with updates on the baseline date, all above 100,000 GRAM. The sample can include custodians or contracts. Balance changes do not identify purchases.'), 'caption'),
+        node('p', t('基準日 ', 'Cohort date ') + holderActivity.baseline + ' · ' +
+          t('最終公表 ', 'Last published ') + date(latest.available_at) + ' · ' +
+          t('取得 ', 'Retrieved ') + date(latest.retrieved_at), 'caption'),
+        table([t('観測終了', 'Period end'), t('7日前', 'Seven days earlier'), t('残高', 'Balance'), t('変化率', 'Change')],
+          holderActivity.samples.slice(-7).reverse().map(row => [date(row.observed_at),
+            format.format(row.previous_balance) + ' GRAM', format.format(row.current_balance) + ' GRAM',
+            pct(row.current_balance / row.previous_balance - 1)])),
+        link(t('TON公式データ仕様', 'TON data specification'), latest.source_urls[0]));
+    }
     if (id === 'CI-S07') {
       details.append(node('p', t('比較済み銘柄 ', 'Symbols compared ') + bookCount +
         t('。約1万円を目安に板を消化し、両会場に事前入金済みと仮定。GMO側の時刻はAPI応答時刻。送金費用・実際の約定は未評価。',
@@ -621,6 +682,11 @@ function render(market) {
           return [event.symbol, date(event.time * 1000), details, outcomeValue(event)];
         }
         const values = event.values;
+        if (id === 'CI-S01' && event.venue) {
+          return [poolVolume.pair, date(event.time * 1000),
+            event.venue + ' · ' + format.format(values.volume) + ' USDT · ' +
+              format.format(values.volume_ratio) + '× · ' + pct(values.close_change), outcomeValue(event)];
+        }
         if (id === 'CI-S05') {
           const detail = node('span', null, 'operator-links');
           detail.append(node('span', t('公表資料の権利確定予定 ', 'Scheduled vesting · ') +
@@ -870,6 +936,18 @@ function render(market) {
     CHZ: ['chz.webp', null, t('審判とヤツガシラ', 'Referee and hoopoe')],
     CYBER: ['cyber.webp', null, t('記者と機械仕掛けのカワセミ', 'Reporter and mechanical kingfisher')],
     ENJ: ['enj.webp', null, t('鍛冶師と黒曜石のアンキロサウルス', 'Blacksmith and obsidian ankylosaur')],
+    JASMY: ['jasmy.webp', null, t('同意を守る鍵職人とガラスのサンショウウオ', 'Consent locksmith and glass salamander')],
+    LPT: ['lpt.webp', null, t('配信技師と冠羽のコトドリ', 'Broadcast engineer and crowned lyrebird')],
+    MANA: ['mana.webp', null, t('テラリウム設計士と宝石のシャコ', 'Terrarium architect and jewel mantis shrimp')],
+    NEO: ['neo.webp', null, t('公文書の司書と翡翠のスイギュウ', 'Civic archivist and jade water buffalo')],
+    OKB: ['okb.webp', null, t('台帳修復士と銀のクロテン', 'Ledger conservator and silver sable')],
+    ONT: ['ont.webp', null, t('本人認証の地図職人と透き通る蝶', 'Identity cartographer and glasswing butterfly')],
+    SAND: ['sand.webp', null, t('粘土の造形師とトビネズミ', 'Clay sculptor and desert jerboa')],
+    SEI: ['sei.webp', null, t('潜水調査員と真紅のオニイトマキエイ', 'Diver and crimson manta ray')],
+    SHIB: ['shib.webp', null, t('竹の曲芸師と白い九尾の狐', 'Bamboo acrobat and ivory nine-tailed fox')],
+    TAO: ['tao.webp', null, t('学習装置の技師と銅細工のカモノハシ', 'Learning instrument builder and copper platypus')],
+    THETA: ['theta.webp', null, t('映写技師と紫のスズメガ', 'Projectionist and violet hummingbird hawkmoth')],
+    TRUMP: ['trump.webp', null, t('祭礼の鐘職人とオオツノヒツジ', 'Ceremonial bellmaker and bighorn sheep')],
     ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
   };
   const biography = $('profile-list');
@@ -967,7 +1045,9 @@ function render(market) {
       region.prepend(heading, evidence, status);
       for (const migration of registry.migrations ?? []) {
         if (migration.previous !== selected && migration.current !== selected) continue;
-        const notice = node('p', t('公式移行情報 ', 'Official migration information '));
+        const notice = node('p', migration.previous === 'TON'
+          ? t('同一ネイティブ通貨の名称変更 ', 'Rename of the same native asset ')
+          : t('公式移行情報 ', 'Official migration information '));
         notice.append(document.createTextNode(migration.previous + ' → ' + migration.current + ' · '),
           link(t('公式資料・出典（外部）', 'Official sources (external)'), migration.official_url));
         region.append(notice);
