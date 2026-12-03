@@ -136,7 +136,7 @@ def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
-    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES
+    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES, current_spot_notice
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
@@ -160,10 +160,10 @@ def collect():
     onchain = collect_stale_blocks()
     symbols = {symbol for operator in operators for symbol in operator['assets']}
     reported_assets = {operator['id']: set(operator['assets']) for operator in operators}
-    venue_notices = [notice for notice in VENUE_NOTICES
+    now = datetime.now(timezone.utc)
+    venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
-    now = datetime.now(timezone.utc)
     indices, activity_inputs, network, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):

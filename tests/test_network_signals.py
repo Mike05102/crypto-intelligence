@@ -1,9 +1,29 @@
 import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from ci.network_signals import detect_network
 
 
 class NetworkSignals(unittest.TestCase):
+    def test_holder_window_requires_all_days_and_uses_latest_publication(self):
+        from ci.ton_balances import measure
+
+        start = datetime(2026, 11, 24, tzinfo=timezone.utc)
+        rows = []
+        for offset in range(8):
+            end = start + timedelta(days=offset)
+            delay = 8 if offset == 2 else 1
+            rows.append(dict(end=int(end.timestamp()), balance_nano=100 + offset,
+                             published_at=(end + timedelta(days=delay)).isoformat(),
+                             retrieved_at=(end + timedelta(days=delay, minutes=1)).isoformat()))
+        with patch('ci.ton_balances.read', return_value={'rows': rows}):
+            sample, = measure()['samples']
+        self.assertEqual(sample['available_at'], rows[2]['published_at'])
+        self.assertEqual(sample['retrieved_at'], rows[2]['retrieved_at'])
+        with patch('ci.ton_balances.read', return_value={'rows': rows[:2] + rows[3:]}):
+            self.assertEqual(measure()['samples'], [])
+
     def test_unapproved_and_future_records_do_not_create_events(self):
         source = 'https://example.invalid/data'
         row = dict(symbol='BTC', cohort_id='stable', classification_changed=False,

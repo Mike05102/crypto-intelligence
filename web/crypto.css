@@ -439,6 +439,42 @@
   --body-mask:inset(30% 58% 47% 20% round 18%);
   --companion-mask:inset(24% 4% 44% 59% round 18%);
 }
+.asset-portrait[data-character="XDC"] {
+  --eye-left:27%; --eye-top:18%; --eye-width:16%;
+  --hair-mask:inset(29% 80% 39% 5% round 18%);
+  --body-mask:inset(31% 56% 57% 26% round 18%);
+  --companion-mask:inset(28% 5% 55% 72% round 18%);
+}
+.asset-portrait[data-character="CC"] {
+  --eye-left:27%; --eye-top:20%; --eye-width:16%;
+  --hair-mask:inset(14% 79% 65% 4% round 18%);
+  --body-mask:inset(36% 56% 47% 22% round 18%);
+  --companion-mask:inset(35% 6% 47% 78% round 18%);
+}
+.asset-portrait[data-character="FLR"] {
+  --eye-left:21%; --eye-top:17%; --eye-width:8%;
+  --hair-mask:inset(8% 82% 70% 5% round 18%);
+  --body-mask:inset(33% 60% 47% 19% round 18%);
+  --companion-mask:inset(50% 3% 31% 74% round 18%);
+}
+.asset-portrait[data-character="BSV"] {
+  --eye-left:25%; --eye-top:18%; --eye-width:17%;
+  --hair-mask:inset(13% 80% 61% 8% round 18%);
+  --body-mask:inset(36% 59% 46% 23% round 18%);
+  --companion-mask:inset(62% 3% 19% 81% round 18%);
+}
+.asset-portrait[data-character="QTUM"] {
+  --eye-left:22%; --eye-top:15%; --eye-width:17%;
+  --hair-mask:inset(9% 81% 74% 6% round 18%);
+  --body-mask:inset(32% 57% 54% 24% round 18%);
+  --companion-mask:inset(62% 11% 20% 63% round 18%);
+}
+.asset-portrait[data-character="GMT"] {
+  --eye-left:22%; --eye-top:16%; --eye-width:17%;
+  --hair-mask:inset(10% 81% 73% 6% round 18%);
+  --body-mask:inset(30% 57% 55% 24% round 18%);
+  --companion-mask:inset(25% 3% 47% 73% round 18%);
+}
 
 .holder-result { display:grid; grid-template-columns:auto 1fr; gap:.2rem .65rem; align-items:baseline; border-top:1px solid #294055; padding:.65rem 0; }
 .holder-result p { grid-column:1/-1; margin:0; font-size:.84rem; font-variant-numeric:tabular-nums; }

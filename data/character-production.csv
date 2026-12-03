@@ -17,9 +17,9 @@ BNB,ビルドアンドビルド,art_and_masks_present,整備士と真鍮色の�
 BOBA,ボバネットワーク,pending,,
 BORA,ボラ,pending,,
 BRIL,ブリリアンクリプトトークン,pending,,
-BSV,ビットコイン サトシ ビジョン,pending,,
+BSV,ビットコイン サトシ ビジョン,art_and_masks_present,巻物の記録係とオオアリクイ,bsv.webp
 BTC,ビットコイン,art_and_masks_present,時計仕掛けの探検家と黄金の獅子,btc.webp
-CC,カントンコイン,pending,,
+CC,カントンコイン,art_and_masks_present,同期時計の技師とジャッカル,cc.webp
 CHZ,チリーズ,art_and_masks_present,審判とヤツガシラ,chz.webp
 CICC,カイカコイン,pending,,
 COT,コスプレトークン,pending,,
@@ -37,14 +37,14 @@ ETH,イーサリアム,art_and_masks_present,水晶の学者と紫水晶の竜,e
 FCR,エフシーリュウキュウコイン,pending,,
 FET,アーティフィシャル・スーパーインテリジェンス・アライアンス,art_and_masks_present,分散エージェントの技師とミーアキャット,fet.webp
 FIL,ファイルコイン,art_and_masks_present,記録保管士と装甲アルマジロ,fil.webp
-FLR,フレア,pending,,
+FLR,フレア,art_and_masks_present,電波観測員と発光するホタルの幼虫,flr.webp
 FNCT,フィンナンシェトークン,pending,,
 FPL,ファンプラ,pending,,
 FSCC,フィスココイン,pending,,
 FTT,エフティエックストークン,pending,,
 GALA,ガラ,art_and_masks_present,遊技場の設計士とカワウソ,gala.webp
 GIGGLE,ギグル・ファンド,pending,,
-GMT,ステップン/グリーンメタバーストークン,pending,,
+GMT,ステップン/グリーンメタバーストークン,art_and_masks_present,ランナーとガゼル,gmt.webp
 GRAM,グラム,pending,,
 GRT,グラフ,art_and_masks_present,索引の司書と宝石グモ,grt.webp
 HBAR,ヘデラ・ハッシュグラフ,art_and_masks_present,評議会の案内役と斑点のジェネット,hbar.webp
@@ -84,7 +84,7 @@ OSHI,オシトークン,pending,,
 PEPE,ペペ,art_and_masks_present,絵具の職人とピンクのウーパールーパー,pepe.webp
 PLT,パレットトークン,pending,,
 POL,ポリゴンエコシステムトークン,art_and_masks_present,軌道探査員と宝石ガメ,pol.webp
-QTUM,クアンタム,pending,,
+QTUM,クアンタム,art_and_masks_present,幾何学の設計士とアジサシ,qtum.webp
 RENDER,レンダートークン,art_and_masks_present,映像監督と水晶クジャク,render.webp
 RNDR,レンダートークン,pending,,
 SAND,ザ・サンドボックス,art_and_masks_present,粘土の造形師とトビネズミ,sand.webp
@@ -106,7 +106,7 @@ UPC,ユーピーシーエックス,pending,,
 WBTC,ラップドビットコイン,pending,,
 WILD,ワイルダーワールド,pending,,
 XCP,カウンターパーティー,pending,,
-XDC,エックスディーシー,pending,,
+XDC,エックスディーシー,art_and_masks_present,航海装置の技師とカンムリワシ,xdc.webp
 XEM,コムサネム,pending,,
 XLM,ステラルーメン,art_and_masks_present,星間配達人と銀のアマツバメ,xlm.webp
 XRP,エックスアールピー,art_and_masks_present,白銀の橋を持つ案内人と折り鶴,xrp.webp

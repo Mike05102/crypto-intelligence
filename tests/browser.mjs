@@ -21,6 +21,9 @@ try {
     await page.locator('#search').fill('BTC');
     assert(await page.locator('#quotes tbody tr').count() > 0);
     assert((await page.locator('#quotes tbody tr').allTextContents()).every(text => text.includes('BTC')));
+    const btcVenues = page.locator('#quotes tbody tr').filter({has: page.getByText('BTC', {exact: true})});
+    await btcVenues.getByRole('link', {name: /VCTRADE.*現物板取引/}).waitFor();
+    await btcVenues.getByRole('link', {name: /楽天ウォレット.*販売所/}).waitFor();
     const operator = await page.locator('#operator option').nth(1).getAttribute('value');
     await page.locator('#operator').selectOption(operator);
     await page.locator('#operator').selectOption('');
@@ -64,6 +67,10 @@ try {
     await page.locator('#news-asset').selectOption('SNPT');
     await page.locator('#news-category').selectOption('listing');
     await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
+    await page.locator('#news-asset').selectOption('SAND');
+    await page.locator('#news-list article').getByRole('link', {name:'公式資料・出典（外部）'}).first().waitFor();
+    assert.equal(await page.locator('#news-list article').count(), 2);
+    assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     const dexRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
@@ -108,12 +115,13 @@ try {
 
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 59);
+    assert.equal(await portraits.count(), 65);
     for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
                          'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON', 'BCH', 'ASTR', 'BERA', 'GRT', 'IMX', 'ZIL',
                          'FET', 'NIGHT', 'GALA', 'MASK', 'MNT', 'PEPE',
                          'APE', 'AXS', 'BAT', 'CHZ', 'CYBER', 'ENJ',
-                         'JASMY', 'LPT', 'MANA', 'NEO', 'OKB', 'ONT', 'SAND', 'SEI', 'SHIB', 'TAO', 'THETA', 'TRUMP']) {
+                         'JASMY', 'LPT', 'MANA', 'NEO', 'OKB', 'ONT', 'SAND', 'SEI', 'SHIB', 'TAO', 'THETA', 'TRUMP',
+                         'XDC', 'CC', 'FLR', 'BSV', 'QTUM', 'GMT']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -139,7 +147,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 236);
+    assert.equal(moving.length, 260);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];

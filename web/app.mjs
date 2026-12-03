@@ -428,18 +428,30 @@ function render(market) {
     const evidence = node('span', null, 'operator-links');
     for (const notice of entries) {
       const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
-      const labels = {dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book')};
+      const labels = {
+        dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book'),
+        brokered_dealer: t('Coincheck販売所（連携口座）', 'Coincheck dealer (linked account)'),
+      };
       const states = {
         delisted: t('取扱廃止', 'Delisted'),
         dealer_paused: t('販売所の売買を停止中', 'Dealer trading paused'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
-        spot_orderbook_listed: t('公式の現物板取引一覧に掲載', 'Listed in official spot order book'),
+        cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),
       };
-      const review = notice.date && notice.modes ? t('公式表 ', 'Official table ') + notice.date
+      const passed = notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
+      const modes = passed ? null : notice.modes;
+      const review = notice.date && modes ? t('公式表 ', 'Official table ') + notice.date
         : notice.date ?? notice.reviewed_at;
-      const state = (notice.modes ? notice.modes.map(mode => labels[mode]).join(' / ') : states[notice.state]) +
-        ' · ' + review;
-      evidence.append(link([name, state].filter(Boolean).join(' · '), notice.source_url));
+      const state = modes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
+      evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
+        passed ? notice.schedule_source_url : notice.source_url));
+      if (modes && notice.restricted) {
+        evidence.append(node('small', t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
+      }
+      if (notice.scheduled_end && !passed) {
+        evidence.append(link(t('売買終了予定 ', 'Trading scheduled to end ') + date(notice.scheduled_end),
+          notice.schedule_source_url));
+      }
     }
     evidence.append(node('small', t('他業者の購入可否は未確認', 'Availability at other venues is unverified')));
     return evidence;
@@ -488,18 +500,24 @@ function render(market) {
   $('news-status').textContent = news.feed_state === 'observed'
     ? t('金融庁RSS取得 ', 'FSA feed retrieved ') + date(news.retrieved_at)
     : t('金融庁RSSは現在取得できません。', 'The FSA feed is unavailable.');
+  const concernsAsset = (entry, symbol) => entry.symbol === symbol || (entry.symbols ?? []).includes(symbol);
   function newsCards(parent, entries, empty) {
     parent.replaceChildren();
     for (const entry of entries) {
       const card = node('article', null, 'motion-panel news-note');
       const display = values => values[english ? 1 : 0];
+      const states = {
+        published: t('公表済み', 'Published'),
+        scheduled: entry.event_at && Date.parse(entry.event_at) <= Date.now()
+          ? t('予定時刻を経過・実施未確認', 'Scheduled time passed; pending confirmation') : t('予定', 'Scheduled'),
+        pre_activation_review: t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
+      };
       card.append(node('h2', display(entry.title)));
       card.append(node('p', [
-        entry.symbol ?? t('市場全体', 'Market-wide'),
-        entry.state === 'published' ? t('公表済み', 'Published')
-          : t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
+        entry.symbol ?? entry.symbols?.join(' / ') ?? t('市場全体', 'Market-wide'),
+        states[entry.state] ?? missing,
         t('公表 ', 'Published ') + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
-        t('発生日 ', 'Event date ') + (entry.event_date ?? missing),
+        t('発生日 ', 'Event date ') + (entry.event_at ? date(entry.event_at) : entry.event_date ?? missing),
         t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
       ].join(' · '), 'caption'));
       for (const [title, text] of [[t('変更点', 'What changed'), entry.change], [t('重要な理由', 'Why it matters'), entry.why]]) {
@@ -533,7 +551,7 @@ function render(market) {
     const asset = $('news-asset').value;
     const category = $('news-category').value;
     const after = $('news-date').value;
-    const selected = news.items.filter(entry => (!asset || entry.symbol === asset) &&
+    const selected = news.items.filter(entry => (!asset || concernsAsset(entry, asset)) &&
       (!category || entry.category === category) &&
       (!after || (entry.published_at && entry.published_at.slice(0, 10) >= after)));
     renderNews($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
@@ -956,6 +974,12 @@ function render(market) {
     TAO: ['tao.webp', null, t('学習装置の技師と銅細工のカモノハシ', 'Learning instrument builder and copper platypus')],
     THETA: ['theta.webp', null, t('映写技師と紫のスズメガ', 'Projectionist and violet hummingbird hawkmoth')],
     TRUMP: ['trump.webp', null, t('祭礼の鐘職人とオオツノヒツジ', 'Ceremonial bellmaker and bighorn sheep')],
+    XDC: ['xdc.webp', null, t('航海装置の技師とカンムリワシ', 'Maritime instrument designer and crested eagle')],
+    CC: ['cc.webp', null, t('同期時計の技師とジャッカル', 'Clock synchronization engineer and jackal')],
+    FLR: ['flr.webp', null, t('電波観測員と発光するホタルの幼虫', 'Signal observer and luminous glowworm')],
+    BSV: ['bsv.webp', null, t('巻物の記録係とオオアリクイ', 'Scroll archivist and giant anteater')],
+    QTUM: ['qtum.webp', null, t('幾何学の設計士とアジサシ', 'Geometric architect and tern')],
+    GMT: ['gmt.webp', null, t('ランナーとガゼル', 'Runner and gazelle')],
     ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
   };
   const biography = $('profile-list');
@@ -1034,7 +1058,7 @@ function render(market) {
     $('profile-asset').value = selected ?? '';
     for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
     const namesOnFile = selected ? reported.get(selected) ?? [] : [];
-    const related = selected ? news.items.filter(entry => entry.symbol === selected) : [];
+    const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
     const region = $('profile-news');
     const state = news.release_state?.[selected];
     const empty = state === 'observed'

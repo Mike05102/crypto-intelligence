@@ -1,6 +1,6 @@
 import json
 import unittest
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import patch
 from urllib.error import URLError
 from xml.etree import ElementTree
@@ -10,6 +10,17 @@ from ci.reference import rates
 
 
 class V3DataTests(unittest.TestCase):
+    def test_linked_account_and_direct_spot_cutoffs_differ(self):
+        from ci.operators import COINCHECK_ID, MERCOIN_ID, VENUE_NOTICES, current_spot_notice
+
+        now = datetime.fromisoformat('2026-12-10T12:00:00+09:00')
+        current = {notice['operator_id']: current_spot_notice(notice, now) for notice in VENUE_NOTICES
+                   if notice['symbol'] == 'SAND' and notice['operator_id'] in {COINCHECK_ID, MERCOIN_ID}}
+        self.assertEqual(current[MERCOIN_ID]['state'], 'cutoff_passed')
+        self.assertNotIn('modes', current[MERCOIN_ID])
+        self.assertEqual(current[COINCHECK_ID]['modes'], ['dealer'])
+        self.assertEqual(current[COINCHECK_ID]['scheduled_end'], '2026-12-10T14:00:00+09:00')
+
     def test_unregistered_exchange_notice_keeps_time_and_official_origin(self):
         rss = b'''<rss><channel>
             <item><title>crypto</title><link>https://example.invalid/</link></item>

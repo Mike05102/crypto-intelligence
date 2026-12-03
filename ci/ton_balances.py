@@ -85,14 +85,15 @@ def measure():
     samples = []
     for row in rows:
         start = row['end'] - 7 * DAY
-        if start not in by_end:
+        window = [by_end.get(end) for end in range(start, row['end'] + DAY, DAY)]
+        if any(item is None for item in window):
             continue
-        prior = by_end[start]
-        # Only complete contiguous updates are written to the archive.
+        prior = window[0]
         samples.append(dict(symbol='TON', cohort_id=BASELINE.isoformat(), classification_changed=False,
                             start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
                             observed_at=datetime.fromtimestamp(row['end'], timezone.utc).isoformat(),
-                            available_at=row['published_at'], retrieved_at=row['retrieved_at'],
+                            available_at=max((item['published_at'] for item in window), key=timestamp),
+                            retrieved_at=max((item['retrieved_at'] for item in window), key=timestamp),
                             previous_balance=prior['balance_nano'] / NANO,
                             current_balance=row['balance_nano'] / NANO,
                             source_urls=[TON_BALANCES]))

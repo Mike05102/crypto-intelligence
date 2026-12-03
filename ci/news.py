@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
+from ci.operators import (BITPOINT_CLOSURE, BITPOINT_END, COINCHECK_END, COINCHECK_ENDING, COINCHECK_SPOT_END,
+                          MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
@@ -30,6 +32,38 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol=None, category='listing', state='scheduled', event_at=BITPOINT_END, event_date=BITPOINT_END[:10],
+         url=BITPOINT_CLOSURE, published_at='2026-11-19', reviewed_at='2026-12-03',
+         title=['BITPOINT、12月23日に終了しVCTRADEへ移管予定',
+                'BITPOINT schedules December 23 closure and transfer to VCTRADE'],
+         change=['BITPOINTは12月23日13時にサービスを終了し、口座と資産をVCTRADEへ移管する予定。暗号資産の入出金と日本円の入金は11月30日13時に終了した。',
+                 'BITPOINT plans to end service at 13:00 JST on December 23 and transfer accounts and assets to VCTRADE. Crypto deposits and withdrawals and JPY deposits ended at 13:00 JST on November 30.'],
+         why=['日本円を新たに入金しての購入はできず、日本円の出金終了日時も移管日に応じて異なる。',
+              'New yen deposits are closed, and the yen withdrawal deadline varies by transfer date.'],
+         next=['既存利用者ごとに案内される移管日、出金期限、VCTRADEでの取引開始を確認する。',
+               'Check the account-specific transfer date, withdrawal deadline and trading availability in VCTRADE.']),
+    dict(symbol=None, symbols=sorted(COINCHECK_ENDING), category='listing', state='scheduled',
+         event_at=COINCHECK_END, event_date=COINCHECK_END[:10],
+         url=COINCHECK_SPOT_END, published_at='2026-11-06', reviewed_at='2026-12-03',
+         title=['Coincheck、GRT・IMXなど6銘柄の売買停止を予定',
+                'Coincheck schedules trading halt for six assets, including GRT and IMX'],
+         change=['GRT、IMX、LSK、MANA、MASK、SANDの現物売買は12月10日14時に停止予定。SANDは販売所のみが対象。外部への送金は12月17日14時までの予定。',
+                 'Spot trading in GRT, IMX, LSK, MANA, MASK and SAND is scheduled to stop at 14:00 JST on December 10. SAND trades only through the dealer service. External transfers are scheduled to remain open until 14:00 JST on December 17.'],
+         why=['売買と送金は締切が異なる。送金期限後の対象残高は、Coincheckが指定する方法で円に換金する予定。',
+              'Trading and transfer deadlines differ. Coincheck plans to convert remaining balances to yen after the transfer deadline.'],
+         next=['利用している取引方式の締切、送金先登録にかかる時間と、公式告知の更新を確認する。',
+               'Check the trading deadline for the relevant service, address registration lead times and any updates to the notice.']),
+    dict(symbol=None, symbols=sorted(MERCOIN_ENDING), category='listing', state='scheduled',
+         event_at=MERCOIN_END, event_date=MERCOIN_END[:10],
+         url=MERCOIN_BROKERAGE_END, published_at='2026-11-06', reviewed_at='2026-12-03',
+         title=['メルカリの連携口座、GRT・MANA・SANDの取扱いを終了予定',
+                'Mercari’s linked account schedules an end to GRT, MANA and SAND trading'],
+         change=['Coincheck連携口座の3銘柄は12月10日12時に売買停止予定。Coincheckで直接取引する口座の予定時刻は同日14時。',
+                 'Trading in the three assets through the Coincheck-linked account is scheduled to stop at noon JST on December 10. Direct Coincheck accounts have a 14:00 JST deadline on the same day.'],
+         why=['停止時点で連携口座に残っている対象銘柄はCoincheckが換金し、2027年1月中旬を目安にアプリ内の円残高へ反映する予定。',
+              'Coincheck plans to convert holdings remaining in linked accounts and credit in-app yen balances around mid-January 2027.'],
+         next=['利用している口座の種類、取引期限、アプリ内の残高反映に関する通知を確認する。',
+               'Check the account type, its applicable deadline and notifications about in-app credits.']),
     dict(symbol='NAC', category='listing', state='published', event_date='2026-10-08',
          url=COINCHECK_NAC, published_at='2026-10-08', reviewed_at='2026-12-03',
          title=['CoincheckがNACを取扱い、NOT A HOTEL DAOに取引基盤を提供',
@@ -213,7 +247,7 @@ def collect(symbols):
             next=['上場前後の価格推移には、別途時刻付きの許諾済み取引データが必要。',
                   'Price changes around the listing require separate licensed trade observations.']))
     for article in EDITORIAL_RELEASES:
-        if article['symbol'] in symbols:
+        if article['symbol'] is None or article['symbol'] in symbols:
             url = article['url']
             entries = [entry for entry in entries
                        if entry['url'].replace('%2F', '/') != url.replace('%2F', '/')]
