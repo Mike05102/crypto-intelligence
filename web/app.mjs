@@ -248,9 +248,13 @@ function render(market) {
   const important = $('important');
   const recoveryCount = latestRecovery.size;
   important.append(link(t('回復シグナル', 'Recovery signals') + ' · ' + recoveryCount, '#signals'),
-    link(t('重要ニュース・上場イベント', 'Key news and listing events'), '#news'),
-    node('p', t('国内現物価格・出来高・大口保有の許諾済みデータは未接続。',
-      'Licensed domestic prices, volume and large-holder data are pending.'), 'caption'));
+    link(t('重要ニュース・上場イベント', 'Key news and listing events'), '#news'));
+  if (market.dex_activity?.rows.length || market.holder_activity?.samples.length) {
+    important.append(link(t('GRAMの現物DEX出来高・大口残高', 'GRAM spot DEX volume and large-address balances'),
+      '#signals'));
+  }
+  if (!current.length) important.append(node('p', t('国内現物の実売価格と板は取得範囲外です。',
+    'Domestic execution prices and order books are unavailable.'), 'caption'));
   for (const symbol of Object.keys(history).sort()) {
     const option = node('option', symbol);
     option.value = symbol;
