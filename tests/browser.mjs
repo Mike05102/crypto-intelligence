@@ -70,6 +70,10 @@ try {
     if (await dexRule.getAttribute('open') === null) await dexRule.locator('summary').click();
     await dexRule.getByRole('heading', {name: /GRAM\/USDT/}).waitFor();
     assert(await dexRule.locator('svg rect').count() >= 21);
+    const holderRule = page.locator('#rule-list details').filter({hasText: 'CI-S02'});
+    await holderRule.locator('.holder-result').first().waitFor();
+    assert(await holderRule.locator('.holder-result').first().evaluate(element =>
+      element.clientWidth >= element.scrollWidth));
     const emptyRule = page.locator('#rule-list details').filter({hasText: 'CI-S07'});
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();

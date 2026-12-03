@@ -619,14 +619,14 @@ function render(market) {
       const title = t('GRAM/USDT 日足出来高', 'GRAM/USDT daily volume');
       details.append(node('h3', title), node('p', poolVolume.venue + ' · ' +
         format.format(latest.volume) + ' USDT · ' + date(latest.end * 1000)));
-      details.append(node('p', t('STON.fi v2の単一プールの現物約定。終値は最後に取引があったUTC分の出来高加重価格。事後成績は公表後最初のUTC日足から、別系列のTON/USD終値で検証。',
+      details.append(node('p', t('STON.fi v2の単一プールの現物約定。終値はUTC基準で最後に約定があった1分間の出来高加重価格。事後成績は公表後最初のUTC日足から、別系列のTON/USD終値で検証。',
         'Uses spot fills in one STON.fi v2 pool. The close is the VWAP of the last active UTC minute. Forward returns use separate TON/USD closes, beginning at the first UTC close after publication.'), 'caption'));
       const start = rows[0].end;
       const end = latest.end;
       pricePlot(details, [{rows: rows.map(row => ({end:row.end, value:row.volume})), color:'var(--cyan)'}],
         {...chartLabels(title, 'USDT', format.format), start, end, bars:true});
       details.append(node('p', format.format(signals.pool_volume_windows) +
-        t('日を条件判定。最終公表 ', ' sessions evaluated. Last published ') + date(latest.published_at) +
+        t('日で条件を判定。最終公表 ', ' sessions evaluated. Last published ') + date(latest.published_at) +
         ' · ' + t('取得 ', 'Retrieved ') + date(latest.retrieved_at), 'caption'),
         link(t('TON公式データ仕様', 'TON data specification'), poolVolume.source_url),
         document.createTextNode(' · '), link(t('公開データ利用条件', 'Open dataset terms'), poolVolume.license_url));
@@ -638,11 +638,15 @@ function render(market) {
         node('p', t('基準日 ', 'Cohort date ') + holderActivity.baseline + ' · ' +
           t('最終公表 ', 'Last published ') + date(latest.available_at) + ' · ' +
           t('取得 ', 'Retrieved ') + date(latest.retrieved_at), 'caption'),
-        table([t('観測終了', 'Period end'), t('7日前', 'Seven days earlier'), t('残高', 'Balance'), t('変化率', 'Change')],
-          holderActivity.samples.slice(-7).reverse().map(row => [date(row.observed_at),
-            format.format(row.previous_balance) + ' GRAM', format.format(row.current_balance) + ' GRAM',
-            pct(row.current_balance / row.previous_balance - 1)])),
         link(t('TON公式データ仕様', 'TON data specification'), latest.source_urls[0]));
+      for (const row of holderActivity.samples.slice(-7).reverse()) {
+        const result = node('div', null, 'holder-result');
+        result.append(node('strong', pct(row.current_balance / row.previous_balance - 1)),
+          node('small', date(row.observed_at)),
+          node('p', t('7日前 → 観測時 ', 'Seven days earlier → observed ') +
+            format.format(row.previous_balance) + ' → ' + format.format(row.current_balance) + ' GRAM'));
+        details.append(result);
+      }
     }
     if (id === 'CI-S07') {
       details.append(node('p', t('比較済み銘柄 ', 'Symbols compared ') + bookCount +

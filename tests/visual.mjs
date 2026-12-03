@@ -30,6 +30,12 @@ try {
     await page.locator('#chart').screenshot({path:join(directory,'xrp-chart-en.png')});
     await page.locator('#language').click();
     await page.locator('#summary strong').first().waitFor();
+    await page.locator('#navigation a[href="#signals"]').click();
+    const volume = page.locator('#rule-list details').filter({hasText:'CI-S01'});
+    await volume.getByRole('heading', {name:/GRAM/}).first().waitFor();
+    await volume.locator('svg').first().screenshot({path:join(directory, 'gram-volume.png')});
+    const holders = page.locator('.holder-result').first();
+    await holders.screenshot({path:join(directory, 'gram-balances.png')});
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.locator('#profiles .asset-portrait').first().waitFor();
     const portraits = await page.locator('#profiles .asset-portrait').all();
