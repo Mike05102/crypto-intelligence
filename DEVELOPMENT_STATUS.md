@@ -180,3 +180,4 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - CI-04、CI-06、CI-16。日足のない候補でも許諾済みUSD中央値があれば、ECB為替の公表日を表示した参考円価格を銘柄一覧、比較、市場画面に掲載。
 - CI-03、CI-16、CI-17。OKJ 55、Coin Estate 20、CoinTrade 26、BACKSEAT 4、Laser Digital 6の現物方式を照合。BACKSEATのXRPは方式未確認、Laser Digitalは法人専用。Crypto GarageのSETTLENET Pro休止とGate Japanの旧取引所終了を表示。BACKSEATの12月4日営業時間変更とLaser Digitalの法人向け開始を日英で解説。全業者の網羅は未達。
 - CI-03、CI-16、CI-17。金融庁登録27業者に公式資料または差分確認の出典を掲載。HashKey Japanの大口現物2銘柄、Binance Japanの公式一覧66銘柄と取引方式の確定範囲を反映。COINHUBの稼働場所、マネーパートナーズの現在の提供状況など、残る購入可否と取扱方式は未確定。
+- CI-S03、CI-06、CI-08。Bitcoin Coreの確定日足2系列を接続。12月2日UTCまでの364日を照合し、直前30日中央値の両方を1.5倍以上にする条件への到達は0件。最新日は活動714,955アドレス・589,378件、中央値比はそれぞれ約1.043倍・1.041倍。未確定日の値を除外して表示する。

@@ -46,6 +46,18 @@ class DailyIndexTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse(json.dumps(sample), 'eth.PriceUSD', DAY*3)
 
+    def test_accepts_only_canonical_final_bitcoin_activity(self):
+        metric = 'addresses.ActiveCount'
+        sample = dict(interval='24h', metric=dict(id=metric, unit='addresses', method=dict(
+            id='ckh-native-v1:' + metric, sourceName='Bitcoin Core mainnet, locally validated')),
+            reduction=dict(method='exact'), points=[
+                dict(t=DAY, v='32', finality='final'), dict(t=2*DAY, v='16', finality='partial')
+            ])
+        self.assertEqual(parse(json.dumps(sample), metric, 3*DAY), {2*DAY: 32})
+        sample['metric']['method']['id'] = 'unexpected-method'
+        with self.assertRaises(ValueError):
+            parse(json.dumps(sample), metric, 3*DAY)
+
 
     def test_excludes_pre_migration_index_history(self):
         start = int(datetime(2025, 7, 11, tzinfo=timezone.utc).timestamp())
