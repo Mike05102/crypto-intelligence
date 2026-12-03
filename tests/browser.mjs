@@ -64,6 +64,17 @@ try {
     await page.locator('#price-period').getByRole('button', {name:'1年', exact:true}).click();
     await price.locator('svg path').waitFor();
     assert.equal(await page.locator('#price-period [aria-pressed="true"]').textContent(), '1年');
+    const market = await page.request.get(new URL('/market.json', page.url()).href).then(response => response.json());
+    const referenceOnly = Object.keys(market.indicative_jpy ?? {}).find(symbol => !market.history[symbol]);
+    if (referenceOnly) {
+      await page.locator('#asset').selectOption(referenceOnly);
+      await page.locator('#series').getByRole('link', {name: /^ECB為替 /}).waitFor();
+      assert.match(await page.locator('#series').innerText(), /参考円換算.*¥/);
+      assert.equal(await price.count(), 0);
+      assert.equal(await page.locator('#price-period button').count(), 0);
+      await page.locator('#asset').selectOption('XRP');
+      await price.locator('svg path').waitFor();
+    }
     await page.locator('#map-mode').selectOption('recovery');
     await page.locator('#map-mode').selectOption('all');
     await page.locator('#navigation a[href="#news"]').click();

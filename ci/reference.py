@@ -21,18 +21,34 @@ def rates(body, today):
             raise ValueError('Duplicate or future rate')
         raw = {part.attrib['currency']: part.attrib['rate'] for part in row}
         if {'USD', 'JPY'} <= raw.keys():
+            for currency in ('USD', 'JPY'):
+                numeric(raw[currency], price=True)
             result[day] = {currency: raw[currency] for currency in ('USD', 'JPY')}
     if not result:
         raise ValueError('Missing cross rate')
     return result
 
 
-def collect(history, today):
+def quote_conversion(quote, observed, retrieved):
+    point = datetime.fromisoformat(quote['time']).astimezone(timezone.utc).date()
+    # The ECB XML dates rows but does not timestamp publication. A strictly
+    # prior UTC date keeps the reference rate known by the quote date.
+    day = max((day for day in observed if day < point.isoformat()), default=None)
+    if day is None or (point - date.fromisoformat(day)).days > 7:
+        return None
+    fx = observed[day]
+    usd, jpy = (numeric(fx[currency], price=True) for currency in ('USD', 'JPY'))
+    return dict(amount_jpy=quote['amount_usd'] * jpy / usd, fx_day=day,
+                usd_per_eur=fx['USD'], jpy_per_eur=fx['JPY'],
+                rate_retrieved_at=retrieved, source_url=ECB_FX)
+
+
+def collect(history, today, indicative):
     try:
         body, retrieved = get(ECB_FX, 21600)
         observed = rates(body, today)
     except (ValueError, KeyError, URLError, TimeoutError, ElementTree.ParseError):
-        return {}
+        return {}, {}
     result = {}
     for symbol, series in history.items():
         if series['currency'] != 'USD':
@@ -49,4 +65,6 @@ def collect(history, today):
         if prices:
             result[symbol] = dict(source_urls=[series['source_url'], ECB_FX], rate_retrieved_at=retrieved,
                                   price_retrieved_at=series['retrieved_at'], rows=prices)
-    return result
+    conversions = {symbol: point for symbol, quote in indicative.items()
+                   if (point := quote_conversion(quote, observed, retrieved)) is not None}
+    return result, conversions

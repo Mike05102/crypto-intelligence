@@ -152,7 +152,7 @@ function render(market) {
     : missing;
   const ranked = comparable.sort((a, b) => b.change - a.change);
   function choose(symbol) {
-    if (!Object.hasOwn(history, symbol)) return;
+    if (!Object.hasOwn(history, symbol) && !market.indicative_usd?.[symbol]) return;
     $('asset').value = symbol;
     chart();
     $('chart').scrollIntoView({block: 'start'});
@@ -260,12 +260,12 @@ function render(market) {
   }
   if (!current.length) important.append(node('p', t('国内現物の実売価格と板は取得範囲外です。',
     'Domestic execution prices and order books are unavailable.'), 'caption'));
-  for (const symbol of Object.keys(history).sort()) {
+  for (const symbol of [...new Set([...Object.keys(history), ...Object.keys(market.indicative_usd ?? {})])].sort()) {
     const option = node('option', symbol);
     option.value = symbol;
     $('asset').append(option);
   }
-  if (Object.hasOwn(history, 'BTC')) $('asset').value = 'BTC';
+  if (Object.hasOwn(history, 'BTC') || market.indicative_usd?.BTC) $('asset').value = 'BTC';
   const fullHistory = new Map();
   function loadHistory(symbol) {
     const entry = history[symbol];
@@ -289,6 +289,12 @@ function render(market) {
     const entry = history[symbol];
     const box = $('series');
     box.replaceChildren();
+    if (!entry) {
+      $('price-period').replaceChildren();
+      if (symbol) box.append(indicativePrice(symbol));
+      box.append(node('p', t('日足と出来高は未収録。', 'Daily history and volume are unavailable.'), 'caption'));
+      return;
+    }
     periodControl($('price-period'), chartDays, days => { chartDays = days; chart(); });
     let available = entry?.rows ?? [];
     if (chartDays > 90 && entry?.history_path) {
@@ -346,7 +352,7 @@ function render(market) {
 
   const references = market.reference_jpy ?? {};
   const referenceFor = symbol => references[symbol]?.rows.at(-1);
-  function indicativeUsd(symbol) {
+  function indicativePrice(symbol) {
     const quote = market.indicative_usd?.[symbol];
     if (!quote) return missing;
     const item = node('span', null, 'operator-links');
@@ -354,6 +360,11 @@ function render(market) {
       node('small', date(quote.time) + ' · ' + t('参考USD中央値 ', 'Indicative USD median ') +
         t('参加市場 ', 'Venues ') + quote.venues),
       link('CoinSpectrum · CC BY 4.0', market.sources[quote.source_url]?.attribution ?? quote.source_url));
+    if (market.indicative_jpy?.[symbol]) {
+      const converted = market.indicative_jpy[symbol];
+      item.append(node('strong', t('参考円換算 ', 'Indicative JPY ') + jpy(converted.amount_jpy)),
+        link(t('ECB為替 ', 'ECB rate ') + converted.fx_day, converted.source_url));
+    }
     return item;
   }
   function selectOptions(element, entries, first) {
@@ -375,10 +386,12 @@ function render(market) {
     $('comparison').hidden = !compared.size;
     $('comparison-table').replaceChildren(table([
       t('銘柄', 'Asset'), t('取扱記載の業者数', 'Reported operators'), t('参考円換算', 'Indicative JPY'),
-      t('円換算の対象日（UTC）', 'Conversion date (UTC)'), t('時価総額（USD）', 'Market cap (USD)'), t('国内購入可否', 'Domestic purchase availability'),
+      t('ECB為替の公表日', 'ECB rate date'), t('時価総額（USD）', 'Market cap (USD)'), t('国内購入可否', 'Domestic purchase availability'),
     ], [...compared].map(symbol => {
       const reference = referenceFor(symbol);
-      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close), reference?.day, marketCap(symbol), venueEvidence(symbol)];
+      const indicative = market.indicative_jpy?.[symbol];
+      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close ?? indicative?.amount_jpy),
+        reference?.day ?? indicative?.fx_day, marketCap(symbol), venueEvidence(symbol)];
     })));
     periodControl($('compare-period'), compareDays, days => { compareDays = days; compare(); });
     const selected = [...compared].filter(symbol => history[symbol]);
@@ -495,7 +508,7 @@ function render(market) {
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
       return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
-        reference ? jpy(reference.close) + ' · ' + reference.day : indicativeUsd(symbol), marketCap(symbol), venueEvidence(symbol), checkbox];
+        reference ? jpy(reference.close) + ' · ' + reference.day : indicativePrice(symbol), marketCap(symbol), venueEvidence(symbol), checkbox];
     })));
   }
   $('search').addEventListener('input', search);

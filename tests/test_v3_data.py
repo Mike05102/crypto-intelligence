@@ -12,6 +12,17 @@ from ci.reference import rates
 
 
 class V3DataTests(unittest.TestCase):
+    def test_indicative_yen_uses_a_prior_rate_date_and_rejects_stale_fx(self):
+        from ci.reference import quote_conversion
+
+        quote = {'time': '2026-12-03T01:05:00+00:00', 'amount_usd': 2}
+        rates = {'2026-12-02': {'JPY': '174.2', 'USD': '1.1'}, '2026-12-03': {'JPY': '180', 'USD': '1'}}
+        row = quote_conversion(quote, rates, '2026-12-03T12:00:00Z')
+        self.assertEqual(row['fx_day'], '2026-12-02')
+        self.assertAlmostEqual(row['amount_jpy'], 2 * 174.2 / 1.1)
+        self.assertIsNone(quote_conversion(dict(quote, time='2026-12-15T00:00:00Z'),
+                                           rates, '2026-12-15T00:00:00Z'))
+
     def test_operator_disclosures_preserve_tickers_and_restricted_modes(self):
         from ci.operators import BITBANK_ID, CUSTODIEM_ID, OSL_ID, VENUE_NOTICES
 
