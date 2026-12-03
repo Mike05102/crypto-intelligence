@@ -668,16 +668,35 @@ function render(market) {
           [t('前向き検証', 'Prospective'), signals.forward?.recovery_regimes],
         ];
         details.append(node('h3', t('BTCの地合いを加えた回復条件の検証', 'Recovery outcomes by prior BTC trend')),
-          node('p', t('BTCの日足が揃う回復検出だけを対象とし、同一銘柄の保有期間の重複を除外。日足の24時間成績を、往復費用0.5%の仮定でも比較します。銘柄間の相関が残る探索集計です。',
-            'Uses 24-hour outcomes from recoveries with complete BTC closes and excludes overlapping positions within each asset before assigning groups. Net returns assume a 0.5% round-trip cost. Cross-asset correlation remains in this exploratory comparison.'), 'caption'),
-          table([t('期間', 'Period'), t('検出条件', 'Conditions'), t('件数', 'Count'),
-            t('平均', 'Mean'), t('中央値', 'Median'), t('費用後平均', 'Net mean'),
-            t('上昇率・95%区間', 'Win rate and 95% interval'), t('対BTC差', 'vs BTC')],
-          samples.filter(([, rows]) => rows).flatMap(([period, rows]) =>
-            Object.entries(rows).map(([group, row]) => [period, groups[group], row.count, pct(row.mean),
-              pct(row.median), pct(row.net), row.wilson_95 ?
-                pct(row.up_probability) + ' · ' + row.wilson_95.map(pct).join(' – ') : missing,
-              pct(row.btc_mean_difference)]))));
+          node('p', t('BTCの日足が揃う回復検出だけを対象とし、同一銘柄の保有期間の重複を除外。日足の24時間成績を往復費用0.5%でも比較します。銘柄間の相関が残る探索集計です。',
+            'Uses 24-hour outcomes with complete BTC closes and excludes overlapping positions within each asset. Net returns assume a 0.5% round-trip cost. Cross-asset correlation remains.'), 'caption'));
+        for (const [period, rows] of samples.filter(([, rows]) => rows)) {
+          const section = node('section', null, 'recovery-period');
+          section.append(node('h4', period));
+          for (const [group, row] of Object.entries(rows)) {
+            const result = node('div', null, 'recovery-group');
+            result.append(node('strong', groups[group]), node('small',
+              format.format(row.count) + t('件', ' observations')));
+            if (row.count) {
+              const stats = node('dl');
+              for (const [label, value] of [
+                [t('費用後平均', 'Net mean'), pct(row.net)],
+                [t('対BTC差', 'vs BTC'), pct(row.btc_mean_difference)],
+                [t('平均 / 中央値', 'Mean / median'), pct(row.mean) + ' / ' + pct(row.median)],
+                [t('上昇率', 'Win rate'), pct(row.up_probability)],
+              ]) {
+                const pair = node('div');
+                pair.append(node('dt', label), node('dd', value));
+                stats.append(pair);
+              }
+              result.append(stats);
+              if (row.wilson_95) result.append(node('small',
+                t('上昇率の95%区間 ', '95% win-rate interval ') + row.wilson_95.map(pct).join(' – ')));
+            }
+            section.append(result);
+          }
+          details.append(section);
+        }
       }
       details.append(node('p', t('実際の取引費用を控除した成績は未評価。', 'Returns after actual execution costs are pending.'), 'caption'));
     }

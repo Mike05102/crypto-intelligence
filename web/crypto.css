@@ -359,3 +359,10 @@
   --body-mask:inset(39% 56% 39% 21% round 18%);
   --companion-mask:inset(43% 3% 33% 82% round 18%);
 }
+
+.recovery-period h4 { margin:.85rem 0 .35rem; }
+.recovery-group { border-top:1px solid #294055; padding:.65rem 0; }
+.recovery-group strong + small { margin-inline-start:.6rem; }
+.recovery-group dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:.35rem .8rem; margin:.55rem 0; }
+.recovery-group dt { font-size:.8rem; }
+.recovery-group dd { margin:0; font-variant-numeric:tabular-nums; }
