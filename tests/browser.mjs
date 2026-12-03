@@ -92,11 +92,11 @@ try {
     await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));
     const recovery = page.locator('#rule-list details').filter({hasText: 'CI-S06'});
-    await recovery.locator('summary').click();
+    if (await recovery.getAttribute('open') === null) await recovery.locator('summary').click();
     await recovery.getByRole('heading', {name:'Recovery outcomes by prior BTC trend'}).waitFor();
     await recovery.getByRole('row').filter({hasText: 'BTC flat or down'}).first().waitFor();
     const unlock = page.locator('#rule-list details').filter({hasText: 'CI-S05'});
-    await unlock.locator('summary').click();
+    if (await unlock.getAttribute('open') === null) await unlock.locator('summary').click();
     await unlock.getByRole('row').filter({hasText: 'ARB'}).getByRole('link', {name: 'Dated primary source'}).waitFor();
 
     await page.locator('#navigation a[href="#profiles"]').click();
