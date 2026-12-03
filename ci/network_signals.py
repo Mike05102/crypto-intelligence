@@ -93,6 +93,10 @@ def listing(row, observed):
         if row['market_kind'] != 'spot' or row['day_end'] - row['day_start'] != DAY or row['day_end'] > observed:
             raise ValueError('Confirmed spot day has not ended')
         values = dict(listing_day=row['listing_day'])
+        if operator := row.get('operator'):
+            values['operator'] = operator
+        if mode := row.get('mode'):
+            values['mode'] = mode
         if prices := row.get('daily_prices'):
             if not prices['before'] <= row['day_start'] < row['day_end'] <= prices['after'] <= observed:
                 raise ValueError('Daily closes must bracket the entire local date')
@@ -103,6 +107,8 @@ def listing(row, observed):
     if timestamp(row['published_at']) > observed or started > observed or row['market_kind'] != 'spot':
         raise ValueError('First spot listing is not observable')
     values = dict(listing_time=started)
+    if operator := row.get('operator'):
+        values['operator'] = operator
     before = row.get('before')
     after = row.get('after')
     if before and after and before['currency'] == after['currency'] and before['venue'] == after['venue']:

@@ -610,6 +610,8 @@ function render(market) {
           const values = event.values;
           details.append(node('span', t('現物取扱開始 ', 'Spot listing ') +
             (values.listing_day ? values.listing_day + ' JST' : date(values.listing_time * 1000))));
+          if (values.operator) details.append(node('small', values.operator +
+            (values.mode === 'dealer' ? ' · ' + t('販売所', 'Dealer') : '')));
           if (event.sources?.length) details.append(link(t('公式発表', 'Official announcement'), event.sources[0]));
           if (values.observed_change != null) {
             details.append(node('span', t('開始日前後のUSD終値変化 ', 'USD close change around listing date ') + pct(values.observed_change)),
@@ -635,6 +637,9 @@ function render(market) {
           : Object.values(values).map(value => format.format(value)).join(' / ');
         return [event.symbol, date(event.time * 1000), observation, outcomeValue(event)];
       })));
+      if (id === 'CI-S08' && events.length) details.append(node('p',
+        t('取扱開始は各業者での開始を指します。同日に複数銘柄が開始する場合があり、集計の件数は独立した公表回数と一致しません。',
+          'Listings are venue-specific. Assets launched together share a date, so asset counts may exceed the number of independent announcements.'), 'caption'));
       const measured = signals.performance[id].filter(row => row.count > 0);
       if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')),
         node('p', t('検出の翌UTC日足終値を起点に、欠測のない期間を集計。',

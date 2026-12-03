@@ -33,8 +33,9 @@ class NetworkSignals(unittest.TestCase):
         from ci.listings import collect
         from ci.network_signals import listing, timestamp
         records = collect({'TRX'}, {})
-        self.assertEqual(len(records), 1)
-        record = records[0]
+        self.assertEqual(len(records), 2)
+        record = next(row for row in records if row['operator'] == 'Coincheck')
+        self.assertEqual(records[1]['mode'], 'dealer')
         observed = timestamp(record['observed_at'])
         self.assertNotIn('observed_change', listing(record, observed))
         record['daily_prices'] = dict(before=record['day_start'] - 60, after=observed,

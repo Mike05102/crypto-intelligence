@@ -153,3 +153,6 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - CI-03。bitFlyerの販売所・取引所・Lightning現物表を金融庁の同社取扱記載と照合して方式を追加。CFDを除外。確認資料の日付と確認日を保持。全27業者の全件照合は継続。
 - CI-12、CI-17。APE、AXS、BAT、CHZ、CYBER、ENJを追加し計47組。Arbitrum NitroとAvalancheGoの具体的な変更点を一次情報から日英で解説。
 - CI-13。Google公式の追加対象条件とPublic Suffix Listの `pages.dev` 登録を再確認。アカウント受理・審査・認定CMP設定は未実施。
+
+- CI-08。負の結果も含む初回の比較値を `data/recovery-regimes-2026-12-03.json` に固定した。BTC直近7日上昇群の費用後24時間平均は前半−0.67%、後半+0.81%。対BTCの差は両期間で負。更新ジョブが本番に反映されることを確認。更新時点の当該条件付き前向き完了件数は0。
+- CI-S08。bitFlyerの2026年9月29日発表に基づき、TRX・GRAM・ATOM・XDCの販売所開始を区別して記録。複数同時上場を独立の発表とは扱わない。

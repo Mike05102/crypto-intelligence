@@ -216,3 +216,9 @@ SOURCES[ARB_UNLOCK_SOURCE] = dict(
     publisher='Arbitrum Foundation', title='ARB circulating supply and March 2024 vesting schedule',
     terms=ARB_UNLOCK_SOURCE, license='Editorial citation of public factual figures',
     reviewed_at='2026-12-03', scope='Dated circulation estimate, cliff date and team/investor allocation figures.')
+
+BITFLYER_SEPT_LISTING = 'https://bitflyer.com/pub/20260929-handling-TRX-GRAM-ATOM-XDC-ja.pdf'
+SOURCES[BITFLYER_SEPT_LISTING] = dict(
+    publisher='bitFlyer', title='TRX, GRAM, ATOM and XDC dealer opening notice',
+    terms=BITFLYER_SEPT_LISTING, license='Editorial citation of public historical facts',
+    reviewed_at='2026-12-03', scope='Confirmed launch day, approximate local launch time and dealer channel.')
