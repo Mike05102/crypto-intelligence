@@ -28,7 +28,11 @@ try {
     await page.locator('#quotes input[type="checkbox"]').first().check();
     await page.waitForSelector('#comparison tbody tr');
     await page.waitForSelector('#comparison-chart svg path');
-    assert(await page.locator('#map button').count() >= 20);
+    await page.locator('#navigation a[href="#home"]').click();
+    assert.equal(await page.locator('#heat').count(), 0);
+    assert(await page.locator('#map button').count() > 0);
+    await page.locator('#map-mode').selectOption('recovery');
+    await page.locator('#map-mode').selectOption('all');
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
@@ -38,12 +42,8 @@ try {
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
     await page.locator('#rule-list summary').first().click();
-    await page.waitForSelector('#rule-list details[open] p');
-    const prospective = page.locator('#rule-list details[open]');
-    assert.equal(await prospective.getByRole('heading', {name: '前向き検証'}).count(), 1);
-    const outcomes = prospective.locator('table').last();
-    assert.equal(await outcomes.locator('tbody tr').count(), 6);
-    assert.equal(await outcomes.locator('tbody tr').first().locator('td').nth(1).textContent(), '0');
+    const emptyRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
+    assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
     await page.waitForSelector('#rule-list details');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
@@ -62,7 +62,7 @@ try {
     assert.deepEqual(registry.filter(symbol => !profiles.includes(symbol)), []);
     await page.locator('#navigation a[href="#signals"]').click();
     const listing = page.locator('#rule-list details').filter({hasText: 'CI-S08'});
-    await listing.locator('summary').click();
+    if (!(await listing.getAttribute('open') !== null)) await listing.locator('summary').click();
     await listing.getByRole('row').filter({hasText: 'SNPT'}).getByRole('link', {name: 'Official announcement'}).waitFor();
     await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));

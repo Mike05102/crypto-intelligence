@@ -29,6 +29,32 @@ XRP = {
 }
 
 
+EDITORIAL_RELEASES = (
+    dict(symbol='SUI', category='protocol', state='published', event_date=None,
+         url='https://github.com/MystenLabs/sui/releases/tag/mainnet-v1.85.2',
+         published_at='2026-12-02T20:15:12+00:00', reviewed_at='2026-12-03',
+         title=['Sui、パッケージ公開・更新の料金を変更する実装を収録',
+                'Sui release includes a new fee for publishing and upgrading packages'],
+         change=['プロトコル143の実装では、パッケージの公開・更新ごとに1 SUI、モジュールと依存項目ごとに各0.01 SUIを課す。144では重複送信が集中した際にバリデーターが送信を分散する仕組みを有効にする。',
+                 'Protocol 143 charges 1 SUI per publish or upgrade command plus 0.01 SUI for each module and dependency. Protocol 144 lets validators stagger submissions when duplicate transactions build up.'],
+         why=['アプリ開発者はデプロイ時のガス予算を見直す必要がある。後者は混雑時の重複処理を抑えるための変更。',
+              'App teams need to review deployment gas budgets. The validator change aims to reduce duplicate work during heavy traffic.'],
+         next=['バージョン1.85.2の公開を確認。実際に適用される料金は、接続先ネットワークのプロトコル版を確認する。',
+               'Version 1.85.2 is published. Check the protocol version running on the target network before applying the new fee.']),
+    dict(symbol='OP', category='protocol', state='published', event_date=None,
+         url='https://github.com/ethereum-optimism/optimism/releases/tag/kona-host%2Fv1.10.0',
+         published_at='2026-12-02T15:18:46+00:00', reviewed_at='2026-12-03',
+         title=['Optimism系の証明ツールを更新、停止するケースを修正',
+                'Optimism proof tooling update fixes cases where proofs stalled'],
+         change=['kona-host 1.10.0は、一部のブロックを再実行した際に証明生成が終わらない問題を修正。OP Mainnetなど4ネットワーク系統のLagoon設定を同梱した。',
+                 'Kona-host 1.10.0 fixes proof generation that stalled when replaying certain blocks. It includes Lagoon configuration for four networks, including OP Mainnet.'],
+         why=['取引を検証するチャレンジャーの運用に関わる。対象ネットワークの運用者は対応するkona-clientも準備する必要がある。',
+              'This affects challengers that verify chain execution. Operators on the affected networks also need the matching kona-client.'],
+         next=['本番向けのLagoon予定は2027年1月11日16:00 UTC。ツールの公開と、ネットワークでの有効化を区別して確認する。',
+               'Lagoon is scheduled for January 11, 2027 at 16:00 UTC on the affected mainnets. Check activation separately from the tooling release.']),
+)
+
+
 def parse(body, retrieved):
     root = ElementTree.fromstring(body)
     channel = root.find('channel')
@@ -86,7 +112,7 @@ def parse_releases(body, symbol, retrieved):
                 or address.query or address.fragment or not published.tzinfo or published > cutoff):
             continue
         entries[url] = dict(
-            id=url, symbol=symbol, category='protocol', state='published', url=url,
+            id=url, symbol=symbol, category='protocol', state='published', url=url, technical_log=True,
             published_at=published.astimezone(timezone.utc).isoformat(), event_date=None, retrieved_at=retrieved,
             title=[f'{symbol} 関連クライアントのリリース {tag}', f'{symbol} software release {tag}'],
             change=[f'{repo} がバージョン {tag} を一般公開した。',
@@ -142,5 +168,11 @@ def collect(symbols):
                  'The confirmation anchors a historical analysis of the domestic listing.'],
             next=['上場前後の価格推移には、別途時刻付きの許諾済み取引データが必要。',
                   'Price changes around the listing require separate licensed trade observations.']))
+    for article in EDITORIAL_RELEASES:
+        if article['symbol'] in symbols:
+            url = article['url']
+            entries = [entry for entry in entries
+                       if entry['url'].replace('%2F', '/') != url.replace('%2F', '/')]
+            entries.append(dict(article, id=url))
     entries.sort(key=lambda row: row['published_at'] or '', reverse=True)
     return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, items=entries)

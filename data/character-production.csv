@@ -1,13 +1,13 @@
 symbol,registry_name,status,design,file
 A,ヴォルタ,pending,,
-ADA,カルダノ,art_and_masks_present,天球儀を持つ技師と知恵のフクロウ,asset-trio-2.webp
+ADA,カルダノ,art_and_masks_present,天球儀を持つ技師と知恵のフクロウ,ada.webp
 ALGO,アルゴランド,art_and_masks_present,幾何学者と折り紙の雪フクロウ,algo.webp
 APE,エイプコイン,pending,,
 APT,アプトス,art_and_masks_present,資料司書と真紅のハチドリ,apt.webp
 ARB,アービトラム,art_and_masks_present,橋の設計士と白いヤギ,arb.webp
 ASTR,アスター,art_and_masks_present,星の舞台役者と黒テン,astr.webp
 ATOM,コスモス,art_and_masks_present,旅する天文学者と星のレッサーパンダ,atom.webp
-AVAX,アバランチ,art_and_masks_present,雪山の地図職人とユキヒョウ,asset-trio-3.webp
+AVAX,アバランチ,art_and_masks_present,雪山の地図職人とユキヒョウ,avax.webp
 AXS,アクシーインフィニティ,pending,,
 BAT,ベーシックアテンショントークン,pending,,
 BCC,ビットコインキャッシュ,pending,,
@@ -18,7 +18,7 @@ BOBA,ボバネットワーク,pending,,
 BORA,ボラ,pending,,
 BRIL,ブリリアンクリプトトークン,pending,,
 BSV,ビットコイン サトシ ビジョン,pending,,
-BTC,ビットコイン,art_and_masks_present,時計仕掛けの探検家と黄金の獅子,asset-trio.webp
+BTC,ビットコイン,art_and_masks_present,時計仕掛けの探検家と黄金の獅子,btc.webp
 CC,カントンコイン,pending,,
 CHZ,チリーズ,pending,,
 CICC,カイカコイン,pending,,
@@ -27,13 +27,13 @@ CRTS,クラトス,pending,,
 CYBER,サイバーコネクト,pending,,
 DAI,ダイ,pending,,
 DEP,ディープコイン,pending,,
-DOGE,ドージコイン,art_and_masks_present,紫の飛行服を着た案内人と柴犬,asset-trio-2.webp
+DOGE,ドージコイン,art_and_masks_present,紫の飛行服を着た案内人と柴犬,doge.webp
 DOT,ポルカドット,art_and_masks_present,中継を指揮する導師と七色の蝶,dot.webp
 EFI,エフィニティトークン,pending,,
 ELF,エルフトークン,pending,,
 ENJ,エンジンコイン,pending,,
 ETC,イーサリアムクラシック,art_and_masks_present,記録の守り手と緑のイグアナ,etc.webp
-ETH,イーサリアム,art_and_masks_present,水晶の学者と紫水晶の竜,asset-trio.webp
+ETH,イーサリアム,art_and_masks_present,水晶の学者と紫水晶の竜,eth.webp
 FCR,エフシーリュウキュウコイン,pending,,
 FET,アーティフィシャル・スーパーインテリジェンス・アライアンス,pending,,
 FIL,ファイルコイン,art_and_masks_present,記録保管士と装甲アルマジロ,fil.webp
@@ -57,10 +57,10 @@ JOC,ジェーオーシーコイン,pending,,
 KAIA,カイア,art_and_masks_present,航海士と水の麒麟,kaia.webp
 KLAY,クレイトン,pending,,
 L-BTC,リキッドビットコイン,pending,,
-LINK,チェーンリンク,art_and_masks_present,オラクル技師と青いオオカミ,asset-trio-3.webp
+LINK,チェーンリンク,art_and_masks_present,オラクル技師と青いオオカミ,link.webp
 LPT,ライブピア,pending,,
 LSK,リスク,pending,,
-LTC,ライトコイン,art_and_masks_present,銀の配達員と雪ウサギ,asset-trio-3.webp
+LTC,ライトコイン,art_and_masks_present,銀の配達員と雪ウサギ,ltc.webp
 MANA,ディセントラランド,pending,,
 MASK,マスクネットワーク,pending,,
 MATIC,マティック,pending,,
@@ -93,7 +93,7 @@ SHIB,シバイヌ,pending,,
 SKEB,スケブコイン,pending,,
 SKY,スカイ,art_and_masks_present,整備士と真鍮のムササビ,sky.webp
 SNPT,スナップイットトークン,pending,,
-SOL,ソラナ,art_and_masks_present,飛行レーサーと光速の隼,asset-trio.webp
+SOL,ソラナ,art_and_masks_present,飛行レーサーと光速の隼,sol.webp
 SUI,スイ,art_and_masks_present,水路の技師と水晶のアホロートル,sui.webp
 SVL,スラッシュビジョンラボトークン,pending,,
 TAO,ビットテンサー,pending,,
@@ -109,7 +109,7 @@ XCP,カウンターパーティー,pending,,
 XDC,エックスディーシー,pending,,
 XEM,コムサネム,pending,,
 XLM,ステラルーメン,art_and_masks_present,星間配達人と銀のアマツバメ,xlm.webp
-XRP,エックスアールピー,art_and_masks_present,白銀の橋を持つ案内人と折り鶴,asset-trio-2.webp
+XRP,エックスアールピー,art_and_masks_present,白銀の橋を持つ案内人と折り鶴,xrp.webp
 XTZ,テゾス,art_and_masks_present,仕立て職人と回路角のヒツジ,xtz.webp
 XYM,シンボル,pending,,
 ZAIF,ザイフ,pending,,

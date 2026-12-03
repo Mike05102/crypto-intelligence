@@ -111,7 +111,9 @@ def collect(now, symbols):
             end, value = next(reversed(record['rows'].items()))
             caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
                                 source_url=record['source_url'], attribution=record['attribution'],
-                                retrieved_at=record['retrieved_at'])
+                                retrieved_at=record['retrieved_at'],
+                                recent=[dict(end=day, amount_usd=amount)
+                                        for day, amount in list(record['rows'].items())[-7:]])
     token_activity = {}
     for metric in ('fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply'):
         record = feeds.get(metric)

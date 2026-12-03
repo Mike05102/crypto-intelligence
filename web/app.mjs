@@ -69,6 +69,8 @@ addEventListener('hashchange', route);
 // The table and balance-column renderer follow GCFI web/world.mjs.
 function table(headers, rows) {
   const wrapper = node('div', null, 'world-scroll');
+  wrapper.tabIndex = 0;
+  wrapper.setAttribute('aria-label', t('左右にスクロールできる表', 'Horizontally scrollable table'));
   const grid = node('table');
   const head = grid.createTHead().insertRow();
   for (const label of headers) {
@@ -117,20 +119,8 @@ function render(market) {
   const symbols = [...new Set([...names.keys(), ...quotes.map(row => row.symbol)])].sort();
   const quotesBySymbol = Map.groupBy ? Map.groupBy(quotes, row => row.symbol) : new Map(symbols.map(symbol => [symbol, quotes.filter(row => row.symbol === symbol)]));
   const current = quotes.filter(row => row.status === 'fresh' && Date.now() - Date.parse(row.observed_at) <= 900000);
-  const quoteSymbols = new Set(quotes.map(row => row.symbol));
   const recent = Date.now() / 1000 - 86400;
   $('updated').textContent = t('取得処理終了 ', 'Build completed ') + date(market.built_at);
-  for (const [label, value] of [
-    [t('金融庁掲載業者', 'FSA registered operators'), registry.operators.length],
-    [t('円建て価格取得銘柄', 'Symbols with JPY quotes'), quoteSymbols.size],
-    [t('15分以内の観測銘柄', 'Symbols observed within 15 minutes'), new Set(current.map(row => row.symbol)).size],
-    [t('直近24時間の検出', 'Signals in the latest 24h'), signals.evaluated.length ? signals.events.filter(row => row.time >= recent).length : null],
-  ]) {
-    const card = node('div');
-    card.dataset.tone = 'flat';
-    card.append(node('small', label), node('strong', value == null ? missing : format.format(value)));
-    $('summary').append(card);
-  }
   const usdHistories = Object.entries(history).filter(([, series]) => series.currency === 'USD' && series.rows.length);
   const latestDays = usdHistories.map(([, series]) => series.rows.at(-1).end);
   const latest = latestDays.length ? Math.max(...latestDays) : null;
@@ -156,38 +146,64 @@ function render(market) {
     chart();
     $('chart').scrollIntoView({block: 'start'});
   }
-  for (const row of ranked) {
-    const button = node('button');
-    button.append(node('b', row.symbol), node('small', pct(row.change)));
-    button.style.setProperty('--diameter', '64px');
-    button.style.setProperty('--glow', (4 + Math.min(22, Math.abs(row.change ?? 0) * 200)) + 'px');
-    button.style.setProperty('--tone', row.change == null || row.change === 0 ? 'var(--cyan)' : row.change > 0 ? 'var(--green)' : 'var(--red)');
-    button.title = row.symbol + ' · ' + pct(row.change) + ' · USD';
-    button.addEventListener('click', () => choose(row.symbol));
-    $('map').append(button);
+  const map = $('map');
+  const mapList = $('map-missing');
+  const latestRecovery = new Set(signals.events.filter(event => event.id === 'CI-S06' &&
+    indexDay && event.time === indexDay).map(event => event.symbol));
+  const capRows = ranked.flatMap(row => {
+    const cap = row.symbol === 'FET' ? null : market.market_caps?.[row.symbol];
+    const matched = cap?.recent?.find(observation => observation.end === indexDay);
+    return matched?.amount_usd > 0 ? [{...row, cap: matched.amount_usd}] : [];
+  }).sort((a, b) => b.cap - a.cap);
+  const capBySymbol = new Map(capRows.map(row => [row.symbol, row.cap]));
+  function drawMap() {
+    const recovery = $('map-mode').value === 'recovery';
+    const selected = recovery ? capRows.filter(row => latestRecovery.has(row.symbol)) : capRows;
+    const basis = selected[0]?.cap;
+    map.replaceChildren();
+    mapList.replaceChildren();
+    for (const row of selected) {
+      const button = node('button');
+      const diameter = 156 * Math.sqrt(row.cap / basis);
+      if (diameter < 12) continue;
+      button.style.setProperty('--diameter', diameter + 'px');
+      button.style.setProperty('--tone', row.change < 0 ? 'var(--red)' : row.change > 0 ? 'var(--green)' : 'var(--cyan)');
+      button.setAttribute('aria-label', row.symbol + ' · ' + pct(row.change));
+      button.title = row.symbol + ' · ' + pct(row.change) + ' · $' + format.format(row.cap);
+      if (diameter >= 40) button.append(node('b', row.symbol), node('small', pct(row.change)));
+      button.addEventListener('click', () => choose(row.symbol));
+      map.append(button);
+    }
+    if (!selected.length) map.append(node('p', recovery ? t('対象日に回復シグナルなし', 'No recovery detections on this date') : missing));
+    const other = ranked.filter(row => (!recovery || latestRecovery.has(row.symbol)) &&
+      (!capBySymbol.has(row.symbol) || (basis && 156 * Math.sqrt((capBySymbol.get(row.symbol) ?? 0) / basis) < 40)));
+    $('map-coverage').textContent = t('時価総額と騰落率を同日で照合 ', 'Same-day price and market cap matched ') +
+      format.format(capRows.length) + ' / ' + format.format(ranked.length);
+    for (const row of other) {
+      const reason = capBySymbol.has(row.symbol) ? '' : t(' · 時価総額欠損', ' · market cap missing');
+      const button = node('button', row.symbol + ' · ' + pct(row.change) + reason);
+      button.addEventListener('click', () => choose(row.symbol));
+      mapList.append(button);
+    }
+    $('map-other').hidden = !other.length;
   }
-  if (!ranked.length) {
-    $('map').append(node('p', missing));
-    $('heat').append(node('p', missing));
+  $('map-mode').addEventListener('change', drawMap);
+  drawMap();
+  for (const [label, count, tone] of [
+    [t('上昇銘柄', 'Advancing'), ranked.filter(row => row.change > 0).length, 'up'],
+    [t('下落銘柄', 'Declining'), ranked.filter(row => row.change < 0).length, 'down'],
+  ]) {
+    const card = node('div');
+    card.dataset.tone = tone;
+    card.append(node('small', label), node('strong', ranked.length ? format.format(count) : missing));
+    $('summary').append(card);
   }
-  for (const row of ranked) {
-    const tile = node('button', null, 'market-tile');
-    tile.dataset.sign = row.change >= 0 ? 'in' : 'out';
-    tile.style.setProperty('--tint', Math.min(.65, .13 + Math.abs(row.change) * 4));
-    tile.append(node('b', row.symbol), node('strong', pct(row.change)));
-    tile.addEventListener('click', () => choose(row.symbol));
-    $('heat').append(tile);
-  }
-  const ranking = signals.events.filter(row => row.id === 'CI-S01' && row.time >= recent)
-    .sort((a, b) => b.values.volume_ratio - a.values.volume_ratio);
-  for (const event of ranking) {
-    const row = node('button', null, 'rank-line');
-    row.append(node('b', event.symbol), node('strong', format.format(event.values.volume_ratio) + '×'));
-    row.addEventListener('click', () => choose(event.symbol));
-    $('volume').append(row);
-  }
-  if (!ranking.length) $('volume').append(node('p', signals.evaluated.includes('CI-S01')
-    ? t('直近24時間に検出なし', 'No detection in the latest 24h') : missing));
+  const important = $('important');
+  const recoveryCount = latestRecovery.size;
+  important.append(link(t('回復シグナル', 'Recovery signals') + ' · ' + recoveryCount, '#signals'),
+    link(t('重要ニュース・上場イベント', 'Key news and listing events'), '#news'),
+    node('p', t('国内現物価格・出来高・大口保有の許諾済みデータは未接続。',
+      'Licensed domestic prices, volume and large-holder data are pending.'), 'caption'));
   for (const symbol of Object.keys(history).sort()) {
     const option = node('option', symbol);
     option.value = symbol;
@@ -331,6 +347,10 @@ function render(market) {
   search();
 
   const news = market.news ?? {feed_state: 'unavailable', items: []};
+  const highlights = news.items.filter(entry => !entry.technical_log && entry.symbol).slice(0, 3);
+  for (const item of highlights) {
+    important.append(link(item.symbol + ' · ' + item.title[english ? 1 : 0], '#news'));
+  }
   const choices = symbols.map(symbol => [symbol, symbol]);
   selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
   selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
@@ -363,6 +383,21 @@ function render(market) {
     }
     if (!entries.length) parent.append(node('p', empty, 'caption'));
   }
+  function renderNews(parent, entries, empty) {
+    newsCards(parent, entries.filter(entry => !entry.technical_log), empty);
+    const logs = entries.filter(entry => entry.technical_log);
+    if (!logs.length) return;
+    const section = node('details', null, 'motion-panel');
+    section.append(node('summary', t('技術更新ログ', 'Software release log') + ' · ' + logs.length));
+    const list = node('ul');
+    for (const entry of logs) {
+      const item = node('li');
+      item.append(link(entry.title[english ? 1 : 0], entry.url), node('small', ' · ' + date(entry.published_at)));
+      list.append(item);
+    }
+    section.append(list);
+    parent.append(section);
+  }
   function filterNews() {
     const asset = $('news-asset').value;
     const category = $('news-category').value;
@@ -370,11 +405,45 @@ function render(market) {
     const selected = news.items.filter(entry => (!asset || entry.symbol === asset) &&
       (!category || entry.category === category) &&
       (!after || (entry.published_at && entry.published_at.slice(0, 10) >= after)));
-    newsCards($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
+    renderNews($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
   }
   for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
   filterNews();
+  const signalLead = $('signal-lead');
+  const featuredRules = [
+    ['CI-S06', t('回復初動', 'Recovery signals')],
+    ['CI-S08', t('現物上場', 'Spot listings')],
+    ['CI-S03', t('ネットワーク利用', 'Network activity')],
+  ];
+  for (const [rule, label] of featuredRules) {
+    if (!signals.evaluated.includes(rule)) continue;
+    const events = signals.events.filter(event => event.id === rule);
+    const last = events.at(-1);
+    const count = signals.performance[rule].find(row => row.hours === 24)?.count ?? 0;
+    const article = node('article', null, 'motion-panel');
+    article.append(node('h2', label));
+    if (last) {
+      article.append(node('p', (names.get(last.symbol) ?? last.symbol) + ' · ' + last.symbol + ' · ' +
+        (last.time >= recent ? t('直近観測 ', 'Recent observation ') : t('過去観測 ', 'Historical observation ')) +
+        date(last.time * 1000)));
+      if (rule === 'CI-S06') article.append(node('p',
+        t('30日高値からの前日下落 ', 'Prior drawdown from 30-day high ') + pct(last.values.drawdown) +
+        ' · ' + t('終値 / 7日高値 ', 'Close / 7-day high ') +
+        '$' + format.format(last.values.close) + ' / $' + format.format(last.values.trigger)));
+      if (rule === 'CI-S08' && last.values.observed_change != null) article.append(node('p',
+        t('上場日前後のUSD終値変化 ', 'USD close change around listing ') + pct(last.values.observed_change)));
+    } else article.append(node('p', t('対象データを観測。条件を満たす検出0件。', 'Source observed. Zero qualifying detections.')));
+    article.append(node('small', t('24時間後の価格検証 ', '24-hour outcomes ') + format.format(count)));
+    signalLead.append(article);
+  }
   const bookCount = market.spreads?.compared.length ?? 0;
+  const gaps = {
+    'CI-S01': t('連続21日の出来高と終値', '21 consecutive daily observations of volume and close'),
+    'CI-S02': t('同じ大口アドレス群の7日間の残高', 'Seven-day balances for a fixed holder cohort'),
+    'CI-S04': t('同種5銘柄以上の比較可能な利用実績と時価総額', 'Comparable usage and market caps for at least five peers'),
+    'CI-S05': t('公表時刻付き放出予定と流通量', 'Timestamped release schedules and circulating supply'),
+    'CI-S07': t('複数国内取引所の時刻・数量・手数料付き板', 'Synchronized domestic order books with size and fees'),
+  };
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
     details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
@@ -393,12 +462,13 @@ function render(market) {
       ])));
     }
     if (!signals.evaluated.includes(id)) {
-      details.append(node('p', t('必要データ未接続。未評価。', 'Required observations are pending.')));
+      details.append(node('p', t('未評価。許諾確認済みの入力は0件。必要データ ', 'Unevaluated. No licensed observations. Needed ') + (gaps[id] ?? ruleJa)));
     } else {
       const events = signals.events.filter(event => event.id === id).reverse();
-      details.append(node('h3', t('検出記録', 'Detections')), table([
+      if (!events.length) details.append(node('p', t('観測済み。検出0件。', 'Observed. No detections.')));
+      if (events.length) details.append(node('h3', t('検出記録', 'Detections')), table([
         t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'),
-      ], events.map(event => {
+      ], events.slice(0, 12).map(event => {
         if (id === 'CI-S08') {
           const details = node('span', null, 'operator-links');
           const values = event.values;
@@ -414,36 +484,39 @@ function render(market) {
         }
         return [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')];
       })));
-      details.append(node('h3', t('価格推移の検証', 'Forward-return review')), table([
+      const measured = signals.performance[id].filter(row => row.count > 0);
+      if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')), table([
         t('時間', 'Hours'), t('件数', 'Count'), t('上昇確率', 'Win rate'), t('平均', 'Mean'), t('中央値', 'Median'),
         t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC'),
-      ], signals.performance[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
+      ], measured.map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
         pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
       const windows = signals.windows;
-      if (windows && ['CI-S01', 'CI-S03', 'CI-S06'].includes(id)) {
+      if (windows && measured.length && ['CI-S01', 'CI-S03', 'CI-S06'].includes(id)) {
         details.append(node('h3', t('過去データの期間別比較', 'Retrospective period comparison')));
         details.append(node('p', t('区切りは2026年7月1日 UTC。前半では区切りをまたぐ取引結果を除外。',
           'Split on 1 July 2026 UTC. Outcomes crossing the boundary are excluded from the earlier period.'), 'caption'));
         details.append(table([t('時間', 'Hours'), t('前半件数', 'Earlier count'), t('前半平均', 'Earlier mean'),
           t('後半件数', 'Later count'), t('後半平均', 'Later mean')],
-          windows.early[id].map((row, index) => {
-            const late = windows.late[id][index];
+          windows.early[id].filter((row, index) => row.count || windows.late[id][index].count).map(row => {
+            const late = windows.late[id].find(item => item.hours === row.hours);
             return [row.hours, row.count, pct(row.mean), late.count, pct(late.mean)];
           })));
       }
       details.append(node('p', t('手数料控除後の成績は未評価。', 'Net returns after fees are pending.'), 'caption'));
     }
     const forward = signals.forward;
-    if (forward) {
+    if (forward?.counts[id]) {
       details.append(node('h3', t('前向き検証', 'Prospective tracking')),
         node('p', t('記録件数 ', 'Recorded detections ') + format.format(forward.counts[id]) +
           t('。直近90日の記録が対象。登録後の最初のUTC日足終値を入口とし、完了した期間だけを集計。',
             '. Covers the latest 90 days of detections. Entry uses the first UTC daily close after capture, and only completed horizons count.'), 'caption'));
-      details.append(table([t('時間', 'Hours'), t('完了件数', 'Completed count'), t('上昇確率', 'Win rate'),
+      const settled = forward.results[id].filter(row => row.count > 0);
+      if (settled.length) details.append(table([t('時間', 'Hours'), t('完了件数', 'Completed count'), t('上昇確率', 'Win rate'),
         t('平均', 'Mean'), t('中央値', 'Median'), t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC')],
-        forward.results[id].map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
+        settled.map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
           pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
     }
+    if (signals.evaluated.includes(id)) details.open = true;
     $('rule-list').append(details);
   }
   const onchain = market.onchain;
@@ -539,15 +612,15 @@ function render(market) {
   }
   $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
   const portraits = {
-    BTC: ['asset-trio.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
-    ETH: ['asset-trio.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
-    SOL: ['asset-trio.webp', 2, t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon')],
-    XRP: ['asset-trio-2.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
-    ADA: ['asset-trio-2.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
-    DOGE: ['asset-trio-2.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
-    LTC: ['asset-trio-3.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
-    LINK: ['asset-trio-3.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
-    AVAX: ['asset-trio-3.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
+    BTC: ['btc.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
+    ETH: ['eth.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
+    SOL: ['sol.webp', 2, t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon')],
+    XRP: ['xrp.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
+    ADA: ['ada.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
+    DOGE: ['doge.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
+    LTC: ['ltc.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
+    LINK: ['link.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
+    AVAX: ['avax.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
     POL: ['pol.webp', null, t('軌道探査員と宝石ガメ', 'Orbital explorer and gem tortoise')],
     RENDER: ['render.webp', null, t('映像監督と水晶クジャク', 'Art director and crystal peacock')],
     SKY: ['sky.webp', null, t('整備士と真鍮のムササビ', 'Engineer and brass flying squirrel')],
@@ -601,13 +674,22 @@ function render(market) {
       art.loading = 'lazy';
       art.decoding = 'async';
       const individual = panel === null;
-      art.width = individual ? 512 : 1536;
+      art.width = 512;
       art.height = individual ? 512 : 1024;
       portrait.classList.toggle('asset-portrait-single', individual);
-      portrait.style.setProperty('--portrait-offset', (-100 * panel) + '%');
       portrait.dataset.character = symbol;
-      art.addEventListener('load', () => portrait.style.setProperty('--layer-image', 'url("' + art.src + '")'), {once: true});
-      portrait.style.setProperty('--layer-position', (50 * panel) + '%');
+      art.addEventListener('load', () => {
+        portrait.style.setProperty('--layer-image', 'url("' + art.src + '")');
+        portrait.dataset.loaded = 'true';
+      });
+      art.addEventListener('error', () => {
+        if (individual || art.dataset.fallback) return;
+        art.dataset.fallback = 'true';
+        const sheet = ['BTC', 'ETH', 'SOL'].includes(symbol) ? 'asset-trio.webp'
+          : ['XRP', 'ADA', 'DOGE'].includes(symbol) ? 'asset-trio-2.webp' : 'asset-trio-3.webp';
+        portrait.style.setProperty('--fallback-offset', (-100 * panel / 3) + '%');
+        art.src = new URL('./art/' + sheet, import.meta.url);
+      });
       portrait.append(art);
       for (const part of ['hair', 'breath', 'companion', 'blink']) {
         const layer = node('span', null, 'portrait-layer portrait-' + part);
@@ -617,9 +699,14 @@ function render(market) {
       item.append(portrait);
     }
     for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
-    item.append(node('p', t('金融庁登録一覧の取扱記載 ', 'FSA reported handling ') +
-      (reported.get(symbol)?.map(venue => venue.name).join(' / ') ?? missing), 'caption'),
-      link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
+    const operators = node('details', null, 'guide-operators');
+    const reportedOperators = reported.get(symbol) ?? [];
+    operators.append(node('summary', t('国内取扱情報', 'Domestic availability') + ' · ' + reportedOperators.length),
+      node('p', t('確認済みの取引方式・廃止情報', 'Verified market types and delistings'), 'caption'),
+      venueEvidence(symbol),
+      node('p', t('金融庁登録への取扱記載 ', 'Handling reported to the FSA ') + registry.observed_at, 'caption'),
+      operatorLinks(reportedOperators));
+    item.append(operators, link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
     $('profile-list').append(item);
   }
   const list = node('ul', null, 'market-directory');
@@ -645,7 +732,7 @@ function render(market) {
       : state === 'unavailable'
         ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
         : t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.');
-    newsCards(region, related, empty);
+    renderNews(region, related, empty);
     region.hidden = !selected;
     if (selected) {
       const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));

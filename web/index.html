@@ -19,11 +19,15 @@
   <p id="load" role="status"></p>
   <section id="home">
     <div class="section-title"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1><span id="updated"></span></div>
-    <div id="summary" class="motion-signals"></div>
+    <h2 data-ja="市場サマリー" data-en="Market summary"></h2><div id="summary" class="motion-signals"></div>
     <div class="dashboard">
-      <section class="motion-panel"><h2 data-ja="市場マップ" data-en="Market map"></h2><p class="caption" data-ja="直近3日足のうち比較できる銘柄が最多の日を表示。色と順番は同日のUSD騰落率。" data-en="Shows the day with the most comparable assets among the last three closes. Color and order show same-day USD returns."></p><p id="map-date" class="caption"></p><div id="map" class="map"></div></section>
-      <section class="motion-panel"><h2 data-ja="出来高急増ランキング" data-en="Volume-surge ranking"></h2><div id="volume"></div><h2 data-ja="大口保有動向" data-en="Large-holder activity"></h2><p data-ja="観測データ未接続" data-en="Observation feed pending"></p></section>
-      <section class="motion-panel"><h2 data-ja="市場ヒートマップ" data-en="Market heatmap"></h2><div id="heat" class="market-grid"></div></section>
+      <section class="motion-panel"><h2 data-ja="市場マップ" data-en="Market map"></h2>
+        <div class="world-controls"><label><span data-ja="表示" data-en="View"></span> <select id="map-mode"><option value="all" data-ja="時価総額" data-en="Market cap"></option><option value="recovery" data-ja="回復シグナル" data-en="Recovery signals"></option></select></label></div>
+        <p id="map-date" class="caption"></p><div id="map" class="map"></div>
+        <p class="caption" data-ja="円の面積は時価総額。緑は上昇、赤は下落、青は横ばい。USD日足で比較。" data-en="Circle area shows market cap. Green means up, red down and blue flat. Returns use daily USD closes."></p>
+        <p id="map-coverage" class="caption"></p><details id="map-other"><summary data-ja="小さい円・時価総額が揃わない銘柄" data-en="Small circles and assets without matching market caps"></summary><div id="map-missing"></div></details>
+      </section>
+      <section class="motion-panel"><h2 data-ja="今日の重要な変化" data-en="Key market changes"></h2><div id="important"></div></section>
       <section class="motion-panel" id="chart"><h2 data-ja="価格・出来高" data-en="Price and volume"></h2><label><span data-ja="銘柄" data-en="Asset"></span> <select id="asset"></select></label><div id="series"></div></section>
     </div>
   </section>
@@ -31,7 +35,7 @@
 <label><span data-ja="取扱記載の業者" data-en="Reported operator"></span> <select id="operator"></select></label>
 <label><span data-ja="表示順" data-en="Sort"></span> <select id="market-sort"><option value="symbol" data-ja="銘柄順" data-en="Symbol"></option><option value="venues" data-ja="取扱記載の業者数順" data-en="Reported operator count"></option></select></label>
 </div><div id="quotes"></div><section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div><div id="comparison-chart"></div></section></section>
-  <section id="signals" hidden><h1 data-ja="分析シグナル" data-en="Research signals"></h1><p class="caption" data-ja="調査用。取引判断を推奨しません。検証は日足の翌日の日足終値から計測し、最大下落は日次終値ベースです。" data-en="Research only. Returns use the next daily close as entry. Maximum adverse returns use daily closes."></p><div id="rule-list"></div></section>
+  <section id="signals" hidden><h1 data-ja="分析シグナル" data-en="Research signals"></h1><p class="caption" data-ja="調査用。取引判断を推奨しません。検証は日足の翌日の日足終値から計測し、最大下落は日次終値ベースです。" data-en="Research only. Returns use the next daily close as entry. Maximum adverse returns use daily closes."></p><div id="signal-lead"></div><div id="rule-list"></div></section>
   <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-news"></div><div id="profile-list"></div><aside id="guide-ad-slot" hidden></aside><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
   <section id="news" hidden>
     <h1 data-ja="ニュース・重要イベント" data-en="News and events"></h1>

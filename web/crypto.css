@@ -230,3 +230,26 @@
   --companion-mask:polygon(67% 70%,78% 67%,90% 67%,96% 80%,89% 87%,68% 84%);
   --eye-left:40%; --eye-top:19%; --eye-width:16%;
 }
+
+/* The untransformed portrait remains underneath every optional animated part. */
+.asset-portrait img { width:100%; height:100%; object-fit:contain; translate:none; }
+.asset-portrait img[data-fallback] { width:300%; height:100%; object-fit:fill; translate:var(--fallback-offset) 0; }
+.portrait-hair, .portrait-breath, .portrait-companion { background-size:100% 100%; background-position:center; }
+.asset-portrait:not([data-loaded]) .portrait-layer, .asset-portrait:has(img[data-fallback]) .portrait-layer { visibility:hidden; }
+.asset-portrait .portrait-layer { z-index:1; }
+.map { gap:.45rem; min-height:11rem; align-content:center; }
+.map button { min-height:0; min-width:0; flex:none; background:color-mix(in srgb, currentColor 12%, var(--bg, #10171b)); box-shadow:none; }
+#map-missing { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+#important a { display:block; padding:.7rem 0; border-bottom:1px solid var(--line); }
+#signal-lead { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.65rem; margin-top:1rem; }
+#signal-lead h2 { font-size:1.04rem; }
+#signal-lead p { margin:.45rem 0; }
+.guide-operators { margin:.6rem 0; }
+.world-scroll:focus-visible { outline:2px solid var(--cyan); }
+#home > h2 { font-size:1.1rem; margin-bottom:.65rem; }
+#summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#summary strong { font-size:1.55rem; }
+#summary [data-tone="up"] strong { color:var(--green); }
+#summary [data-tone="down"] strong { color:var(--red); }
+.map button b { display:block; line-height:1.15; font-size:clamp(.67rem,calc(var(--diameter) / 7),1.25rem); }
+.map button small { display:block; }
