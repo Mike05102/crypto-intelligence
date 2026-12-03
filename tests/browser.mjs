@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
+const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
+  .split('\n').map(row => row.split(',')).filter(([, , state]) => state === 'art_and_masks_present')
+  .map(([symbol]) => symbol);
 
 const browser = await engine.launch({
   ...(engine === chromium ? {executablePath: process.env.CI_CHROMIUM ?? undefined, args: ['--no-sandbox']} : {}),
@@ -24,6 +28,7 @@ try {
     const btcVenues = page.locator('#quotes tbody tr').filter({has: page.getByText('BTC', {exact: true})});
     await btcVenues.getByRole('link', {name: /VCTRADE.*現物板取引/}).waitFor();
     await btcVenues.getByRole('link', {name: /楽天ウォレット.*販売所/}).waitFor();
+    await btcVenues.getByRole('link', {name: /Zaif.*現物板取引/}).waitFor();
     const operator = await page.locator('#operator option').nth(1).getAttribute('value');
     await page.locator('#operator').selectOption(operator);
     await page.locator('#operator').selectOption('');
@@ -92,8 +97,9 @@ try {
     const registry = await page.evaluate(async () => {
       const response = await fetch('/market.json');
       if (!response.ok) throw new Error('Unable to read FSA candidate scope');
-      const {operators} = (await response.json()).registry;
-      return [...new Set(operators.flatMap(operator => Object.keys(operator.assets)))].sort();
+      const {operators, supplemental_assets} = (await response.json()).registry;
+      return [...new Set([...operators.flatMap(operator => Object.keys(operator.assets)),
+        ...Object.keys(supplemental_assets ?? {})])].sort();
     });
     const profiles = await page.locator('#profiles article.asset-guide').evaluateAll(items =>
       items.map(item => item.dataset.symbol).sort());
@@ -114,15 +120,11 @@ try {
     await unlock.getByRole('row').filter({hasText: 'ARB'}).getByRole('link', {name: 'Dated primary source'}).waitFor();
 
     await page.locator('#navigation a[href="#profiles"]').click();
-    const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 65);
-    for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
-                         'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON', 'BCH', 'ASTR', 'BERA', 'GRT', 'IMX', 'ZIL',
-                         'FET', 'NIGHT', 'GALA', 'MASK', 'MNT', 'PEPE',
-                         'APE', 'AXS', 'BAT', 'CHZ', 'CYBER', 'ENJ',
-                         'JASMY', 'LPT', 'MANA', 'NEO', 'OKB', 'ONT', 'SAND', 'SEI', 'SHIB', 'TAO', 'THETA', 'TRUMP',
-                         'XDC', 'CC', 'FLR', 'BSV', 'QTUM', 'GMT']) {
-      const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
+    const portraits = page.locator('#profiles .asset-portrait');
+    const expectedArt = production.filter(symbol => registry.includes(symbol)).sort();
+    assert.deepEqual(await portraits.evaluateAll(items => items.map(item => item.dataset.character).sort()), expectedArt);
+    for (const symbol of expectedArt) {
+      const portrait = page.locator(`.asset-portrait[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
     const pause = page.getByRole('button', {name: 'Pause animation'});
@@ -147,7 +149,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 260);
+    assert.equal(moving.length, expectedArt.length * 4);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];
@@ -181,6 +183,13 @@ try {
     await page.locator('a[lang="ja"]').click();
     await page.waitForURL(url => url.pathname === '/privacy/');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+    await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+    await page.getByRole('heading', {name:'ビットコイン (BTC)', exact:true}).waitFor();
+    await page.locator('a[lang="en"]').click();
+    await page.waitForURL('**/en/assets/btc/');
+    await page.getByText(/A 2008 paper/).waitFor();
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
+      'https://crypto-intelligence.pages.dev/en/assets/btc/');
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);

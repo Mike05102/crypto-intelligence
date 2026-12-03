@@ -65,6 +65,7 @@ def parse(body, metric, cutoff):
 
 
 def collect(now, symbols):
+    cap_symbols = sorted(KEYHOLE_CAPS.keys() & (symbols | {'DASH'}))
     def fetch(metric):
         url = KEYHOLE[metric]
         try:
@@ -77,7 +78,7 @@ def collect(now, symbols):
 
     eligible = sorted(set(KEYHOLE_PRICE_SYMBOLS) & symbols)
     metrics = [symbol.lower() + '.PriceUSD' for symbol in eligible]
-    metrics.extend(symbol.lower() + '.MarketCapUSD' for symbol in sorted(KEYHOLE_CAPS.keys() & symbols))
+    metrics.extend(symbol.lower() + '.MarketCapUSD' for symbol in cap_symbols)
     metrics.extend(metric for metric in KEYHOLE_NETWORK if metric.split('.')[0].upper() in symbols)
     with ThreadPoolExecutor(max_workers=4) as pool:
         feeds = dict(pool.map(fetch, metrics))
@@ -121,15 +122,16 @@ def collect(now, symbols):
                 # A gap or a zero denominator leaves the comparison unknown.
                 pass
     caps = {}
-    for symbol in sorted(KEYHOLE_CAPS.keys() & symbols):
+    for symbol in cap_symbols:
         record = feeds[symbol.lower() + '.MarketCapUSD']
         if record:
             end, value = next(reversed(record['rows'].items()))
+            retained = 45 if symbol in {'BCH', 'DASH', 'DOGE', 'LTC'} else 7
             caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
                                 source_url=record['source_url'], attribution=record['attribution'],
                                 retrieved_at=record['retrieved_at'],
                                 recent=[dict(end=day, amount_usd=amount)
-                                        for day, amount in list(record['rows'].items())[-7:]])
+                                        for day, amount in list(record['rows'].items())[-retained:]])
     token_activity = {}
     for metric in ('fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply', 'arb.CirculatingSupply'):
         record = feeds.get(metric)

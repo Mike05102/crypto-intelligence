@@ -3,12 +3,16 @@ import json
 import re
 import sys
 import time
+from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
+from ci.refresh_receipt import read as read_refresh_receipt
+
 ORIGIN = 'https://crypto-intelligence.pages.dev'
 MAX_BYTES = 8 * 1024 * 1024
+SEARCH_CONSOLE = 'google220f539104775fea.html'
 
 
 def get(path, revision):
@@ -19,6 +23,9 @@ def get(path, revision):
     with urlopen(request, timeout=12) as response:
         if response.status != 200 or not response.url.startswith(ORIGIN + '/'):
             raise ValueError(f'Unexpected response for {path}')
+        for value in response.headers.get_all('X-Robots-Tag', []):
+            if re.search(r'\b(noindex|nofollow|none)\b', value, re.I):
+                raise ValueError(f'Unexpected crawl restriction on {path}')
         body = response.read(MAX_BYTES + 1)
         if len(body) > MAX_BYTES:
             raise ValueError(f'Oversized response for {path}')
@@ -29,6 +36,8 @@ def verify(revision):
     snapshot = json.loads(get('/snapshot.json', revision))
     if snapshot.get('revision') != revision:
         raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
+    if snapshot.get('refresh') != read_refresh_receipt():
+        raise ValueError('Published refresh attribution differs from the committed record')
     for route, language in (('/', 'ja'), ('/en/', 'en')):
         page = get(route, revision).decode('utf-8')
         if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
@@ -41,14 +50,29 @@ def verify(revision):
         raise ValueError('Invalid ads.txt')
     sitemap = ElementTree.fromstring(get('/sitemap.xml', revision))
     urls = {node.text for node in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
-    expected_routes = {'/', '/en/', '/privacy/', '/en/privacy/', '/terms/', '/en/terms/'}
+    policies = {'/privacy/', '/en/privacy/', '/terms/', '/en/terms/'}
+    slugs = snapshot.get('guide_slugs', [])
+    if not slugs or any(not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,14}', slug) for slug in slugs):
+        raise ValueError('Unexpected static guide coverage')
+    base_paths = {'/assets/', '/en/assets/'}
+    guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}
+    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
-    for route in sorted(expected_routes - {'/', '/en/'}):
+    for route in sorted(policies | base_paths | {base + 'btc/' for base in base_paths}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
         if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
             raise ValueError(f'Policy language/canonical mismatch on {route}')
+        if 'noindex,nofollow' in page:
+            raise ValueError(f'Unexpected noindex on {route}')
+        if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
+            raise ValueError(f'Missing guide link on {route}')
+    robots = get('/robots.txt', revision).decode()
+    if f'Sitemap: {ORIGIN}/sitemap.xml' not in robots or re.search(r'^Disallow:', robots, re.M | re.I):
+        raise ValueError('Public crawl rules do not match the sitemap')
+    if get('/' + SEARCH_CONSOLE, revision) != (Path('web') / SEARCH_CONSOLE).read_bytes():
+        raise ValueError('Search Console verification file differs from the committed file')
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')

@@ -67,6 +67,45 @@ MERCOIN_BROKERED = set('AVAX BCH DOGE DOT LINK LTC PEPE SHIB SOL XLM'.split()) |
 RAKUTEN_ID = '7010401128837'
 RAKUTEN_SPOT = 'https://www.rakuten-wallet.co.jp/service/overview.html'
 RAKUTEN_DEALER = 'BTC ETH SOL XRP DOGE SHIB BCH ADA AVAX TRX XLM TON DOT POL'.split()
+ZAIF_ID = '1120101054642'
+ZAIF_SPOT = 'https://zaif.jp/terms_best_execution_policy?lang=ja'
+ZAIF_DEALER = set('BTC ETH SNPT SKEB ZPG ZPGAG ZPGPT JOC BORA XYM XEM FSCC CICC NCXC KAIA POL TRX COT MONA'.split())
+# CMS:XEM and CMS:ETH are distinct products and cannot be mapped to native XEM or ETH.
+ZAIF_ORDER_BOOK = set('BTC ETH SNPT SKEB JOC BORA XYM XEM FSCC CICC NCXC KAIA POL TRX COT BCH MONA ZAIF XCP'.split())
+SBLOX_ID = '6010001188902'
+SBLOX_SPOT = 'https://static.sblox.jp/contents/overview-of-supported-cryptocurrencies.pdf'
+SBLOX_DEALER = 'BTC ETH XRP BCH LTC TRX ADA NIGHT'.split()
+GAIA_ID = '8120001128473'
+GAIA_SPOT = 'https://www.gaia-btm.com/'
+GAIA_PAUSE = 'https://www.gaia-btm.com/news/2026/6-zmrvc_hfr'
+GAIA_ASSETS = ('BTC', 'ETH', 'ADA')
+BITTRADE_ID = '3010401127116'
+BITTRADE_SPOT = 'https://static.bittrade.co.jp/pdf/Transaction_Instructions.pdf'
+BITTRADE_DEALER = set(('BTC ETH LTC XRP BCH ONT TRX XYM ADA XLM QTUM DOT IOST BSV JASMY COT ETC DEP BAT '
+                      'ASTR ATOM A DOGE SHIB POL AXS DAI SAND SOL GRAM APT BNB SUI ZPG UPC WBTC PEPE ARB '
+                      'OP CRTS SKY LINK TRUMP HBAR ZPGAG ZPGPT SHX').split())
+BITTRADE_ORDER_BOOK = set('BTC ETH LTC XRP BCH XLM BAT TRX XYM DOT ADA IOST JASMY COT DEP ASTR JOC'.split())
+BITTRADE_END = '2026-12-09T15:00:00+09:00'
+BITTRADE_MODE_END = ('https://support.bittrade.co.jp/hc/ja/articles/63960436545689-2026-11-9-'
+                     '%E9%87%8D%E8%A6%81-%E5%8F%96%E5%BC%95%E6%89%80-BAT-ASTR-COT-'
+                     '%E8%B2%A9%E5%A3%B2%E6%89%80-JASMY-%E5%8F%96%E6%89%B1%E3%81%84'
+                     '%E5%BB%83%E6%AD%A2%E3%81%AE%E3%81%8A%E7%9F%A5%E3%82%89%E3%81%9B')
+BITTRADE_ENDING = {'BAT': 'order_book', 'ASTR': 'order_book', 'COT': 'order_book', 'JASMY': 'dealer'}
+DIGIASSET_ID = '4010001193912'
+DIGIASSET_SPOT = 'https://www.digiasset.co.jp/'
+DIGIASSET_DEALER = ('ZPG', 'ZPGAG', 'ZPGPT')
+BTCBOX_ID = '7020001104824'
+BTCBOX_DEALER_SOURCE = ('https://support.btcbox.co.jp/hc/ja/articles/900002570286--'
+                        '%E3%81%8B%E3%82%93%E3%81%9F%E3%82%93%E5%A3%B2%E8%B2%B7-'
+                        '%E3%81%A7%E5%A3%B2%E8%B2%B7%E3%81%A7%E3%81%8D%E3%82%8B%E9%80%9A%E8%B2%A8%E3%81%AF')
+BTCBOX_BOOK_SOURCE = ('https://support.btcbox.co.jp/hc/ja/articles/900002464566--'
+                      '%E3%81%8B%E3%82%93%E3%81%9F%E3%82%93%E5%A3%B2%E8%B2%B7-%E3%81%A8-'
+                      '%E5%8F%96%E5%BC%95%E6%89%80-%E3%81%AE%E9%81%95%E3%81%84%E3%81%AF')
+
+# The operator's current regulated product disclosure can be newer than the FSA snapshot.
+SUPPLEMENTAL_ASSETS = {
+    'SHX': dict(name='ストロングホールド', operator_id=BITTRADE_ID, reviewed_at='2026-12-03', source_url=BITTRADE_SPOT),
+}
 GMO_MARKETS = OFFICIAL['7011001113188']
 GMO_DEALER = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK DOGE SOL AVAX SUI ZPG ZPGAG ZPGPT MNT BNB'.split())
 GMO_ORDER_BOOK = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK FCR DOGE SOL ASTR NAC SUI WILD MNT BNB'.split())
@@ -127,6 +166,33 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': RAKUTEN_ID, 'state': 'spot_modes_listed',
        'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': RAKUTEN_SPOT}
       for symbol in RAKUTEN_DEALER),
+    *({'symbol': symbol, 'operator_id': ZAIF_ID, 'state': 'spot_modes_listed',
+       'modes': [mode for mode, market in (('dealer', ZAIF_DEALER), ('order_book', ZAIF_ORDER_BOOK)) if symbol in market],
+       'date': '2026-02-04', 'reviewed_at': '2026-12-03', 'source_url': ZAIF_SPOT}
+      for symbol in sorted(ZAIF_DEALER | ZAIF_ORDER_BOOK)),
+    *({'symbol': symbol, 'operator_id': SBLOX_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': SBLOX_SPOT}
+      for symbol in SBLOX_DEALER),
+    *({'symbol': symbol, 'operator_id': GAIA_ID, 'service': 'BTM', 'state': 'spot_modes_listed',
+       'modes': ['cash_machine'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': GAIA_SPOT}
+      for symbol in GAIA_ASSETS),
+    *({'symbol': symbol, 'operator_id': GAIA_ID, 'state': 'web_exchange_paused',
+       'date': '2026-12-02', 'reviewed_at': '2026-12-03', 'source_url': GAIA_PAUSE}
+      for symbol in GAIA_ASSETS),
+    *({'symbol': symbol, 'operator_id': BITTRADE_ID, 'state': 'spot_modes_listed',
+       'modes': [mode for mode, market in (('dealer', BITTRADE_DEALER), ('order_book', BITTRADE_ORDER_BOOK))
+                 if symbol in market],
+       'date': '2026-12-01', 'reviewed_at': '2026-12-03', 'source_url': BITTRADE_SPOT}
+      for symbol in sorted(BITTRADE_DEALER | BITTRADE_ORDER_BOOK)),
+    *({'symbol': symbol, 'operator_id': DIGIASSET_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': DIGIASSET_SPOT}
+      for symbol in DIGIASSET_DEALER),
+    *({'symbol': symbol, 'operator_id': BTCBOX_ID, 'state': 'spot_modes_listed',
+       'modes': [mode], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': source}
+      for mode, source, symbols in (
+          ('dealer', BTCBOX_DEALER_SOURCE, ('BTC', 'ETH', 'DOGE', 'DOT', 'TRX')),
+          ('order_book', BTCBOX_BOOK_SOURCE, ('BTC', 'BCH', 'LTC', 'ETH')),
+      ) for symbol in symbols),
 )
 
 SPOT_CUTOFFS = {
@@ -135,6 +201,7 @@ SPOT_CUTOFFS = {
     **{(MERCOIN_ID, None, symbol): (MERCOIN_END, MERCOIN_BROKERAGE_END)
        for symbol in MERCOIN_ENDING},
     **{(SBI_ID, 'BITPOINT', symbol): (BITPOINT_END, BITPOINT_CLOSURE) for symbol in BITPOINT_DEALER},
+    **{(BITTRADE_ID, None, symbol): (BITTRADE_END, BITTRADE_MODE_END) for symbol in BITTRADE_ENDING},
 }
 
 
@@ -144,8 +211,14 @@ def current_spot_notice(notice, now):
         return notice
     cutoff, source = SPOT_CUTOFFS[key]
     row = dict(notice, scheduled_end=cutoff, schedule_source_url=source)
+    if notice['operator_id'] == BITTRADE_ID:
+        row['ending_modes'] = [BITTRADE_ENDING[notice['symbol']]]
     if now >= datetime.fromisoformat(cutoff):
-        row.pop('modes')
-        row['state'] = 'cutoff_passed'
-        row['source_url'] = source
+        remaining = [mode for mode in row['modes'] if mode not in row.get('ending_modes', row['modes'])]
+        if remaining:
+            row['modes'] = remaining
+        else:
+            row.pop('modes')
+            row['state'] = 'cutoff_passed'
+            row['source_url'] = source
     return row

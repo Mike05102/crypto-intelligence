@@ -76,7 +76,7 @@ KEYHOLE_NETWORK = (
 )
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
-        'ADA', 'ALGO', 'ARB', 'ATOM', 'AVAX', 'BNB', 'DOT', 'ETC', 'FIL',
+        'ADA', 'ALGO', 'ARB', 'ATOM', 'AVAX', 'BNB', 'DASH', 'DOT', 'ETC', 'FIL',
         'HBAR', 'NEAR', 'SOL', 'SUI', 'TAO', 'THETA', 'TRX', 'XLM', 'XRP',
         'XTZ',
     ),
@@ -193,6 +193,14 @@ SOURCES[ZAIF_SNPT_LISTING] = dict(
     scope='Confirmed listing date and time only. Venue text and pricing data are not reproduced.')
 
 COINCHECK_NAC = 'https://corporate.coincheck.com/en/press/s1oKtyyd'
+SBLOX_LISTING = ('https://support.sblox.jp/hc/ja/articles/'
+                 '61489094334489-%E3%83%8A%E3%82%A4%E3%83%88-NIGHT-%E3%81%8A%E3%82%88%E3%81%B3'
+                 '%E3%82%AB%E3%83%AB%E3%83%80%E3%83%8E-ADA-%E3%81%AE%E5%8F%96%E6%89%B1%E3%81%84'
+                 '%E9%96%8B%E5%A7%8B%E3%81%AE%E3%81%8A%E7%9F%A5%E3%82%89%E3%81%9B')
+SOURCES[SBLOX_LISTING] = dict(
+    publisher='S.BLOX', title='ADA and Cardano-network NIGHT dealer launch',
+    terms=SBLOX_LISTING, license='Editorial citation of public historical facts',
+    reviewed_at='2026-12-03', scope='Confirmed spot opening date and network identity; no dealer quotes.')
 COINCHECK_LISTINGS = {
     'NAC': ('2026-10-08', COINCHECK_NAC),
     'SOL': ('2025-12-11', 'https://coincheck.com/ja/article/682'),
@@ -253,11 +261,15 @@ SOURCES[TON_BALANCES] = dict(
 
 SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
 SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
+SPECTRUM_ADDRESSES = 'https://coin-spectrum.com/api/v1/active-addresses.json'
 for _source, _scope in (
         (SPECTRUM_ASSETS, 'Canonical identifier verification only; upstream prices, supplies and market caps excluded.'),
         (SPECTRUM_LIVE, 'Originator-computed multi-venue median only; no single-venue quotes or upstream snapshots.'),
+        (SPECTRUM_ADDRESSES, 'Daily native-chain address counts from CoinSpectrum’s own P2P reads. Third-party counts excluded.'),
 ):
     SOURCES[_source] = dict(
         publisher='CoinSpectrum', title='CoinSpectrum USD median or asset identity',
         terms='https://coin-spectrum.com/api/#attribution', license='CC BY 4.0',
         reviewed_at='2026-12-03', scope=_scope, attribution='https://coin-spectrum.com/api/')
+SOURCES[SPECTRUM_ADDRESSES]['title'] = 'CoinSpectrum native-chain active addresses'
+SOURCES[SPECTRUM_ADDRESSES]['attribution'] = 'https://coin-spectrum.com/active-addresses/'

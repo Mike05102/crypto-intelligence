@@ -19,6 +19,9 @@ const pct = value => value == null ? missing : percent.format(value);
 const date = value => value ? new Date(value).toLocaleString(locale, {timeZone: 'Asia/Tokyo'}) + ' JST' : missing;
 
 document.documentElement.lang = t('ja', 'en');
+document.title = t('Crypto Intelligence | 国内暗号資産の市場分析', 'Crypto Intelligence | Japan crypto market research');
+$('asset-guide-index').href = t('/assets/', '/en/assets/');
+$('asset-guide-index').textContent = t('通貨解説一覧', 'Crypto asset guides');
 for (const page of ['privacy', 'terms']) {
   $(page + '-page').href = t('/', '/en/') + page + '/';
 }
@@ -114,6 +117,8 @@ function chartLabels(title, unit, value) {
 function render(market) {
   const {quotes, history, registry, signals} = market;
   const names = new Map(registry.operators.flatMap(operator => Object.entries(operator.assets)));
+  const supplemental = registry.supplemental_assets ?? {};
+  for (const [symbol, evidence] of Object.entries(supplemental)) names.set(symbol, evidence.name);
   const reported = new Map();
   for (const operator of registry.operators) {
     for (const symbol of Object.keys(operator.assets)) {
@@ -431,25 +436,32 @@ function render(market) {
       const labels = {
         dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book'),
         brokered_dealer: t('Coincheck販売所（連携口座）', 'Coincheck dealer (linked account)'),
+        cash_machine: t('現金両替機・設置場所により取扱いが異なる', 'Cash machine; supported assets vary by location'),
       };
       const states = {
         delisted: t('取扱廃止', 'Delisted'),
         dealer_paused: t('販売所の売買を停止中', 'Dealer trading paused'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
+        web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
         cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),
       };
       const passed = notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
-      const modes = passed ? null : notice.modes;
+      const modes = passed ? notice.modes?.filter(mode => notice.ending_modes && !notice.ending_modes.includes(mode))
+        : notice.modes;
+      const hasModes = Boolean(modes?.length);
       const review = notice.date && modes ? t('公式表 ', 'Official table ') + notice.date
         : notice.date ?? notice.reviewed_at;
-      const state = modes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
+      const state = hasModes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
       evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
-        passed ? notice.schedule_source_url : notice.source_url));
-      if (modes && notice.restricted) {
+        passed && !hasModes ? notice.schedule_source_url : notice.source_url));
+      if (hasModes && notice.restricted) {
         evidence.append(node('small', t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
       }
-      if (notice.scheduled_end && !passed) {
-        evidence.append(link(t('売買終了予定 ', 'Trading scheduled to end ') + date(notice.scheduled_end),
+      if (notice.scheduled_end && (!passed || (hasModes && notice.ending_modes))) {
+        const channel = notice.ending_modes?.map(mode => labels[mode]).join(' / ');
+        const label = passed ? t('停止予定時刻を経過 ', 'Scheduled cutoff passed ') :
+          t('売買終了予定 ', 'Trading scheduled to end ');
+        evidence.append(link([channel, label + date(notice.scheduled_end)].filter(Boolean).join(' · '),
           notice.schedule_source_url));
       }
     }
@@ -460,7 +472,7 @@ function render(market) {
     const term = $('search').value.trim().toLowerCase();
     const operator = $('operator').value;
     const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guides[symbol]?.name ?? '')).toLowerCase().includes(term) &&
-      (!operator || reported.get(symbol)?.some(venue => venue.id === operator)));
+      (!operator || reported.get(symbol)?.some(venue => venue.id === operator) || supplemental[symbol]?.operator_id === operator));
     if ($('market-sort').value === 'venues') {
       rows.sort((a, b) => (reported.get(b)?.length ?? 0) - (reported.get(a)?.length ?? 0) || a.localeCompare(b));
     }
@@ -645,6 +657,9 @@ function render(market) {
         format.format(latest.volume) + ' USDT · ' + date(latest.end * 1000)));
       details.append(node('p', t('STON.fi v2の単一プールの現物約定。終値はUTC基準で最後に約定があった1分間の出来高加重価格。事後成績は公表後最初のUTC日足から、別系列のTON/USD終値で検証。',
         'Uses spot fills in one STON.fi v2 pool. The close is the VWAP of the last active UTC minute. Forward returns use separate TON/USD closes, beginning at the first UTC close after publication.'), 'caption'));
+      details.append(node('p', t('プールはpTON v2でネイティブGRAMを扱います。国内のGRAM取扱いはbitFlyerの販売所で確認しています。プールの約定価格と出来高はSTON.fiの観測値です。',
+        'The pool handles native GRAM through pTON v2. bitFlyer confirms domestic GRAM availability on its dealer service. The trades and volume shown are from STON.fi.'), 'caption'),
+        link(t('bitFlyerのGRAM取扱案内', 'bitFlyer GRAM trading information'), 'https://bitflyer.com/ja-jp/gram-chart'));
       const start = rows[0].end;
       const end = latest.end;
       pricePlot(details, [{rows: rows.map(row => ({end:row.end, value:row.volume})), color:'var(--cyan)'}],
@@ -663,6 +678,14 @@ function render(market) {
           t('最終公表 ', 'Last published ') + date(latest.available_at) + ' · ' +
           t('取得 ', 'Retrieved ') + date(latest.retrieved_at), 'caption'),
         link(t('TON公式データ仕様', 'TON data specification'), latest.source_urls[0]));
+      if (holderActivity.bridge_review) {
+        const review = holderActivity.bridge_review;
+        details.append(node('p', t('公開された主要ブリッジ関連アドレスとの照合 ', 'Matches against published bridge addresses ') +
+          review.intersection + ' / ' + review.bridge_roles_checked + ' · ' + review.checked_on + ' · ' +
+          t('交換業者やその他のコントラクトの帰属は未確認。',
+            'Exchange custody and other contract classifications remain unverified.'), 'caption'),
+          link(t('照合に用いたアドレスの公式資料', 'Official address list used for review'), review.source_url));
+      }
       for (const row of holderActivity.samples.slice(-7).reverse()) {
         const result = node('div', null, 'holder-result');
         result.append(node('strong', pct(row.current_balance / row.previous_balance - 1)),
@@ -672,10 +695,25 @@ function render(market) {
         details.append(result);
       }
     }
+    if (id === 'CI-S04' && market.payment_peers) {
+      const payment = market.payment_peers;
+      details.append(node('h3', t('送金系PoWチェーンの指標照合', 'Payment-oriented PoW networks')),
+        node('p', payment.day + ' UTC · ' + t('活動アドレスと時価評価が同日で揃うチェーン ',
+          'Networks with both address counts and same-day valuation ') + payment.paired + ' / ' + payment.rows.length),
+        node('p', t('送受信に関わったアドレスの数。利用者数、決済額、買い需要は計測していません。送信元を公開しない形式が一部あり、測定漏れはチェーンごとに異なります。',
+          'Counts addresses involved in sending or receiving. It cannot measure users, payment value or buying demand. Some input types do not reveal the sender, and the resulting undercount varies by network.'), 'caption'),
+        table([t('チェーン', 'Network'), t('活動アドレス', 'Active addresses'), t('同日USD時価評価', 'Same-day USD valuation')],
+          payment.rows.map(row => [row.symbol, row.addresses == null ? missing : format.format(row.addresses),
+            row.cap_source ? link('$' + format.format(row.cap_usd) + (row.estimated ? t('（発行量推計）', ' (issued-supply estimate)') : ''),
+              row.cap_source) : missing])),
+        node('p', t('取得 ', 'Retrieved ') + date(payment.retrieved_at), 'caption'),
+        link('CoinSpectrum · CC BY 4.0', market.sources[payment.source_url].attribution));
+    }
     if (id === 'CI-S07') {
       details.append(node('p', t('比較済み銘柄 ', 'Symbols compared ') + bookCount +
-        t('。約1万円を目安に板を消化し、両会場に事前入金済みと仮定。GMO側の時刻はAPI応答時刻。送金費用・実際の約定は未評価。',
-          '. Book depth is evaluated at a target of about ¥10,000 with both venues pre-funded. GMO uses API response time. Transfers and actual fills are unevaluated.'), 'caption'));
+        t('。同時刻の複数の現物板から、約1万円分を買える数量と、同数量を売った場合の手数料後の差を比較します。',
+          '. The method matches contemporaneous spot books at a target of about ¥10,000 and compares the cost and sale proceeds for the same quantity after fees.'), 'caption'));
+      if (!bookCount) details.append(link(t('ZaifのAPI再利用条件', 'Zaif API reuse terms'), 'https://zaif.jp/terms'));
     }
     if (id === 'CI-S07' && bookCount) {
       details.append(table([
@@ -701,6 +739,7 @@ function render(market) {
             (values.listing_day ? values.listing_day + ' JST' : date(values.listing_time * 1000))));
           if (values.operator) details.append(node('small', values.operator +
             (values.mode === 'dealer' ? ' · ' + t('販売所', 'Dealer') : '')));
+          if (values.instrument) details.append(node('small', values.instrument));
           if (event.sources?.length) details.append(link(t('公式発表', 'Official announcement'), event.sources[0]));
           if (values.observed_change != null) {
             details.append(node('span', t('開始日前後のUSD終値変化 ', 'USD close change around listing date ') + pct(values.observed_change)),
@@ -742,7 +781,16 @@ function render(market) {
       if (id === 'CI-S08' && events.length) details.append(node('p',
         t('取扱開始は各業者での開始を指します。同日に複数銘柄が開始する場合があり、集計の件数は独立した公表回数と一致しません。',
           'Listings are venue-specific. Assets launched together share a date, so asset counts may exceed the number of independent announcements.'), 'caption'));
+      if (id === 'CI-S05' && events.length) details.append(node('p',
+        t('ARBの初回権利確定は日付と割当数の公表記録です。2024年3月の実移転・実流通増加は検証できていません。',
+          'The first ARB vesting entry records the published date and allocation. Actual transfers and the change in circulating supply in March 2024 remain unverified.'), 'caption'));
       const measured = signals.performance[id].filter(row => row.count > 0);
+      if (id === 'CI-S03' && signals.usage_by_network) {
+        details.append(table([t('チェーン', 'Network'), t('照合済み日数', 'Matched days'), t('検出件数', 'Detections'),
+          t('24時間検証件数', '24h outcomes'), t('24時間平均', 'Mean 24h return')],
+        Object.entries(signals.usage_by_network).map(([symbol, row]) =>
+          [symbol, row.days, row.detections, row.count, pct(row.mean)])));
+      }
       if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')),
         node('p', t('検出の翌UTC日足終値を起点に、欠測のない期間を集計。',
           'Uses the next UTC daily close after detection and includes only periods without data gaps.'), 'caption'), table([
@@ -994,6 +1042,60 @@ function render(market) {
     BSV: ['bsv.webp', null, t('巻物の記録係とオオアリクイ', 'Scroll archivist and giant anteater')],
     QTUM: ['qtum.webp', null, t('幾何学の設計士とアジサシ', 'Geometric architect and tern')],
     GMT: ['gmt.webp', null, t('ランナーとガゼル', 'Runner and gazelle')],
+    GRAM: ['gram.webp', null, t('決済地図の調査員と透き通るコウイカ', 'Payments cartographer and glass cuttlefish')],
+    NAC: ['nac.webp', null, t('宿泊施設の設計士とカモシカ', 'Hotel grounds architect and Japanese serow')],
+    WBTC: ['wbtc.webp', null, t('金庫の点検官と銅のアルマジロ', 'Vault inspector and copper armadillo')],
+    FPL: ['fpl.webp', null, t('織物職人と霜色のカイコガ', 'Textile artisan and frost-colored moth')],
+    BRIL: ['bril.webp', null, t('ゲーム照明技師と模様入りのヤモリ', 'Game lighting designer and marbled gecko')],
+    FNCT: ['fnct.webp', null, t('コミュニティの案内役とプレーリードッグ', 'Community host and prairie dog')],
+    IOTX: ['iotx.webp', null, t('センサー技師とグリーンアノール', 'Sensor mechanic and green anole')],
+    JOC: ['joc.webp', null, t('公共設計の技師とタヌキ', 'Civic engineer and tanuki')],
+    IOST: ['iost.webp', null, t('ネットワークの進行係とヘビクイワシ', 'Network scheduler and secretary bird')],
+    MONA: ['mona.webp', null, t('書店の挿絵画家と三毛猫', 'Bookshop illustrator and calico bobtail')],
+    OAS: ['oas.webp', null, t('ゲーム世界の庭師と苔を背負うカピバラ', 'Game world gardener and moss-backed capybara')],
+    NIDT: ['nidt.webp', null, t('舞台技師とオーストラリアガマグチヨタカ', 'Concert technician and tawny frogmouth')],
+    A: ['a.webp', null, t('資源配分の調査員とハチクイ', 'Resource allocation researcher and bee-eater')],
+    BOBA: ['boba.webp', null, t('中継便の操縦士と翼のあるフェネック', 'Relay pilot and winged fennec')],
+    BORA: ['bora.webp', null, t('ゲーム小道具の職人とナキウサギ', 'Game prop artisan and pika')],
+    COT: ['cot.webp', null, t('衣装仕立て師とベニエボシクマゲラ', 'Costume tailor and scarlet-headed woodpecker')],
+    EFI: ['efi.webp', null, t('デジタル記念品の学芸員とハナカマキリ', 'Digital memorabilia curator and orchid mantis')],
+    'BCC': ['bcc.webp', null, t('旧ティッカーの記録係とノウサギ', 'Legacy-ticker archivist and grass hare')],
+    'CICC': ['cicc.webp', null, t('電子取引の配達員とセーブルアンテロープ', 'Trade courier and sable antelope')],
+    'CRTS': ['crts.webp', null, t('投票の進行役とオオハシ', 'Poll host and turquoise toucan')],
+    'DAI': ['dai.webp', null, t('担保の保管官と真珠色の海馬', 'Collateral conservator and pearl hippocamp')],
+    'DEP': ['dep.webp', null, t('ゲーム報酬の伝令と羽飾りのオセロット', 'Game rewards messenger and feathered ocelot')],
+    'ELF': ['elf.webp', null, t('台帳の道具職人と霧ガラスの竜', 'Ledger toolmaker and glass wyrm')],
+    'FCR': ['fcr.webp', null, t('沖縄のサッカー指導員とヤンバルクイナ', 'Football scout and Okinawan rail')],
+    'FSCC': ['fscc.webp', null, t('帳簿係と七宝のアメリカオシ', 'Bookkeeper and enameled wood duck')],
+    'FTT': ['ftt.webp', null, t('台帳の保管官と古い冠のメガネフクロウ', 'Ledger conservator and spectacled owl')],
+    'GIGGLE': ['giggle.webp', null, t('奨学活動の案内役とタマリン', 'Scholarship mentor and tamarin')],
+    'JMY': ['jmy.webp', null, t('ティッカーの記録係とヤドクガエル', 'Ticker archivist and dart frog')],
+    'KLAY': ['klay.webp', null, t('旧チェーンの地図職人とキバノロ', 'Legacy-chain cartographer and water deer')],
+    'L-BTC': ['l-btc.webp', null, t('サイドチェーンの連結係とシュモクザメ', 'Sidechain switch tender and hammerhead shark')],
+    'LSK': ['lsk.webp', null, t('ロールアップの移行技師とシロガシラトビ', 'Rollup migrator and whistling kite')],
+    'MATIC': ['matic.webp', null, t('旧ネットワークの設計士とツノトカゲ', 'Legacy-network architect and horned lizard')],
+    'MEME': ['meme.webp', null, t('ネット文化の収集家とヘラオヤモリ', 'Internet anthology collector and leaf-tailed gecko')],
+    'MKR': ['mkr.webp', null, t('準備資産の審議役とヒクイドリ', 'Reserve governance arbiter and cassowary')],
+    'NCXC': ['ncxc.webp', null, t('工業センサーの技師とチンチラ', 'Industrial sensor technician and chinchilla')],
+    'NEIRO': ['neiro.webp', null, t('保護施設の世話係と立ち耳の保護犬', 'Shelter worker and rescue dog')],
+    'OMG': ['omg.webp', null, t('ブリッジの設計士と灰色のツル', 'Bridge designer and gray crane')],
+    'OSHI': ['oshi.webp', null, t('ファンイベントの企画係とコザクラインコ', 'Fan-event organizer and peach-faced lovebird')],
+    'PLT': ['plt.webp', null, t('ゲームの画材職人と熱帯のカエル', 'Game artist and tropical frog')],
+    'RNDR': ['rndr.webp', null, t('照明監督とあかね色のハヤブサ', 'Set-lighting director and ember-colored peregrine')],
+    'SKEB': ['skeb.webp', null, t('イラスト依頼の調整係とミーアキャット', 'Illustration commission coordinator and meerkat')],
+    'SNPT': ['snpt.webp', null, t('街歩きの撮影係とアライグマ', 'Neighborhood photographer and raccoon')],
+    'SVL': ['svl.webp', null, t('お祭りの照明技師とハチドリ', 'Stage-lighting technician and hummingbird')],
+    'TRB': ['trb.webp', null, t('データ観測員とシャチ', 'Data oracle observer and orca')],
+    'UPC': ['upc.webp', null, t('決済端末の担当者とアオサギ', 'Payment checkpoint operator and heron')],
+    'WILD': ['wild.webp', null, t('仮想都市の設計士とオオヤマネコ', 'Virtual-city architect and knotted-fur lynx')],
+    'XCP': ['xcp.webp', null, t('資産の記録係と角のあるリンサン', 'Asset inscription scribe and horned linsang')],
+    'XEM': ['xem.webp', null, t('台帳の修復士と橙銀のオオカミ', 'Historical archivist and silver-orange wolf')],
+    'XYM': ['xym.webp', null, t('署名の司書と青緑のウーパールーパー', 'Signing librarian and turquoise axolotl')],
+    'ZAIF': ['zaif.webp', null, t('トークンの保管係とフクロウ顔のサル', 'Token curator and owl-faced monkey')],
+    'ZPG': ['zpg.webp', null, t('金の品位鑑定士と金色のアイベックス', 'Gold assayer and golden ibex')],
+    'ZPGAG': ['zpgag.webp', null, t('銀の分析技師と銀色のキツネ', 'Silver assay specialist and silver fox')],
+    'ZPGPT': ['zpgpt.webp', null, t('プラチナの計測技師と白いリャマ', 'Platinum metrologist and pale llama')],
+    'SHX': ['shx.webp', null, t('決済の配達員とカンムリバト', 'Payments courier and crowned pigeon')],
     ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
   };
   const biography = $('profile-list');
@@ -1047,6 +1149,10 @@ function render(market) {
       item.append(portrait);
     }
     for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
+    if (supplemental[symbol]) {
+      item.append(link(t('国内業者が公開した取扱情報', 'Domestic operator’s product disclosure'),
+        supplemental[symbol].source_url));
+    }
     const operators = node('details', null, 'guide-operators');
     const reportedOperators = reported.get(symbol) ?? [];
     operators.append(node('summary', t('国内取扱情報', 'Domestic availability') + ' · ' + reportedOperators.length),

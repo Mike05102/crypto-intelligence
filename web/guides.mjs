@@ -2,6 +2,22 @@
 import {protocolGuides} from './guides-protocols.mjs';
 export const guides = {
   ...protocolGuides,
+  SHX: {
+    name: 'Stronghold SHx',
+    source: 'https://stronghold.co/shx',
+    ja: [
+      '決済事業者Strongholdが発行し、2018年末に既存利用者へ一部を配布した。',
+      'Stellar上の発行資産。移転の確定はStellar Consensus Protocolに依存し、発行体の決済サービスとは別に動く。',
+      '対応する決済サービスの報酬や、ガバナンスへの参加に用いられる。発行体が示す最大供給量は1,000億SHXで、取引可能な流通量は別に確認する。',
+      '対応事業者を通じた決済との接点がある。利用できるサービス、発行体への依存、保管先・取引所のネットワーク指定、流動性に注意が必要。',
+    ],
+    en: [
+      'Payments company Stronghold created SHx and distributed part of the supply to early users at the end of 2018.',
+      'SHx is an issued asset on Stellar. Transfers are finalized through Stellar Consensus Protocol, separately from the issuer’s payment services.',
+      'SHx supports rewards in participating payment services and participation in governance. Stronghold gives a maximum supply of 100 billion SHX. Check circulating supply separately.',
+      'The token connects with participating payment services. Service availability, issuer reliance, the network supported by wallets or exchanges, and liquidity all carry risks.',
+    ],
+  },
   BTC: {
     source: 'https://bitcoin.org/bitcoin.pdf',
     ja: [

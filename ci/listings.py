@@ -1,7 +1,7 @@
 """Reconcile confirmed dates with licensed daily closes without guessing an opening time."""
 from datetime import date, datetime, time, timedelta, timezone
 
-from ci.sources import (BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE,
+from ci.sources import (BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, SBLOX_LISTING,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 DAY = 86400
@@ -25,6 +25,8 @@ def collect(symbols, histories):
            RECENTLY_REVIEWED_AT if symbol in ('SOL', 'NAC') else COINCHECK_REVIEWED_AT)
           for symbol, (day, source) in COINCHECK_LISTINGS.items()),
         ('MNT', '2026-10-31', GMO_MNT_NOTICE, 'GMO Coin', '2026-11-18', None, RECENTLY_REVIEWED_AT),
+        *((symbol, '2026-08-24', SBLOX_LISTING, 'S.BLOX', '2026-09-10', 'dealer',
+           '2026-12-03T09:38:00+00:00') for symbol in ('NIGHT', 'ADA')),
         *((symbol, '2026-09-29', BITFLYER_SEPT_LISTING, 'bitFlyer', None, 'dealer',
            '2026-12-03T03:30:00+00:00') for symbol in ('TRX', 'GRAM', 'ATOM', 'XDC')),
     ]
@@ -44,7 +46,9 @@ def collect(symbols, histories):
         row = dict(symbol=symbol, market_kind='spot', listing_day=day, day_start=start, day_end=end,
                    observed_at=anchor, retrieved_at=reviewed_at, operator=operator, mode=mode,
                    source_urls=[source])
-        if (series := histories.get(symbol)) and series['currency'] == 'USD':
+        if source == SBLOX_LISTING and symbol == 'NIGHT':
+            row['instrument'] = 'cNIGHT (Cardano)'
+        elif (series := histories.get(symbol)) and series['currency'] == 'USD':
             closes = {item['end']: item['close'] for item in series['rows']}
             if before in closes and after in closes:
                 row['daily_prices'] = dict(before=before, after=after,

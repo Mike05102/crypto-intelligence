@@ -136,7 +136,9 @@ def collect():
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
-    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, VENUE_NOTICES, current_spot_notice
+    from ci.operators import (HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, SUPPLEMENTAL_ASSETS,
+                              VENUE_NOTICES, current_spot_notice)
+    from ci.payment_peers import collect as collect_payment_peers
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
@@ -158,8 +160,11 @@ def collect():
             operator['historical_notice'] = notice
             operator['link_source'] = notice['source_url']
     onchain = collect_stale_blocks()
-    symbols = {symbol for operator in operators for symbol in operator['assets']}
+    registered = {symbol for operator in operators for symbol in operator['assets']}
     reported_assets = {operator['id']: set(operator['assets']) for operator in operators}
+    supplemental = {symbol: evidence for symbol, evidence in SUPPLEMENTAL_ASSETS.items()
+                    if symbol not in registered and evidence['operator_id'] in reported_assets}
+    symbols = registered | supplemental.keys()
     now = datetime.now(timezone.utc)
     venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
@@ -168,10 +173,11 @@ def collect():
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
+    payment_peers = collect_payment_peers(now, caps)
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'TON' in symbols else None
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
-                              operators=operators, reported_symbol_count=len(symbols),
+                              operators=operators, reported_symbol_count=len(registered), supplemental_assets=supplemental,
                               confirmed_purchase_count=None,
                               venue_notices=venue_notices,
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
@@ -179,7 +185,8 @@ def collect():
                 venues={}, quotes=[], history=history, indicative_usd=collect_spectrum(symbols, history, datetime.now(timezone.utc)),
                 reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols),
                 network_activity=networks.get('ETH'), network_activities=networks,
-                capitalization=caps.get("ETH"), market_caps=caps,
+                capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
+                payment_peers=payment_peers,
                 ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'TON' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
                     'CI-S03': activity_inputs, 'CI-S08': listing_inputs,
                     'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),

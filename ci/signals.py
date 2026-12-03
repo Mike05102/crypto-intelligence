@@ -206,5 +206,12 @@ def analyze(market):
     recovery = dict(fee=RECOVERY_FEE, split=HOLDOUT_START,
                     early=recovery_regimes(events, market['history'], before_exit=HOLDOUT_START),
                     late=recovery_regimes(events, market['history'], from_event=HOLDOUT_START))
+    usage_by_network = {}
+    for symbol, observation in market.get('network_activities', {}).items():
+        detections = [event for event in events if event['id'] == 'CI-S03' and event['symbol'] == symbol]
+        outcome, = evaluate(detections, market['history'], rules=('CI-S03',), horizons=(24,))['CI-S03']
+        usage_by_network[symbol] = dict(days=observation['dates'], detections=len(detections),
+                                        count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
-                windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count)
+                windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count,
+                usage_by_network=usage_by_network)

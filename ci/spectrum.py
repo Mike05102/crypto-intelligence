@@ -9,8 +9,8 @@ from ci.sources import SPECTRUM_ASSETS, SPECTRUM_LIVE
 
 IDENTITIES = {
     'A': 'vaulta', 'ASTR': 'astar', 'BERA': 'berachain', 'BOBA': 'boba', 'BORA': 'bora',
-    'BSV': 'bsv', 'CRTS': 'crts', 'ELF': 'aelf', 'FLR': 'flare', 'GIGGLE': 'giggle-fund',
-    'GMT': 'stepn', 'IOST': 'iostoken', 'IOTX': 'iotex', 'LSK': 'lisk', 'OAS': 'oas',
+    'BSV': 'bsv', 'CRTS': 'crts', 'ELF': 'aelf', 'FLR': 'flare', 'GIGGLE': 'giggle-fund', 'GRAM': 'gram',
+    'GMT': 'stepn', 'IOST': 'iostoken', 'IOTX': 'iotex', 'LSK': 'lisk', 'OAS': 'oas', 'SHX': 'stronghold-token',
     'OMG': 'omg', 'QTUM': 'qtum', 'TRB': 'tellor', 'WILD': 'wild', 'XDC': 'xdc', 'XYM': 'xym',
 }
 

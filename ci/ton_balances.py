@@ -2,6 +2,7 @@
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
@@ -14,6 +15,7 @@ from ci.sources import TON_BALANCES
 from ci.ton_dex import BUCKET, DAY, objects, utc_start
 
 ARCHIVE = Path('data/ton-large-addresses.json')
+REVIEW = Path('data/ton-cohort-review.json')
 PREFIX = 'v1.1/ton/balances_history/'
 BASELINE = date(2026, 11, 24)
 MAX_PARTITION = 110 * 1024 * 1024
@@ -80,7 +82,8 @@ def read():
 
 
 def measure():
-    rows = read()['rows']
+    archive = read()
+    rows = archive['rows']
     by_end = {row['end']: row for row in rows}
     samples = []
     for row in rows:
@@ -97,7 +100,13 @@ def measure():
                             previous_balance=prior['balance_nano'] / NANO,
                             current_balance=row['balance_nano'] / NANO,
                             source_urls=[TON_BALANCES]))
-    return dict(asset='TON', members=MEMBERS, baseline=BASELINE.isoformat(), samples=samples)
+    result = dict(asset='TON', members=MEMBERS, baseline=BASELINE.isoformat(), samples=samples)
+    if REVIEW.is_file() and archive.get('members'):
+        evidence = json.loads(REVIEW.read_text(encoding='utf-8'))
+        digest = sha256('\n'.join(sorted(archive['members'])).encode()).hexdigest()
+        if digest == evidence['members_sha256']:
+            result['bridge_review'] = {key: value for key, value in evidence.items() if key != 'members_sha256'}
+    return result
 
 
 def refresh(now):

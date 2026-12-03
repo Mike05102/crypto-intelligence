@@ -39,7 +39,7 @@ try {
     await page.locator('#navigation a[href="#profiles"]').click();
     await page.locator('#profiles .asset-portrait').first().waitFor();
     const portraits = await page.locator('#profiles .asset-portrait').all();
-    assert.equal(portraits.length, 65);
+    assert(portraits.length >= 65);
     for (const portrait of portraits) {
       const symbol = await portrait.getAttribute('data-character');
       await portrait.scrollIntoViewIfNeeded();

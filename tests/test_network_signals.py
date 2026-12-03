@@ -6,6 +6,18 @@ from ci.network_signals import detect_network
 
 
 class NetworkSignals(unittest.TestCase):
+    def test_payment_peer_data_only_matches_the_same_day_boundary(self):
+        from ci.payment_peers import align
+
+        days = {'BTC': {'2026-11-29': 120, '2026-11-30': 125}, 'BCH': {'2026-11-30': 20}}
+        caps = {'BTC': {'recent': [{'end': 1795996800, 'amount_usd': 10000}], 'estimated': True},
+                'BCH': {'recent': [{'end': 1796083200, 'amount_usd': 550}]}}
+        comparison = align(days, caps)
+        self.assertEqual(comparison['day'], '2026-11-30')
+        self.assertEqual(comparison['paired'], 1)
+        self.assertIsNone(comparison['rows'][0]['cap_usd'])
+        self.assertEqual(comparison['rows'][1]['cap_usd'], 550)
+
     def test_holder_window_requires_all_days_and_uses_latest_publication(self):
         from ci.ton_balances import measure
 

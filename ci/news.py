@@ -10,10 +10,11 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.operators import (BITPOINT_CLOSURE, BITPOINT_END, COINCHECK_END, COINCHECK_ENDING, COINCHECK_SPOT_END,
+from ci.operators import (BITPOINT_CLOSURE, BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END,
+                          BITTRADE_SPOT, COINCHECK_END, COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE,
                           MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
-                        SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
+                        SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 XRP = {
     'id': 'xrpl-xls-66-update-2026-12-01', 'symbol': 'XRP', 'category': 'protocol',
@@ -32,6 +33,47 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol='SHX', category='listing', state='published', event_date='2026-12-01',
+         url=BITTRADE_SPOT, published_at='2026-12-01', reviewed_at='2026-12-03',
+         title=['BitTradeの取引説明書でSHX/JPYの販売所取扱いを確認',
+                'BitTrade’s disclosure confirms SHX/JPY dealer trading'],
+         change=['12月1日改定の現物取引説明書にSHX/JPYが販売所の取扱ペアとして掲載された。',
+                 'The spot-trading disclosure revised on December 1 lists SHX/JPY as a dealer pair.'],
+         why=['現物取引方式の確認に使える国内業者の一次資料。金融庁の取得済みスナップショットにないため、業者資料による追加候補として掲載する。',
+              'This primary source identifies how SHX can be traded through a Japanese operator. The asset is tracked from this disclosure while the retrieved FSA snapshot omits it.'],
+         next=['実際に対応する入出庫ネットワークと購入条件を、取引前に業者の最新資料で確認する。',
+               'Check supported deposit and withdrawal networks and current purchase terms before trading.']),
+    dict(symbol=None, symbols=sorted(BITTRADE_ENDING), category='listing', state='scheduled',
+         event_at=BITTRADE_END, event_date=BITTRADE_END[:10],
+         url=BITTRADE_MODE_END, published_at='2026-11-09', reviewed_at='2026-12-03',
+         title=['BitTrade、4銘柄で一部の取引方式を12月9日に終了予定',
+                'BitTrade schedules changes to trading modes for four assets on December 9'],
+         change=['12月9日15時に、BAT・ASTR・COTの板取引と、JASMYの販売所取引を終了する予定。',
+                 'The operator plans to end order-book trading in BAT, ASTR and COT and dealer trading in JASMY at 15:00 JST on December 9.'],
+         why=['BAT・ASTR・COTは販売所、JASMYは板取引での取扱いが続く。利用できる注文方法や価格の決まり方が変わる。',
+              'BAT, ASTR and COT remain on the dealer service, and JASMY remains in the order book. The change affects available order types and price formation.'],
+         next=['停止時刻と、継続する取引方式の注文条件を最新の業者告知で確認する。',
+               'Check the cutoff and each remaining service’s order conditions in the current operator notice.']),
+    dict(symbol=None, symbols=['ADA', 'NIGHT'], category='listing', state='published', event_date='2026-08-24',
+         url=SBLOX_LISTING, published_at='2026-09-10', reviewed_at='2026-12-03',
+         title=['S.BLOX、NIGHTとADAを販売所で取扱い開始',
+                'S.BLOX adds NIGHT and ADA to its dealer service'],
+         change=['8月24日にNIGHT/JPYとADA/JPYを販売所に追加した。9月10日更新の告知によると、NIGHTはCardano上のcNIGHTを取り扱う。',
+                 'The dealer service added NIGHT/JPY and ADA/JPY on August 24. The notice updated on September 10 specifies the Cardano-network version, cNIGHT.'],
+         why=['同一ティッカーでも送付先ネットワークが合わないと入庫できない場合がある。上場記録ではネットワークを区別する。',
+              'The same ticker can refer to assets on different networks. A transfer can fail if the receiving service does not support the chosen network.'],
+         next=['入出庫の可否とネットワーク指定を、販売所の最新の利用案内で確認する。',
+               'Check the dealer’s current deposit and withdrawal status and network requirements.']),
+    dict(symbol=None, symbols=['ADA', 'BTC', 'ETH'], category='listing', state='published', event_date='2026-12-02',
+         url=GAIA_PAUSE, published_at='2026-12-02', reviewed_at='2026-12-03',
+         title=['ガイア、外部トラベルルール障害でWEB両替を一時停止',
+                'Gaia suspends online exchange after a travel-rule service outage'],
+         change=['交換業者間の通知に使うSygna Bridgeに不具合が生じ、ガイアは12月2日からWEB両替を一時停止した。',
+                 'Gaia suspended online exchange from December 2 because an issue with Sygna Bridge disrupted notifications between crypto asset operators.'],
+         why=['告知が対象とするのはWEB両替。現金両替機を使う場合は、設置場所ごとの稼働状況と取扱いを確認する必要がある。',
+              'The notice covers online exchange. Cash-machine customers need to check operating status and supported assets at their chosen location.'],
+         next=['ガイアが外部サービスの復旧と安全性を確認した後の再開告知を確認する。',
+               'Check Gaia’s next notice for an online restart after it confirms the external service is working safely.']),
     dict(symbol=None, category='listing', state='scheduled', event_at=BITPOINT_END, event_date=BITPOINT_END[:10],
          url=BITPOINT_CLOSURE, published_at='2026-11-19', reviewed_at='2026-12-03',
          title=['BITPOINT、12月23日に終了しVCTRADEへ移管予定',

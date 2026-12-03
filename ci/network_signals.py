@@ -97,6 +97,8 @@ def listing(row, observed):
             values['operator'] = operator
         if mode := row.get('mode'):
             values['mode'] = mode
+        if instrument := row.get('instrument'):
+            values['instrument'] = instrument
         if prices := row.get('daily_prices'):
             if not prices['before'] <= row['day_start'] < row['day_end'] <= prices['after'] <= observed:
                 raise ValueError('Daily closes must bracket the entire local date')

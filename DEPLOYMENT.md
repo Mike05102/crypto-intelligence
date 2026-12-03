@@ -47,6 +47,7 @@
 - ビルドコマンドは `pip install -r requirements.txt && CI_PUBLIC_BUILD=1 CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev python -m ci.build`。出力は `dist`。
 - `CF_PAGES_COMMIT_SHA` を公開版に記録し、GitHub Actions がコミット、日英ルート、ads.txt、サイトマップ、市場データの生成時刻と出典を照合する。
 - 定期ジョブは1日4回。収集・試験が成功すると、そのUTC 6時間枠を示すマーカーを `main` に書き込み、既存のGit連携を通じてCloudflareを起動する。マーカーは観測データを含まない。登録済み連携とActionsの標準トークンを使う。
+- 更新コミットには起動種別、Actions実行ID、更新枠を記録し、同じ内容を公開版の `snapshot.json` と照合する。定刻実行の確認には `schedule` の実行記録と、その更新コミットの公開が必要。
 - 手動更新は `gh workflow run verify.yml --repo Mike05102/crypto-intelligence --ref main -f refresh=true`。6時間枠で重複抑止し、通常月の定期ビルドは最大124回。現行のFree枠は500ビルド/月（アカウント全体）。追加の手動コードpushと他プロジェクトの消費は別途カウントされる。
 - 公開版照合は `python -m ci.live <Git SHA>`。Cloudflare側のビルド失敗時は直前の公開版が残り、GitHubで照合が失敗する。
 
@@ -61,6 +62,8 @@ AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと�
 ### AdSenseのサイト追加条件の再確認
 
 GoogleはPublic Suffix Listに掲載されるプラットフォームのサブドメインを「サイト」の対象に挙げている。2026年12月3日に公式リストで `pages.dev` の掲載を再確認した。したがって `crypto-intelligence.pages.dev` は公開されているホスト名の条件を満たす。アカウント上の追加受付、所有確認、コンテンツ審査は別の段階となる。
+
+通貨解説は `/assets/` と `/en/assets/` を入口として、各通貨の静的な本文を固有URLに公開する。サイトマップに両言語を含め、検索ロボットにcanonicalと相互の言語URLを提示する。Search Consoleの認証ファイル `web/google220f539104775fea.html` は編集せず、既存のサイトマップURLを継続使用する。
 
 申請前に用意できるのは公開ルート、ポリシー、サイト所有確認メタタグと `ads.txt` の生成、紹介タブの広告枠である。所有者のアカウントで受け取った出版社IDを設定し、サイトの確認と審査を行う。EEA・英国・スイス向けの運用では、AdSenseの「プライバシーとメッセージ」にある欧州規制メッセージを設定できる。設定後は対象地域から同意・拒否・変更の各経路を試験してから広告配信を有効にする。
 

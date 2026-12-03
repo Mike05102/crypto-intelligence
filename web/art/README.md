@@ -21,3 +21,5 @@ APE, AXS, BAT, CHZ, CYBER and ENJ use hand-placed hair, breathing, eyelid and co
 JASMY, LPT, MANA, NEO, OKB, ONT, SAND, SEI, SHIB, TAO, THETA and TRUMP add twelve individually cropped original pairs. The covers depict distinct sculpted figures and animals. Each has independently positioned hair, breathing, eyelid and animal animation regions.
 
 XDC, CC, FLR, BSV, QTUM, and GMT feature a crested eagle, a jackal, a glowworm, a giant anteater, a tern, and a gazelle. Hair, breathing, eyelid, and companion regions are positioned separately for each WebP.
+
+The remaining 53 registry candidates and Stronghold SHx use distinct original collectible figure pairs. The production ledger records each companion and WebP. Each WebP has individually placed hair, body, eyelid, and companion motion regions.

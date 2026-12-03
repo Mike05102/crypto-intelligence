@@ -7,6 +7,27 @@ from ci.site import metadata
 
 
 class Metadata(unittest.TestCase):
+    def test_static_guides_are_bilingual_and_linked_from_index_and_sitemap(self):
+        registry = {'operators': [{'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            with patch.dict('os.environ', {'CI_SITE_ORIGIN': 'https://project.pages.dev',
+                                           'CI_PUBLIC_BUILD': '1', 'CI_ADSENSE_PUBLISHER': ''}):
+                slugs = metadata(output, registry)
+            self.assertEqual(slugs, ['btc', 'l-btc'])
+            japanese = (output / 'assets/btc/index.html').read_text()
+            english = (output / 'en/assets/btc/index.html').read_text()
+            self.assertIn('2008年の論文', japanese)
+            self.assertIn('A 2008 paper', english)
+            self.assertIn('https://bitcoin.org/bitcoin.pdf', english)
+            self.assertIn('hreflang="ja" href="https://project.pages.dev/assets/btc/"', english)
+            self.assertIn('<link rel="canonical" href="https://project.pages.dev/en/assets/btc/">', english)
+            self.assertNotIn('noindex', english)
+            self.assertIn('href="/en/assets/btc/"', (output / 'en/assets/index.html').read_text())
+            self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())
+            self.assertIn('Sitemap: https://project.pages.dev/sitemap.xml', (output / 'robots.txt').read_text())
+
     def test_english_route_does_not_remove_noindex_or_load_ads(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)

@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from datetime import date, datetime
 from unittest.mock import patch
@@ -10,6 +12,30 @@ from ci.reference import rates
 
 
 class V3DataTests(unittest.TestCase):
+    def test_refresh_proof_requires_the_matching_slot_and_records_trigger(self):
+        from ci import refresh_receipt
+
+        with TemporaryDirectory() as directory:
+            receipt = Path(directory) / 'refresh-run.json'
+            marker = Path(directory) / 'refresh-slot.txt'
+            marker.write_text('v2:2026-12-03/1\n')
+            with patch.object(refresh_receipt, 'RECEIPT', receipt), patch.object(refresh_receipt, 'SLOT_MARKER', marker):
+                with patch.dict('os.environ', {'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_RUN_ID': '1234'}):
+                    refresh_receipt.write('v2:2026-12-03/1')
+                self.assertEqual(refresh_receipt.read()['trigger'], 'workflow_dispatch')
+                marker.write_text('v2:2026-12-03/2\n')
+                with self.assertRaises(ValueError):
+                    refresh_receipt.read()
+
+    def test_market_specific_cutoff_preserves_the_other_type(self):
+        from ci.operators import BITTRADE_ID, VENUE_NOTICES, current_spot_notice
+
+        now = datetime.fromisoformat('2026-12-09T15:00:00+09:00')
+        notices = {notice['symbol']: current_spot_notice(notice, now) for notice in VENUE_NOTICES
+                   if notice['operator_id'] == BITTRADE_ID and notice['symbol'] in {'COT', 'JASMY'}}
+        self.assertEqual(notices['COT']['modes'], ['dealer'])
+        self.assertEqual(notices['JASMY']['modes'], ['order_book'])
+
     def test_linked_account_and_direct_spot_cutoffs_differ(self):
         from ci.operators import COINCHECK_ID, MERCOIN_ID, VENUE_NOTICES, current_spot_notice
 
