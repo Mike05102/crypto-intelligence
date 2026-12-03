@@ -185,6 +185,7 @@ SOURCES[ZAIF_SNPT_LISTING] = dict(
     scope='Confirmed listing date and time only. Venue text and pricing data are not reproduced.')
 
 COINCHECK_LISTINGS = {
+    'SOL': ('2025-12-11', 'https://coincheck.com/ja/article/682'),
     'TRX': ('2026-01-29', 'https://corporate.coincheck.com/news/66jDFyF4'),
     'SUI': ('2026-04-23', 'https://corporate.coincheck.com/news/6A22fKmO'),
 }
@@ -194,6 +195,12 @@ for _symbol, (_day, _url) in COINCHECK_LISTINGS.items():
         terms=_url, license='Editorial citation of a public historical fact',
         reviewed_at='2026-12-03',
         scope='Confirmed listing date only. Planned auction times and market data are excluded.')
+
+GMO_MNT_NOTICE = 'https://coin.z.com/jp/news/2026/11/16771/'
+SOURCES[GMO_MNT_NOTICE] = dict(
+    publisher='GMO Coin', title='MNT spot listing confirmation',
+    terms=GMO_MNT_NOTICE, license='Editorial citation of a public historical fact',
+    reviewed_at='2026-12-03', scope='Confirmed spot opening date and notice publication date.')
 
 BTC_ISSUANCE = KEYHOLE_PAGE + '/api/v1/series?metric=ckh.CumulativeIssued&interval=24h&limit=20000'
 SOURCES[BTC_ISSUANCE] = dict(

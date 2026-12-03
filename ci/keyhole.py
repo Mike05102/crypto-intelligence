@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.market import get, numeric
+from ci.network_signals import timestamp, usage_ratios
 from ci.sources import KEYHOLE, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 DAY = 86400
@@ -104,6 +105,12 @@ def collect(now, symbols):
         if observations:
             network = dict(symbol='ETH', source_urls=sources, retrieved_at=retrieved,
                            latest=observations[-1], dates=len(observations))
+            if inputs:
+                try:
+                    network['latest_ratios'] = usage_ratios(inputs[-1], timestamp(observations[-1]['time']))
+                except ValueError:
+                    # A gap or a zero denominator leaves the comparison unknown.
+                    pass
     caps = {}
     for symbol in sorted(KEYHOLE_CAPS.keys() & symbols):
         record = feeds[symbol.lower() + '.MarketCapUSD']

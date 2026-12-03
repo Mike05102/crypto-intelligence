@@ -48,7 +48,15 @@ MIGRATIONS = (
 # Current status is only asserted for the named operator and product.
 SBI_DELIST = 'https://www.sbivc.co.jp/newsview/zh--nrtfbqj4'
 SBI_SPOT = 'https://www.sbivc.co.jp/auction'
+GMO_MARKETS = OFFICIAL['7011001113188']
+GMO_DEALER = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK DOGE SOL AVAX SUI ZPG ZPGAG ZPGPT MNT BNB'.split())
+GMO_ORDER_BOOK = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK FCR DOGE SOL ASTR NAC SUI WILD MNT BNB'.split())
 VENUE_NOTICES = (
+    *({'symbol': symbol, 'operator_id': '7011001113188', 'state': 'spot_modes_listed',
+       'modes': [mode for mode, market in (('dealer', GMO_DEALER), ('order_book', GMO_ORDER_BOOK))
+                 if symbol in market],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': GMO_MARKETS}
+      for symbol in sorted(GMO_DEALER | GMO_ORDER_BOOK)),
     *({'symbol': symbol, 'operator_id': '8011001116594', 'state': 'delisted',
        'date': '2026-10-28', 'reviewed_at': '2026-12-02', 'source_url': SBI_DELIST}
       for symbol in ('APT', 'ETC', 'OAS')),

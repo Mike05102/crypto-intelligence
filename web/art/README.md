@@ -13,3 +13,5 @@ The fifth original set covers ATOM, DOT, SUI and XTZ. The pairs are an astronome
 Two additional six-panel sets cover ALGO, NEAR, HBAR, FIL, APT, ARB, OP, XLM, TRX, BNB, ETC and TON. Twelve individually framed WebPs use separate authored hair, body, eyelid and animal masks. The geometric owl is an origami-style design distinct from the earlier ADA owl.
 
 A further set covers BCH, ASTR, BERA, GRT, IMX and ZIL. The companions are a tree frog, stoat, bear cub, jewel spider, armored beetle and frilled lizard. Each area was positioned individually after inspecting the illustration.
+
+FET, NIGHT, GALA, MASK, MNT and PEPE each have an original figure and a separate companion design. The six individually cropped WebPs use hand-placed hair, breathing, eyelid and companion regions.

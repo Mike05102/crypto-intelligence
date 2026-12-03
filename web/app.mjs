@@ -414,7 +414,10 @@ function render(market) {
     const evidence = node('span', null, 'operator-links');
     for (const notice of entries) {
       const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
-      const state = notice.state === 'delisted'
+      const labels = {dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book')};
+      const state = notice.modes
+        ? notice.modes.map(mode => labels[mode]).join(' / ') + ' · ' + notice.reviewed_at
+        : notice.state === 'delisted'
         ? t('取扱廃止 ', 'Delisted ') + notice.date
         : t('公式の現物板取引一覧に掲載 ', 'Listed in official spot order book ') + notice.reviewed_at;
       evidence.append(link([name, state].filter(Boolean).join(' · '), notice.source_url));
@@ -519,6 +522,17 @@ function render(market) {
   for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
   filterNews();
   const signalLead = $('signal-lead');
+  const outcomeLabel = t('検出後の24時間騰落率', '24-hour return after detection');
+  const outcome24 = event => event.outcomes?.find(outcome => outcome.hours === 24);
+  const outcomeValue = event => {
+    const outcome = outcome24(event);
+    if (!outcome) return missing;
+    const value = node('span', null, 'operator-links');
+    value.append(node('strong', pct(outcome.change)),
+      node('small', date(outcome.start * 1000) + ' → ' + date(outcome.end * 1000)));
+    return value;
+  };
+  const networkSnapshot = market.network_activity;
   const featuredRules = [
     ['CI-S06', t('回復初動', 'Recovery signals')],
     ['CI-S08', t('現物上場', 'Spot listings')],
@@ -541,7 +555,19 @@ function render(market) {
         '$' + format.format(last.values.close) + ' / $' + format.format(last.values.trigger)));
       if (rule === 'CI-S08' && last.values.observed_change != null) article.append(node('p',
         t('上場日前後のUSD終値変化 ', 'USD close change around listing ') + pct(last.values.observed_change)));
+      if (outcome24(last)) article.append(node('p', outcomeLabel + ' ' + pct(outcome24(last).change)));
     } else article.append(node('p', t('対象データを観測。条件を満たす検出0件。', 'Source observed. Zero qualifying detections.')));
+    if (rule === 'CI-S03' && networkSnapshot?.latest) {
+      const {symbol, latest, latest_ratios: ratios, dates} = networkSnapshot;
+      const ratio = metric => ratios ? ' (' + format.format(ratios[metric]) + '×)' : '';
+      article.append(node('p', symbol + ' · ' + date(Date.parse(latest.time)) + ' · ' +
+        t('取引 ', 'Transactions ') + format.format(latest.transactions) + ratio('transactions') +
+        ' · ' + t('アクティブアドレス ', 'Active addresses ') +
+        format.format(latest.active_addresses) + ratio('active_addresses')));
+      article.append(node('small', format.format(dates) +
+        t('日分の照合。直前30日中央値の1.5倍以上が両指標に必要。',
+          ' matched daily observations. Both metrics must reach 1.5× their preceding 30-day medians.')));
+    }
     article.append(node('small', t('24時間後の価格検証 ', '24-hour outcomes ') + format.format(count)));
     signalLead.append(article);
   }
@@ -576,7 +602,7 @@ function render(market) {
       const events = signals.events.filter(event => event.id === id).reverse();
       if (!events.length) details.append(node('p', t('観測済み。検出0件。', 'Observed. No detections.')));
       if (events.length) details.append(node('h3', t('検出記録', 'Detections')), table([
-        t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'),
+        t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'), outcomeLabel,
       ], events.slice(0, 12).map(event => {
         if (id === 'CI-S08') {
           const details = node('span', null, 'operator-links');
@@ -589,12 +615,20 @@ function render(market) {
               node('small', date(values.before * 1000) + ' → ' + date(values.after * 1000)),
               link(t('価格指数の出典', 'Price-index source'), market.sources[event.sources[1]]?.attribution ?? event.sources[1]));
           }
-          return [event.symbol, date(event.time * 1000), details];
+          return [event.symbol, date(event.time * 1000), details, outcomeValue(event)];
         }
-        return [event.symbol, date(event.time * 1000), Object.values(event.values).map(value => format.format(value)).join(' / ')];
+        const values = event.values;
+        const observation = id === 'CI-S06'
+          ? t('直近高値からの下落 ', 'Drawdown from recent high ') + pct(values.drawdown) +
+            ' · ' + t('終値 / 発動水準 ', 'Close / trigger ') +
+            format.format(values.close) + ' / ' + format.format(values.trigger)
+          : Object.values(values).map(value => format.format(value)).join(' / ');
+        return [event.symbol, date(event.time * 1000), observation, outcomeValue(event)];
       })));
       const measured = signals.performance[id].filter(row => row.count > 0);
-      if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')), table([
+      if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')),
+        node('p', t('検出の翌UTC日足終値を起点に、欠測のない期間を集計。',
+          'Uses the next UTC daily close after detection and includes only periods without data gaps.'), 'caption'), table([
         t('時間', 'Hours'), t('件数', 'Count'), t('上昇確率', 'Win rate'), t('平均', 'Mean'), t('中央値', 'Median'),
         t('最大逆行', 'Max adverse'), 'Wilson 95%', t('対BTC差', 'vs BTC'),
       ], measured.map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
@@ -755,6 +789,12 @@ function render(market) {
     BERA: ['bera.webp', null, t('流動性の巡視員と小さなクロクマ', 'Liquidity ranger and black bear cub')],
     GRT: ['grt.webp', null, t('索引の司書と宝石グモ', 'Index librarian and jewel spider')],
     IMX: ['imx.webp', null, t('甲冑の彫刻家と金属のカブトムシ', 'Armor sculptor and metal beetle')],
+    FET: ['fet.webp', null, t('分散エージェントの技師とミーアキャット', 'Agent engineer and meerkat')],
+    NIGHT: ['night.webp', null, t('天文台の観測員と月光のガ', 'Observatory keeper and moon moth')],
+    GALA: ['gala.webp', null, t('遊技場の設計士とカワウソ', 'Arcade architect and otter')],
+    MASK: ['mask.webp', null, t('仮面の配達人とカササギ', 'Masked courier and magpie')],
+    MNT: ['mnt.webp', null, t('積層の技師とフェネック', 'Layered-systems engineer and fennec')],
+    PEPE: ['pepe.webp', null, t('絵具の職人とピンクのウーパールーパー', 'Paint artisan and pink axolotl')],
     ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
   };
   const biography = $('profile-list');

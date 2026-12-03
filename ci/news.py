@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import (FSA_NEWS, RELEASE_FEEDS, RELEASE_REPOSITORIES,
+from ci.sources import (FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 XRP = {
@@ -30,6 +30,16 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol='MNT', category='listing', state='published', event_date='2026-10-31',
+         url=GMO_MNT_NOTICE, published_at='2026-11-18T03:11:00+00:00', reviewed_at='2026-12-03',
+         title=['GMOコインでMNTの現物取扱い開始', 'GMO Coin opens spot trading for MNT'],
+         change=['GMOコインは10月31日からMNTを販売所と現物板取引で扱ったと、11月18日に公表した。',
+                 'On November 18, GMO Coin confirmed that its dealer service and spot order book opened for MNT on October 31.'],
+         why=['円建てで購入する際に、業者提示価格と板の注文価格を比較できる取扱方式が加わった。',
+              'The launch added JPY purchase routes with dealer quotes and order-book pricing.'],
+         next=['最新の取扱方式と注文数量・約定条件を取引前に公式取引案内で確認する。',
+               'Check the operator’s current trading guide for available order types, size and execution terms.']),
+
     dict(symbol='SUI', category='protocol', state='published', event_date=None,
          url='https://github.com/MystenLabs/sui/releases/tag/mainnet-v1.85.2',
          published_at='2026-12-02T20:15:12+00:00', reviewed_at='2026-12-03',

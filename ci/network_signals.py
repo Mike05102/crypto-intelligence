@@ -31,7 +31,7 @@ def large_holders(row, observed):
         return dict(previous_balance=previous, current_balance=current, increase=increase)
 
 
-def usage_surge(row, observed):
+def usage_ratios(row, observed):
     baseline = row['baseline']
     dates = [timestamp(item['time']) for item in baseline]
     if dates != list(range(observed - 30 * DAY, observed, DAY)):
@@ -42,6 +42,11 @@ def usage_surge(row, observed):
         if previous <= 0:
             raise ValueError('Baseline is zero')
         ratios[metric] = amount(row[metric]) / previous
+    return ratios
+
+
+def usage_surge(row, observed):
+    ratios = usage_ratios(row, observed)
     if min(ratios.values()) >= 1.5:
         return ratios
 

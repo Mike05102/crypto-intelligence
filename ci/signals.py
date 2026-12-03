@@ -52,10 +52,31 @@ def wilson(success, count):
     return [max(0., center-spread), min(1., center+spread)]
 
 
-def evaluate(events, histories, *, from_event=0, before_exit=None):
-    prices = {symbol: {row['end']: row['close'] for row in history['rows']}
-              for symbol, history in histories.items() if history}
+def close_prices(histories):
+    return {symbol: {row['end']: row['close'] for row in history['rows']}
+            for symbol, history in histories.items() if history}
+
+
+def observed_return(event, hours, prices, minimum_start=0, before_exit=None):
+    # Start one full bar after detection, so the signal close is not a fill.
+    start = event.get('entry', event['time'] + 86400)
+    end = start + hours * 3600
+    if start <= minimum_start or (before_exit is not None and end >= before_exit):
+        return None
+    points = prices.get(event['symbol'], {})
+    window = range(start, end + 1, 86400)
+    if end not in points or any(point not in points for point in window):
+        return None
+    entry = points[start]
+    value = points[end] / entry - 1
     benchmark = prices.get('BTC', {})
+    relative = value - (benchmark[end] / benchmark[start] - 1) if start in benchmark and end in benchmark else None
+    return dict(hours=hours, start=start, end=end, entry=entry, exit=points[end], change=value,
+                max_adverse=min(points[point] / entry - 1 for point in window), btc_difference=relative)
+
+
+def evaluate(events, histories, *, from_event=0, before_exit=None):
+    prices = close_prices(histories)
     summary = {}
     for rule in RULES:
         results = []
@@ -64,23 +85,15 @@ def evaluate(events, histories, *, from_event=0, before_exit=None):
             gross, relative, adverse = [], [], []
             last_exit = {}
             for event in candidates:
-                symbol, detected = event['symbol'], event['time']
-                # Start one full bar after detection, so the signal close is not a fill.
-                start = event.get('entry', detected + 86400)
-                end = start + hours * 3600
-                if before_exit is not None and end >= before_exit:
+                symbol = event['symbol']
+                result = observed_return(event, hours, prices, last_exit.get(symbol, 0), before_exit)
+                if result is None:
                     continue
-                points = prices.get(symbol, {})
-                window = range(start, end + 1, 86400)
-                if start <= last_exit.get(symbol, 0) or end not in points or any(p not in points for p in window):
-                    continue
-                entry = points[start]
-                value = points[end] / entry - 1
-                gross.append(value)
-                adverse.append(min(points[p] / entry - 1 for p in window))
-                if start in benchmark and end in benchmark:
-                    relative.append(value - (benchmark[end] / benchmark[start] - 1))
-                last_exit[symbol] = end
+                gross.append(result['change'])
+                adverse.append(result['max_adverse'])
+                if result['btc_difference'] is not None:
+                    relative.append(result['btc_difference'])
+                last_exit[symbol] = result['end']
             count = len(gross)
             wins = sum(value > 0 for value in gross)
             results.append(dict(hours=hours, count=count, up_probability=wins/count if count else None,
@@ -109,6 +122,12 @@ def analyze(market):
     evaluated.extend(sorted(checked))
     events.extend(network_events)
     events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
+    prices = close_prices(market['history'])
+    for rule in RULES:
+        candidates = [event for event in events if event['id'] == rule]
+        for event in candidates[-12:]:
+            event['outcomes'] = [result for hours in HORIZONS
+                                 if (result := observed_return(event, hours, prices)) is not None]
     performance = evaluate(events, market['history'])
     windows = dict(start=HOLDOUT_START,
                    early=evaluate(events, market['history'], before_exit=HOLDOUT_START),

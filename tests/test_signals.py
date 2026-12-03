@@ -1,6 +1,6 @@
 import unittest
 
-from ci.signals import daily_events, evaluate, wilson
+from ci.signals import close_prices, daily_events, evaluate, observed_return, wilson
 
 
 class Signals(unittest.TestCase):
@@ -19,3 +19,14 @@ class Signals(unittest.TestCase):
         self.assertEqual(results[2]['btc_mean_difference'], 0)
         self.assertIsNone(results[2]['net'])
         self.assertIsNone(wilson(0, 0))
+
+    def test_event_outcome_matches_summary_without_filling_gaps(self):
+        rows = [dict(end=i * 86400, close=100 + i) for i in (1, 2, 3, 5)]
+        event = dict(id='CI-S06', symbol='ETH', time=86400)
+        histories = {'ETH': {'rows': rows}}
+        prices = close_prices(histories)
+        result = observed_return(event, 24, prices)
+        self.assertEqual((result['start'], result['end']), (172800, 259200))
+        self.assertEqual(result['change'], evaluate([event], histories)['CI-S06'][2]['mean'])
+        self.assertIsNone(observed_return(event, 1, prices))
+        self.assertIsNone(observed_return(event, 72, prices))
