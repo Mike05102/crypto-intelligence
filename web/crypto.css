@@ -18,7 +18,6 @@
 .asset-guide { display:flow-root; margin-block:1rem; }
 .asset-guide p { margin-block:.6rem; }
 .asset-portrait { float:inline-start; width:clamp(7rem, 20vw, 12rem); aspect-ratio:1 / 2; margin:.7rem 1rem .7rem 0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }
-.asset-portrait img { display:block; width:300%; max-width:none; height:auto; translate:var(--portrait-offset) 0; }
 
 .news-note { margin-block: .65rem; }
 .news-note h3 { margin-top: .55rem; }
@@ -26,41 +25,12 @@
 #comparison[hidden], .asset-guide[hidden] { display:none; }
 #operator { max-width:min(70vw, 28rem); }
 .asset-portrait { position:relative; }
-.asset-portrait img { animation:none; }
-.portrait-layer { position:absolute; inset:0; pointer-events:none; }
-.portrait-hair, .portrait-breath, .portrait-companion {
-  background-image:var(--layer-image);
-  background-size:300% 100%;
-  background-position:var(--layer-position) 0;
-  background-repeat:no-repeat;
-  opacity:0;
-}
-.portrait-hair { clip-path:var(--hair-mask); }
-.portrait-breath { clip-path:var(--body-mask); }
-.portrait-companion { clip-path:var(--companion-mask); }
-.portrait-blink {
-  inset:auto;
-  left:var(--eye-left); top:var(--eye-top); width:var(--eye-width); height:1.4%;
-  border-radius:50%;
-  background:var(--eyelid, #a46c56);
-  opacity:0;
-}
 .asset-portrait[data-character="BTC"] { --hair-mask:polygon(8% 12%,33% 7%,46% 16%,21% 34%,7% 31%); --body-mask:inset(29% 35% 55% 23% round 15%); --companion-mask:inset(56% 8% 30% 62% round 25%); --eye-left:42%; --eye-top:22%; --eye-width:24%; }
 .asset-portrait[data-character="ETH"] { --hair-mask:polygon(9% 14%,30% 9%,38% 23%,25% 30%,13% 26%); --body-mask:inset(31% 35% 55% 22% round 15%); --companion-mask:inset(57% 12% 28% 64% round 25%); --eye-left:35%; --eye-top:24%; --eye-width:25%; }
 .asset-portrait[data-character="SOL"] { --hair-mask:polygon(13% 9%,54% 6%,64% 14%,50% 20%,24% 21%); --body-mask:inset(29% 31% 53% 20% round 15%); --companion-mask:inset(45% 6% 40% 73% round 25%); --eye-left:33%; --eye-top:22%; --eye-width:23%; }
 .asset-portrait[data-character="XRP"] { --hair-mask:polygon(2% 33%,18% 27%,23% 40%,17% 52%,3% 51%); --body-mask:inset(48% 44% 34% 16% round 15%); --companion-mask:inset(37% 5% 40% 61% round 25%); --eye-left:19%; --eye-top:42%; --eye-width:29%; --eyelid:#a87873; }
 .asset-portrait[data-character="ADA"] { --hair-mask:polygon(0% 33%,22% 25%,37% 29%,32% 36%,10% 42%); --body-mask:inset(48% 47% 35% 13% round 15%); --companion-mask:inset(39% 3% 39% 56% round 25%); --eye-left:24%; --eye-top:42%; --eye-width:25%; --eyelid:#ad7865; }
 .asset-portrait[data-character="DOGE"] { --hair-mask:polygon(0% 31%,26% 29%,40% 34%,36% 40%,9% 45%); --body-mask:inset(49% 48% 33% 12% round 15%); --companion-mask:inset(44% 3% 36% 57% round 25%); --eye-left:26%; --eye-top:42%; --eye-width:24%; }
-@media (prefers-reduced-motion:no-preference) {
-  .portrait-hair { animation:portrait-hair 4s ease-in-out infinite; }
-  .portrait-breath { animation:portrait-breath 3.4s ease-in-out infinite; }
-  .portrait-companion { animation:portrait-companion 4.8s ease-in-out infinite; }
-  .portrait-blink { animation:portrait-blink 5.5s linear infinite; }
-  #profile-list[data-animation="paused"] .portrait-layer { animation-play-state:paused; }
-}
-@keyframes portrait-hair { 0%,100% {opacity:0;transform:translateX(0)} 45%,60% {opacity:.84;transform:translateX(.7%)} }
-@keyframes portrait-breath { 0%,100% {opacity:0;transform:scale(1)} 50% {opacity:.92;transform:scale(1.014)} }
-@keyframes portrait-companion { 0%,100% {opacity:0;transform:translateY(0)} 55%,64% {opacity:.9;transform:translateY(-.75%)} }
 .operator-links { display:grid; gap:.3rem; min-width:10rem; }
 .operator-links a { min-height:24px; }
 #map button { display:grid; align-content:center; gap:.15rem; }
@@ -71,8 +41,6 @@
 .asset-portrait[data-character="LINK"] { --hair-mask:polygon(6% 30%,30% 16%,56% 15%,67% 22%,41% 36%,24% 44%,8% 42%); --body-mask:inset(45% 18% 40% 43% round 18%); --companion-mask:polygon(2% 67%,6% 59%,19% 59%,34% 63%,36% 70%,19% 74%); --eye-left:41%; --eye-top:33%; --eye-width:32%; --eyelid:#8e5a52; }
 .asset-portrait[data-character="AVAX"] { --hair-mask:polygon(6% 28%,30% 17%,56% 13%,75% 18%,61% 25%,43% 35%,19% 41%,5% 39%); --body-mask:inset(42% 18% 40% 44% round 15%); --companion-mask:polygon(2% 64%,15% 60%,35% 62%,40% 70%,31% 77%,12% 74%); --eye-left:52%; --eye-top:31%; --eye-width:26%; }
 .asset-portrait-single { aspect-ratio:1; }
-.asset-portrait.asset-portrait-single img { width:100%; height:100%; object-fit:fill; }
-.asset-portrait-single .portrait-layer { background-size:100% 100%; }
 .asset-portrait[data-character="POL"] {
   --hair-mask:polygon(8% 30%,27% 36%,22% 55%,14% 66%,2% 66%,3% 52%);
   --body-mask:inset(36% 49% 48% 22% round 18%);
@@ -230,12 +198,16 @@
   --eye-left:40%; --eye-top:19%; --eye-width:16%;
 }
 
-/* The untransformed portrait remains underneath every optional animated part. */
-.asset-portrait img { width:100%; height:100%; object-fit:contain; translate:none; }
-.asset-portrait img[data-fallback] { width:300%; height:100%; object-fit:fill; translate:var(--fallback-offset) 0; }
-.portrait-hair, .portrait-breath, .portrait-companion { background-size:100% 100%; background-position:center; }
-.asset-portrait:not([data-loaded]) .portrait-layer, .asset-portrait:has(img[data-fallback]) .portrait-layer { visibility:hidden; }
-.asset-portrait .portrait-layer { z-index:1; }
+/* The complete still is available before canvas playback and when motion is disabled. */
+.asset-portrait img, .portrait-motion { display:block; width:100%; height:100%; object-fit:contain; }
+.asset-portrait img[data-fallback] { width:300%; height:100%; max-width:none; object-fit:fill; transform:translateX(var(--fallback-offset)); }
+.portrait-motion { position:absolute; inset:0; pointer-events:none; }
+#profile-list[data-single] .asset-portrait { width:clamp(9rem, 42vw, 16rem); }
+@media (max-width:36rem) {
+  #profile-list[data-single] .asset-portrait { float:none; width:min(100%, 16rem); margin:.75rem auto; }
+  #profile-list[data-single] .asset-portrait:not(.asset-portrait-single) { width:min(100%, 11rem); }
+}
+@media (prefers-reduced-motion:reduce) { .portrait-motion { display:none; } }
 .map { gap:.45rem; min-height:11rem; align-content:center; }
 .map button { min-height:0; min-width:0; flex:none; background:color-mix(in srgb, currentColor 12%, var(--bg, #10171b)); box-shadow:none; }
 #map-missing { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
@@ -253,17 +225,6 @@
 .map button b { display:block; line-height:1.15; font-size:clamp(.67rem,calc(var(--diameter) / 7),1.25rem); }
 .map button small { display:block; }
 
-/* Two separate eyelid accents leave the nose and face silhouette untouched. */
-.portrait-blink {
-  height:1.2%;
-  background:
-    radial-gradient(ellipse at 50% 50%, var(--eyelid,#a46c56) 30%, transparent 72%) left center / 43% 100% no-repeat,
-    radial-gradient(ellipse at 50% 50%, var(--eyelid,#a46c56) 30%, transparent 72%) right center / 43% 100% no-repeat;
-}
-.asset-portrait[data-character="SKY"] .portrait-blink {
-  background:radial-gradient(ellipse at center, var(--eyelid,#a46c56) 30%, transparent 72%);
-}
-@keyframes portrait-blink { 0%,90%,96%,100% {opacity:0;transform:scaleY(.3)} 93% {opacity:.52;transform:scaleY(1)} }
 .map button { width:auto; height:auto; min-width:44px; min-height:44px; border:0; background:none; box-shadow:none; display:grid; justify-items:center; align-content:center; gap:.2rem; padding:.12rem; }
 .map-circle { width:var(--diameter); height:var(--diameter); border:1px solid currentColor; border-radius:50%; display:grid; align-content:center; justify-items:center; background:color-mix(in srgb,currentColor 12%,#10171b); }
 #map-major-status { border-inline-start:2px solid var(--cyan); padding-inline-start:.55rem; }

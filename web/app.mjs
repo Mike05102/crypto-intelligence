@@ -1,6 +1,7 @@
 import {guides} from './guides.mjs';
 import {compareIndices} from './compare.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
+import {mountPortraitMotion} from './portrait-motion.mjs';
 
 const url = new URL(location.href);
 let savedLanguage;
@@ -1037,7 +1038,6 @@ function render(market) {
       link('CryptoKeyhole · CC BY 4.0', arbSupply.attribution));
     $('onchain').after(panel);
   }
-  $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
   const portraits = {
     BTC: ['btc.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
     ETH: ['eth.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
@@ -1163,12 +1163,6 @@ function render(market) {
   const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
   toggle.type = 'button';
   toggle.setAttribute('aria-pressed', 'false');
-  toggle.addEventListener('click', () => {
-    const paused = biography.dataset.animation !== 'paused';
-    biography.dataset.animation = paused ? 'paused' : 'playing';
-    toggle.setAttribute('aria-pressed', String(paused));
-    toggle.textContent = paused ? t('アニメーションを再開', 'Resume animation') : t('アニメーションを一時停止', 'Pause animation');
-  });
   biography.append(toggle);
   for (const [symbol, guide] of Object.entries(guides)) {
     if (!names.has(symbol)) continue;
@@ -1180,7 +1174,6 @@ function render(market) {
       const [file, panel, caption] = portraits[symbol];
       const portrait = node('figure', null, 'asset-portrait');
       const art = node('img');
-      art.src = new URL('./art/' + file, import.meta.url);
       art.alt = caption;
       art.loading = 'lazy';
       art.decoding = 'async';
@@ -1189,10 +1182,6 @@ function render(market) {
       art.height = individual ? 512 : 1024;
       portrait.classList.toggle('asset-portrait-single', individual);
       portrait.dataset.character = symbol;
-      art.addEventListener('load', () => {
-        portrait.style.setProperty('--layer-image', 'url("' + art.src + '")');
-        portrait.dataset.loaded = 'true';
-      });
       art.addEventListener('error', () => {
         if (individual || art.dataset.fallback) return;
         art.dataset.fallback = 'true';
@@ -1202,11 +1191,7 @@ function render(market) {
         art.src = new URL('./art/' + sheet, import.meta.url);
       });
       portrait.append(art);
-      for (const part of ['hair', 'breath', 'companion', 'blink']) {
-        const layer = node('span', null, 'portrait-layer portrait-' + part);
-        layer.setAttribute('aria-hidden', 'true');
-        portrait.append(layer);
-      }
+      art.src = new URL('./art/' + file, import.meta.url);
       item.append(portrait);
     }
     for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
@@ -1237,6 +1222,7 @@ function render(market) {
     const raw = /^#profiles\/([A-Z0-9.%_-]+)$/.exec(location.hash)?.[1];
     const selected = symbols.find(symbol => encodeURIComponent(symbol) === raw);
     $('profile-asset').value = selected ?? '';
+    biography.toggleAttribute('data-single', Boolean(selected));
     for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
     const namesOnFile = selected ? reported.get(selected) ?? [] : [];
     const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
@@ -1274,6 +1260,7 @@ function render(market) {
   });
   addEventListener('hashchange', showProfile);
   showProfile();
+  mountPortraitMotion(biography, toggle, t);
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');

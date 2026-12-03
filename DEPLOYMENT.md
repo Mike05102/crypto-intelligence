@@ -65,6 +65,8 @@ GoogleはPublic Suffix Listに掲載されるプラットフォームのサブ�
 
 通貨解説は `/assets/` と `/en/assets/` を入口として、各通貨の静的な本文を固有URLに公開する。サイトマップに両言語を含め、検索ロボットにcanonicalと相互の言語URLを提示する。Search Consoleの認証ファイル `web/google220f539104775fea.html` は編集せず、既存のサイトマップURLを継続使用する。
 
+Search Consoleのサイトマップが「取得できませんでした」の場合は、URLプレフィックス `https://crypto-intelligence.pages.dev/` を選び、レポートに登録された `https://crypto-intelligence.pages.dev/sitemap.xml` をURL検査の公開URLテストで確認する。取得できれば同じURLをサイトマップレポートから再送信する。取得できない場合はページの可用性の理由と取得日時を記録する。公開環境の模擬クローラー試験とGoogle側の取得結果を区別する。 [Googleの取得エラー手順](https://support.google.com/webmasters/answer/7451001#sitemap_errors)
+
 申請前に用意できるのは公開ルート、ポリシー、サイト所有確認メタタグと `ads.txt` の生成、紹介タブの広告枠である。所有者のアカウントで受け取った出版社IDを設定し、サイトの確認と審査を行う。EEA・英国・スイス向けの運用では、AdSenseの「プライバシーとメッセージ」にある欧州規制メッセージを設定できる。設定後は対象地域から同意・拒否・変更の各経路を試験してから広告配信を有効にする。
 
 - [Googleのサイト種別の説明](https://support.google.com/adsense/answer/12170421)

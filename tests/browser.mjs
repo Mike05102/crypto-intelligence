@@ -14,6 +14,7 @@ const browser = await engine.launch({
 try {
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
     const page = await browser.newPage({viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
+    if (viewport.width === 390) await page.addInitScript(() => { window.IntersectionObserver = undefined; });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
@@ -134,60 +135,33 @@ try {
     const portraits = page.locator('#profiles .asset-portrait');
     const expectedArt = production.filter(symbol => registry.includes(symbol)).sort();
     assert.deepEqual(await portraits.evaluateAll(items => items.map(item => item.dataset.character).sort()), expectedArt);
-    for (const symbol of expectedArt) {
-      const portrait = page.locator(`.asset-portrait[data-character="${symbol}"]`);
-      assert.equal(await portrait.locator('.portrait-layer').count(), 4);
-    }
+    const figure = portraits.first();
+    await figure.scrollIntoViewIfNeeded();
+    const canvas = figure.locator('canvas.portrait-motion');
+    await canvas.waitFor();
     const pause = page.getByRole('button', {name: 'Pause animation'});
     await pause.click();
-    const layer = page.locator('#profiles .portrait-hair').first();
-    assert.equal(await layer.evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
-    await page.locator('#profiles .asset-portrait').first().scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => document.querySelector('.asset-portrait img').naturalWidth > 0);
-    const figure = page.locator('#profiles .asset-portrait').first();
-    const moving = await page.locator('#profiles .portrait-layer').evaluateAll(layers => layers.map(element => {
-      const animation = element.getAnimations()[0];
-      if (!animation || animation.playState !== 'paused') return false;
-      const duration = animation.effect.getTiming().duration;
-      const signature = () => {
-        const css = getComputedStyle(element);
-        return css.transform + ':' + css.opacity;
-      };
-      animation.currentTime = 0;
-      const initial = signature();
-      animation.currentTime = duration * (element.classList.contains('portrait-blink') ? .93 : .5);
-      const changed = signature() !== initial;
-      animation.currentTime = 0;
-      return changed;
-    }));
-    assert.equal(moving.length, expectedArt.length * 4);
-    assert(moving.every(Boolean));
-    const transforms = await layer.evaluate(element => {
-      const animation = element.getAnimations()[0];
-      animation.currentTime = 0;
-      const start = getComputedStyle(element).transform;
-      animation.currentTime = 1900;
-      return [start, getComputedStyle(element).transform];
-    });
-    assert.notEqual(transforms[0], transforms[1]);
-    const first = await figure.screenshot({animations: 'allow'});
-    await layer.evaluate(element => { element.getAnimations()[0].currentTime = 0; });
-    const second = await figure.screenshot({animations: 'allow'});
-    assert(!first.equals(second), 'Independent hair layer changes the rendered frame');
-    // Verify actual companion pixels at the primary phone width. The visual suite
-    // captures all portraits in both orientations without repeating this loop.
-    const individualPortraits = viewport.width === 390 ? await page.locator('.asset-portrait-single').all() : [];
-    for (const portrait of individualPortraits) {
-      await portrait.scrollIntoViewIfNeeded();
-      await portrait.evaluate(async element => {
-        await element.querySelector('img').decode();
-      });
-      const before = await portrait.screenshot({animations: 'allow'});
-      const companion = portrait.locator('.portrait-companion');
-      await companion.evaluate(element => { element.getAnimations()[0].currentTime = 2800; });
-      const after = await portrait.screenshot({animations: 'allow'});
-      assert(!before.equals(after), 'Independent companion layer changes the rendered frame');
-    }
+    const resume = page.getByRole('button', {name: 'Resume animation'});
+    assert.equal(await resume.getAttribute('aria-pressed'), 'true');
+    const frame = await canvas.evaluate(element => element.toDataURL());
+    await page.waitForTimeout(155);
+    assert.equal(await canvas.evaluate(element => element.toDataURL()), frame);
+    await resume.click();
+    await page.waitForFunction(initial => {
+      const active = document.querySelector('.asset-portrait canvas');
+      return active && active.toDataURL() !== initial;
+    }, frame);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.getByRole('button', {name:'Reduced motion is on'}).waitFor();
+    assert(await page.getByRole('button', {name:'Reduced motion is on'}).isDisabled());
+    assert.equal(await page.locator('.portrait-motion:visible').count(), 0);
+    assert(await figure.locator('img').isVisible());
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await canvas.waitFor();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await canvas.waitFor({state:'detached'});
+    await figure.scrollIntoViewIfNeeded();
+    await canvas.waitFor();
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
     assert.equal(await page.locator('.asset-portrait:visible').count(), 0);
