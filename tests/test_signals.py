@@ -1,6 +1,6 @@
 import unittest
 
-from ci.signals import close_prices, daily_events, evaluate, observed_return, wilson
+from ci.signals import annotate_btc_regime, close_prices, daily_events, evaluate, observed_return, recovery_regimes, wilson
 
 
 class Signals(unittest.TestCase):
@@ -30,3 +30,17 @@ class Signals(unittest.TestCase):
         self.assertEqual(result['change'], evaluate([event], histories)['CI-S06'][2]['mean'])
         self.assertIsNone(observed_return(event, 1, prices))
         self.assertIsNone(observed_return(event, 72, prices))
+
+    def test_recovery_regime_freezes_prior_btc_trend_and_preserves_losses(self):
+        day = 86400
+        event = dict(id='CI-S06', symbol='ETH', time=8 * day, values={})
+        btc = {i * day: 100 + i for i in range(1, 11)}
+        btc[9 * day] = 70
+        annotate_btc_regime([event], {'BTC': btc})
+        self.assertGreater(event['values']['btc_7d'], 0)
+        history = {'ETH': {'rows': [dict(end=9 * day, close=100), dict(end=10 * day, close=98)]}}
+        results = recovery_regimes([event], history)
+        self.assertEqual(results['positive']['count'], 1)
+        self.assertEqual(results['nonpositive']['count'], 0)
+        self.assertLess(results['positive']['net'], results['positive']['mean'])
+        self.assertEqual(recovery_regimes([event], history, before_exit=10 * day)['all']['count'], 0)

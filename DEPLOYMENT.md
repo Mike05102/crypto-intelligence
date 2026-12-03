@@ -57,3 +57,14 @@ AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと�
 権限修復後の初回更新試験では、旧版が未配信のまま残した6時間マーカーと区別するためマーカー形式を `v2:YYYY-MM-DD/N` に変更。既に現行形式で更新済みの枠では書き込みを省略し、チェックアウトした `main` が公開に反映されているか照合する。
 
 紹介タブ末尾の広告予定位置は `CI_ADSENSE_GUIDE_SLOT`（10桁）と既存 `CI_ADSENSE_PUBLISHER` の組み合わせで設定できる。ID未設定または認定CMP未接続の現行構成では枠は非表示で、外部広告スクリプトを読み込まない。
+
+### AdSenseのサイト追加条件の再確認
+
+GoogleはPublic Suffix Listに掲載されるプラットフォームのサブドメインを「サイト」の対象に挙げている。2026年12月3日に公式リストで `pages.dev` の掲載を再確認した。したがって `crypto-intelligence.pages.dev` は公開されているホスト名の条件を満たす。アカウント上の追加受付、所有確認、コンテンツ審査は別の段階となる。
+
+申請前に用意できるのは公開ルート、ポリシー、サイト所有確認メタタグと `ads.txt` の生成、紹介タブの広告枠である。所有者のアカウントで受け取った出版社IDを設定し、サイトの確認と審査を行う。EEA・英国・スイス向けの運用では、AdSenseの「プライバシーとメッセージ」にある欧州規制メッセージを設定できる。設定後は対象地域から同意・拒否・変更の各経路を試験してから広告配信を有効にする。
+
+- [Googleのサイト種別の説明](https://support.google.com/adsense/answer/12170421)
+- [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)
+- [AdSenseへのサイト追加](https://support.google.com/adsense/answer/12169212)
+- [認定CMPの対象地域と要件](https://support.google.com/adsense/answer/13554116)

@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ci.signals import RULES, evaluate
+from ci.signals import RULES, evaluate, recovery_regimes
 
 DAY = 86400
 RETENTION_DAYS = 90
@@ -45,7 +45,8 @@ def summarize(records, histories):
                 counts={rule: sum(row['id'] == rule for row in entries) for rule in RULES},
                 first_capture=min((row['captured_at'] for row in entries), default=None),
                 latest_capture=max((row['captured_at'] for row in entries), default=None),
-                results=evaluate(entries, histories))
+                results=evaluate(entries, histories),
+                recovery_regimes=recovery_regimes(entries, histories))
 
 
 def update(snapshot, path=LEDGER):

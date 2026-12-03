@@ -64,7 +64,7 @@ KEYHOLE_PRICE_SYMBOLS = (
     'SAND', 'SEI', 'SHIB', 'SKY', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRUMP', 'TRX',
     'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
 )
-KEYHOLE_NETWORK = ('eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply',
+KEYHOLE_NETWORK = ('arb.CirculatingSupply', 'eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply',
                    'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply')
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
@@ -209,3 +209,10 @@ SOURCES[BTC_ISSUANCE] = dict(
     reviewed_at='2026-12-03', scope='First-party Bitcoin Core-derived issuance, including lost coins.',
     attribution=KEYHOLE_PAGE + '/charts/btc/?metric=ckh.CumulativeIssued',
 )
+
+ARB_UNLOCK_SOURCE = ('https://github.com/ArbitrumFoundation/docs/blob/'
+                     '4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md')
+SOURCES[ARB_UNLOCK_SOURCE] = dict(
+    publisher='Arbitrum Foundation', title='ARB circulating supply and March 2024 vesting schedule',
+    terms=ARB_UNLOCK_SOURCE, license='Editorial citation of public factual figures',
+    reviewed_at='2026-12-03', scope='Dated circulation estimate, cliff date and team/investor allocation figures.')

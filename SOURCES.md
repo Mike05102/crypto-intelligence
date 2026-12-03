@@ -37,3 +37,6 @@
 - FETの活動アドレス、移転イベント、供給はCryptoKeyholeのEthereumアーカイブノードによる契約内観測。移転イベント数はチェーン取引件数に転用しない。供給には財務・権利確定用の残高を含む。時価評価も対象残高の範囲を明示する。 [データ利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)
 
 - BTCの市場マップは、MaketoのCC BY 4.0の確定USD終値にCryptoKeyholeのCC BY 4.0の同じUTC日足終了時点における累積実発行量を乗じる。使用不能コインを含む発行量ベースの推計。日付の繰り越しや欠測補完を行わない。 [発行量](https://cryptokeyhole.com/charts/btc/?metric=ckh.CumulativeIssued) · [利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [終値](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)
+
+- ARBの初回権利確定は、Arbitrum Foundationの2024年3月12日の固定資料にあるチーム・投資家の数値と3月7日の推定流通量を引用。資料が示す開始日をUTC日付の境界で扱い、実際の配布時刻・売却・実流通量の増加とは区別する。現在の推定流通量には財団の供給方式に基づくCryptoKeyholeの確定日足を用いる。 [固定資料](https://github.com/ArbitrumFoundation/docs/blob/4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md) · [現在の供給系列](https://cryptokeyhole.com/charts/arb/?metric=arb.CirculatingSupply)
+- bitFlyerの販売所と現物板取引は、2026年9月29日更新の公式取引条件表と金融庁の登録資料を照合。注文数量・相場・CFDは掲載範囲外。 [bitFlyerの取引条件](https://bitflyer.com/ja-jp/faq/trade_bitcoin) · [金融庁の登録資料](https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx)

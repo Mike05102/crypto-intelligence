@@ -322,3 +322,40 @@
   --body-mask:inset(37% 50% 46% 20% round 18%);
   --companion-mask:inset(67% 14% 9% 57% round 18%);
 }
+
+.asset-portrait[data-character="APE"] {
+  --eye-left:28%; --eye-top:23%; --eye-width:21%;
+  --hair-mask:inset(11% 72% 75% 10% round 18%);
+  --body-mask:inset(40% 51% 40% 23% round 18%);
+  --companion-mask:inset(57% 21% 25% 59% round 18%);
+}
+.asset-portrait[data-character="AXS"] {
+  --eye-left:26%; --eye-top:24%; --eye-width:23%;
+  --hair-mask:inset(24% 80% 55% 6% round 18%);
+  --body-mask:inset(39% 52% 42% 24% round 18%);
+  --companion-mask:inset(48% 16% 32% 60% round 18%);
+}
+.asset-portrait[data-character="BAT"] {
+  --eye-left:23%; --eye-top:26%; --eye-width:22%;
+  --hair-mask:inset(4% 65% 83% 12% round 18%);
+  --body-mask:inset(38% 53% 43% 23% round 18%);
+  --companion-mask:inset(48% 26% 28% 58% round 18%);
+}
+.asset-portrait[data-character="CHZ"] {
+  --eye-left:32%; --eye-top:24%; --eye-width:20%;
+  --hair-mask:inset(12% 79% 53% 5% round 18%);
+  --body-mask:inset(39% 51% 42% 22% round 18%);
+  --companion-mask:inset(47% 12% 32% 67% round 18%);
+}
+.asset-portrait[data-character="CYBER"] {
+  --eye-left:24%; --eye-top:23%; --eye-width:21%;
+  --hair-mask:inset(15% 80% 66% 8% round 18%);
+  --body-mask:inset(40% 53% 41% 21% round 18%);
+  --companion-mask:inset(58% 13% 25% 62% round 18%);
+}
+.asset-portrait[data-character="ENJ"] {
+  --eye-left:23%; --eye-top:24%; --eye-width:21%;
+  --hair-mask:inset(4% 66% 81% 6% round 18%);
+  --body-mask:inset(39% 56% 39% 21% round 18%);
+  --companion-mask:inset(43% 3% 33% 82% round 18%);
+}

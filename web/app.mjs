@@ -416,7 +416,8 @@ function render(market) {
       const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
       const labels = {dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book')};
       const state = notice.modes
-        ? notice.modes.map(mode => labels[mode]).join(' / ') + ' · ' + notice.reviewed_at
+        ? notice.modes.map(mode => labels[mode]).join(' / ') + ' · ' +
+          (notice.date ? t('公式表 ', 'Official table ') + notice.date : notice.reviewed_at)
         : notice.state === 'delisted'
         ? t('取扱廃止 ', 'Delisted ') + notice.date
         : t('公式の現物板取引一覧に掲載 ', 'Listed in official spot order book ') + notice.reviewed_at;
@@ -618,6 +619,15 @@ function render(market) {
           return [event.symbol, date(event.time * 1000), details, outcomeValue(event)];
         }
         const values = event.values;
+        if (id === 'CI-S05') {
+          const detail = node('span', null, 'operator-links');
+          detail.append(node('span', t('公表資料の権利確定予定 ', 'Scheduled vesting · ') +
+            format.format(values.scheduled) + ' ' + event.symbol + ' · ' + (values.release_days ?? []).join(', ')),
+            node('small', t('公表流通量に対する割合 ', 'Share of published circulating supply ') + pct(values.ratio) +
+              (values.supply_day ? ' · ' + values.supply_day : '')));
+          if (event.sources?.[0]) detail.append(link(t('公表時点の公式資料', 'Dated primary source'), event.sources[0]));
+          return [event.symbol, date(event.time * 1000), detail, outcomeValue(event)];
+        }
         const observation = id === 'CI-S06'
           ? t('直近高値からの下落 ', 'Drawdown from recent high ') + pct(values.drawdown) +
             ' · ' + t('終値 / 発動水準 ', 'Close / trigger ') +
@@ -645,7 +655,31 @@ function render(market) {
             return [row.hours, row.count, pct(row.mean), late.count, pct(late.mean)];
           })));
       }
-      details.append(node('p', t('手数料控除後の成績は未評価。', 'Net returns after fees are pending.'), 'caption'));
+      const experiment = signals.recovery_regimes;
+      if (id === 'CI-S06' && experiment) {
+        const groups = {
+          all: t('回復条件のみ', 'Recovery condition alone'),
+          positive: t('＋BTCの直近7日が上昇', '+ BTC up over the prior 7 days'),
+          nonpositive: t('＋BTCの直近7日が横ばい・下落', '+ BTC flat or down over the prior 7 days'),
+        };
+        const samples = [
+          [t('2026年7月より前', 'Before July 2026'), experiment.early],
+          [t('2026年7月以降', 'July 2026 onward'), experiment.late],
+          [t('前向き検証', 'Prospective'), signals.forward?.recovery_regimes],
+        ];
+        details.append(node('h3', t('BTCの地合いを加えた回復条件の検証', 'Recovery outcomes by prior BTC trend')),
+          node('p', t('BTCの日足が揃う回復検出だけを対象とし、同一銘柄の保有期間の重複を除外。日足の24時間成績を、往復費用0.5%の仮定でも比較します。銘柄間の相関が残る探索集計です。',
+            'Uses 24-hour outcomes from recoveries with complete BTC closes and excludes overlapping positions within each asset before assigning groups. Net returns assume a 0.5% round-trip cost. Cross-asset correlation remains in this exploratory comparison.'), 'caption'),
+          table([t('期間', 'Period'), t('検出条件', 'Conditions'), t('件数', 'Count'),
+            t('平均', 'Mean'), t('中央値', 'Median'), t('費用後平均', 'Net mean'),
+            t('上昇率・95%区間', 'Win rate and 95% interval'), t('対BTC差', 'vs BTC')],
+          samples.filter(([, rows]) => rows).flatMap(([period, rows]) =>
+            Object.entries(rows).map(([group, row]) => [period, groups[group], row.count, pct(row.mean),
+              pct(row.median), pct(row.net), row.wilson_95 ?
+                pct(row.up_probability) + ' · ' + row.wilson_95.map(pct).join(' – ') : missing,
+              pct(row.btc_mean_difference)]))));
+      }
+      details.append(node('p', t('実際の取引費用を控除した成績は未評価。', 'Returns after actual execution costs are pending.'), 'caption'));
     }
     const forward = signals.forward;
     if (forward?.counts[id]) {
@@ -738,7 +772,8 @@ function render(market) {
     $('onchain').after(panel);
   }
   const tokenActivity = market.token_activity ?? {};
-  if (Object.keys(tokenActivity).length) {
+  const fetMetrics = Object.entries(tokenActivity).filter(([metric]) => metric.startsWith('fet.'));
+  if (fetMetrics.length) {
     const panel = node('section', null, 'motion-panel');
     panel.append(node('h2', t('Ethereum上のFETトークン観測', 'FET token observations on Ethereum')));
     const terms = {
@@ -749,8 +784,18 @@ function render(market) {
     panel.append(node('p', t('移転イベントは取引1件に複数含まれる場合があります。供給量には財務・権利確定用の保有を含みます。',
       'A transaction may contain several transfer events. Supply includes treasury and vesting balances.'), 'caption'));
     panel.append(table([t('指標', 'Metric'), t('値', 'Value'), t('UTC日足終了', 'UTC period end'), t('出典', 'Source')],
-      Object.entries(tokenActivity).map(([metric, record]) => [terms[metric], format.format(record.value), date(record.time),
+      fetMetrics.map(([metric, record]) => [terms[metric], format.format(record.value), date(record.time),
         link('CryptoKeyhole · CC BY 4.0', record.attribution)])));
+    $('onchain').after(panel);
+  }
+  const arbSupply = tokenActivity['arb.CirculatingSupply'];
+  if (arbSupply) {
+    const panel = node('section', null, 'motion-panel');
+    panel.append(node('h2', t('ARBの推定流通量', 'Estimated ARB circulating supply')),
+      node('p', format.format(arbSupply.value) + ' ARB · ' + date(arbSupply.time)),
+      node('p', t('財団の公表方式に従い、DAO金庫と未確定の割当分を除く参考値。',
+        'Follows the Foundation methodology, excluding DAO treasury holdings and unvested allocations.'), 'caption'),
+      link('CryptoKeyhole · CC BY 4.0', arbSupply.attribution));
     $('onchain').after(panel);
   }
   $('profile-list').append(node('p', t('個別解説・キャラクターは順次制作中です。', 'Individual guides and characters are in production.')));
@@ -795,6 +840,12 @@ function render(market) {
     MASK: ['mask.webp', null, t('仮面の配達人とカササギ', 'Masked courier and magpie')],
     MNT: ['mnt.webp', null, t('積層の技師とフェネック', 'Layered-systems engineer and fennec')],
     PEPE: ['pepe.webp', null, t('絵具の職人とピンクのウーパールーパー', 'Paint artisan and pink axolotl')],
+    APE: ['ape.webp', null, t('ギャラリーの学芸員とオマキザル', 'Gallery curator and capuchin')],
+    AXS: ['axs.webp', null, t('飛行士と金色のグリフォン', 'Aviator and golden griffin')],
+    BAT: ['bat.webp', null, t('グラフィックデザイナーと桃色のコウモリ', 'Graphic designer and peach bat')],
+    CHZ: ['chz.webp', null, t('審判とヤツガシラ', 'Referee and hoopoe')],
+    CYBER: ['cyber.webp', null, t('記者と機械仕掛けのカワセミ', 'Reporter and mechanical kingfisher')],
+    ENJ: ['enj.webp', null, t('鍛冶師と黒曜石のアンキロサウルス', 'Blacksmith and obsidian ankylosaur')],
     ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
   };
   const biography = $('profile-list');

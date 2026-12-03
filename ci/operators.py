@@ -51,7 +51,17 @@ SBI_SPOT = 'https://www.sbivc.co.jp/auction'
 GMO_MARKETS = OFFICIAL['7011001113188']
 GMO_DEALER = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK DOGE SOL AVAX SUI ZPG ZPGAG ZPGPT MNT BNB'.split())
 GMO_ORDER_BOOK = set('BTC ETH BCH LTC XRP XLM DOT ATOM ADA LINK FCR DOGE SOL ASTR NAC SUI WILD MNT BNB'.split())
+BITFLYER_MARKETS = OFFICIAL['2011101068824']
+BITFLYER_DEALER = set(('BTC ETH ETC LTC BCH MONA LSK XRP BAT XLM XEM XTZ DOT LINK XYM MATIC MKR ZPG '
+                       'FLR SHIB PLT SAND AXS MANA IMX APE CHZ DAI AVAX RNDR GRT DOGE MASK ZPGPT '
+                       'ZPGAG POL PEPE SKY SOL TRX GRAM ATOM XDC').split())
+BITFLYER_ORDER_BOOK = set('BTC ELF ETH BCH XRP XLM MONA'.split())
 VENUE_NOTICES = (
+    *({'symbol': symbol, 'operator_id': '2011101068824', 'state': 'spot_modes_listed',
+       'modes': [mode for mode, market in (('dealer', BITFLYER_DEALER), ('order_book', BITFLYER_ORDER_BOOK))
+                 if symbol in market],
+       'date': '2026-09-29', 'reviewed_at': '2026-12-03', 'source_url': BITFLYER_MARKETS}
+      for symbol in sorted(BITFLYER_DEALER | BITFLYER_ORDER_BOOK)),
     *({'symbol': symbol, 'operator_id': '7011001113188', 'state': 'spot_modes_listed',
        'modes': [mode for mode, market in (('dealer', GMO_DEALER), ('order_book', GMO_ORDER_BOOK))
                  if symbol in market],

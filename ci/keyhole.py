@@ -21,6 +21,7 @@ PRICE_START = {
     'trump.PriceUSD': '2025-01-19',
 }
 SPEC = {
+    'arb.CirculatingSupply': ('ARB', 'CryptoKeyhole supply and valuation'),
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
        for symbol in KEYHOLE_PRICE_SYMBOLS},
     'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
@@ -122,7 +123,7 @@ def collect(now, symbols):
                                 recent=[dict(end=day, amount_usd=amount)
                                         for day, amount in list(record['rows'].items())[-7:]])
     token_activity = {}
-    for metric in ('fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply'):
+    for metric in ('fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply', 'arb.CirculatingSupply'):
         record = feeds.get(metric)
         if record:
             end, value = next(reversed(record['rows'].items()))

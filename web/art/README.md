@@ -15,3 +15,5 @@ Two additional six-panel sets cover ALGO, NEAR, HBAR, FIL, APT, ARB, OP, XLM, TR
 A further set covers BCH, ASTR, BERA, GRT, IMX and ZIL. The companions are a tree frog, stoat, bear cub, jewel spider, armored beetle and frilled lizard. Each area was positioned individually after inspecting the illustration.
 
 FET, NIGHT, GALA, MASK, MNT and PEPE each have an original figure and a separate companion design. The six individually cropped WebPs use hand-placed hair, breathing, eyelid and companion regions.
+
+APE, AXS, BAT, CHZ, CYBER and ENJ use hand-placed hair, breathing, eyelid and companion regions. The capuchin, griffin, bat, hoopoe, kingfisher and ankylosaur were designed with distinct silhouettes.

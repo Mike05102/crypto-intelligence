@@ -91,12 +91,21 @@ try {
     await listing.getByRole('row').filter({hasText: 'SNPT'}).getByRole('link', {name: 'Official announcement'}).waitFor();
     await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));
+    const recovery = page.locator('#rule-list details').filter({hasText: 'CI-S06'});
+    await recovery.locator('summary').click();
+    await recovery.getByRole('heading', {name:'Recovery outcomes by prior BTC trend'}).waitFor();
+    await recovery.getByRole('row').filter({hasText: 'BTC flat or down'}).first().waitFor();
+    const unlock = page.locator('#rule-list details').filter({hasText: 'CI-S05'});
+    await unlock.locator('summary').click();
+    await unlock.getByRole('row').filter({hasText: 'ARB'}).getByRole('link', {name: 'Dated primary source'}).waitFor();
+
     await page.locator('#navigation a[href="#profiles"]').click();
     const portraits = page.locator('#profiles .asset-portrait img');
-    assert.equal(await portraits.count(), 41);
+    assert.equal(await portraits.count(), 47);
     for (const symbol of ['POL', 'RENDER', 'SKY', 'KAIA', 'ATOM', 'DOT', 'SUI', 'XTZ', 'ALGO', 'NEAR', 'HBAR', 'FIL',
                          'APT', 'ARB', 'OP', 'XLM', 'TRX', 'BNB', 'ETC', 'TON', 'BCH', 'ASTR', 'BERA', 'GRT', 'IMX', 'ZIL',
-                         'FET', 'NIGHT', 'GALA', 'MASK', 'MNT', 'PEPE']) {
+                         'FET', 'NIGHT', 'GALA', 'MASK', 'MNT', 'PEPE',
+                         'APE', 'AXS', 'BAT', 'CHZ', 'CYBER', 'ENJ']) {
       const portrait = page.locator(`.asset-portrait-single[data-character="${symbol}"]`);
       assert.equal(await portrait.locator('.portrait-layer').count(), 4);
     }
@@ -122,7 +131,7 @@ try {
       animation.currentTime = 0;
       return changed;
     }));
-    assert.equal(moving.length, 164);
+    assert.equal(moving.length, 188);
     assert(moving.every(Boolean));
     const transforms = await layer.evaluate(element => {
       const animation = element.getAnimations()[0];

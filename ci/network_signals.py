@@ -73,12 +73,19 @@ def release(row, observed):
     events = row['releases']
     if len({item['release_id'] for item in events}) != len(events):
         raise ValueError('Duplicate release')
-    scheduled = sum(amount(item['quantity']) for item in events
-                    if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY
-                    and item['kind'] == 'newly_circulating')
+    qualifying = [item for item in events
+                  if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY
+                  and item['kind'] == 'newly_circulating']
+    scheduled = sum(amount(item['quantity']) for item in qualifying)
     supply = amount(row['circulating_supply'], positive=True)
     if scheduled / supply >= .01:
-        return dict(scheduled=scheduled, circulating_supply=supply, ratio=scheduled / supply)
+        result = dict(scheduled=scheduled, circulating_supply=supply, ratio=scheduled / supply)
+        if supply_day := row.get('supply_day'):
+            result['supply_day'] = supply_day
+        release_days = sorted({item['release_day'] for item in qualifying if item.get('release_day')})
+        if release_days:
+            result['release_days'] = release_days
+        return result
 
 
 def listing(row, observed):

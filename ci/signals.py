@@ -6,6 +6,8 @@ from statistics import mean, median
 from ci.network_signals import detect_network
 
 HORIZONS = (1, 6, 24, 72, 168, 720)
+RECOVERY_FEE = .005
+DAY = 86400
 HOLDOUT_START = int(datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp())
 RULES = {
     'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
@@ -75,13 +77,13 @@ def observed_return(event, hours, prices, minimum_start=0, before_exit=None):
                 max_adverse=min(points[point] / entry - 1 for point in window), btc_difference=relative)
 
 
-def evaluate(events, histories, *, from_event=0, before_exit=None):
+def evaluate(events, histories, *, from_event=0, before_exit=None, rules=RULES, horizons=HORIZONS):
     prices = close_prices(histories)
     summary = {}
-    for rule in RULES:
+    for rule in rules:
         results = []
         candidates = [event for event in events if event['id'] == rule and event['time'] >= from_event]
-        for hours in HORIZONS:
+        for hours in horizons:
             gross, relative, adverse = [], [], []
             last_exit = {}
             for event in candidates:
@@ -105,6 +107,43 @@ def evaluate(events, histories, *, from_event=0, before_exit=None):
     return summary
 
 
+def recovery_regimes(events, histories, *, from_event=0, before_exit=None):
+    # Fixed subgroup: the trailing BTC close was above its close seven days earlier.
+    # Missing contemporaneous BTC data are kept out of both comparison groups.
+    covered = []
+    prices = close_prices(histories)
+    last_exit = {}
+    for event in events:
+        if event['id'] != 'CI-S06' or event['time'] < from_event or 'btc_7d' not in event.get('values', {}):
+            continue
+        symbol = event['symbol']
+        result = observed_return(event, 24, prices, last_exit.get(symbol, 0), before_exit)
+        if result is not None:
+            covered.append(event)
+            last_exit[symbol] = result['end']
+    groups = {
+        'all': covered,
+        'positive': [event for event in covered if event['values']['btc_7d'] > 0],
+        'nonpositive': [event for event in covered if event['values']['btc_7d'] <= 0],
+    }
+    results = {}
+    for label, group in groups.items():
+        row, = evaluate(group, histories, rules=('CI-S06',), horizons=(24,))['CI-S06']
+        if row['mean'] is not None:
+            row['net'] = (1 + row['mean']) * (1 - RECOVERY_FEE) - 1
+        results[label] = row
+    return results
+
+
+def annotate_btc_regime(events, prices):
+    btc = prices.get('BTC', {})
+    for event in events:
+        day = event['time']
+        baseline = day - 7 * DAY
+        if event['id'] == 'CI-S06' and all(point in btc for point in range(baseline, day + 1, DAY)):
+            event['values']['btc_7d'] = btc[day] / btc[baseline] - 1
+
+
 def analyze(market):
     events = sorted((dict(event, sources=[history['source_url']], retrieved_at=history['retrieved_at'])
                      for symbol, history in market['history'].items() if history
@@ -123,6 +162,7 @@ def analyze(market):
     events.extend(network_events)
     events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
     prices = close_prices(market['history'])
+    annotate_btc_regime(events, prices)
     for rule in RULES:
         candidates = [event for event in events if event['id'] == rule]
         for event in candidates[-12:]:
@@ -132,4 +172,8 @@ def analyze(market):
     windows = dict(start=HOLDOUT_START,
                    early=evaluate(events, market['history'], before_exit=HOLDOUT_START),
                    late=evaluate(events, market['history'], from_event=HOLDOUT_START))
-    return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance, windows=windows)
+    recovery = dict(fee=RECOVERY_FEE, split=HOLDOUT_START,
+                    early=recovery_regimes(events, market['history'], before_exit=HOLDOUT_START),
+                    late=recovery_regimes(events, market['history'], from_event=HOLDOUT_START))
+    return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
+                windows=windows, recovery_regimes=recovery)
