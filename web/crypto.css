@@ -282,3 +282,6 @@
 @media (max-width:480px) {
   .chart-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+.map-selection { border:1px solid var(--line); border-radius:.6rem; padding:.6rem; margin:.55rem 0; }
+.map-selection p { margin:.2rem 0; }
+.map-selection button { display:block; margin-top:.45rem; }

@@ -174,11 +174,32 @@ function render(market) {
       (indexDay ? ' · ' + date(indexDay * 1000) : '')));
   }
   majorStatus.hidden = !missingMajors.length;
+  function pickMap(row) {
+    const selection = $('map-selection');
+    const estimate = row.symbol === 'BTC' && market.market_caps.BTC?.estimated;
+    const cap = capBySymbol.get(row.symbol);
+    selection.replaceChildren(node('strong', row.symbol + ' · ' + pct(row.change)),
+      node('p', indexDay ? date(indexDay * 1000) : missing),
+      node('p', cap == null ? t('同日の時価総額は未収録。', 'Same-day market cap is unavailable.') :
+        t('時価総額 ', 'Market cap ') + (estimate ? t('推計 ', 'estimate ') : '') + '$' + format.format(cap)));
+    if (estimate) {
+      selection.append(node('p', t('同じUTC日足の終値 × 累積実発行量。喪失したBTCを含む。',
+        'Same UTC close × cumulative issuance, including lost BTC.'), 'caption'),
+        link(t('発行量の出典', 'Issuance source'), market.market_caps.BTC.attribution),
+        document.createTextNode(' · '), link(t('終値の出典', 'Closing price source'), market.market_caps.BTC.price_source));
+    }
+    const chartButton = node('button', t('価格履歴を表示', 'Show price history'));
+    chartButton.type = 'button';
+    chartButton.onclick = () => choose(row.symbol);
+    selection.append(chartButton);
+    selection.hidden = false;
+  }
   function drawMap() {
     const recovery = $('map-mode').value === 'recovery';
     const selected = recovery ? capRows.filter(row => latestRecovery.has(row.symbol)) : capRows;
     const basis = selected[0]?.cap;
     map.replaceChildren();
+    $('map-selection').hidden = true;
     mapList.replaceChildren();
     for (const row of selected) {
       const button = node('button');
@@ -197,7 +218,7 @@ function render(market) {
         button.title += t(' · 同日終値×累積発行量', ' · same-day close × issued supply');
       }
       button.dataset.symbol = row.symbol;
-      button.addEventListener('click', () => choose(row.symbol));
+      button.addEventListener('click', () => pickMap(row));
       map.append(button);
     }
     if (!selected.length) map.append(node('p', recovery ? t('対象日に回復シグナルなし', 'No recovery detections on this date') : missing));
@@ -208,7 +229,7 @@ function render(market) {
     for (const row of other) {
       const reason = capBySymbol.has(row.symbol) ? '' : t(' · 時価総額欠損', ' · market cap missing');
       const button = node('button', row.symbol + ' · ' + pct(row.change) + reason);
-      button.addEventListener('click', () => choose(row.symbol));
+      button.addEventListener('click', () => pickMap(row));
       mapList.append(button);
     }
     $('map-other').hidden = !other.length;

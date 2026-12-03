@@ -35,6 +35,10 @@ try {
     if (await btc.count()) {
       assert((await btc.textContent()).includes('推計'));
       assert.equal(await page.locator('#map button').first().getAttribute('data-symbol'), 'BTC');
+      await btc.click();
+      assert(await page.locator('#map-selection').getByRole('link', {name:'発行量の出典'}).isVisible());
+      await page.locator('#map-selection').getByRole('button', {name:'価格履歴を表示'}).click();
+      assert.equal(await page.locator('#asset').inputValue(), 'BTC');
     } else assert((await page.locator('#map-major-status').textContent()).includes('BTC'));
     const small = page.locator('#map button');
     assert((await small.allTextContents()).every(label => label.trim().length > 0));
