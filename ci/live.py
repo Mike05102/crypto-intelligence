@@ -8,6 +8,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
+from ci.asset_pages import SYMBOL
 from ci.refresh_receipt import read as read_refresh_receipt
 
 ORIGIN = 'https://crypto-intelligence.pages.dev'
@@ -52,7 +53,7 @@ def verify(revision):
     urls = {node.text for node in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
     policies = {'/privacy/', '/en/privacy/', '/terms/', '/en/terms/'}
     slugs = snapshot.get('guide_slugs', [])
-    if not slugs or any(not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,14}', slug) for slug in slugs):
+    if not slugs or any(slug.lower() != slug or not SYMBOL.fullmatch(slug.upper()) for slug in slugs):
         raise ValueError('Unexpected static guide coverage')
     base_paths = {'/assets/', '/en/assets/'}
     guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}

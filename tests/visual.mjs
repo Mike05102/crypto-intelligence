@@ -9,7 +9,8 @@ const output = process.env.CI_VISUAL_DIR;
 const browser = await engine.launch(engine === chromium
   ? {executablePath: process.env.CI_CHROMIUM, args: ['--no-sandbox']} : {});
 try {
-  for (const viewport of [{width:390, height:844}, {width:844, height:390}]) {
+  const orientations = [{width:390, height:844}, {width:844, height:390}];
+  await Promise.all(orientations.map(async viewport => {
     const directory = join(output, String(viewport.width));
     await mkdir(directory, {recursive:true});
     const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
@@ -82,7 +83,7 @@ try {
     assert.equal(await link.evaluate(element => element.getAnimations({subtree:true}).length), 0);
     await link.screenshot({path:join(directory,'LINK-reduced-motion.png')});
     await page.close();
-  }
+  }));
 } finally {
   await browser.close();
 }

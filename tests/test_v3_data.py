@@ -12,6 +12,15 @@ from ci.reference import rates
 
 
 class V3DataTests(unittest.TestCase):
+    def test_operator_disclosures_preserve_tickers_and_restricted_modes(self):
+        from ci.operators import BITBANK_ID, CUSTODIEM_ID, OSL_ID, VENUE_NOTICES
+
+        rows = {(notice['operator_id'], notice['symbol']): notice for notice in VENUE_NOTICES}
+        self.assertEqual(rows[BITBANK_ID, 'BCC']['modes'], ['dealer', 'order_book'])
+        self.assertNotIn((BITBANK_ID, 'BCH'), rows)
+        self.assertEqual(rows[OSL_ID, 'DAI']['modes'], ['dealer', 'otc'])
+        self.assertEqual(rows[CUSTODIEM_ID, 'BTC']['state'], 'spot_paused')
+
     def test_refresh_proof_requires_the_matching_slot_and_records_trigger(self):
         from ci import refresh_receipt
 

@@ -6,7 +6,7 @@ from html import escape
 from urllib.parse import quote, urlsplit
 
 
-SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9-]{0,14}')
+SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
 CORE_NAMES = dict(BTC='Bitcoin', ETH='Ethereum', SOL='Solana', XRP='XRP', ADA='Cardano', DOGE='Dogecoin')
 LABELS = {
     'ja': ('暗号資産の通貨解説', '日本の暗号資産市場', '公式資料・出典（外部）', '取扱情報・ニュースを見る',

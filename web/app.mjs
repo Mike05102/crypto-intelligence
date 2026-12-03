@@ -437,10 +437,12 @@ function render(market) {
         dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book'),
         brokered_dealer: t('Coincheck販売所（連携口座）', 'Coincheck dealer (linked account)'),
         cash_machine: t('現金両替機・設置場所により取扱いが異なる', 'Cash machine; supported assets vary by location'),
+        otc: t('大口取引', 'OTC block trading'),
       };
       const states = {
         delisted: t('取扱廃止', 'Delisted'),
         dealer_paused: t('販売所の売買を停止中', 'Dealer trading paused'),
+        spot_paused: t('現物売買を休止中', 'Spot trading suspended'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
         web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
         cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),

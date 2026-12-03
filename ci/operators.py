@@ -101,6 +101,18 @@ BTCBOX_DEALER_SOURCE = ('https://support.btcbox.co.jp/hc/ja/articles/90000257028
 BTCBOX_BOOK_SOURCE = ('https://support.btcbox.co.jp/hc/ja/articles/900002464566--'
                       '%E3%81%8B%E3%82%93%E3%81%9F%E3%82%93%E5%A3%B2%E8%B2%B7-%E3%81%A8-'
                       '%E5%8F%96%E5%BC%95%E6%89%80-%E3%81%AE%E9%81%95%E3%81%84%E3%81%AF')
+BITBANK_ID = '1010801024625'
+BITBANK_SPOT = 'https://bitbank.cc/guide/pair'
+BITBANK_MARKETS = ('BTC XRP LTC ETH MONA BCC XLM QTUM BAT OMG XYM LINK BOBA POL DOT DOGE ASTR ADA AVAX AXS '
+                   'FLR SAND APE GALA CHZ OAS MANA GRT RENDER BNB ARB OP DAI KLAY IMX MASK SOL CYBER TRX LPT ATOM SUI SKY').split()
+OSL_ID = '3010001185935'
+OSL_SPOT = 'https://www.osl.com/jp/public/cdn/pdf/torihikikingaku.pdf?ts=1772650732377#page=2'
+OSL_DEALER = ('BTC', 'ETH', 'DAI', 'ETC', 'ADA')
+CUSTODIEM_ID = '7010401115356'
+CUSTODIEM_HALT = ('https://support.custodiem.com/hc/ja/articles/19334744763021-'
+                  '%E6%9A%97%E5%8F%B7%E8%B3%87%E7%94%A3%E3%81%AE%E5%8F%96%E5%BC%95-'
+                  '%E5%A3%B2%E5%8D%B4%E3%81%AF%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%99%E3%81%8B')
+CUSTODIEM_REPORTED = 'BTC ETH BCH XRP BAT LTC FTT SOL DOT ENJ OMG DOGE AVAX MKR'.split()
 
 # The operator's current regulated product disclosure can be newer than the FSA snapshot.
 SUPPLEMENTAL_ASSETS = {
@@ -193,6 +205,16 @@ VENUE_NOTICES = (
           ('dealer', BTCBOX_DEALER_SOURCE, ('BTC', 'ETH', 'DOGE', 'DOT', 'TRX')),
           ('order_book', BTCBOX_BOOK_SOURCE, ('BTC', 'BCH', 'LTC', 'ETH')),
       ) for symbol in symbols),
+    *({'symbol': symbol, 'operator_id': BITBANK_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer', 'order_book'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': BITBANK_SPOT}
+      for symbol in BITBANK_MARKETS),
+    *({'symbol': symbol, 'operator_id': OSL_ID, 'state': 'spot_modes_listed',
+       'modes': ['dealer', 'otc'] if symbol == 'DAI' else ['dealer'],
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': OSL_SPOT}
+      for symbol in OSL_DEALER),
+    *({'symbol': symbol, 'operator_id': CUSTODIEM_ID, 'state': 'spot_paused',
+       'date': None, 'reviewed_at': '2026-12-03', 'source_url': CUSTODIEM_HALT}
+      for symbol in CUSTODIEM_REPORTED),
 )
 
 SPOT_CUTOFFS = {

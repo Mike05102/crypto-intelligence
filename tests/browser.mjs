@@ -163,7 +163,10 @@ try {
     await layer.evaluate(element => { element.getAnimations()[0].currentTime = 0; });
     const second = await figure.screenshot({animations: 'allow'});
     assert(!first.equals(second), 'Independent hair layer changes the rendered frame');
-    for (const portrait of await page.locator('.asset-portrait-single').all()) {
+    // Verify actual companion pixels at the primary phone width. The visual suite
+    // captures all portraits in both orientations without repeating this loop.
+    const individualPortraits = viewport.width === 390 ? await page.locator('.asset-portrait-single').all() : [];
+    for (const portrait of individualPortraits) {
       await portrait.scrollIntoViewIfNeeded();
       await portrait.evaluate(async element => {
         await element.querySelector('img').decode();
