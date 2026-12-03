@@ -478,3 +478,5 @@
 
 .holder-result { display:grid; grid-template-columns:auto 1fr; gap:.2rem .65rem; align-items:baseline; border-top:1px solid #294055; padding:.65rem 0; }
 .holder-result p { grid-column:1/-1; margin:0; font-size:.84rem; font-variant-numeric:tabular-nums; }
+.network-observations { padding-inline-start:1.15rem; margin:.5rem 0; font-size:.86rem; }
+.network-observations li { margin:.35rem 0; }

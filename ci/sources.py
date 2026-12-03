@@ -64,8 +64,16 @@ KEYHOLE_PRICE_SYMBOLS = (
     'SAND', 'SEI', 'SHIB', 'SKY', 'SOL', 'SUI', 'TAO', 'THETA', 'TON', 'TRUMP', 'TRX',
     'WBTC', 'XLM', 'XRP', 'XTZ', 'ZIL',
 )
-KEYHOLE_NETWORK = ('arb.CirculatingSupply', 'eth.TransactionCount', 'eth.ActiveAddresses', 'eth.CirculatingSupply',
-                   'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply')
+KEYHOLE_NETWORKS = {
+    'ETH': 'CryptoKeyhole Ethereum archive node',
+    'BCH': 'CryptoKeyhole Bitcoin Cash node',
+    'DOGE': 'CryptoKeyhole Dogecoin node',
+    'LTC': 'CryptoKeyhole Litecoin node',
+}
+KEYHOLE_NETWORK = (
+    *(symbol.lower() + '.' + metric for symbol in KEYHOLE_NETWORKS for metric in ('TransactionCount', 'ActiveAddresses')),
+    'arb.CirculatingSupply', 'eth.CirculatingSupply', 'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply',
+)
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
         'ADA', 'ALGO', 'ARB', 'ATOM', 'AVAX', 'BNB', 'DOT', 'ETC', 'FIL',

@@ -32,9 +32,9 @@
 
 ## 公開後の所有者操作
 
-1. Google AdSenseにログインし、本番 `https://<project>.pages.dev/` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
+1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、ビルドがサイト認証用メタタグとルートの `ads.txt` を生成する。アカウントの秘密鍵は不要。未発行時は空欄。
-3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。認証ファイルは現在のビルドで試験可能だが、本番用のnoindex解除とクロール確認は公開前に行う。
+3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。
 4. 承認後、Googleのプライバシーとメッセージ機能または適合する認定CMPを接続し、同意の適用を確認して広告表示を有効化する。現行のビルドは広告スクリプトを読み込まない。
 
 - [Google AdSenseのサイト接続](https://support.google.com/adsense/answer/7584263)

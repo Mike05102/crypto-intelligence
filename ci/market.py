@@ -164,7 +164,7 @@ def collect():
     venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
-    indices, activity_inputs, network, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
+    indices, activity_inputs, networks, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
@@ -177,7 +177,9 @@ def collect():
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=collect_spectrum(symbols, history, datetime.now(timezone.utc)),
-                reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols), network_activity=network, capitalization=caps.get("ETH"), market_caps=caps,
+                reference_jpy=collect_reference(history, now.date()), news=collect_news(symbols),
+                network_activity=networks.get('ETH'), network_activities=networks,
+                capitalization=caps.get("ETH"), market_caps=caps,
                 ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'TON' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
                     'CI-S03': activity_inputs, 'CI-S08': listing_inputs,
                     'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),

@@ -1,11 +1,38 @@
 import json
 import unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 
-from ci.keyhole import DAY, parse
+from ci.keyhole import DAY, SPEC, collect, parse
+from ci.sources import KEYHOLE
 
 
 class DailyIndexTests(unittest.TestCase):
+    def test_chain_activity_uses_two_series_from_the_same_chain(self):
+        now = datetime(2026, 12, 3, tzinfo=timezone.utc)
+        metric_by_url = {url: metric for metric, url in KEYHOLE.items()}
+
+        def get(url, ttl):
+            metric = metric_by_url[url]
+            if metric not in {'bch.ActiveAddresses', 'bch.TransactionCount', 'ltc.ActiveAddresses'}:
+                raise ValueError('Series unavailable')
+            unit, source = SPEC[metric]
+            start = int(now.timestamp()) - 31 * DAY
+            sample = dict(interval='24h', metric=dict(id=metric, unit=unit, method=dict(
+                sourceName=source, timestampConvention='utc_period_start_exclusive_end')),
+                reduction=dict(method='exact'), points=[
+                    dict(t=start + index * DAY, v=200 if index == 30 else 100, finality='final')
+                    for index in range(31)
+                ])
+            return json.dumps(sample), now.isoformat()
+
+        with patch('ci.keyhole.get', side_effect=get):
+            _, inputs, networks, *_ = collect(now, {'BCH', 'LTC'})
+        observed, = inputs
+        self.assertEqual(observed['symbol'], 'BCH')
+        self.assertEqual(set(networks), {'BCH'})
+        self.assertEqual(networks['BCH']['latest_ratios'], {'transactions': 2.0, 'active_addresses': 2.0})
+
     def test_accepts_only_exact_completed_days(self):
         sample = dict(interval='24h', metric=dict(id='eth.PriceUSD', unit='USD/ETH', method=dict(
             sourceName='CryptoKeyhole price index', timestampConvention='utc_period_start_exclusive_end')),

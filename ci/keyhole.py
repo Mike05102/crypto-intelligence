@@ -6,7 +6,7 @@ from urllib.error import URLError
 
 from ci.market import get, numeric
 from ci.network_signals import timestamp, usage_ratios
-from ci.sources import KEYHOLE, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_PRICE_SYMBOLS, SOURCES
+from ci.sources import KEYHOLE, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 DAY = 86400
 # Use a full UTC day after the current asset began trading. Some source
@@ -26,8 +26,8 @@ SPEC = {
     'arb.CirculatingSupply': ('ARB', 'CryptoKeyhole supply and valuation'),
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
        for symbol in KEYHOLE_PRICE_SYMBOLS},
-    'eth.TransactionCount': ('transactions', 'CryptoKeyhole Ethereum archive node'),
-    'eth.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
+    **{symbol.lower() + '.' + metric: (unit, source) for symbol, source in KEYHOLE_NETWORKS.items()
+       for metric, unit in (('TransactionCount', 'transactions'), ('ActiveAddresses', 'addresses'))},
     **{symbol.lower() + '.MarketCapUSD': ('USD', source) for symbol, source in KEYHOLE_CAPS.items()},
     'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
     'fet.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
@@ -92,28 +92,34 @@ def collect(now, symbols):
                                    rows=[dict(start=end-DAY, end=end, close=value, volume=None)
                                          for end, value in data['rows'].items()])
     inputs = []
-    network = None
-    addresses = feeds.get('eth.ActiveAddresses')
-    transactions = feeds.get('eth.TransactionCount')
-    if addresses and transactions:
+    networks = {}
+    for symbol in KEYHOLE_NETWORKS:
+        addresses = feeds.get(symbol.lower() + '.ActiveAddresses')
+        transactions = feeds.get(symbol.lower() + '.TransactionCount')
+        if not (addresses and transactions):
+            continue
         dates = sorted(addresses['rows'].keys() & transactions['rows'].keys())
-        retrieved = max(addresses['retrieved_at'], transactions['retrieved_at'])
+        if not dates:
+            continue
+        retrieved = max((addresses['retrieved_at'], transactions['retrieved_at']), key=timestamp)
         sources = [addresses['source_url'], transactions['source_url']]
         observations = [dict(time=stamp(day), active_addresses=addresses['rows'][day],
                              transactions=transactions['rows'][day]) for day in dates]
+        series_inputs = []
         for index, row in enumerate(observations[30:], 30):
-            inputs.append(dict(row, symbol='ETH', observed_at=row['time'],
-                               retrieved_at=retrieved, source_urls=sources,
-                               baseline=observations[index-30:index]))
-        if observations:
-            network = dict(symbol='ETH', source_urls=sources, retrieved_at=retrieved,
-                           latest=observations[-1], dates=len(observations))
-            if inputs:
-                try:
-                    network['latest_ratios'] = usage_ratios(inputs[-1], timestamp(observations[-1]['time']))
-                except ValueError:
-                    # A gap or a zero denominator leaves the comparison unknown.
-                    pass
+            series_inputs.append(dict(row, symbol=symbol, observed_at=row['time'],
+                                      retrieved_at=retrieved, source_urls=sources,
+                                      baseline=observations[index-30:index]))
+        inputs.extend(series_inputs)
+        network = dict(symbol=symbol, source_urls=sources, retrieved_at=retrieved,
+                       latest=observations[-1], dates=len(observations))
+        networks[symbol] = network
+        if series_inputs:
+            try:
+                network['latest_ratios'] = usage_ratios(series_inputs[-1], timestamp(observations[-1]['time']))
+            except ValueError:
+                # A gap or a zero denominator leaves the comparison unknown.
+                pass
     caps = {}
     for symbol in sorted(KEYHOLE_CAPS.keys() & symbols):
         record = feeds[symbol.lower() + '.MarketCapUSD']
@@ -137,7 +143,7 @@ def collect(now, symbols):
         supply = dict(symbol='ETH', time=stamp(end), amount_eth=value,
                       source_url=supply['source_url'], attribution=supply['attribution'],
                       retrieved_at=supply['retrieved_at'])
-    return history, inputs, network, caps, supply, token_activity
+    return history, inputs, networks, caps, supply, token_activity
 
 
 def stamp(epoch):
