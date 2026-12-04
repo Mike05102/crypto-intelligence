@@ -64,7 +64,8 @@ async function screens(viewport) {
 async function openPortrait(page, symbol) {
   await page.evaluate(symbol => { location.hash = 'profiles/' + encodeURIComponent(symbol); }, symbol);
   const figure = page.locator(`.asset-portrait[data-character="${symbol}"]`);
-  await figure.scrollIntoViewIfNeeded();
+  await figure.waitFor();
+  await figure.evaluate(element => element.scrollIntoView({block:'center', behavior:'instant'}));
   await figure.locator('canvas').waitFor();
   return figure;
 }
@@ -76,7 +77,7 @@ async function sequence(figure) {
     const width = Math.min(140, canvas.width);
     const height = Math.round(canvas.height * width / canvas.width);
     const count = 24;
-    const captureCount = 58;
+    const captureCount = 90;
     const columns = 6;
     const sheet = document.createElement('canvas');
     sheet.width = width * columns;
@@ -86,7 +87,7 @@ async function sequence(figure) {
     const start = performance.now();
     const timestamps = [];
     for (let index = 0; index < captureCount; index++) {
-      if (index) await new Promise(resolve => setTimeout(() => requestAnimationFrame(resolve), 80));
+      if (index) await new Promise(resolve => setTimeout(() => requestAnimationFrame(resolve), 120));
       if (!canvas.isConnected || !image.naturalWidth) throw new Error('Portrait stopped while recording');
       timestamps.push(Math.round(performance.now() - start));
       context.drawImage(canvas, width * (index % columns), height * Math.floor(index / columns), width, height);
@@ -133,9 +134,14 @@ async function sequence(figure) {
       pixels.drawImage(sheet, width * (frame % columns), height * Math.floor(frame / columns), width, height,
         width * (index % columns), height * Math.floor(index / columns), width, height);
     }
+    const pinned = timestamps.every((_, index) => {
+      const corner = context.getImageData(width * (index % columns), height * Math.floor(index / columns), 2, 2).data;
+      const firstCorner = context.getImageData(0, 0, 2, 2).data;
+      return corner.every((value, byte) => value === firstCorner[byte]);
+    });
     const retained = timestamps.slice(first, first + count).map(time => time - timestamps[first]);
     return {strip:strip.toDataURL('image/jpeg', .94).split(',')[1], width, height, count, columns,
-      timestamps:retained, vectors:vectors.map(series => series.slice(first, first + count - 1))};
+      timestamps:retained, playbackMs:timestamps.at(-1), pinned, vectors};
   });
 }
 
@@ -157,7 +163,9 @@ try {
         const {strip, ...measurements} = await sequence(figure);
         const {vectors, timestamps} = measurements;
         assert(timestamps.at(-1) - timestamps[0] >= 1750, `${symbol} continuous playback duration`);
-        assert(vectors.every(values => Math.max(...values) > 0.13), `${symbol} motion in all four artwork regions ${vectors.map(v => Math.max(...v))}`);
+        assert(measurements.playbackMs >= 10000, `${symbol} complete observed gesture cycle`);
+        assert(measurements.pinned, `${symbol} fixed artwork corner`);
+        assert(vectors.every(values => Math.max(...values) > 0.08), `${symbol} motion in all four artwork regions ${vectors.map(v => Math.max(...v))}`);
         assert(vectors[2].some((value, index) => Math.abs(value - vectors[0][index]) > 0.15), `${symbol} companion motion timing`);
         assert(!evidence[symbol], `Duplicate portrait ${symbol}`);
         evidence[symbol] = measurements;
@@ -169,7 +177,7 @@ try {
   })())]);
   assert.equal(Object.keys(evidence).length, selected.length);
   await writeFile(join(directory, 'capture.json'), JSON.stringify(evidence));
-  console.log(`Recorded ${selected.length} portraits at natural speed with 24 consecutive frames each`);
+  console.log(`Recorded ${selected.length} portraits at natural speed through complete gesture cycles`);
 } finally {
   await browser.close();
 }

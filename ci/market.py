@@ -176,7 +176,7 @@ def collect():
     payment_peers = collect_payment_peers(now, caps)
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'TON' in symbols else None
-    indicative = collect_spectrum(symbols, history, datetime.now(timezone.utc))
+    indicative = collect_spectrum(symbols, datetime.now(timezone.utc))
     reference, indicative_jpy = collect_reference(history, now.date(), indicative)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(registered), supplemental_assets=supplemental,

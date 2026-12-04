@@ -10,6 +10,20 @@ class Signals(unittest.TestCase):
         self.assertEqual([row['id'] for row in daily_events('BTC', rows)], ['CI-S01'])
         self.assertEqual(daily_events('BTC', rows[:10] + rows[11:]), [])
 
+    def test_coverage_distinguishes_observation_no_detection_and_missing_series(self):
+        from ci.signals import analyze
+
+        days = [dict(end=index * 86400, close=100, volume=None) for index in range(1, 32)]
+        market = dict(history={'BTC': dict(rows=days, source_url='https://example.invalid/close',
+                                           retrieved_at='2026-12-04T00:00:00Z')},
+                      built_at='2026-12-04T00:00:00Z', spreads=dict(events=[]), sources={})
+        report = analyze(market)['coverage']
+        self.assertEqual(report['CI-S01'], {})
+        self.assertEqual(report['CI-S06']['BTC']['checks'], 1)
+        self.assertFalse(report['CI-S06']['BTC']['matched'])
+        self.assertIsNone(report['CI-S06']['BTC']['last_detection'])
+        self.assertEqual(report['CI-S06']['BTC']['performance_24h']['count'], 0)
+
     def test_exact_exit_and_benchmark(self):
         rows = [dict(end=86400, close=100), dict(end=172800, close=100), dict(end=259200, close=110)]
         event = dict(id='CI-S01', symbol='BTC', time=86400)

@@ -1,16 +1,44 @@
-// Portraits are painted from one original so moving parts cannot uncover a cutout.
-// The regions in crypto.css were placed against each corresponding illustration.
-const wings = new Set('A ADA ALGO APT AXS BAT BOBA CHZ COT CRTS CYBER DOT ETH FCR FPL FSCC FTT IOST LPT LSK MASK MKR NIDT NIGHT OMG ONT OP OSHI QTUM RNDR SHX SKY SOL SVL THETA UPC XDC XLM XRP'.split(' '));
-const tails = new Set('APE ASTR ATOM AVAX BNB BRIL BSV BTC CC DAI ELF ENJ ETC FET FIL FLR GALA GIGGLE HBAR IOTX JASMY JOC KAIA L-BTC MATIC MEME NEAR OKB RENDER SEI SHIB SKEB SNPT TAO TON TRB TRX WBTC XCP ZAIF ZPGAG'.split(' '));
-const gills = new Set(['PEPE', 'SUI', 'XYM']);
-const smallLife = new Set(['EFI', 'GRAM', 'GRT', 'IMX', 'MANA', 'ZIL']);
-const heads = new Set(['BCH', 'JMY', 'PLT', 'POL']);
+// Every frame samples the same painting through a continuous inverse mesh. Joints
+// drive nearby mesh vertices, tapering to fixed pins at the edges of each cage.
+const winged = new Set('A ADA ALGO APT AXS BAT BOBA CHZ COT CRTS CYBER DOT ETH FCR FPL FSCC FTT IOST LPT LSK MASK MKR NIDT NIGHT OMG ONT OP OSHI QTUM RNDR SHX SKY SOL SVL THETA UPC XDC XLM XRP'.split(' '));
+const tailed = new Set('APE ASTR ATOM AVAX BNB BRIL BSV BTC CC DAI ELF ENJ ETC FET FIL FLR GALA GIGGLE HBAR IOTX JASMY JOC KAIA L-BTC MATIC MEME NEAR OKB RENDER SEI SHIB SKEB SNPT TAO TON TRB TRX WBTC XCP ZAIF ZPGAG'.split(' '));
 const FRAME_INTERVAL = 1000 / 24;
 const MAX_RENDERERS = 3;
-const sin = Math.sin;
-const TAU = Math.PI * 2;
-const smooth = value => value * value * (3 - 2 * value);
-const wave = (time, period, phase = 0) => sin(TAU * (time / period + phase));
+const ease = value => value * value * (3 - 2 * value);
+
+// Joint pivot, influence centre, influence radii and signed pose angle in degrees.
+const authored = {
+  BTC: {
+    eyes: [[.468,.227,.068,.024,-.05], [.619,.210,.066,.024,-.09]],
+    mouth: [.550,.256,.053,.023], lean: 3,
+    hair: [[.274,.174], [.190,.162], [.106,.088], 5],
+    head: [[.530,.283], [.519,.190], [.235,.139], 4],
+    arm: [[.334,.308], [.224,.224], [.170,.130], -16],
+    tip: [[.159,.226], [.248,.171], [.111,.074], 14],
+    animal: [[.773,.682], [.799,.624], [.199,.093], -12],
+    detail: [[.703,.596], [.683,.580], [.066,.042], 18],
+  },
+  XRP: {
+    eyes: [[.243,.414,.075,.025,-.01], [.428,.413,.073,.025,.025]],
+    mouth: [.351,.447,.052,.022], lean: -2,
+    hair: [[.122,.359], [.101,.456], [.110,.087], -5],
+    head: [[.363,.480], [.351,.386], [.263,.137], -4],
+    arm: [[.287,.515], [.317,.548], [.127,.051], -15],
+    tip: [[.293,.535], [.341,.559], [.086,.039], 16],
+    animal: [[.708,.613], [.712,.479], [.156,.153], 9],
+    detail: [[.737,.598], [.862,.522], [.133,.132], -11],
+  },
+  LINK: {
+    eyes: [[.406,.354,.083,.027,-.11], [.655,.320,.066,.024,-.10]],
+    mouth: [.570,.381,.058,.023], lean: -3,
+    hair: [[.252,.361], [.251,.363], [.151,.103], 5],
+    head: [[.563,.438], [.502,.307], [.316,.177], -4],
+    arm: [[.495,.491], [.499,.452], [.112,.077], 14],
+    tip: [[.449,.487], [.518,.449], [.093,.048], -9],
+    animal: [[.215,.737], [.205,.674], [.185,.100], 12],
+    detail: [[.129,.642], [.105,.623], [.081,.059], -17],
+  },
+};
 
 function reading(style, name) {
   return (style.getPropertyValue(name).match(/-?[\d.]+(?=%)/g) ?? []).map(value => +value / 100);
@@ -21,91 +49,136 @@ function region(style, name) {
   if (values.length < 4) return null;
   if (style.getPropertyValue(name).trim().startsWith('inset(')) {
     const [top, right, bottom, left] = values;
-    return [left, top, 1 - right, 1 - bottom];
+    return [left, top, 1 - right - left, 1 - bottom - top];
   }
   const xs = values.filter((_, index) => index % 2 === 0);
   const ys = values.filter((_, index) => index % 2 === 1);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
-
-function ellipse(x, y, rx, ry) {
-  return [x, y, rx, ry];
-}
-
-function field(bounds, position, spread) {
-  const [left, top, right, bottom] = bounds;
-  const width = right - left;
-  const height = bottom - top;
-  return ellipse(left + width * position[0], top + height * position[1], width * spread[0], height * spread[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
 }
 
 function rig(element) {
+  const symbol = element.dataset.character;
+  if (authored[symbol]) return authored[symbol];
+
+  // Existing per-artwork landmarks seed the shared rig. The shoulder,
+  // secondary tip and companion neck use separate pivots.
   const style = getComputedStyle(element);
-  const hair = region(style, '--hair-mask');
   const body = region(style, '--body-mask');
-  const companion = region(style, '--companion-mask');
+  const animal = region(style, '--companion-mask');
+  const hair = region(style, '--hair-mask');
   const [left] = reading(style, '--eye-left');
   const [top] = reading(style, '--eye-top');
-  const [eyeWidth] = reading(style, '--eye-width');
-  if (!hair || !body || !companion || ![left, top, eyeWidth].every(Number.isFinite)) return null;
-  const symbol = element.dataset.character;
-  const type = wings.has(symbol) ? 'wing' : tails.has(symbol) ? 'tail'
-    : gills.has(symbol) ? 'gill' : smallLife.has(symbol) ? 'feelers' : heads.has(symbol) ? 'head' : 'ear';
-  const faceY = top + Math.min(.009, eyeWidth * .042);
-  const eyes = (symbol === 'SKY' ? [.47] : [.235, .765]).map(x =>
-    ellipse(left + eyeWidth * x, faceY, eyeWidth * .267, Math.min(.031, eyeWidth * .20)));
-  const direction = companion[0] + companion[2] > 1 ? 1 : -1;
-  const outer = direction > 0 ? .79 : .21;
-  const animal = {
-    wing:  field(companion, [outer, .51], [.61, .60]),
-    tail:  field(companion, [outer, .68], [.55, .54]),
-    gill:  field(companion, [outer, .36], [.58, .44]),
-    feelers: field(companion, [.53, .26], [.66, .51]),
-    ear:   field(companion, [.47, .24], [.65, .51]),
-    head:  field(companion, [.49, .35], [.67, .54]),
-  }[type];
+  const [eyesWidth] = reading(style, '--eye-width');
+  if (!hair || !body || !animal || ![left, top, eyesWidth].every(Number.isFinite)) return null;
+  const [x, y, w, h] = body;
+  const [ax, ay, aw, ah] = animal;
+  const [hx, hy, hw, hh] = hair;
+  const center = left + eyesWidth / 2;
+  const shoulder = x + w * .42;
+  const direction = ax + aw / 2 > .5 ? 1 : -1;
+  const outer = direction > 0 ? .78 : .22;
+  const wing = winged.has(symbol);
+  const tail = tailed.has(symbol);
+  const eyeY = top + Math.min(.007, eyesWidth * .032);
   return {
-    hair: field(hair, [.48, .52], [.69, .72]),
-    body: field(body, [.50, .54], [.73, .78]),
-    animal, eyes, type, direction,
-    phase: [...symbol].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 8 / 8,
+    eyes: (symbol === 'SKY' ? [.47] : [.24, .76]).map(fraction =>
+      [left + eyesWidth * fraction, eyeY, eyesWidth * .245, Math.min(.027, eyesWidth * .16)]),
+    mouth: [center, eyeY + eyesWidth * .29, eyesWidth * .27, eyesWidth * .13],
+    lean: direction * 2,
+    head: [[center, eyeY + eyesWidth * .53], [center, eyeY - eyesWidth * .18],
+      [Math.max(hw * .66, eyesWidth * .94), Math.max(hh * .60, eyesWidth * .69)], direction * 4],
+    hair: [[hx + hw * .55, hy + hh * .20], [hx + hw * .50, hy + hh * .59],
+      [hw * .64, hh * .74], -direction * 6],
+    arm: [[shoulder, y + h * .24], [x + w * .36, y + h * .48], [w * .53, h * .68], direction * 9],
+    tip: [[shoulder, y + h * .47], [x + w * .29, y + h * .61], [w * .38, h * .47], direction * -10],
+    animal: [[ax + aw * .50, ay + ah * .58], [ax + aw * .49, ay + ah * .35], [aw * .60, ah * .51], direction * 12],
+    detail: [[ax + aw * .5, ay + ah * (tail ? .67 : .42)], [ax + aw * outer, ay + ah * (tail ? .66 : .21)],
+      [aw * .49, ah * .51], direction * (wing ? 15 : -13)],
   };
 }
 
-function strength(x, y, [cx, cy, rx, ry]) {
-  const radius = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
-  return radius < 1 ? smooth(1 - radius) : 0;
+// Timings describe poses with a short hold and return instead of perpetual
+// oscillation. The animal reacts on its own beat and idles between gestures.
+function gesture(time, start, reach, hold, release) {
+  const elapsed = time - start;
+  if (elapsed <= 0 || elapsed >= reach + hold + release) return 0;
+  if (elapsed < reach) return ease(elapsed / reach);
+  if (elapsed < reach + hold) return 1;
+  return 1 - ease((elapsed - reach - hold) / release);
 }
 
-function eyeDisplacement(x, y, [cx, cy, rx, ry], closure) {
-  const horizontal = 1 - Math.abs(x - cx) / rx;
-  const dy = (y - cy) / ry;
-  if (horizontal <= 0 || Math.abs(dy) >= 1) return 0;
-  const opening = 1 - closure * smooth(horizontal) * .94;
-  return (dy / (opening + (1 - opening) * Math.abs(dy)) - dy) * ry;
+function pose(time, lean) {
+  const t = time % 10.8;
+  return {
+    blink: Math.max(gesture(t,.81,.085,.042,.145), gesture(t,4.31,.090,.050,.15),
+      gesture(t,8.73,.085,.048,.17)),
+    expression: gesture(t,1.73,.56,1.03,.8),
+    head: gesture(t,1.34,.53,1.35,.78) - gesture(t,7.51,.55,.48,.59) * .56,
+    arm: gesture(t,3.92,.48,1.0,.92) + gesture(t,8.47,.36,.17,.58) * .42,
+    tip: gesture(t,4.04,.52,.92,.88) + gesture(t,8.54,.37,.14,.52) * .55,
+    animal: gesture(t,.25,.38,.48,.72) - gesture(t,5.76,.67,.78,.63) * .62,
+    detail: gesture(t,.15,.32,.13,.60) + gesture(t,6.42,.33,.12,.63) - gesture(t,7.08,.26,.08,.58) * .42,
+    hair: gesture(t,1.70,.53,1.05,1.05) - gesture(t,7.72,.45,.50,.70) * .42,
+    brow: gesture(t,1.60,.48,1.04,.83) * lean,
+  };
 }
 
-function pixelsFor(width, height, regions) {
-  const result = [];
-  const {hair, body, animal, eyes} = regions;
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const u = x / width;
-      const v = y / height;
-      const strand = strength(u, v, hair);
-      const chest = strength(u, v, body);
-      const limb = strength(u, v, animal);
-      const eye = eyes.findIndex(([cx, cy, rx, ry]) => Math.abs(u - cx) < rx && Math.abs(v - cy) < ry);
-      if (!strand && !chest && !limb && eye === -1) continue;
-      result.push({x, y, strand, chest, limb, eye});
+function controls(regions, width, height) {
+  const joints = ['tip', 'arm', 'detail', 'animal', 'head', 'hair'].map(name => {
+    const [pivot, center, radius, degrees] = regions[name];
+    return {name, x:pivot[0] * width, y:pivot[1] * height, angle:degrees * Math.PI / 180,
+      cage:[center[0] * width, center[1] * height, radius[0] * width, radius[1] * height]};
+  });
+  const size = width * height;
+  const weights = joints.map(({cage:[cx, cy, rx, ry]}) => {
+    const field = new Float32Array(size);
+    for (let y = Math.max(1, Math.floor(cy - ry)); y < Math.min(height - 1, cy + ry); y++) {
+      for (let x = Math.max(1, Math.floor(cx - rx)); x < Math.min(width - 1, cx + rx); x++) {
+        const radius = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        if (radius < 1) field[y * width + x] = ease(Math.min(1, (1 - radius) / .62));
+      }
     }
+    return field;
+  });
+  const features = [...regions.eyes, regions.mouth].map(([x,y,rx,ry,tilt = 0]) =>
+    [x * width, y * height, rx * width, ry * height, tilt * height / width]);
+  // Transform the facial features after the inverse head transform. Expand
+  // their target bounds to account for the shift when the head is angled.
+  const pixels = [];
+  for (let i = width; i < size - width; i++) {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    if (weights.some(field => field[i]) ||
+      features.some(([cx,cy,rx,ry,tilt]) => Math.abs(x - cx) < rx && Math.abs(y - cy - (x - cx) * tilt) < ry)) pixels.push(i);
   }
-  return result;
+  return {joints, weights, features, pixels};
 }
 
-function blinkAt(time, phase) {
-  const distance = Math.abs((time + 1.05 - phase * .30) % 4.35 - 1.68);
-  return distance < .19 ? (Math.cos(Math.PI * distance / .19) + 1) / 2 : 0;
+function eyelid(x, y, [cx, cy, rx, ry, tilt], amount, brow) {
+  if (!amount && !brow) return y;
+  const span = (x - cx) / rx;
+  const axis = cy + (x - cx) * tilt;
+  const vertical = (y - axis) / ry;
+  if (Math.abs(span) >= 1 || Math.abs(vertical) >= 1) return y;
+  const center = ease(Math.min(1, (1 - Math.abs(span)) / .45));
+  // Compress the iris aperture. Piecewise interpolation preserves the two
+  // anchored rims, the dark eyelash line and the surrounding skin.
+  const opening = 1 - .91 * center * amount;
+  const middle = (.30 - .34 * span * span) * center * amount + brow * .02 * center;
+  const halfAperture = .68;
+  const skin = 1 - halfAperture;
+  const low = middle - halfAperture * opening;
+  const high = middle + halfAperture * opening;
+  if (vertical < low) return axis + ry * (-1 + (vertical + 1) * skin / (low + 1));
+  if (vertical > high) return axis + ry * (1 - (1 - vertical) * skin / (1 - high));
+  return axis + ry * ((vertical - middle) / opening);
+}
+
+function smile(x, y, [cx, cy, rx, ry], amount) {
+  const span = Math.abs(x - cx) / rx;
+  const vertical = Math.abs(y - cy) / ry;
+  if (span >= 1 || vertical >= 1) return y;
+  return y + ry * .75 * amount * ease(1 - vertical) * (span * 2 - .38) * ease(1 - span);
 }
 
 function sample(source, target, width, offset, x, y) {
@@ -130,7 +203,7 @@ function renderer(element) {
   const canvas = document.createElement('canvas');
   canvas.className = 'portrait-motion';
   canvas.setAttribute('aria-hidden', 'true');
-  const scale = Math.min(1, Math.sqrt(65536 / (image.naturalWidth * image.naturalHeight)));
+  const scale = Math.min(1, Math.sqrt(96000 / (image.naturalWidth * image.naturalHeight)));
   const width = canvas.width = Math.round(image.naturalWidth * scale);
   const height = canvas.height = Math.round(image.naturalHeight * scale);
   const context = canvas.getContext('2d', {alpha:false});
@@ -138,29 +211,32 @@ function renderer(element) {
   context.drawImage(image, 0, 0, width, height);
   const frame = context.getImageData(0, 0, width, height);
   const original = new Uint8ClampedArray(frame.data);
-  const pixels = pixelsFor(width, height, regions);
+  const {joints, weights, features, pixels} = controls(regions, width, height);
   element.append(canvas);
   return {
     canvas, time: 0,
     paint() {
-      const {phase, eyes, direction, type} = regions;
-      const time = this.time;
-      const hair = wave(time, 3.35, phase);
-      const breath = (1 + wave(time, 3.05, -.25)) / 2;
-      const swing = wave(time, type === 'wing' ? 1.38 : 2.19, phase);
-      const flick = wave(time, type === 'wing' ? 1.38 : 1.81, phase + .24);
-      const horizontal = (type === 'wing' ? .024 : type === 'tail' ? .033 : .030) * direction;
-      const vertical = type === 'wing' ? .047 : type === 'tail' ? .019 : .027;
-      const closure = blinkAt(time, phase);
-      for (const {x, y, strand, chest, limb, eye} of pixels) {
-        const u = x / width;
-        const v = y / height;
-        const sx = (u + hair * strand * .028 + breath * chest * (u - regions.body[0]) * -.056
-          + swing * limb * horizontal) * width;
-        const eyelid = eye >= 0 && closure ? eyeDisplacement(u, v, eyes[eye], closure) : 0;
-        const sy = (v + hair * strand * .008 + breath * chest * .023 + flick * limb * vertical + eyelid) * height;
-        sample(original, frame.data, width, (y * width + x) * 4, Math.max(0, Math.min(width - 1.01, sx)),
-          Math.max(0, Math.min(height - 1.01, sy)));
+      const state = pose(this.time, regions.lean);
+      const rotations = joints.map(joint => {
+        const angle = state[joint.name] * joint.angle;
+        return [Math.cos(angle) - 1, Math.sin(angle)];
+      });
+      for (const index of pixels) {
+        let x = index % width;
+        let y = Math.floor(index / width);
+        for (let bone = 0; bone < joints.length; bone++) {
+          const weight = weights[bone][index];
+          if (!weight) continue;
+          const [cosine, sine] = rotations[bone];
+          const dx = x - joints[bone].x;
+          const dy = y - joints[bone].y;
+          x += (cosine * dx + sine * dy) * weight;
+          y += (cosine * dy - sine * dx) * weight;
+        }
+        for (let i = 0; i < features.length - 1; i++) y = eyelid(x, y, features[i], state.blink, state.brow);
+        y = smile(x, y, features.at(-1), state.expression);
+        sample(original, frame.data, width, index * 4, Math.max(0, Math.min(width - 1.01, x)),
+          Math.max(0, Math.min(height - 1.01, y)));
       }
       context.putImageData(frame, 0, 0);
     },

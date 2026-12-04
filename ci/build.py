@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
+from ci.reference_archive import coverage, read as read_reference_archive
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
 from ci.site import metadata
@@ -40,6 +41,7 @@ def write_histories(output, history):
 
 def main():
     market = collect()
+    market['reference_archive'] = coverage(read_reference_archive())
     market['signals'] = analyze(market)
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
     market.pop('signal_inputs', None)

@@ -125,7 +125,29 @@ DETECTORS = {
 }
 
 
-def detect_network(inputs, approved_sources, built_at):
+def measurements(rule, row, observed, values):
+    if values:
+        return values
+    if rule == 'CI-S02':
+        previous = amount(row['previous_balance'], positive=True)
+        current = amount(row['current_balance'])
+        return dict(previous_balance=previous, current_balance=current, increase=current / previous - 1)
+    if rule == 'CI-S03':
+        return usage_ratios(row, observed)
+    if rule == 'CI-S04':
+        ratio = amount(row['capitalization']) / amount(row['usage'])
+        peer_median = median(amount(item['capitalization']) / amount(item['usage']) for item in row['peers'])
+        return dict(multiple=ratio, peer_median=peer_median, peers=len(row['peers']))
+    if rule == 'CI-S05':
+        quantity = sum(float(item['quantity']) for item in row['releases']
+                       if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY
+                       and item['kind'] == 'newly_circulating')
+        return dict(scheduled=quantity, circulating_supply=row['circulating_supply'],
+                    ratio=quantity / float(row['circulating_supply']))
+    return {}
+
+
+def detect_network(inputs, approved_sources, built_at, observe=None):
     events = []
     checked = set()
     cutoff = timestamp(built_at)
@@ -144,6 +166,8 @@ def detect_network(inputs, approved_sources, built_at):
             except (ValueError, TypeError, KeyError, OverflowError):
                 continue
             checked.add(rule)
+            if observe:
+                observe(rule, row['symbol'], observed, measurements(rule, row, observed, values), bool(values), sources)
             if values:
                 events.append(dict(id=rule, symbol=row['symbol'], time=available, values=values,
                                    sources=sources, retrieved_at=row['retrieved_at']))

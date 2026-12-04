@@ -141,7 +141,7 @@ def collect(now, symbols):
         record = feeds[symbol.lower() + '.MarketCapUSD']
         if record:
             end, value = next(reversed(record['rows'].items()))
-            retained = 45 if symbol in {'BCH', 'DASH', 'DOGE', 'LTC'} else 7
+            retained = 90 if symbol in {'BCH', 'DASH', 'DOGE', 'LTC'} else 7
             caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
                                 source_url=record['source_url'], attribution=record['attribution'],
                                 retrieved_at=record['retrieved_at'],

@@ -250,10 +250,10 @@ TON_DEX_TERMS = 'https://registry.opendata.aws/aws-public-blockchain/'
 TON_DEX_POOL = '0:8649CAD97B5C5BC96A960EF748EA6CCFF8601C01616FE995EE6893AE4AA7A6C6'
 SOURCES[TON_DEX] = dict(
     publisher='TON Studio / AWS Registry of Open Data',
-    title='Raw TON DEX fills: one STON.fi v2 GRAM/USDT pool',
+    title='Raw TON DEX fills: STON.fi v2 and DeDust v2 GRAM/USDT',
     terms=TON_DEX_TERMS, license='MIT license listed for AWS Public Blockchain Data',
     reviewed_at='2026-12-03',
-    scope='Independent daily summaries of decoded public fills. No raw trader addresses or exchange quotes.')
+    scope='Independent daily summaries of direct public on-chain fills. Only aggregate statistics; no trader addresses or exchange quotes.')
 
 TON_BALANCES = 'https://github.com/ton-studio/ton-etl/blob/main/datalake/README.md#balances-history'
 SOURCES[TON_BALANCES] = dict(

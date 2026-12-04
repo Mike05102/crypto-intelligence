@@ -42,7 +42,7 @@ def collect(history, now):
         return None
     recent = [dict(end=row['end'], amount_usd=row['close'] * supply[row['end']],
                    issued_btc=supply[row['end']], close_usd=row['close'])
-              for row in history['rows'][-45:] if row['end'] in supply]
+              for row in history['rows'][-90:] if row['end'] in supply]
     if not recent:
         return None
     latest = recent[-1]

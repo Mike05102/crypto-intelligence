@@ -21,34 +21,39 @@ RULES = {
 }
 
 
-def daily_events(symbol, rows):
-    events = []
+def daily_observations(rows):
     for index, today in enumerate(rows):
-        previous = rows[max(0, index-30):index]
-        if not previous or today['end'] - previous[0]['end'] != len(previous) * 86400:
+        previous = rows[max(0, index - 30):index]
+        if not previous or today['end'] - previous[0]['end'] != len(previous) * DAY:
             continue
-        if values := volume_surge(previous[-20:], today):
-            events.append(dict(id='CI-S01', symbol=symbol, time=today['end'], values=values))
+        if values := volume_measurement(previous[-20:], today):
+            yield 'CI-S01', today['end'], values, volume_trigger(values)
         if len(previous) == 30:
             drawdown = previous[-1]['close'] / max(row['close'] for row in previous) - 1
             trigger = max(row['close'] for row in previous[-7:])
-            if drawdown <= -.15 and today['close'] > trigger:
-                events.append(dict(id='CI-S06', symbol=symbol, time=today['end'],
-                                   values=dict(drawdown=drawdown, close=today['close'], trigger=trigger)))
-    return events
+            values = dict(drawdown=drawdown, close=today['close'], trigger=trigger)
+            yield 'CI-S06', today['end'], values, drawdown <= -.15 and today['close'] > trigger
 
 
-def volume_surge(previous, today):
+def daily_events(symbol, rows):
+    return [dict(id=rule, symbol=symbol, time=when, values=values)
+            for rule, when, values, matched in daily_observations(rows) if matched]
+
+
+def volume_measurement(previous, today):
     volumes = [row['volume'] for row in previous]
     if len(volumes) != 20 or any(volume is None for volume in volumes) or today['volume'] is None:
         return None
     baseline = median(volumes)
-    change = today['close'] / previous[-1]['close'] - 1
-    if baseline and today['volume'] >= 2 * baseline and abs(change) <= .03:
-        return dict(volume_ratio=today['volume'] / baseline, close_change=change)
+    if baseline:
+        return dict(volume_ratio=today['volume'] / baseline, close_change=today['close'] / previous[-1]['close'] - 1)
 
 
-def pool_volume(panel, built_at):
+def volume_trigger(values):
+    return values['volume_ratio'] >= 2 and abs(values['close_change']) <= .03
+
+
+def pool_volume(panel, built_at, observe=None):
     rows = panel['rows']
     cutoff = timestamp(built_at)
     published = [timestamp(row['published_at']) for row in rows]
@@ -61,9 +66,15 @@ def pool_volume(panel, built_at):
             continue
         if [row['end'] for row in prior] != list(range(current['end'] - 20 * DAY, current['end'], DAY)):
             continue
+        values = volume_measurement(prior, current)
+        if values is None:
+            continue
         evaluated += 1
-        if values := volume_surge(prior, current):
-            values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'])
+        matches = volume_trigger(values)
+        values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'])
+        if observe:
+            observe('CI-S01', panel['symbol'], current['end'], values, matches, [panel['source_url']])
+        if matches:
             events.append(dict(id='CI-S01', symbol=panel['symbol'], time=known, observed_end=current['end'],
                                entry=(known // DAY + 1) * DAY, values=values, venue=panel['venue'],
                                sources=[panel['source_url'], *current['partitions']],
@@ -174,24 +185,63 @@ def annotate_btc_regime(events, prices):
 
 
 def analyze(market):
-    events = sorted((dict(event, sources=[history['source_url']], retrieved_at=history['retrieved_at'])
-                     for symbol, history in market['history'].items() if history
-                     for event in daily_events(symbol, history['rows'])),
-                    key=lambda event: (event['time'], event['symbol'], event['id']))
-    datasets = [series['rows'] for series in market['history'].values() if series]
-    evaluated = ['CI-S06'] if any(len(rows) >= 31 for rows in datasets) else []
-    pool_count, pool_events = pool_volume(panel, market['built_at']) if (panel := market.get('dex_activity')) else (0, [])
-    events.extend(pool_events)
-    if pool_count or any(any(all(item['volume'] is not None for item in rows[i:i+21])
-                             for i in range(len(rows) - 20)) for rows in datasets):
-        evaluated.append('CI-S01')
-    if market['spreads']['compared']:
-        evaluated.append('CI-S07')
-        events.extend(market['spreads']['events'])
-    checked, network_events = detect_network(market.get('signal_inputs', {}), market['sources'], market['built_at'])
-    evaluated.extend(sorted(checked))
+    coverage = {rule: {} for rule in RULES}
+
+    def observe(rule, symbol, when, values, matched, sources):
+        row = coverage[rule].setdefault(symbol, dict(first=when, latest=when, checks=0, matches=0))
+        row['checks'] += 1
+        row['matches'] += bool(matched)
+        row['first'] = min(row['first'], when)
+        if when >= row['latest']:
+            row.update(latest=when, values=values, matched=bool(matched), sources=sources)
+
+    events = []
+    for symbol, series in market['history'].items():
+        if not series:
+            continue
+        for rule, when, values, matched in daily_observations(series['rows']):
+            sources = [series['source_url']]
+            observe(rule, symbol, when, values, matched, sources)
+            if matched:
+                events.append(dict(id=rule, symbol=symbol, time=when, values=values,
+                                   sources=sources, retrieved_at=series['retrieved_at']))
+    pool_count = market_count = 0
+    if panel := market.get('dex_activity'):
+        checked = {}
+        def pool_check(rule, symbol, when, values, matched, sources):
+            checked[when] = (rule, symbol, when, values, matched, sources)
+
+        pool_count, pool_events = pool_volume(panel, market['built_at'], pool_check)
+        narrow_checks = checked.copy()
+        checked.clear()
+        market_count, market_events = pool_volume(panel['multi_pool'], market['built_at'], pool_check) if panel.get('multi_pool') else (0, [])
+        # One test per UTC day. Prefer the wider panel wherever it has a
+        # complete baseline, including when its outcome is a non-detection.
+        for when, details in {**narrow_checks, **checked}.items():
+            observe(*details)
+        events.extend(event for event in pool_events if event['observed_end'] not in checked)
+        events.extend(market_events)
+    for row in market['spreads'].get('observations', []):
+        observe('CI-S07', row['symbol'], row['time'], row['values'],
+                row['values']['net_spread'] >= .005, row['sources'])
+    events.extend(market['spreads']['events'])
+    _, network_events = detect_network(market.get('signal_inputs', {}), market['sources'], market['built_at'], observe)
     events.extend(network_events)
     events.sort(key=lambda event: (event['time'], event['symbol'], event['id']))
+    evaluated = [rule for rule, symbols in coverage.items() if symbols]
+    grouped = {}
+    for event in events:
+        key = event['id'], event['symbol']
+        grouped.setdefault(key, []).append(event)
+    for rule, symbols in coverage.items():
+        for symbol, row in symbols.items():
+            detected = grouped.get((rule, symbol), [])
+            # Outcome calculation uses the same non-overlapping windows as
+            # the aggregate. A symbol with no outcome has no return estimate.
+            histories = {name: market['history'][name] for name in {symbol, 'BTC'} & market['history'].keys()}
+            summary, = evaluate(detected, histories, rules=(rule,), horizons=(24,))[rule]
+            row['performance_24h'] = summary
+            row['last_detection'] = detected[-1]['time'] if detected else None
     prices = close_prices(market['history'])
     annotate_btc_regime(events, prices)
     for rule in RULES:
@@ -214,4 +264,5 @@ def analyze(market):
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count,
-                usage_by_network=usage_by_network)
+                multi_pool_volume_windows=market_count,
+                usage_by_network=usage_by_network, coverage=coverage)

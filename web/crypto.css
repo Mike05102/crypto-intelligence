@@ -766,3 +766,10 @@
   --body-mask:inset(25% 62% 49% 19% round 18%);
   --companion-mask:inset(22% 17% 52% 58% round 18%);
 }
+
+.asset-signal-result { border-top:1px solid var(--line); padding:.55rem 0; }
+.asset-signal-result summary { display:flex; min-height:44px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .9rem; cursor:pointer; }
+.asset-signal-result summary span { color:var(--muted); font-size:.85rem; }
+.asset-signal-result summary::after { content:'+'; margin-inline-start:auto; color:var(--cyan); }
+.asset-signal-result[open] summary::after { content:'−'; }
+.asset-signal-result p { margin:.35rem 0; overflow-wrap:anywhere; }

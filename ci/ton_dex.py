@@ -16,6 +16,7 @@ from ci.sources import TON_DEX, TON_DEX_TERMS, TON_DEX_POOL
 BUCKET = 'https://aws-public-blockchain.s3.us-east-2.amazonaws.com/'
 PREFIX = 'v1.1/ton/dex_trades/'
 PTON = '0:671963027F7F85659AB55B821671688601CDCF1EE674FC7FBBB1A776A18D34A3'
+NATIVE = '0:' + '0' * 64
 USDT = '0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE'
 ARCHIVE = Path('data/ton-dex-daily.json')
 DAY = 86400
@@ -77,6 +78,39 @@ def aggregate(files, start):
     return dict(start=start, end=start + DAY, close=close, volume=volume, swaps=count)
 
 
+def aggregate_market(files, start):
+    import duckdb
+
+    with duckdb.connect(config={'threads': 1}) as db:
+        count, volume, close, first, last, venues, pools = db.execute("""
+            WITH swaps AS (
+                SELECT DISTINCT project, pool_address, tx_hash, event_time,
+                    token_sold_address, amount_sold_raw, amount_bought_raw
+                FROM read_parquet(?)
+                WHERE project_type = 'dex' AND event_type = 'trade' AND version = 2
+                  AND ((project = 'ston.fi' AND ? IN (token_sold_address, token_bought_address))
+                    OR (project = 'dedust' AND ? IN (token_sold_address, token_bought_address)))
+                  AND ? IN (token_sold_address, token_bought_address)
+                  AND event_time >= ? AND event_time < ?
+                  AND tx_hash IS NOT NULL AND pool_address IS NOT NULL
+                  AND amount_sold_raw > 0 AND amount_bought_raw > 0
+            ), by_minute AS (
+                SELECT event_time // 60 AS bucket, count(*) AS fills,
+                    min(event_time) AS first, max(event_time) AS last,
+                    sum(CASE WHEN token_sold_address = ? THEN amount_sold_raw ELSE amount_bought_raw END) AS quote,
+                    sum(CASE WHEN token_sold_address = ? THEN amount_bought_raw ELSE amount_sold_raw END) AS base
+                FROM swaps GROUP BY 1
+            )
+            SELECT sum(fills), sum(quote) / 1e6, arg_max(1000.0 * quote / base, bucket),
+                min(first), max(last), (SELECT count(DISTINCT project) FROM swaps),
+                (SELECT count(DISTINCT pool_address) FROM swaps)
+            FROM by_minute
+            """, [files, PTON, NATIVE, USDT, start, start + DAY, USDT, USDT]).fetchone()
+    if not count or venues != 2 or first > start + 1200 or last < start + DAY - 1200:
+        return None
+    return dict(start=start, end=start + DAY, close=close, volume=volume, swaps=count, venues=venues, pools=pools)
+
+
 def collect_day(item):
     from duckdb import Error as ParquetError
 
@@ -94,10 +128,12 @@ def collect_day(item):
                 path = Path(directory) / f'{index}.parquet'
                 path.write_bytes(body)
                 files.append(str(path))
-            row = aggregate(files, utc_start(day))
+            start = utc_start(day)
+            row = aggregate(files, start)
+            market = aggregate_market(files, start)
         if not row or not row['end'] <= modified.timestamp() <= datetime.fromisoformat(retrieved).timestamp():
             return None
-        return dict(row, published_at=modified.isoformat(), retrieved_at=retrieved,
+        return dict(row, market=market, published_at=modified.isoformat(), retrieved_at=retrieved,
                     partitions=[BUCKET + key for key, _, _ in partitions])
     except (ValueError, OSError, URLError, ParquetError):
         return None
@@ -114,8 +150,15 @@ def read_archive():
 
 def read_panel():
     rows = read_archive()
-    return dict(symbol='TON', current_ticker='GRAM', pair='GRAM/USDT', venue='STON.fi v2',
-                pool=TON_DEX_POOL, source_url=TON_DEX, license_url=TON_DEX_TERMS, rows=rows)
+    broader = [dict(row['market'], published_at=row['published_at'], partitions=row['partitions'],
+                    retrieved_at=row.get('market_retrieved_at', row['retrieved_at']))
+               for row in rows if row.get('market')]
+    panel = dict(symbol='TON', current_ticker='GRAM', pair='GRAM/USDT', venue='STON.fi v2',
+                 pool=TON_DEX_POOL, source_url=TON_DEX, license_url=TON_DEX_TERMS,
+                 rows=[{key: value for key, value in row.items() if key != 'market'} for row in rows])
+    panel['multi_pool'] = dict(symbol='TON', pair='GRAM/USDT', venue='STON.fi + DeDust', source_url=TON_DEX,
+                              rows=broader)
+    return panel
 
 
 def refresh(now, *, initial_days=2):
@@ -125,11 +168,15 @@ def refresh(now, *, initial_days=2):
     rows = {row['start']: row for row in archived}
     try:
         missing = [(day, parts) for day, parts in objects(first, previous).items()
-                   if utc_start(day) not in rows]
+                   if utc_start(day) not in rows or 'market' not in rows[utc_start(day)]]
         with ThreadPoolExecutor(max_workers=4) as pool:
             for row in pool.map(collect_day, missing):
                 if row:
-                    rows[row['start']] = row
+                    if original := rows.get(row['start']):
+                        rows[row['start']] = dict(original, market=row['market'],
+                                                   market_retrieved_at=row['retrieved_at'])
+                    else:
+                        rows[row['start']] = row
     except (ValueError, URLError, OSError, ElementTree.ParseError):
         pass
     result = [rows[start] for start in sorted(rows)[-MAX_DAYS:]]

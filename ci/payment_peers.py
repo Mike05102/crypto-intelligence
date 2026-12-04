@@ -10,6 +10,7 @@ from ci.sources import SPECTRUM_ADDRESSES
 
 CHAINS = dict(BTC='bitcoin', BCH='bitcoin-cash', LTC='litecoin', DOGE='dogecoin', DASH='dash',
               DGB='digibyte', VTC='vertcoin')
+LOOKBACK_DAYS = 90
 CAP_PEERS = {'BTC', 'BCH', 'LTC', 'DOGE', 'DASH'}
 
 
@@ -17,7 +18,7 @@ def parse(body, now):
     data = json.loads(body)
     if not data['source'].startswith('CoinSpectrum: distinct addresses'):
         raise ValueError('Unrecognized address-count methodology')
-    first = (now - timedelta(days=45)).date()
+    first = (now - timedelta(days=LOOKBACK_DAYS)).date()
     series = {}
     for row in data['chains']:
         symbol = row['symbol']
@@ -58,7 +59,19 @@ def align(series, caps):
         paired = sum(row['addresses'] is not None and row['cap_usd'] is not None for row in rows)
         return dict(day=day, end=end.isoformat(), paired=paired, rows=rows)
 
-    return max((snapshot(day) for day in days), key=lambda row: (row['paired'], row['day']))
+    panel = [snapshot(day) for day in sorted(days)]
+    latest = max(panel, key=lambda row: (row['paired'], row['day']))
+    coverage = {
+        symbol: dict(address_days=sum(series.get(symbol, {}).get(day) is not None for day in days),
+                     cap_days=len(cap_days.get(symbol, {})),
+                     matched_days=sum(row['addresses'] is not None and row['cap_usd'] is not None
+                                      for day in panel for row in day['rows'] if row['symbol'] == symbol))
+        for symbol in CHAINS
+    }
+    return dict(latest, coverage=coverage, first_day=panel[0]['day'], last_day=panel[-1]['day'],
+                bin_counts={count: sum(day['paired'] == count for day in panel) for count in range(len(CHAINS) + 1)},
+                qualifying_days=sum(day['paired'] >= 6 for day in panel))
+
 
 
 def collect(now, caps):
