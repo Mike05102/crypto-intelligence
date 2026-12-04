@@ -202,6 +202,14 @@ RETAIL_ACCOUNT = {
     (SBI_ID, 'VCTRADE'): 'https://www.sbivc.co.jp/account-guide',
     (COINTRADE_ID, None): 'https://support.coin-trade.cc/hc/ja/articles/900002847643',
     (ZAIF_ID, None): 'https://zaif.jp/terms_commencement_standards',
+    (OKJ_ID, None): 'https://support.okj.com/hc/ja/articles/59000157007641',
+    (COINESTATE_ID, None): ('https://www.coinestate.co.jp/static/resource/'
+                           'crypto_assets_spot_trading_service_terms_and_conditions_ja.pdf?v=20260612#page=3'),
+    (SBLOX_ID, None): 'https://support.sblox.jp/hc/ja/articles/40769982254233',
+    (RAKUTEN_ID, None): 'https://www.rakuten-wallet.co.jp/start/signup-guide-jpki.html',
+    (BTCBOX_ID, None): 'https://support.btcbox.co.jp/hc/ja/articles/360000236801',
+    (BINANCE_JP_ID, None): 'https://www.binance.com/ja/support/faq/detail/360027287111',
+    (BACKSEAT_ID, None): 'https://www.backseat-exchange.com/rules/a4-solicitation-and-start-transaction-standard',
 }
 
 
