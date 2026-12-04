@@ -48,7 +48,13 @@ try {
       assert(await page.locator('#map-selection').getByRole('link', {name:'発行量の出典'}).isVisible());
       await page.locator('#map-selection').getByRole('button', {name:'価格履歴を表示'}).click();
       assert.equal(await page.locator('#asset').inputValue(), 'BTC');
-    } else assert((await page.locator('#map-major-status').textContent()).includes('BTC'));
+    } else {
+      const missingMajor = page.locator('#map-major-status .map-major-entry').filter({hasText: 'BTC'});
+      const lastClose = missingMajor.locator('button[data-symbol="BTC"]');
+      assert.match(await lastClose.textContent(), /直近日足 \$[\d,.]+.*JST/);
+      await lastClose.click();
+      assert.equal(await page.locator('#asset').inputValue(), 'BTC');
+    }
     const small = page.locator('#map button');
     assert((await small.allTextContents()).every(label => label.trim().length > 0));
     await page.locator('#asset').selectOption('XRP');

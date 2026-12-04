@@ -228,6 +228,9 @@
 .map button { width:auto; height:auto; min-width:44px; min-height:44px; border:0; background:none; box-shadow:none; display:grid; justify-items:center; align-content:center; gap:.2rem; padding:.12rem; }
 .map-circle { width:var(--diameter); height:var(--diameter); border:1px solid currentColor; border-radius:50%; display:grid; align-content:center; justify-items:center; background:color-mix(in srgb,currentColor 12%,#10171b); }
 #map-major-status { border-inline-start:2px solid var(--cyan); padding-inline-start:.55rem; }
+.map-major-entry { margin-block:.35rem; }
+.map-major-entry button { display:grid; gap:.16rem; text-align:left; min-height:44px; margin-top:.2rem; padding:.32rem .55rem; }
+.map-major-entry button small { color:var(--muted); }
 .chart-periods { display:flex; flex-wrap:wrap; gap:.2rem; margin:.55rem 0; }
 .chart-periods button { min-height:44px; min-width:44px; padding:.4rem .55rem; }
 .chart-periods [aria-pressed="true"] { background:#21485c; border-color:#79cadc; }

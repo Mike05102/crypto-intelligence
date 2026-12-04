@@ -173,10 +173,24 @@ function render(market) {
   const majorStatus = $('map-major-status');
   if (missingMajors.length) {
     majorStatus.append(node('strong', t('主要銘柄の欠損', 'Missing major assets')));
-    for (const symbol of missingMajors) majorStatus.append(node('div', symbol + ' · ' +
-      (comparableSymbols.has(symbol) ? t('同日の時価総額なし', 'No same-day market cap')
-        : t('同日の騰落率なし', 'No same-day return')) +
-      (indexDay ? ' · ' + date(indexDay * 1000) : '')));
+    for (const symbol of missingMajors) {
+      const entry = node('div', null, 'map-major-entry');
+      entry.append(node('span', symbol + ' · ' + (comparableSymbols.has(symbol)
+        ? t('同日の時価総額なし', 'No same-day market cap')
+        : t('同日の騰落率なし', 'No same-day return'))));
+      const series = history[symbol];
+      const close = series?.currency === 'USD' ? series.rows.at(-1) : null;
+      if (close) {
+        const button = node('button');
+        button.type = 'button';
+        button.dataset.symbol = symbol;
+        button.append(node('strong', t('直近日足 ', 'Latest daily close ') + '$' + format.format(close.close)),
+          node('small', date(close.end * 1000) + ' · ' + t('価格履歴を表示', 'Open price history')));
+        button.onclick = () => choose(symbol);
+        entry.append(button);
+      }
+      majorStatus.append(entry);
+    }
   }
   majorStatus.hidden = !missingMajors.length;
   function pickMap(row) {
