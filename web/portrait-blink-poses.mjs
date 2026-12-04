@@ -1,6 +1,29 @@
 // The shutters are drawn in each original illustration's half-resolution coordinates.
 // Paths cover the iris and sclera, retaining the original brows, hair and outline.
 export const blinkPoses = {
+  APT: {width:246, height:256, skin:['#b8846d','#e3b198'], lash:'#654138', pet:['#793a44','#bd5f67'], petLash:'#583442',
+    eyes:[
+      ['M87 55 Q92 49 100 51 Q106 52 107 59 Q103 66 96 65 Q90 64 87 55Z','M89 55 Q98 60 105 55'],
+      ['M118 56 Q122 48 128 49 Q134 50 133 56 Q131 63 125 64 Q120 63 118 56Z','M120 55 Q125 59 131 53'],
+    ],
+    companion:[
+      ['M182 176 Q184 172 188 174 Q193 176 192 180 Q187 182 182 179Z','M184 177 Q188 178 190 176'],
+    ]},
+  PEPE: {width:254, height:254, skin:['#bd907b','#edbba4'], lash:'#4c5044', pet:['#ba708e','#f1a1b5'], petLash:'#674258',
+    eyes:[
+      ['M70 57 Q76 50 85 51 Q92 54 93 60 Q89 67 81 66 Q75 66 70 57Z','M73 57 Q83 62 91 56'],
+      ['M105 60 Q109 53 118 52 Q123 53 122 59 Q119 67 113 67 Q108 66 105 60Z','M107 59 Q115 63 120 56'],
+    ],
+    companion:[
+      ['M179 195 Q181 191 185 192 Q190 194 188 199 Q185 202 181 200Z','M181 196 Q185 198 188 195'],
+    ]},
+  SHIB: {width:255, height:255, skin:['#b87856','#eca975'], lash:'#603626', pet:['#e7bda4','#ffdfc0'], petLash:'#8d5441',
+    eyes:[
+      ['M61 55 Q69 47 77 51 Q81 53 81 57 Q78 62 72 63 Q66 62 61 58Z','M63 55 Q72 59 79 54'],
+    ],
+    companion:[
+      ['M163 132 Q169 128 174 131 Q177 134 176 137 Q169 137 163 134Z','M164 132 Q171 132 175 135'],
+    ]},
   ADA: {height:512, skin:['#e4ab90','#efb89d'], lash:'#624131', pet:['#b9914c','#e9c176'], petLash:'#604828',
     eyes:[
       ['M48 207 Q57 198 67 199 Q75 200 76 214 Q74 223 66 223 Q55 223 49 217Z','M51 211 Q63 217 73 207'],

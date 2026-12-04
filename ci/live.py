@@ -12,6 +12,7 @@ from ci.asset_pages import SYMBOL
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage
 from ci.site import CORE_GUIDES
 from ci.refresh_receipt import read as read_refresh_receipt
+from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
 ORIGIN = 'https://crypto-intelligence.pages.dev'
 MAX_BYTES = 8 * 1024 * 1024
@@ -157,6 +158,14 @@ def verify(revision):
     if (len(body) > REFERENCE_BYTES or archive.get('version') != 1 or
             reference != dict(reference_coverage(archive['observations']), path=reference['path'])):
         raise ValueError('Reference archive does not match the published index')
+    turnover = market['turnover_archive']
+    if turnover.get('path') != 'turnover-observations.json':
+        raise ValueError('Turnover archive route missing')
+    body = get('/turnover-observations.json', revision)
+    archive = json.loads(body)
+    if (len(body) > TURNOVER_BYTES or archive.get('version') != 1 or
+            any(turnover.get(key) != value for key, value in turnover_coverage(archive['rows']).items())):
+        raise ValueError('Turnover archive does not match the published index')
     forward = market['signals'].get('forward')
     if forward is not None and set(forward['counts']) != set(market['signals']['rules']):
         raise ValueError('Prospective tracking does not cover the signal rules')

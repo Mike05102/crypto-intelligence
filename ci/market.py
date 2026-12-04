@@ -138,7 +138,7 @@ def collect():
     from ci.keyhole import collect as collect_keyhole
     from ci.news import collect as collect_news
     from ci.operators import (HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, SUPPLEMENTAL_ASSETS,
-                              VENUE_NOTICES, current_spot_notice)
+                              VENUE_NOTICES, current_spot_notice, retail_evidence)
     from ci.payment_peers import collect as collect_payment_peers, valuation_inputs
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
@@ -172,6 +172,7 @@ def collect():
     venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
+    retail = retail_evidence(venue_notices, reported_assets)
     indices, activity_inputs, networks, caps, ether_supply, token_activity, supplies = collect_keyhole(now, symbols, COHORT)
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
@@ -190,11 +191,14 @@ def collect():
     holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
     reference, indicative_jpy = collect_reference(history, now.date(), indicative)
+    for symbol, checks in quote_audit['by_asset'].items():
+        checks['jpy'] = ('observed' if symbol in indicative_jpy else
+                         'fx_unavailable' if symbol in indicative else 'usd_unavailable')
     book_candidates = candidate_markets(venue_notices)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(registered), supplemental_assets=supplemental,
                               confirmed_purchase_count=None,
-                              venue_notices=venue_notices,
+                              venue_notices=venue_notices, retail_evidence=retail,
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=indicative, indicative_jpy=indicative_jpy,

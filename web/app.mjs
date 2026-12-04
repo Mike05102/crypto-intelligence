@@ -512,6 +512,10 @@ function render(market) {
       const state = hasModes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
       evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
         passed && !hasModes ? notice.schedule_source_url : notice.source_url));
+      if (hasModes && notice.retail_account_source_url) {
+        evidence.append(link(t('国内居住者の個人口座条件', 'Individual account eligibility in Japan'),
+          notice.retail_account_source_url));
+      }
       if (hasModes && notice.institutional_only) {
         evidence.append(link(t('法人対象・個人対象外', 'Institutional clients only'), notice.eligibility_source_url));
       }
@@ -545,6 +549,10 @@ function render(market) {
         .map(row => row.operator_id));
       coverage.append(t('公式資料で現物取引方式を確認した業者 ', 'Operators with publicly documented spot trading '),
         `${listed.size} / ${registry.operators.length} · `, link(t('金融庁の登録資料', 'FSA registry'), reference));
+      const retail = registry.retail_evidence;
+      if (retail) coverage.append(node('span', ' · ' + t('個人口座条件と現物取扱を照合した届出 ',
+        'Reported pairs matched to individual account terms and spot listings ') +
+        `${retail.documented_reported_pairs} / ${retail.reported_pairs}`));
       return;
     }
     if (selected.historical_notice && !Object.keys(selected.assets).length) {
@@ -671,6 +679,7 @@ function render(market) {
   }
   let officialIndex;
   let officialIndexRequest;
+  let officialIndexAttemptedAt = 0;
   function renderOfficialIndex() {
     const host = $('official-news-index');
     host.replaceChildren();
@@ -688,7 +697,14 @@ function render(market) {
     const stale = Date.now() - Date.parse(officialIndex.checked_at) > 3 * 3600000;
     section.append(node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
       (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
-    for (const [name, origin] of [['FSA', 'https://www.fsa.go.jp'], ['SEC', 'https://www.sec.gov']]) {
+    const scheduled = officialIndex.last_scheduled;
+    if (scheduled?.trigger === 'schedule' && /^\d{1,20}$/.test(scheduled.run_id)) {
+      section.append(link(t('最終定刻実行 ', 'Last scheduled run ') + date(scheduled.checked_at),
+        'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + scheduled.run_id),
+        node('p', t('取得に成功した配信元 ', 'Feeds retrieved ') + (scheduled.retrieved?.join(' / ') || missing), 'caption'));
+    } else section.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
+    for (const [name, origin] of [['FSA', 'https://www.fsa.go.jp'], ['SEC', 'https://www.sec.gov'],
+      ['FED', 'https://www.federalreserve.gov']]) {
       const source = officialIndex.sources?.[name];
       if (!source) continue;
       section.append(node('h3', name + ' · ' + (source.status === 'observed'
@@ -709,7 +725,8 @@ function render(market) {
     host.append(section);
   }
   function loadOfficialIndex() {
-    if (officialIndexRequest) return;
+    if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
+    officialIndexAttemptedAt = Date.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
     officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json',
@@ -721,9 +738,13 @@ function render(market) {
       officialIndex = data;
     }).catch(() => {}).finally(() => {
       clearTimeout(timeout);
+      officialIndexRequest = null;
       renderOfficialIndex();
     });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !$('news').hidden) loadOfficialIndex();
+  });
   function publicationDay(value) {
     if (!value) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;

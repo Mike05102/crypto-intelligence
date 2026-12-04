@@ -5,6 +5,7 @@ XRP_PRIORITY = 'https://x.com/bgarlinghouse/status/2128639787938492692'
 XRP_ENGINEERING = 'https://x.com/ja_akinyele/status/2128372090474525085'
 SOL_ROADMAP = 'https://solana.com/news/solana-is-going-post-quantum'
 ETH_DRAFT = 'https://eips.ethereum.org/EIPS/eip-8530'
+ETH_ROADMAP = 'https://blog.ethereum.org/2026/11/23/pqai-0'
 BTC_DRAFT = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki'
 NSA_ADVISORY = ('https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/'
                 'nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/')
@@ -21,7 +22,8 @@ QUANTUM = dict(
              target=['資産保護は2027年3月末、合意方式は2027年末が目標。', 'Asset protection by March 31, 2027. Consensus by year-end 2027.']),
         dict(symbol='ETH', url=ETH_DRAFT,
              stage=['バリデーター署名のEIP-8530は草案。', 'Validator signature proposal EIP-8530 is a draft.'],
-             target=['この草案に本番適用日の確定記載はありません。', 'The draft specifies no confirmed mainnet date.']),
+             target=['研究者は2028年12月を目標として提案。財団の内部期限は2029年。',
+                     'Researchers proposed a December 2028 target. The foundation retains a 2029 internal deadline.']),
         dict(symbol='BTC', url=BTC_DRAFT,
              stage=['公開鍵を露出しにくくする出力方式のBIP-360は草案。', 'BIP-360, a less publicly exposed output type, is a draft.'],
              target=['有効化時期は未確定。署名方式の移行は別課題。', 'Activation is unconfirmed. Signature migration is separate.']),
@@ -29,6 +31,28 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol=None, category='adoption', state='published',
+         url=('https://www.circle.com/pressroom/nairobi-securities-exchange-and-circle-collaborate-'
+              'to-explore-onchain-infrastructure-for-capital-markets-in-kenya'),
+         published_at='2026-12-03', event_date=None, reviewed_at='2026-12-04',
+         title=['ナイロビ証券取引所、Circleと国際投資の決済基盤を検討',
+                'Nairobi Securities Exchange and Circle explore cross-border settlement'],
+         change=['両社は、ケニア資本市場への投資資金の移動にUSDCとArcを使えるか検討する覚書を発表した。',
+                 'The parties announced a memorandum to explore using USDC and Arc for investment flows involving Kenya’s capital markets.'],
+         why=['外国からの入金や売却代金の送金を短縮できる可能性がある。実際の短縮幅は参加金融機関や換金経路に左右される。',
+              'The infrastructure could shorten funding and repatriation. Actual savings depend on the participating institutions and conversion routes.'],
+         next=['実証の日程、参加金融機関、現地通貨の換金条件と当局上の扱いを確認する。',
+               'Watch for a pilot timetable, participating financial institutions, local-currency conversion terms and regulatory treatment.']),
+    dict(symbol='ETH', category='protocol', state='published', url=ETH_ROADMAP,
+         published_at='2026-11-23', event_date=None, reviewed_at='2026-12-04', topic=QUANTUM['id'],
+         title=['Ethereum財団、量子耐性に向けた3つの移行作業を説明',
+                'Ethereum Foundation outlines three post-quantum workstreams'],
+         change=['合意形成用の署名、ウォレットの認証、データの検証方式を別々に更新する構想。開発ネットで試作が始まった。',
+                 'The foundation described separate upgrades for consensus signatures, wallet authentication and data commitments. Prototyping has begun on a development network.'],
+         why=['ウォレット移行や稼働ノードの負担も変わる。署名仕様だけで利用者の移行時期は決まらない。',
+              'Wallet migration and node requirements can also change. A signature specification alone leaves the user migration timetable open.'],
+         next=['2028年12月は研究者が示した目標。財団の2029年の内部期限と区別し、年明けの計画見直しを確認する。',
+               'Track the planned January review. A researcher proposed December 2028; the foundation’s internal deadline remains in 2029.']),
     dict(symbol='SOL', category='adoption', state='published',
          url='https://www.dtcc.com/press-releases/2026/dtcc-tokenization-service-to-connect-with-solana',
          published_at='2026-11-12', event_date=None, reviewed_at='2026-12-04',

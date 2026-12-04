@@ -1,13 +1,13 @@
 """Identified, multi-venue CoinSpectrum USD medians for verified asset identities."""
 import json
-from collections import Counter
-from datetime import date, datetime, timedelta
-from urllib.error import URLError
+from datetime import date, datetime, timedelta, timezone
+from urllib.error import HTTPError, URLError
 
 from ci.market import get, numeric
 from ci.sources import SPECTRUM_ASSETS, SPECTRUM_LIVE
 
 VOLUME_RECORDING_START = date(2026, 10, 26)
+APPROVED_SLUG_ALIASES = {'CYBER': {'cyberconnect'}}
 
 IDENTITIES = {
     'A': 'vaulta', 'ASTR': 'astar', 'BERA': 'berachain', 'BOBA': 'boba', 'BORA': 'bora',
@@ -32,90 +32,150 @@ IDENTITIES = {
 
 
 
-def freshness(document, now):
+def observation_time(document, now, max_age):
     observed = datetime.fromisoformat(document['generated_at'].replace('Z', '+00:00'))
-    if not -15 <= (now - observed).total_seconds() <= 86400:
-        raise ValueError('Missing recent reference')
-    return observed.isoformat()
+    if observed.tzinfo is None:
+        raise ValueError('Missing publication timezone')
+    observed = observed.astimezone(timezone.utc)
+    age = (now - observed).total_seconds()
+    status = 'fresh' if -15 <= age <= max_age else 'stale' if age > max_age else 'invalid_time'
+    return observed.isoformat(), status
 
 
 def venue_count(venues, declared):
     if (not isinstance(venues, list) or any(not isinstance(venue, str) or not venue for venue in venues)
-            or type(declared) is not int or len(venues) != declared or len(set(venues)) != declared
-            or declared < 2):
-        raise ValueError('Two independent venue labels are required')
+            or type(declared) is not int or len(venues) != declared or len(set(venues)) != declared):
+        raise ValueError('Invalid venue attribution')
     return declared
 
 
-def quote(amount, when, retrieved, venues, source):
-    return dict(amount_usd=numeric(amount, price=True), time=when, retrieved_at=retrieved,
-                venues=venues, source_url=source)
+def candidate_quote(price, venues, count, when, retrieved, source):
+    try:
+        verified = venue_count(venues, count)
+        amount = numeric(price, price=True)
+    except (ValueError, KeyError, TypeError):
+        return None, 'invalid_observation', None
+    if verified < 2:
+        return None, 'insufficient_markets', verified
+    return dict(amount_usd=amount, time=when, retrieved_at=retrieved,
+                venues=verified, source_url=source), 'observed', verified
 
 
-def parse(assets, live, symbols, now, asset_retrieved, live_retrieved):
-    asset_time = freshness(assets, now)
-    live_time = freshness(live, now) if live else None
-    entries = assets['assets']
-    counts = Counter(row['symbol'] for row in entries)
-    canonical = [row for row in entries if row['symbol'] in symbols
-                 and row.get('slug') == IDENTITIES.get(row['symbol'])]
-    canonical_counts = Counter(row['symbol'] for row in canonical)
-    candidates = {row['symbol']: row for row in canonical if canonical_counts[row['symbol']] == 1}
-    quotes, turnover = {}, {}
-    for symbol, entry in candidates.items():
-        if live and counts[symbol] == 1:
-            try:
-                row = live['assets'][symbol]
-                if row['method'] == 'median':
-                    venues = venue_count(row['sources_consulted'], row['venue_count'])
-                    quotes[symbol] = quote(row['price_usd'], live_time, live_retrieved, venues, SPECTRUM_LIVE)
-                    # Provider sums the in-band spot markets. Accept this only
-                    # alongside a verified multi-venue median, never its snapshot fallback.
-                    if venues >= 3 and row.get('volume_usd_24h') is not None:
-                        volume = numeric(row['volume_usd_24h'], price=True)
-                        turnover[symbol] = dict(quotes[symbol], volume_usd_24h=volume)
-                        # The provider seeded early days with a third-party series.
-                        # Keep only a complete window entirely after recording began.
-                        if (live_time[:10] >= (VOLUME_RECORDING_START + timedelta(days=30)).isoformat()
-                                and row.get('volume_days') == 30 and row.get('volume_usd_30d') is not None):
-                            try:
-                                median = numeric(row['volume_usd_30d'], price=True)
-                            except (TypeError, ValueError):
-                                pass
-                            else:
-                                turnover[symbol].update(volume_median_usd_30d=median, volume_median_days=30)
-            except (ValueError, KeyError, TypeError):
-                pass
-        if symbol in quotes:
-            continue
+def fetch_feed(url, ttl, now, max_age, field, shape, *, license_required=False):
+    try:
+        body, retrieved = get(url, ttl)
+        document = json.loads(body)
+        if not isinstance(document[field], shape):
+            raise ValueError('Unexpected feed shape')
+        when, status = observation_time(document, now, max_age)
+        if license_required and 'CC BY 4.0' not in document.get('attribution', ''):
+            status = 'license_unverified'
+        return document[field], dict(state=status, observed_at=when, retrieved_at=retrieved, source_url=url)
+    except HTTPError as error:
+        state = 'rate_limited' if error.code == 429 else 'transport_error'
+    except (URLError, TimeoutError):
+        state = 'transport_error'
+    except (AttributeError, ValueError, KeyError, TypeError):
+        state = 'invalid_response'
+    return None, dict(state=state, source_url=url)
+
+
+def live_observation(row, feed):
+    if row is None:
+        return None, 'not_published', None
+    if not isinstance(row, dict):
+        return None, 'invalid_observation', None
+    if row.get('method') != 'median':
+        state = 'insufficient_markets' if row.get('method') == 'single' else 'nonqualifying_method'
+        return None, state, row.get('venue_count')
+    return candidate_quote(row.get('price_usd'), row.get('sources_consulted'), row.get('venue_count'),
+                           feed['observed_at'], feed['retrieved_at'], SPECTRUM_LIVE)
+
+
+def snapshot_observation(entry, feed):
+    source = entry.get('price_source')
+    if not isinstance(source, dict):
+        return None, 'invalid_observation', None
+    if entry.get('stale_since'):
+        return None, 'publisher_stale', None
+    if source.get('method') != 'exchange' or source.get('aggregation') != 'median':
+        state = 'insufficient_markets' if source.get('aggregation') == 'single' else 'nonqualifying_method'
+        return None, state, source.get('count')
+    return candidate_quote(entry.get('price_usd'), source.get('confirmed_by'), source.get('count'),
+                           feed['observed_at'], feed['retrieved_at'], SPECTRUM_ASSETS)
+
+
+def turnover_observation(row, quote):
+    volume = row.get('volume_usd_24h')
+    if quote['venues'] < 3:
+        return None, 'insufficient_markets'
+    if volume is None:
+        return None, 'not_published'
+    try:
+        result = dict(quote, volume_usd_24h=numeric(volume, price=True))
+    except (TypeError, ValueError):
+        return None, 'invalid_observation'
+    # Earlier baseline days include seeded data from a third party.
+    if (quote['time'][:10] >= (VOLUME_RECORDING_START + timedelta(days=30)).isoformat()
+            and row.get('volume_days') == 30 and row.get('volume_usd_30d') is not None):
         try:
-            source = entry['price_source']
-            if source['method'] == 'exchange' and source['aggregation'] == 'median' and not entry.get('stale_since'):
-                venues = venue_count(source['confirmed_by'], source['count'])
-                quotes[symbol] = quote(entry['price_usd'], asset_time, asset_retrieved, venues, SPECTRUM_ASSETS)
-        except (ValueError, KeyError, TypeError):
-            continue
-    audit = {symbol: ('live' if quotes[symbol]['source_url'] == SPECTRUM_LIVE else 'snapshot')
-             if symbol in quotes else ('no_median' if symbol in candidates else 'identity_unverified') for symbol in sorted(symbols)}
-    return quotes, turnover, audit
+            median = numeric(row['volume_usd_30d'], price=True)
+        except (TypeError, ValueError):
+            pass
+        else:
+            result.update(volume_median_usd_30d=median, volume_median_days=30)
+    return result, 'observed'
+
+
+def select_observations(assets, live, symbols, feeds):
+    catalog, prices = feeds['catalog'], feeds['live']
+    catalog_status, live_status = catalog['state'], prices['state']
+    known = {symbol: [] for symbol in symbols}
+    for entry in assets or ():
+        if isinstance(entry, dict) and isinstance(entry.get('symbol'), str) and entry['symbol'] in known:
+            known[entry['symbol']].append(entry)
+    quotes, volume, audit = {}, {}, {}
+    for symbol, matches in sorted(known.items()):
+        allowed = {IDENTITIES[symbol], *APPROVED_SLUG_ALIASES.get(symbol, ())} if symbol in IDENTITIES else set()
+        canonical = [entry for entry in matches if entry.get('slug') in allowed]
+        live_check, snapshot_check = live_status, catalog_status
+        price = traded = None
+        live_markets = snapshot_markets = None
+        if catalog_status != 'fresh':
+            live_check = 'catalog_unavailable'
+        elif not allowed or (matches and len(canonical) != 1):
+            live_check = snapshot_check = 'identity_unverified'
+        elif not matches:
+            live_check = snapshot_check = 'not_listed'
+        else:
+            if live_status == 'fresh':
+                if len(matches) != 1:
+                    live_check = 'ticker_collision'
+                else:
+                    price, live_check, live_markets = live_observation(live.get(symbol), prices)
+            fallback, snapshot_check, snapshot_markets = snapshot_observation(canonical[0], catalog)
+        volume_status = live_check
+        selected_price = 'unavailable'
+        if price:
+            quotes[symbol] = price
+            selected_price = 'live'
+            traded, volume_status = turnover_observation(live[symbol], price)
+        elif snapshot_check == 'observed':
+            quotes[symbol] = fallback
+            selected_price = 'snapshot'
+        if traded:
+            volume[symbol] = traded
+        audit[symbol] = dict(price=selected_price, live=live_check, snapshot=snapshot_check, turnover=volume_status)
+        if isinstance(live_markets, int):
+            audit[symbol]['live_markets'] = live_markets
+        if isinstance(snapshot_markets, int):
+            audit[symbol]['snapshot_markets'] = snapshot_markets
+    return quotes, volume, audit
 
 
 def collect(symbols, now):
-    try:
-        body, retrieved = get(SPECTRUM_ASSETS, 3600)
-        assets = json.loads(body)
-    except (ValueError, URLError, TimeoutError):
-        return {}, {}, dict.fromkeys(sorted(symbols), 'feed_unavailable')
-    try:
-        body, fetched = get(SPECTRUM_LIVE, 300)
-        live = json.loads(body)
-        if 'CC BY 4.0' not in live['attribution']:
-            live = None
-        elif live:
-            freshness(live, now)
-    except (ValueError, TypeError, KeyError, URLError, TimeoutError):
-        live, fetched = None, None
-    try:
-        return parse(assets, live, symbols, now, retrieved, fetched)
-    except (ValueError, KeyError, TypeError):
-        return {}, {}, dict.fromkeys(sorted(symbols), 'feed_unavailable')
+    assets, catalog = fetch_feed(SPECTRUM_ASSETS, 3600, now, 86400, 'assets', list)
+    live, live_feed = fetch_feed(SPECTRUM_LIVE, 300, now, 900, 'assets', dict, license_required=True)
+    feeds = dict(catalog=catalog, live=live_feed)
+    quotes, volume, coverage = select_observations(assets, live, symbols, feeds)
+    return quotes, volume, dict(feeds=feeds, by_asset=coverage)

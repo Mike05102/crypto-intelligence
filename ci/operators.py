@@ -191,6 +191,42 @@ COINCHECK_DEALER = set(('BTC ETH ETC LSK XRP LTC BCH MONA XLM IOST SAND DOT FNCT
                        'IMX APE AXS WBTC AVAX SHIB BRIL DOGE PEPE MASK MANA GRT FPL TRX SUI ZPG NAC').split())
 COINCHECK_ORDER_BOOK = set(('BTC BRIL MONA WBTC LSK FNCT ETC ETH XRP SHIB XEM IOST AVAX BCH IMX CHZ '
                            'DOGE PEPE MASK MANA GRT FPL SOL TRX SUI').split())
+
+# Individual account eligibility is checked separately from a reported asset.
+RETAIL_ACCOUNT = {
+    (COINCHECK_ID, None): 'https://faq.coincheck.com/answer/6886c199d5225ee0cf695a6a/',
+    ('2011101068824', None): 'https://bitflyer.com/ja-jp/trading-requirements',
+    ('7011001113188', None): 'https://coin.z.com/jp/corp/guide/flow/',
+    (BITBANK_ID, None): 'https://support.bitbank.cc/hc/ja/articles/360005259814',
+    (BITTRADE_ID, None): 'https://www.bittrade.co.jp/support/account-instruction/',
+    (SBI_ID, 'VCTRADE'): 'https://www.sbivc.co.jp/account-guide',
+    (COINTRADE_ID, None): 'https://support.coin-trade.cc/hc/ja/articles/900002847643',
+    (ZAIF_ID, None): 'https://zaif.jp/terms_commencement_standards',
+}
+
+
+def retail_evidence(notices, reported):
+    full_stops = {'cutoff_passed', 'custody_only', 'delisted', 'spot_paused'}
+    blocked = {(row['operator_id'], row.get('service'), row['symbol'])
+               for row in notices if row['state'] in full_stops}
+    documented = {}
+    for row in notices:
+        operator, service, symbol = row['operator_id'], row.get('service'), row['symbol']
+        key = (operator, service)
+        if (key not in RETAIL_ACCOUNT or (operator, service, symbol) in blocked or row.get('restricted')
+                or row.get('institutional_only') or row['state'] != 'spot_modes_listed'):
+            continue
+        modes = sorted({'dealer', 'order_book'} & set(row.get('modes', ())))
+        if modes:
+            row['retail_account_source_url'] = RETAIL_ACCOUNT[key]
+            row['retail_account_reviewed_at'] = '2026-12-04'
+            documented.setdefault(operator, set()).add(symbol)
+    pairs = sum(len(symbols & reported.get(operator, set())) for operator, symbols in documented.items())
+    return dict(documented_reported_pairs=pairs, reported_pairs=sum(map(len, reported.values())),
+                documented_symbols=len(set().union(*documented.values())),
+                by_operator={operator: len(symbols) for operator, symbols in sorted(documented.items())})
+
+
 VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': COINCHECK_ID, 'state': 'spot_modes_listed',
        'modes': [mode for mode, market in (('dealer', COINCHECK_DEALER), ('order_book', COINCHECK_ORDER_BOOK))
@@ -342,7 +378,7 @@ SPOT_CUTOFFS = {
 def current_spot_notice(notice, now):
     key = notice['operator_id'], notice.get('service'), notice['symbol']
     if 'modes' not in notice or key not in SPOT_CUTOFFS:
-        return notice
+        return dict(notice)
     cutoff, source = SPOT_CUTOFFS[key]
     row = dict(notice, scheduled_end=cutoff, schedule_source_url=source)
     if notice['operator_id'] == BITTRADE_ID:

@@ -2,7 +2,13 @@ import unittest
 from datetime import datetime, timezone
 
 from ci.sources import SPECTRUM_ASSETS, SPECTRUM_LIVE
-from ci.spectrum import parse
+from ci.spectrum import observation_time, select_observations
+
+
+def select(assets, live, symbols, now):
+    at = now.isoformat()
+    fresh = dict(state='fresh', observed_at=at, retrieved_at=at)
+    return select_observations(assets['assets'], live['assets'], symbols, dict(catalog=fresh, live=fresh))
 
 
 class CoinSpectrum(unittest.TestCase):
@@ -19,12 +25,15 @@ class CoinSpectrum(unittest.TestCase):
         market = {'method': 'median', 'price_usd': 50, 'sources_consulted': providers, 'venue_count': 3,
                   'volume_usd_24h': 8}
         live = {'generated_at': at, 'assets': {'BTC': market, 'ETH': market}}
-        prices, volumes, coverage = parse(documents, live, {'BTC', 'ETH', 'JOC'}, now, at, at)
+        prices, volumes, coverage = select(documents, live, {'BTC', 'ETH', 'JOC'}, now)
         self.assertEqual(prices['BTC']['amount_usd'], 100)
         self.assertEqual(prices['BTC']['source_url'], SPECTRUM_ASSETS)
         self.assertNotIn('BTC', volumes)
         self.assertEqual(volumes['ETH']['source_url'], SPECTRUM_LIVE)
-        self.assertEqual(coverage, {'BTC': 'snapshot', 'ETH': 'live', 'JOC': 'identity_unverified'})
+        self.assertEqual(coverage['BTC']['price'], 'snapshot')
+        self.assertEqual(coverage['BTC']['turnover'], 'ticker_collision')
+        self.assertEqual(coverage['ETH']['price'], 'live')
+        self.assertEqual(coverage['JOC']['live'], 'identity_unverified')
 
     def test_upstream_and_single_market_values_are_excluded(self):
         now = datetime(2026, 12, 4, 1, tzinfo=timezone.utc)
@@ -32,7 +41,10 @@ class CoinSpectrum(unittest.TestCase):
         assets = {'generated_at': at, 'assets': [dict(symbol='ETH', slug='ethereum', price_usd=50,
                                                        price_source={'method': 'snapshot'})]}
         live = {'generated_at': at, 'assets': {'ETH': {'method': 'single', 'price_usd': 50}}}
-        self.assertEqual(parse(assets, live, {'ETH'}, now, at, at), ({}, {}, {'ETH': 'no_median'}))
+        prices, volumes, audit = select(assets, live, {'ETH'}, now)
+        self.assertEqual((prices, volumes), ({}, {}))
+        self.assertEqual(audit['ETH']['live'], 'insufficient_markets')
+        self.assertEqual(audit['ETH']['snapshot'], 'nonqualifying_method')
 
 
     def test_turnover_baseline_excludes_seeded_or_incomplete_windows(self):
@@ -45,5 +57,26 @@ class CoinSpectrum(unittest.TestCase):
                 row = dict(method='median', price_usd=10, sources_consulted=providers, venue_count=3,
                            volume_usd_24h=50, volume_days=volume_days, volume_usd_30d=40)
                 live = dict(generated_at=at, assets={'ETH': row})
-                _, turnover, _ = parse(assets, live, {'ETH'}, now, at, at)
+                _, turnover, _ = select(assets, live, {'ETH'}, now)
                 self.assertEqual(turnover['ETH'].get('volume_median_usd_30d'), expected)
+
+    def test_verified_cyber_alias_and_third_market_requirement(self):
+        now = datetime(2026, 12, 4, 1, tzinfo=timezone.utc)
+        assets = {'assets': [dict(symbol='CYBER', slug='cyberconnect')]}
+        live = {'assets': {'CYBER': dict(method='median', price_usd=1, sources_consulted=['Alpha', 'Beta'],
+                                         venue_count=2, volume_usd_24h=5)}}
+        prices, volume, audit = select(assets, live, {'CYBER'}, now)
+        self.assertEqual(prices['CYBER']['venues'], 2)
+        self.assertEqual(volume, {})
+        self.assertEqual(audit['CYBER']['turnover'], 'insufficient_markets')
+
+    def test_feed_failure_and_stale_snapshot_stay_distinct(self):
+        now = datetime(2026, 12, 4, 1, tzinfo=timezone.utc)
+        stale = observation_time({'generated_at': '2026-12-03T00:00:00Z'}, now, 86400)
+        self.assertEqual(stale[1], 'stale')
+        quotes, volumes, audit = select_observations(
+            [dict(symbol='BTC', slug='bitcoin')], None, {'BTC'},
+            {'catalog': {'state': 'stale'}, 'live': {'state': 'transport_error'}})
+        self.assertEqual((quotes, volumes), ({}, {}))
+        self.assertEqual(audit['BTC']['live'], 'catalog_unavailable')
+        self.assertEqual(audit['BTC']['snapshot'], 'stale')

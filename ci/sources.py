@@ -317,3 +317,8 @@ SEC_NEWS = 'https://www.sec.gov/news/pressreleases.rss'
 SOURCES[SEC_NEWS] = dict(publisher='U.S. Securities and Exchange Commission', title='SEC Press Releases RSS',
     terms='https://www.sec.gov/about/rss-feeds', license='US government work / factual release metadata',
     reviewed_at='2026-12-04', scope='Official press release titles, URLs and publication dates. No press release text or third-party exhibits.')
+
+FED_NEWS = 'https://www.federalreserve.gov/feeds/press_all.xml'
+SOURCES[FED_NEWS] = dict(publisher='Federal Reserve Board', title='Federal Reserve Press Releases RSS',
+    terms='https://www.federalreserve.gov/disclaimer.htm', license='US public domain for Federal Reserve Board material',
+    reviewed_at='2026-12-04', scope='Public official financial-technology and digital-asset release metadata.')

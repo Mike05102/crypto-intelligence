@@ -9,11 +9,12 @@ from pathlib import Path
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
 from ci.reference_archive import coverage, read as read_reference_archive, write as write_reference_archive
+from ci.sources import SPECTRUM_LIVE
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
 from ci.site import metadata
-from ci.turnover import append as append_turnover, read as read_turnover
+from ci.turnover import append as append_turnover, coverage as turnover_coverage, read as read_turnover, write as write_turnover
 
 
 def serialize(value):
@@ -65,13 +66,21 @@ def main():
     reference_observations = read_reference_archive()
     market['reference_archive'] = dict(coverage(reference_observations), path='reference-observations.json')
     turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
-    market['turnover_archive'] = dict(slots=len(turnover), latest=turnover[-1]['observed'] if turnover else None)
+    previous_turnover = {}
+    for row in turnover:
+        for symbol, (_, amount, venues) in row['values'].items():
+            if symbol not in market['rolling_turnover'] and symbol in market['quote_audit']['by_asset']:
+                previous_turnover[symbol] = dict(volume_usd_24h=amount, time=row['observed'], retrieved=row['retrieved'],
+                                                 venues=venues, source_url=SPECTRUM_LIVE)
+    market['turnover_archive'] = dict(turnover_coverage(turnover), previous=previous_turnover,
+                                      path='turnover-observations.json')
     market['signals'] = analyze(market, turnover)
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
     market.pop('signal_inputs', None)
     output = Path('dist')
     output.mkdir(exist_ok=True)
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
+    write_turnover(turnover, output / market['turnover_archive']['path'])
     write_histories(output, market['history'])
     write_event_archive(output, market['signals'], market['built_at'])
     (output / 'reference-fx.json').write_text(json.dumps(market['reference_jpy'], allow_nan=False,

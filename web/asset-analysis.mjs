@@ -39,10 +39,30 @@ export function mountAssetAnalysis(market, ui) {
   let selection = {symbol:'', section:''};
   let range = 90;
   let generation = 0;
-  let referenceRequest;
+  const archiveRequests = new Map();
   const usd = amount => '$' + format.format(amount);
   const numeric = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:2});
   const displayValue = (value, unit) => t('観測 ', 'Observed ') + format.format(value) + ' ' + unit;
+
+  function coverageReason(state) {
+    return {
+      insufficient_markets:t('基準の市場数に届いていません。', 'Too few markets met the criteria.'),
+      not_published:t('提供元がこの項目を公表していません。', 'The provider did not publish this field.'),
+      not_listed:t('提供元の銘柄一覧に見つかりません。', 'The asset is absent from the provider catalog.'),
+      identity_unverified:t('提供元の銘柄と同一であることを確認できていません。', 'The provider asset identity is unverified.'),
+      ticker_collision:t('同じティッカーが複数あり、速報値を特定できません。', 'A shared ticker prevents verification of the live quote.'),
+      nonqualifying_method:t('複数市場から集計した観測値がありません。', 'A qualifying multi-market observation was unavailable.'),
+      stale:t('配信時刻が鮮度基準を超えています。', 'The feed is older than the freshness limit.'),
+      publisher_stale:t('提供元が古い観測と明示しています。', 'The provider marked the observation stale.'),
+      transport_error:t('配信元への接続に失敗しました。', 'The feed could not be reached.'),
+      rate_limited:t('配信元の取得回数制限に達しました。', 'The provider rate limit was reached.'),
+      catalog_unavailable:t('銘柄照合に必要な一覧が利用できません。', 'The asset catalog required for verification is unavailable.'),
+      invalid_observation:t('値か出典の検証に失敗しました。', 'The value or its provenance failed validation.'),
+      invalid_response:t('配信形式の検証に失敗しました。', 'The feed format failed validation.'),
+      invalid_time:t('提供時刻の検証に失敗しました。', 'The provider timestamp failed validation.'),
+      license_unverified:t('配信の利用許諾を確認できません。', 'The feed’s reuse permission could not be verified.'),
+    }[state] ?? t('確認済みの観測値がありません。', 'No verified observation is available.');
+  }
 
   function chartBlock(host, title, unit, data, start, end, options = {}) {
     if (!data.some(series => series.rows.length)) return false;
@@ -51,20 +71,34 @@ export function mountAssetAnalysis(market, ui) {
     return true;
   }
 
+  function loadArchive(path, rows) {
+    if (!archiveRequests.has(path)) archiveRequests.set(path,
+      fetch(new URL(path, import.meta.url)).then(response => {
+        if (!response.ok) throw Error('Observation archive unavailable');
+        return response.json();
+      }).then(document => {
+        if (document.version !== 1 || !Array.isArray(document[rows])) throw Error('Unknown observation archive');
+        return document[rows];
+      }).catch(error => { archiveRequests.delete(path); throw error; }));
+    return archiveRequests.get(path);
+  }
+
+  function observationAxis(host, start, end) {
+    const days = new Intl.DateTimeFormat(document.documentElement.lang,
+      {month:'numeric', day:'numeric', timeZone:'Asia/Tokyo'});
+    const axis = end - start <= DAY ? new Intl.DateTimeFormat(document.documentElement.lang,
+      {hour:'numeric', minute:'2-digit', hourCycle:'h23', timeZone:'Asia/Tokyo'}) : days;
+    host.append(node('p', days.formatRange(start * 1000, end * 1000) + ' · JST', 'caption'));
+    return seconds => axis.format(seconds * 1000);
+  }
+
   async function referenceChart(symbol, host, revision) {
     const archive = market.reference_archive;
     if (!archive?.path || !(archive.by_asset?.[symbol] > 0)) return;
     const waiting = node('p', t('保存済みの参考価格を取得中', 'Loading saved reference prices'), 'caption');
     host.append(waiting);
-    referenceRequest ??= fetch(new URL(archive.path, import.meta.url)).then(response => {
-      if (!response.ok) throw Error('Reference archive unavailable');
-      return response.json();
-    }).then(document => {
-      if (document.version !== 1 || !Array.isArray(document.observations)) throw Error('Unknown reference archive');
-      return document.observations;
-    }).catch(error => { referenceRequest = null; throw error; });
     let observations;
-    try { observations = await referenceRequest; }
+    try { observations = await loadArchive(archive.path, 'observations'); }
     catch {
       if (revision === generation) host.append(node('p', t('参考価格の履歴を取得できませんでした。',
         'Saved reference prices could not be retrieved.'), 'caption'));
@@ -89,22 +123,51 @@ export function mountAssetAnalysis(market, ui) {
     host.append(controls);
     const title = t('参考価格の観測履歴', 'Observed reference price history');
     const start = visible[0].end;
-    const days = new Intl.DateTimeFormat(document.documentElement.lang,
-      {month:'numeric', day:'numeric', timeZone:'Asia/Tokyo'});
-    const axis = end - start <= DAY ? new Intl.DateTimeFormat(document.documentElement.lang,
-      {hour:'numeric', minute:'2-digit', hourCycle:'h23', timeZone:'Asia/Tokyo'}) : days;
-    const coveredDates = days.formatRange(start * 1000, end * 1000);
-    host.append(node('p', coveredDates + ' · JST', 'caption'));
+    const day = observationAxis(host, start, end);
     chartBlock(host, title, 'USD', [{rows:visible, label:t('参考価格', 'Reference price'), color:colors[0]}],
-      start, end, {value:usd, day:seconds => axis.format(seconds * 1000), minimumSpan:slot});
+      start, end, {value:usd, day, minimumSpan:slot});
     host.append(node('p', t('6時間枠に保存した複数市場のUSD中央値です。時刻は日本時間で、空白は未観測の区間です。',
       'USD multi-venue medians saved in six-hour windows. Times are in JST, with gaps for missing observations.'), 'caption'),
       link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url]?.attribution ?? archive.source_url));
   }
 
-  function rollingVolume(host, volume) {
+  async function turnoverChart(symbol, host, revision) {
+    const archive = market.turnover_archive;
+    if (!archive?.path || !(archive.by_asset?.[symbol] > 1)) return;
+    let rows;
+    try { rows = await loadArchive(archive.path, 'rows'); }
+    catch {
+      if (revision === generation) host.append(node('p', t('保存した出来高の履歴を取得できません。',
+        'Saved turnover history could not be retrieved.'), 'caption'));
+      return;
+    }
+    if (revision !== generation) return;
+    const slot = archive.slot_hours * 3600;
+    const points = rows.flatMap(row => row.values[symbol]
+      ? [{end:row.observed, value:row.values[symbol][1], display:t(row.values[symbol][2] + '市場', row.values[symbol][2] + ' venues')}]
+      : []);
+    const end = points.at(-1)?.end;
+    const visible = points.filter(row => row.end >= end - range * DAY);
+    if (!visible.length) return;
+    const title = t('保存した24時間出来高の推移', 'Saved rolling 24-hour turnover');
+    const start = visible[0].end;
+    const day = observationAxis(host, start, end);
+    chartBlock(host, title, 'USD', [{rows:visible, color:colors[1]}], start - slot / 2, end + slot / 2,
+      {bars:true, barInterval:slot, minimumSpan:slot, value:usd, day});
+    host.append(node('p', t('各棒はその時刻までの24時間集計です。観測間隔は約6時間で、期間が重なるため棒の値は合算できません。',
+      'Each bar is a trailing 24-hour total. Observations are about six hours apart, so the windows overlap.'), 'caption'),
+      link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url].attribution));
+  }
+
+  function rollingVolume(host, symbol, volume) {
     if (!volume) {
-      host.append(node('p', t('出来高を取得できていません。', 'Volume observations are unavailable.'), 'caption'));
+      const check = market.quote_audit?.by_asset?.[symbol];
+      host.append(node('p', t('現在の24時間出来高は未収録。', 'Current 24-hour turnover is unavailable. ') +
+        coverageReason(check?.turnover), 'caption'));
+      const last = market.turnover_archive?.previous?.[symbol];
+      if (last) host.append(node('h3', t('最後に保存した24時間出来高', 'Last saved 24-hour turnover')),
+        node('p', usd(last.volume_usd_24h) + ' · ' + date(last.time * 1000), 'caption'),
+        link('CoinSpectrum · CC BY 4.0', market.sources[last.source_url].attribution));
       return;
     }
     host.append(node('h3', t('直近24時間の現物出来高', 'Rolling 24-hour spot turnover')),
@@ -123,11 +186,21 @@ export function mountAssetAnalysis(market, ui) {
     const series = market.history[symbol];
     const volume = market.rolling_turnover?.[symbol];
     const seriesHost = node('div');
+    const coverage = market.quote_audit?.by_asset?.[symbol];
+    if (coverage?.price === 'unavailable') {
+      const status = node('p', t('参考価格は未収録。', 'Live reference is unavailable. ') + coverageReason(coverage.live), 'caption');
+      host.append(status);
+      if (coverage.live !== coverage.snapshot) host.append(node('p', t('銘柄別データ。', 'Asset snapshot. ') +
+        coverageReason(coverage.snapshot), 'caption'));
+    }
     if (!series?.rows?.length) {
       host.append(priceReference(symbol, {includeTurnover:false}),
         node('p', t('日足履歴は未収録です。', 'Daily price history is unavailable.'), 'caption'));
       await referenceChart(symbol, host, revision);
-      if (revision === generation) rollingVolume(host, volume);
+      if (revision === generation) {
+        rollingVolume(host, symbol, volume);
+        await turnoverChart(symbol, host, revision);
+      }
       return;
     }
     const periods = node('div');
@@ -181,7 +254,12 @@ export function mountAssetAnalysis(market, ui) {
     if (traded.length) {
       chartBlock(seriesHost, t('日足出来高', 'Daily volume'), symbol,
         [{rows:traded.map(row => ({end:row.end, value:row.volume})), color:colors[1]}], start, end, {bars:true});
-    } else rollingVolume(seriesHost, volume);
+    } else {
+      rollingVolume(seriesHost, symbol, volume);
+      const archiveHost = node('div');
+      seriesHost.append(archiveHost);
+      void turnoverChart(symbol, archiveHost, revision);
+    }
 
     const axis = v => numeric.format(v);
     const rsi = chartBlock(seriesHost, 'RSI (14)', '%', [{rows:visible(technical.rsi), color:colors[3]}],

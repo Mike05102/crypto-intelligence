@@ -1,5 +1,6 @@
 """Publish a small, independently refreshed index of official regulatory releases."""
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -9,13 +10,16 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import FSA_NEWS, SEC_NEWS
+from ci.sources import FED_NEWS, FSA_NEWS, SEC_NEWS
+
+ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
 FEEDS = {
     'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン')),
-    'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(r'\b(?:crypto|digital assets?|stablecoins?|bitcoin|ethereum)\b', re.I)),
+    'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(ASSETS, re.I)),
+    'FED': (FED_NEWS, 'www.federalreserve.gov', re.compile(ASSETS + r'|\bFedNow\b', re.I)),
 }
-LIMIT = 30
+LIMIT = 20
 
 
 def entries(body, domain, terms, retrieved_at):
@@ -42,7 +46,7 @@ def entries(body, domain, terms, retrieved_at):
     return result
 
 
-def refresh(previous, now, fetch=get):
+def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     cutoff = (now - timedelta(days=45)).isoformat()
     sources = {}
     for name, (url, domain, terms) in FEEDS.items():
@@ -62,14 +66,25 @@ def refresh(previous, now, fetch=get):
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
         sources[name] = dict(status=status, last_success=last_success, items=items[:LIMIT])
-    return dict(version=1, checked_at=now.isoformat(), sources=sources)
+    report = dict(version=1, checked_at=now.isoformat(), sources=sources)
+    scheduled = previous.get('last_scheduled')
+    if trigger in {'schedule', 'workflow_dispatch'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
+        receipt = dict(trigger=trigger, run_id=run_id, checked_at=now.isoformat(),
+                       retrieved=[name for name, result in sources.items() if result['status'] == 'observed'])
+        report['run'] = receipt
+        if trigger == 'schedule':
+            scheduled = receipt
+    if scheduled:
+        report['last_scheduled'] = scheduled
+    return report
 
 
 def main():
     import sys
     path = Path(sys.argv[1])
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-    report = refresh(previous, datetime.now(timezone.utc))
+    report = refresh(previous, datetime.now(timezone.utc), trigger=os.getenv('GITHUB_EVENT_NAME'),
+                     run_id=os.getenv('GITHUB_RUN_ID'))
     body = json.dumps(report, ensure_ascii=False, separators=(',', ':')) + '\n'
     if len(body.encode()) > 64 * 1024:
         raise ValueError('Official release index exceeds its limit')

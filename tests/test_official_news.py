@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.official_news import refresh
-from ci.sources import FSA_NEWS, SEC_NEWS
+from ci.sources import FED_NEWS, FSA_NEWS, SEC_NEWS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -18,8 +18,8 @@ class OfficialNews(unittest.TestCase):
         when = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
 
         def fetch(url, ttl):
-            self.assertIn(url, (FSA_NEWS, SEC_NEWS))
-            if url == FSA_NEWS:
+            self.assertIn(url, (FSA_NEWS, SEC_NEWS, FED_NEWS))
+            if url != SEC_NEWS:
                 return b'<rss><channel/></rss>', when.isoformat()
             return FEED, when.isoformat()
 
@@ -37,3 +37,13 @@ class OfficialNews(unittest.TestCase):
         self.assertEqual(second['sources']['SEC']['items'], first['sources']['SEC']['items'])
         self.assertEqual(second['sources']['SEC']['last_success'], when.isoformat())
         self.assertNotEqual(second['checked_at'], second['sources']['SEC']['last_success'])
+
+    def test_manual_refresh_cannot_replace_scheduled_receipt(self):
+        when = datetime(2026, 12, 4, 14, 41, tzinfo=timezone.utc)
+        def fetch(_url, _ttl):
+            return b'<rss><channel/></rss>', when.isoformat()
+        scheduled = refresh({}, when, fetch, trigger='schedule', run_id='914')
+        manual = refresh(scheduled, when.replace(hour=15), fetch, trigger='workflow_dispatch', run_id='917')
+        self.assertEqual(manual['last_scheduled']['run_id'], '914')
+        self.assertEqual(manual['run']['run_id'], '917')
+        self.assertEqual(scheduled['last_scheduled']['retrieved'], ['FSA', 'SEC', 'FED'])

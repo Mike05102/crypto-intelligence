@@ -46,7 +46,7 @@ export function pricePlot(host, series, options) {
   }
   for (const item of series) {
     if (options.bars) {
-      const width = Math.max(1, (bounds.right - bounds.left) / Math.max(1, (end - start) / DAY + 1) * .65);
+      const width = Math.max(1, (bounds.right - bounds.left) / Math.max(1, (end - start) / (options.barInterval ?? DAY) + 1) * .65);
       for (const row of item.rows) chart.append(svg('rect', {x:time(row.end) - width / 2,
         y:price(row.value), width, height:bounds.bottom - price(row.value), fill:item.color}));
       continue;

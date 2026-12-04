@@ -107,12 +107,17 @@ try {
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     assert(await panel.locator('svg path').count() >= 5);
+    if (market.turnover_archive?.by_asset?.BTC > 1 && !market.history.BTC.rows.some(row => row.volume != null)) {
+      const archivedVolume = panel.getByRole('group', {name:'保存した24時間出来高の推移 · USD'});
+      await archivedVolume.waitFor();
+      assert(await archivedVolume.locator('rect').count() > 1);
+    }
     const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol]);
     if (savedReference) {
       await page.locator('#signal-asset').selectOption(savedReference);
       await panel.getByRole('heading', {name:'参考価格の観測履歴'}).waitFor();
       assert.match(await panel.locator('svg path').first().getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
-      assert.match(await panel.locator('output').innerText(), /\$.*市場/);
+      assert.match(await panel.locator('output').filter({hasText:'参考価格'}).innerText(), /\$.*市場/);
       assert.equal(await panel.getByRole('heading', {name:'RSI (14)'}).count(), 0);
       if (market.rolling_turnover[savedReference]) {
         assert.equal(await panel.getByText(/直近24時間の現物出来高/).count(), 1);

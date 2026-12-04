@@ -1,5 +1,6 @@
 """Retain observed multi-venue rolling turnover without filling missing slots."""
 import json
+from collections import Counter
 from pathlib import Path
 from statistics import median
 
@@ -10,6 +11,7 @@ from ci.sources import SPECTRUM_LIVE
 ARCHIVE = Path('data/turnover-observations.json')
 DAY = 86400
 MAX_SAMPLE_AGE = 15 * 60
+MAX_BYTES = 2 * 1024 * 1024
 
 
 def read(path=ARCHIVE):
@@ -63,14 +65,22 @@ def observations(rows):
                 market_count=markets, baseline=baseline, close=price)
 
 
-def update(snapshot, path=ARCHIVE):
-    rows = append(read(path), snapshot['rolling_turnover'], snapshot['built_at'])
+def coverage(rows):
+    return dict(slots=len(rows), latest=rows[-1]['observed'] if rows else None, slot_hours=SLOT // 3600,
+                by_asset=dict(Counter(symbol for row in rows for symbol in row['values'])), source_url=SPECTRUM_LIVE)
+
+
+def write(rows, path):
     payload = json.dumps(dict(version=1, rows=rows), separators=(',', ':'), allow_nan=False) + '\n'
-    if len(payload.encode()) > 2 * 1024 * 1024:
+    if len(payload.encode()) > MAX_BYTES:
         raise ValueError('Turnover archive exceeds its size budget')
     temporary = path.with_suffix('.tmp')
     temporary.write_text(payload, encoding='utf-8')
     temporary.replace(path)
+
+
+def update(snapshot, path=ARCHIVE):
+    write(append(read(path), snapshot['rolling_turnover'], snapshot['built_at']), path)
 
 
 if __name__ == '__main__':

@@ -86,4 +86,4 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-`news.yml` は毎時41分にFSA・SECの公式RSSを確認する。`news-index` に最大60件、64 KiB以内の公開JSONを保存し、ニュースタブでのみ取得する。更新コミットにCloudflare公式の `[CF-Pages-Skip]` を付与する。失敗時は保存済みの観測と旧取得日時を保持する。Actionsの定刻発火はGitHub側の実行待ちに左右される。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+`news.yml` は毎時17分にFSA・SEC・Federal Reserve Boardの公式RSSを確認する。`news-index` に最大60件、64 KiB以内の公開JSONを保存し、ニュースタブでのみ取得する。更新コミットにCloudflare公式の `[CF-Pages-Skip]` を付与する。失敗時は保存済みの観測と旧取得日時を保持する。`last_scheduled` はGitHubの定刻起動だけを記録し、手動確認の後も保持する。公開索引とActionsの実行ID・取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
