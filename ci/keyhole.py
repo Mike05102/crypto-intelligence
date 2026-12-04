@@ -7,7 +7,7 @@ from urllib.error import URLError
 from ci.market import get, numeric
 from ci.network_signals import timestamp, usage_ratios
 from ci.sources import (KEYHOLE, KEYHOLE_CAPS, KEYHOLE_FEES, KEYHOLE_NATIVE_BTC, KEYHOLE_NETWORK,
-                        KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, KEYHOLE_TOKENS, SOURCES)
+                        KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, KEYHOLE_SUPPLY, KEYHOLE_TOKENS, SOURCES)
 
 DAY = 86400
 # Use a full UTC day after the current asset began trading. Some source
@@ -22,25 +22,26 @@ PRICE_START = {
     'night.PriceUSD': '2025-12-10',
     'pol.PriceUSD': '2024-09-05',
     'pol.MarketCapUSD': '2024-09-05',
+    'pol.CirculatingSupply': '2024-09-05',
     'pol.ActiveAddresses': '2024-09-05',
     'pol.TransferCount': '2024-09-05',
     'render.PriceUSD': '2024-07-27',
     'sky.PriceUSD': '2025-07-11',
     'sky.MarketCapUSD': '2025-07-11',
+    'sky.CirculatingSupply': '2025-07-11',
     'trump.PriceUSD': '2025-01-19',
 }
 SPEC = {
-    'arb.CirculatingSupply': ('ARB', 'CryptoKeyhole supply and valuation'),
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
        for symbol in KEYHOLE_PRICE_SYMBOLS},
     **{symbol.lower() + '.' + metric: (unit, source) for symbol, source in KEYHOLE_NETWORKS.items()
        for metric, unit in (('TransactionCount', 'transactions'), ('ActiveAddresses', 'addresses'), ('FeesTotal', symbol))},
     **{symbol.lower() + '.MarketCapUSD': ('USD', source) for symbol, source in KEYHOLE_CAPS.items()},
     **{metric: (unit, 'Bitcoin Core mainnet, locally validated') for metric, unit in KEYHOLE_NATIVE_BTC.items()},
-    'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
+    **{symbol.lower() + '.CirculatingSupply': (symbol, source)
+       for symbol, (source, _) in KEYHOLE_SUPPLY.items()},
     **{symbol.lower() + '.' + metric: (unit, source) for symbol, source in KEYHOLE_TOKENS.items()
        for metric, unit in (('ActiveAddresses', 'addresses'), ('TransferCount', 'transfers'))},
-    'fet.CirculatingSupply': ('FET', 'CryptoKeyhole Ethereum archive node'),
 }
 
 
@@ -72,9 +73,8 @@ def parse(body, metric, cutoff):
             raise ValueError('Duplicate observation')
         seen.add(end)
         value = numeric(point['v'], price=metric.endswith('.PriceUSD'))
-        if metric.endswith('.MarketCapUSD') and value == 0:
-            # A zero recorded before the contract held a priced balance
-            # provides no valuation for that day.
+        if metric.endswith(('.MarketCapUSD', '.CirculatingSupply')) and value == 0:
+            # Zero before a contract was active provides no supply or valuation.
             continue
         final[end] = value
     if not final:
@@ -172,13 +172,22 @@ def collect(now, symbols, valuation_symbols=()):
             end, value = next(reversed(record['rows'].items()))
             token_activity[metric] = dict(value=value, time=stamp(end), source_url=record['source_url'],
                                           retrieved_at=record['retrieved_at'], attribution=record['attribution'])
-    supply = feeds.get('eth.CirculatingSupply')
-    if supply:
-        end, value = next(reversed(supply['rows'].items()))
-        supply = dict(symbol='ETH', time=stamp(end), amount_eth=value,
-                      source_url=supply['source_url'], attribution=supply['attribution'],
-                      retrieved_at=supply['retrieved_at'])
-    return history, inputs, networks, caps, supply, token_activity
+    supplies = {}
+    for symbol, (_, scope) in KEYHOLE_SUPPLY.items():
+        record = feeds.get(symbol.lower() + '.CirculatingSupply')
+        if not record:
+            continue
+        rows = list(record['rows'].items())[-90:]
+        end, value = rows[-1]
+        supplies[symbol] = dict(symbol=symbol, scope=scope, time=stamp(end), amount=value,
+                                source_url=record['source_url'], attribution=record['attribution'],
+                                retrieved_at=record['retrieved_at'],
+                                recent=[dict(end=day, close=amount) for day, amount in rows])
+    ether = supplies.get('ETH')
+    ether_supply = {key: ether[key] for key in ('symbol', 'time', 'source_url', 'attribution', 'retrieved_at')} if ether else None
+    if ether_supply:
+        ether_supply['amount_eth'] = ether['amount']
+    return history, inputs, networks, caps, ether_supply, token_activity, supplies
 
 
 def stamp(epoch):

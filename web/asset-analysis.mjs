@@ -8,6 +8,21 @@ const sections = {
   news: {label:['最新ニュース', 'Latest news'], rules:['CI-S08']},
 };
 const colors = ['var(--green)', '#65c9e5', '#f7c575', '#c2a2f7'];
+const supplyLabels = {
+  arb_circulating: ['流通供給量（財団の算式）', 'Circulating supply (foundation method)'],
+  eth_total: ['総供給量（提供元算出）', 'Total supply (provider calculation)'],
+  issued_pow: ['累計発行量', 'Cumulative issuance'],
+  token_ex_burn: ['焼却先を除くEthereum上の供給量', 'Ethereum supply excluding burn addresses'],
+};
+const supplyNotes = {
+  arb_circulating: ['DAO財庫と未解除の配分を除きます。', 'Excludes the DAO treasury and allocations still locked.'],
+  eth_total: ['実行層とコンセンサス層のETHが対象です。一部の日には報酬の推計を含みます。',
+    'Covers ETH on both layers. Some days include estimated staking rewards.'],
+  issued_pow: ['ブロックから集計した累計発行量です。発行後の焼却は差し引きません。',
+    'Sums on-chain issuance. Burns after issuance are excluded from the calculation.'],
+  token_ex_burn: ['発行元、財庫、権利確定中の残高も含むため、市場で流通する量とは異なります。',
+    'Includes issuer, treasury and vesting balances, which can be outside the tradable float.'],
+};
 
 export function mountAssetAnalysis(market, ui) {
   const {node, table, t, date, format, pct, link, $, names, symbols, guideNames,
@@ -126,13 +141,13 @@ export function mountAssetAnalysis(market, ui) {
     const guide = guideNames[symbol];
     const cap = market.market_caps?.[symbol];
     const network = market.network_activities?.[symbol];
-    const ethSupply = symbol === 'ETH' ? market.ether_supply : null;
+    const supply = market.supplies?.[symbol];
     const vesting = market.vesting_disclosures?.[symbol];
     const rows = [];
     if (cap) rows.push([t('時価評価', 'Market valuation'), (cap.estimated ? t('推計 ', 'Estimated ') : '') + usd(cap.amount_usd),
       date(cap.time), link(t('出典', 'Source'), cap.attribution)]);
-    if (ethSupply) rows.push([t('流通供給量', 'Circulating supply'), displayValue(ethSupply.amount_eth, 'ETH'),
-      date(ethSupply.time), link(t('出典', 'Source'), ethSupply.attribution)]);
+    if (supply) rows.push([t(...supplyLabels[supply.scope]), format.format(supply.amount) + ' ' + symbol,
+      date(supply.time), link('CryptoKeyhole', supply.attribution)]);
     if (network?.latest) {
       const source = network.source_urls[0];
       const scope = network.scope === 'ethereum_token_transfers' ? t('Ethereum上のトークン移転', 'Ethereum token transfers')
@@ -146,6 +161,12 @@ export function mountAssetAnalysis(market, ui) {
       t('観測時点', 'Observed'), t('出典', 'Source')], rows));
     else host.append(node('p', t('時価評価、供給、利用の許諾済み観測値は未収録です。',
       'Licensed observations for valuation, supply and usage are unavailable.'), 'caption'));
+    if (supply) {
+      const title = t(...supplyLabels[supply.scope]);
+      if (supply.recent.length > 1) chartBlock(host, title, symbol,
+        [{rows:supply.recent, label:title, color:colors[1]}], supply.recent[0].end, supply.recent.at(-1).end);
+      host.append(node('p', t(...supplyNotes[supply.scope]), 'caption'));
+    }
     if (guide) {
       const labels = [t('歴史', 'History'), t('技術', 'Technology'), t('用途と供給', 'Use and supply'), t('強みとリスク', 'Strengths and risks')];
       t(guide.ja, guide.en).forEach((paragraph, index) => host.append(node('h3', labels[index]), node('p', paragraph)));

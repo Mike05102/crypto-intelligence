@@ -37,7 +37,10 @@ async function screens(viewport) {
       await chart.screenshot({path:join(directory, id + '.png')});
     }
     await page.locator('#language').tap();
-    await page.locator('#analysis-market > summary').tap();
+    const market = page.locator('#analysis-market');
+    const summary = market.getByText('Market rankings and historical outcomes', {exact:true});
+    await summary.waitFor();
+    if (!(await market.evaluate(details => details.open))) await summary.tap();
     await page.locator('.signal-rule-button').first().waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals-en.png')});
   } finally {

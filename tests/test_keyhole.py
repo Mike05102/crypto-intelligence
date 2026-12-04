@@ -71,3 +71,31 @@ class DailyIndexTests(unittest.TestCase):
                 dict(t=start, v='0.02', finality='final'),
             ])
         self.assertEqual(parse(json.dumps(sample), 'sky.PriceUSD', start+DAY), {start+DAY: 0.02})
+
+    def test_supply_retains_scope_and_rejects_unexpected_upstream(self):
+        now = datetime(2026, 12, 4, tzinfo=timezone.utc)
+        metrics = {url: metric for metric, url in KEYHOLE.items()}
+
+        def get(url, ttl):
+            metric = metrics[url]
+            if metric not in {'link.CirculatingSupply', 'bch.CirculatingSupply'}:
+                raise ValueError('Series unavailable')
+            unit, source = SPEC[metric]
+            if unit == 'BCH':
+                source = 'Unknown upstream'
+            end = int(now.timestamp())
+            document = dict(interval='24h', metric=dict(id=metric, unit=unit, method=dict(
+                sourceName=source, timestampConvention='utc_period_start_exclusive_end')),
+                reduction=dict(method='exact'), points=[
+                    dict(t=end - DAY * 3, v=0, finality='final'),
+                    dict(t=end - DAY * 2, v=25, finality='final'),
+                    dict(t=end - DAY, v=27, finality='final'),
+                ])
+            return json.dumps(document), now.isoformat()
+
+        with patch('ci.keyhole.get', side_effect=get):
+            *_, supplies = collect(now, {'LINK', 'BCH', 'ADA'})
+        self.assertEqual(set(supplies), {'LINK'})
+        self.assertEqual(supplies['LINK']['scope'], 'token_ex_burn')
+        self.assertEqual(supplies['LINK']['amount'], 27)
+        self.assertEqual([row['close'] for row in supplies['LINK']['recent']], [25, 27])

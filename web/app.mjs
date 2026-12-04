@@ -494,6 +494,8 @@ function render(market) {
         not_started_in_disclosure: t('当時の開示では交換業未開始・現在の購入可否未確認',
           'Exchange business not launched as of the disclosure; current availability unverified'),
         modes_unverified: t('公式取扱一覧に掲載・現在の取引方式未確認', 'Listed by the operator; current trading modes unverified'),
+        not_in_spot_disclosure: t('現行の公式取扱一覧に記載なし・購入可否未確認',
+          'Absent from the operator’s current asset list; purchase availability unverified'),
         institutional_provider: t('法人・機関向けの業者。銘柄別の購入可否は未確認。',
           'Institutional provider. Asset-specific purchase availability is unverified.'),
         uses_jasmy: t('業者の現物表記はJASMY', 'The operator lists the spot asset as JASMY'),

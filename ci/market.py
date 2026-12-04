@@ -172,7 +172,7 @@ def collect():
     venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
-    indices, activity_inputs, networks, caps, ether_supply, token_activity = collect_keyhole(now, symbols, COHORT)
+    indices, activity_inputs, networks, caps, ether_supply, token_activity, supplies = collect_keyhole(now, symbols, COHORT)
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
@@ -202,7 +202,7 @@ def collect():
                 network_activity=networks.get('ETH'), network_activities=networks,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,
-                ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
+                ether_supply=ether_supply, supplies=supplies, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
                     'CI-S05': token_releases.collect(symbols, '2026-12-03T03:15:00+00:00')},
                 vesting_disclosures=token_releases.disclosures(symbols),

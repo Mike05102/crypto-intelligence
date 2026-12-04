@@ -99,6 +99,7 @@ BITTRADE_MODE_END = ('https://support.bittrade.co.jp/hc/ja/articles/639604365456
 BITTRADE_ENDING = {'BAT': 'order_book', 'ASTR': 'order_book', 'COT': 'order_book', 'JASMY': 'dealer'}
 DIGIASSET_ID = '4010001193912'
 DIGIASSET_SPOT = 'https://www.digiasset.co.jp/'
+DIGIASSET_BTC = 'https://corp.digiasset.co.jp/news/20260526'
 DIGIASSET_DEALER = ('ZPG', 'ZPGAG', 'ZPGPT')
 BTCBOX_ID = '7020001104824'
 BTCBOX_LIMITS = ('https://support.btcbox.co.jp/hc/ja/articles/62298359546265-'
@@ -139,6 +140,7 @@ COINTRADE_SPOT = 'https://coin-trade.cc/assets/pdf/about/rule/rule20261007.pdf#p
 COINTRADE_DEALER = 'BTC LTC XRP ETH BCH ADA DOT XTZ AVAX HBAR POL NEAR ZPG ZPGAG ZPGPT SOL ATOM ARB OP BNB GRAM ALGO SUI IOTX SVL XDC'.split()
 BACKSEAT_ID = '4010001192022'
 BACKSEAT_SPOT = 'https://www.backseat-exchange.com/policy/a2-crypt-trading-instructions'
+BACKSEAT_ASSETS = 'https://www.backseat-exchange.com/policy/a5-crypt-assets-handled'
 BACKSEAT_HOURS = 'https://www.backseat-exchange.com/2026news/info2026112701'
 BACKSEAT_MODES = {'BTC': ['otc'], 'ETH': ['otc'], 'ADA': ['order_book', 'otc'],
                   'NIDT': ['dealer', 'order_book', 'otc']}
@@ -261,6 +263,9 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': DIGIASSET_ID, 'state': 'spot_modes_listed',
        'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': DIGIASSET_SPOT}
       for symbol in DIGIASSET_DEALER),
+    {'symbol': 'BTC', 'operator_id': DIGIASSET_ID, 'state': 'spot_modes_listed', 'modes': ['otc'],
+     'institutional_only': True, 'date': '2026-05-26', 'reviewed_at': '2026-12-04',
+     'source_url': DIGIASSET_BTC, 'eligibility_source_url': DIGIASSET_BTC},
     *({'symbol': symbol, 'operator_id': BTCBOX_ID, 'state': 'spot_modes_listed',
        'modes': [mode], 'date': None, 'reviewed_at': '2026-12-04', 'source_url': source,
        **(dict(limit_order_only_source=BTCBOX_LIMITS) if mode == 'order_book' else {})}
@@ -293,6 +298,8 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': BACKSEAT_ID, 'state': 'spot_modes_listed', 'modes': modes,
        'date': None, 'reviewed_at': '2026-12-03', 'source_url': BACKSEAT_SPOT}
       for symbol, modes in BACKSEAT_MODES.items()),
+    {'symbol': 'XRP', 'operator_id': BACKSEAT_ID, 'state': 'not_in_spot_disclosure',
+     'date': None, 'reviewed_at': '2026-12-04', 'source_url': BACKSEAT_ASSETS},
     *({'symbol': symbol, 'operator_id': LASER_ID, 'state': 'spot_modes_listed', 'modes': ['otc'],
        'institutional_only': True, 'date': None, 'reviewed_at': '2026-12-03',
        'source_url': LASER_SPOT, 'eligibility_source_url': LASER_LAUNCH}

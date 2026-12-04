@@ -24,7 +24,7 @@ class V3DataTests(unittest.TestCase):
                                            rates, '2026-12-15T00:00:00Z'))
 
     def test_operator_disclosures_preserve_tickers_and_restricted_modes(self):
-        from ci.operators import (BACKSEAT_ID, BINANCE_JP_ID, BITBANK_ID, COINESTATE_ID, COINHUB_ID, CUSTODIEM_ID,
+        from ci.operators import (BACKSEAT_ID, BINANCE_JP_ID, BITBANK_ID, COINESTATE_ID, COINHUB_ID, CUSTODIEM_ID, DIGIASSET_ID,
                                   HASHKEY_JP_ID, LASER_ID, OKJ_ID, OSL_ID, VENUE_NOTICES)
 
         rows = {(notice['operator_id'], notice['symbol']): notice for notice in VENUE_NOTICES}
@@ -36,7 +36,9 @@ class V3DataTests(unittest.TestCase):
         self.assertEqual(rows[OKJ_ID, 'CC']['modes'], ['dealer', 'order_book', 'otc'])
         self.assertEqual(rows[COINESTATE_ID, 'OAS']['state'], 'delisted')
         self.assertEqual(rows[BACKSEAT_ID, 'BTC']['modes'], ['otc'])
-        self.assertNotIn((BACKSEAT_ID, 'XRP'), rows)
+        self.assertEqual(rows[BACKSEAT_ID, 'XRP']['state'], 'not_in_spot_disclosure')
+        self.assertNotIn('modes', rows[BACKSEAT_ID, 'XRP'])
+        self.assertTrue(rows[DIGIASSET_ID, 'BTC']['institutional_only'])
         self.assertTrue(rows[LASER_ID, 'SHIB']['institutional_only'])
         self.assertEqual(rows[HASHKEY_JP_ID, 'ETH']['modes'], ['otc'])
         self.assertEqual(rows[COINHUB_ID, 'BTC']['state'], 'atm_locations_unverified')

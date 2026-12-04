@@ -78,9 +78,16 @@ KEYHOLE_TOKENS = {symbol: 'CryptoKeyhole Ethereum archive node' +
                   (' (LINK token transfers)' if symbol == 'LINK' else '') for symbol in KEYHOLE_TOKEN_SYMBOLS}
 KEYHOLE_TOKEN_METRICS = tuple(symbol.lower() + '.' + metric for symbol in KEYHOLE_TOKENS
                              for metric in ('ActiveAddresses', 'TransferCount'))
+KEYHOLE_SUPPLY = {
+    'ARB': ('CryptoKeyhole supply and valuation', 'arb_circulating'),
+    'ETH': (KEYHOLE_NETWORKS['ETH'], 'eth_total'),
+    **{symbol: (KEYHOLE_NETWORKS[symbol], 'issued_pow') for symbol in ('BCH', 'DOGE', 'LTC')},
+    **{symbol: ('CryptoKeyhole Ethereum archive node', 'token_ex_burn') for symbol in KEYHOLE_TOKENS},
+}
+KEYHOLE_SUPPLY_METRICS = tuple(symbol.lower() + '.CirculatingSupply' for symbol in KEYHOLE_SUPPLY)
 KEYHOLE_NETWORK = (
     *(symbol.lower() + '.' + metric for symbol in KEYHOLE_NETWORKS for metric in ('TransactionCount', 'ActiveAddresses', 'FeesTotal')),
-    'arb.CirculatingSupply', 'eth.CirculatingSupply', 'fet.CirculatingSupply', *KEYHOLE_TOKEN_METRICS,
+    *KEYHOLE_SUPPLY_METRICS, *KEYHOLE_TOKEN_METRICS,
 )
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
@@ -113,7 +120,7 @@ KEYHOLE = {
 }
 for _metric, _url in KEYHOLE.items():
     _chain = 'btc' if _metric in KEYHOLE_NATIVE_BTC else _metric.split('.')[0]
-    _checked = '2026-12-04' if _metric in KEYHOLE_FEES.values() or _metric in KEYHOLE_TOKEN_METRICS else '2026-12-03' if _metric in KEYHOLE_NATIVE_BTC else '2026-12-02'
+    _checked = '2026-12-04' if _metric in {*KEYHOLE_FEES.values(), *KEYHOLE_TOKEN_METRICS, *KEYHOLE_SUPPLY_METRICS} else '2026-12-03' if _metric in KEYHOLE_NATIVE_BTC else '2026-12-02'
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,
         terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse',
         license='CC BY 4.0', reviewed_at=_checked,
