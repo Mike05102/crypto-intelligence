@@ -88,10 +88,15 @@ export function mountAssetAnalysis(market, ui) {
     periodControl(controls, range, next => { range = next; render(); });
     host.append(controls);
     const title = t('参考価格の観測履歴', 'Observed reference price history');
+    const start = visible[0].end;
+    const axis = new Intl.DateTimeFormat(document.documentElement.lang, {
+      month:'numeric', day:'numeric', timeZone:'Asia/Tokyo',
+      ...(end - start <= 3 * DAY ? {hour:'numeric', minute:'2-digit', hourCycle:'h23'} : {}),
+    });
     chartBlock(host, title, 'USD', [{rows:visible, label:t('参考価格', 'Reference price'), color:colors[0]}],
-      visible[0].end, end, {value:usd, minimumSpan:slot});
-    host.append(node('p', t('6時間枠に保存した複数市場のUSD中央値です。観測が抜けた区間には線がありません。',
-      'These are USD multi-venue medians saved in six-hour windows. Gaps mark missing observations.'), 'caption'),
+      start, end, {value:usd, day:seconds => axis.format(seconds * 1000), minimumSpan:slot});
+    host.append(node('p', t('6時間枠に保存した複数市場のUSD中央値です。時刻は日本時間で、空白は未観測の区間です。',
+      'USD multi-venue medians saved in six-hour windows. Times are in JST, with gaps for missing observations.'), 'caption'),
       link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url]?.attribution ?? archive.source_url));
   }
 
@@ -117,7 +122,8 @@ export function mountAssetAnalysis(market, ui) {
     const volume = market.rolling_turnover?.[symbol];
     const seriesHost = node('div');
     if (!series?.rows?.length) {
-      host.append(priceReference(symbol), node('p', t('日足履歴は未収録です。', 'Daily price history is unavailable.'), 'caption'));
+      host.append(priceReference(symbol, {includeTurnover:false}),
+        node('p', t('日足履歴は未収録です。', 'Daily price history is unavailable.'), 'caption'));
       await referenceChart(symbol, host, revision);
       if (revision === generation) rollingVolume(host, volume);
       return;

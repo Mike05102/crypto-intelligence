@@ -375,7 +375,7 @@ function render(market) {
 
   const references = market.reference_jpy ?? {};
   const referenceFor = symbol => references[symbol]?.rows.at(-1);
-  function indicativePrice(symbol) {
+  function indicativePrice(symbol, {includeTurnover = true} = {}) {
     const quote = market.indicative_usd?.[symbol];
     if (!quote) return missing;
     const item = node('span', null, 'operator-links');
@@ -386,7 +386,7 @@ function render(market) {
         t('銘柄別スナップショット', 'Asset-specific snapshot'))] : []),
       link('CoinSpectrum · CC BY 4.0', market.sources[quote.source_url]?.attribution ?? quote.source_url));
     const turnover = market.rolling_turnover?.[symbol];
-    if (turnover && !history[symbol]) item.append(node('small',
+    if (includeTurnover && turnover && !history[symbol]) item.append(node('small',
       t('直近24時間の現物出来高 ', 'Rolling 24-hour spot turnover ') + '$' + format.format(turnover.volume_usd_24h)));
     if (market.indicative_jpy?.[symbol]) {
       const converted = market.indicative_jpy[symbol];

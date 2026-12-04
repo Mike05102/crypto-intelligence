@@ -114,6 +114,9 @@ try {
       assert.match(await panel.locator('svg path').first().getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
       assert.match(await panel.locator('output').innerText(), /\$.*市場/);
       assert.equal(await panel.getByRole('heading', {name:'RSI (14)'}).count(), 0);
+      if (market.rolling_turnover[savedReference]) {
+        assert.equal(await panel.getByText(/直近24時間の現物出来高/).count(), 1);
+      }
       await page.locator('#signal-asset').selectOption('BTC');
     }
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
