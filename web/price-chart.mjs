@@ -19,13 +19,14 @@ export function pricePlot(host, series, options) {
   const min = options.bars ? 0 : Math.min(...values);
   const max = Math.max(...values);
   const pad = (max - min) * .09 || Math.max(Math.abs(max) * .005, .000001);
-  const low = options.bars ? 0 : Math.max(0, min - pad);
-  const high = max + pad;
-  const price = value => bounds.bottom - (value - low) / (high - low) * (bounds.bottom - bounds.top);
+  const low = options.bars ? 0 : options.signed ? min - pad : Math.max(0, min - pad);
+  const lower = options.domain?.[0] ?? low;
+  const high = options.domain?.[1] ?? max + pad;
+  const price = value => bounds.bottom - (value - lower) / (high - lower) * (bounds.bottom - bounds.top);
   const chart = svg('svg', {viewBox:'0 0 360 181', class:'price-plot', role:'group',
     'aria-label':options.title + ' · ' + options.unit, tabindex:0});
   for (let index = 0; index <= 4; index++) {
-    const value = low + (high - low) * index / 4;
+    const value = lower + (high - lower) * index / 4;
     const y = price(value);
     chart.append(svg('line', {x1:bounds.left, x2:bounds.right, y1:y, y2:y, class:'price-grid'}));
     const label = svg('text', {x:bounds.right + 7, y:y + 3, class:'price-tick'});

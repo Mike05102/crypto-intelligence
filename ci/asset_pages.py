@@ -47,6 +47,7 @@ def write_pages(output, origin, public, registry):
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
         base = '/' if language == 'ja' else '/en/'
         directory = routes()[language]
+        analysis_label = '銘柄分析を開く' if language == 'ja' else 'Open asset analysis'
         index = []
         for symbol, guide in records.items():
             name = names[symbol] if language == 'ja' else guide.get('name', CORE_NAMES.get(symbol, symbol))
@@ -57,7 +58,8 @@ def write_pages(output, origin, public, registry):
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
-                     f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a></p>'
+                     f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
+                     f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'
                      f'<p><a href="{directory}">{index_title}</a></p>')
             write_page(output, origin, public, language, routes(slug), title, guide[language][0], home_label, body)
         description = ('国内登録銘柄の日英解説。歴史、技術、用途、供給の仕組み、リスクと公式資料を掲載。'

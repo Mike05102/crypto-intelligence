@@ -51,7 +51,7 @@ function link(text, href) {
 const routes = {
   home: t('ホーム', 'Home'),
   directory: t('銘柄一覧', 'Markets'),
-  signals: t('シグナル', 'Signals'),
+  signals: t('分析', 'Analysis'),
   profiles: t('通貨紹介', 'Asset guide'),
   news: t('ニュース', 'News'),
   about: t('出典', 'Sources'),
@@ -494,6 +494,9 @@ function render(market) {
         not_started_in_disclosure: t('当時の開示では交換業未開始・現在の購入可否未確認',
           'Exchange business not launched as of the disclosure; current availability unverified'),
         modes_unverified: t('公式取扱一覧に掲載・現在の取引方式未確認', 'Listed by the operator; current trading modes unverified'),
+        institutional_provider: t('法人・機関向けの業者。銘柄別の購入可否は未確認。',
+          'Institutional provider. Asset-specific purchase availability is unverified.'),
+        uses_jasmy: t('業者の現物表記はJASMY', 'The operator lists the spot asset as JASMY'),
         uses_pol: t('Polygon PoSのPOLを取扱い', 'Supports POL on Polygon PoS'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
         web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
@@ -628,6 +631,9 @@ function render(market) {
       }
       card.append(node('h3', t('次の確認点', 'What to check next')), node('p', display(entry.next)),
         link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
+      for (const reference of entry.references ?? []) {
+        card.append(document.createTextNode(' · '), link(reference.label, reference.url));
+      }
       if (entry.related) card.append(document.createTextNode(' · '), link('XLS-66', entry.related));
       if (entry.amendments) card.append(document.createTextNode(' · '),
         link(t('公式改正一覧（外部）', 'Official amendments (external)'), entry.amendments));
@@ -650,14 +656,94 @@ function render(market) {
     section.append(list);
     parent.append(section);
   }
+  function topicComparison(host, symbol) {
+    for (const topic of news.topics ?? []) {
+      if (symbol && !topic.rows.some(row => row.symbol === symbol)) continue;
+      const section = node('section', null, 'signal-card');
+      section.append(node('h2', t(...topic.title)),
+        node('p', t('プロジェクト発表の比較 · 確認日 ', 'Comparison of project disclosures · Reviewed ') + topic.reviewed_on, 'caption'),
+        table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('目標時期', 'Target')],
+          topic.rows.map(row => [link(row.symbol, row.url), t(...row.stage), t(...row.target)])));
+      host.append(section);
+    }
+  }
+  let officialIndex;
+  let officialIndexRequest;
+  function renderOfficialIndex() {
+    const host = $('official-news-index');
+    host.replaceChildren();
+    const category = $('news-category').value;
+    if ($('news-asset').value || (category && category !== 'regulation')) return;
+    const section = node('section', null, 'signal-card');
+    section.append(node('h2', t('規制当局の新着リンク', 'Latest regulator releases')));
+    if (!officialIndex) {
+      section.append(node('p', t('当局の更新状況を取得できません。', 'Regulator refresh status is unavailable.'), 'caption'));
+      host.append(section);
+      return;
+    }
+    const seen = new Set(news.items.map(item => item.url));
+    const cutoff = $('news-date').value;
+    const stale = Date.now() - Date.parse(officialIndex.checked_at) > 3 * 3600000;
+    section.append(node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
+      (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
+    for (const [name, origin] of [['FSA', 'https://www.fsa.go.jp'], ['SEC', 'https://www.sec.gov']]) {
+      const source = officialIndex.sources?.[name];
+      if (!source) continue;
+      section.append(node('h3', name + ' · ' + (source.status === 'observed'
+        ? t('取得成功', 'Retrieved') : t('取得失敗・保存済み', 'Fetch failed · saved results'))),
+        node('p', t('最終取得成功 ', 'Last successful retrieval ') + date(source.last_success), 'caption'));
+      const list = node('ul');
+      for (const item of (source.items ?? []).slice(0, 30)) {
+        let address;
+        try { address = new URL(item.url); } catch { continue; }
+        if (address.origin !== origin || seen.has(item.url) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
+        seen.add(item.url);
+        const row = node('li');
+        row.append(link(item.title, address.href), node('small', ' · ' + date(item.published_at)));
+        list.append(row);
+      }
+      if (list.childElementCount) section.append(list);
+    }
+    host.append(section);
+  }
+  function loadOfficialIndex() {
+    if (officialIndexRequest) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json',
+      {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
+      if (!response.ok) throw Error('News index unavailable');
+      return response.json();
+    }).then(data => {
+      if (data.version !== 1 || !Number.isFinite(Date.parse(data.checked_at))) throw Error('Unknown news index');
+      officialIndex = data;
+    }).catch(() => {}).finally(() => {
+      clearTimeout(timeout);
+      renderOfficialIndex();
+    });
+  }
+  function publicationDay(value) {
+    if (!value) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return '';
+    const jst = new Date(timestamp + 9 * 3600000);
+    return jst.toISOString().slice(0, 10);
+  }
   function filterNews() {
     const asset = $('news-asset').value;
     const category = $('news-category').value;
     const after = $('news-date').value;
     const selected = news.items.filter(entry => (!asset || concernsAsset(entry, asset)) &&
       (!category || entry.category === category) &&
-      (!after || (entry.published_at && entry.published_at.slice(0, 10) >= after)));
+      (!after || publicationDay(entry.published_at) >= after));
+    $('news-themes').replaceChildren();
+    if (!category || category === 'protocol') topicComparison($('news-themes'), asset);
     renderNews($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
+    if (!$('news').hidden) {
+      loadOfficialIndex();
+      renderOfficialIndex();
+    }
   }
   for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
   filterNews();
@@ -998,6 +1084,7 @@ function render(market) {
   let directoryRequested = false;
   let signalsRequested = false;
   function activateDeferredSections() {
+    if (!$('news').hidden) loadOfficialIndex();
     if (!$('directory').hidden && !directoryRequested) {
       directoryRequested = true;
       search();
@@ -1009,10 +1096,28 @@ function render(market) {
     }
     if (!$('signals').hidden && !signalsRequested) {
       signalsRequested = true;
-      import('./signal-dashboard.mjs').then(({mountSignalDashboard}) => {
-        mountSignalDashboard($('signal-lead'), market, {node, table, link, t, date, format, pct, chartLabels, names, venues});
-      }).catch(() => {
-        $('signal-lead').append(node('p', t('分析ダッシュボードを読み込めませんでした。', 'Unable to load the signal dashboard.')));
+      const analysisUI = {node, table, link, t, date, format, pct, chartLabels, names, symbols, venues,
+        $, missing, periodControl, loadHistory, priceReference:indicativePrice, availability:venueEvidence,
+        topicComparison,
+        assetNews: (parent, symbol) => {
+          topicComparison(parent, symbol);
+          const stories = node('div');
+          parent.append(stories);
+          renderNews(stories, news.items.filter(entry => concernsAsset(entry, symbol)),
+            t('この銘柄のニュースは未収録です。', 'No news is indexed for this asset.'));
+        }};
+      $('analysis-sections').setAttribute('aria-label', t('分析の切り替え', 'Analysis sections'));
+      Promise.all([getGuides(), import('./asset-analysis.mjs')]).then(([source, view]) =>
+        view.mountAssetAnalysis(market, {...analysisUI, guideNames:source.guides})).catch(() => {
+          $('asset-analysis-panel').append(node('p', t('銘柄分析を読み込めませんでした。', 'Unable to load asset analysis.')));
+        });
+      $('analysis-market').addEventListener('toggle', function loadDashboard() {
+        if (!this.open) return;
+        this.removeEventListener('toggle', loadDashboard);
+        import('./signal-dashboard.mjs').then(({mountSignalDashboard}) =>
+          mountSignalDashboard($('signal-lead'), market, analysisUI)).catch(() => {
+            $('signal-lead').append(node('p', t('分析ダッシュボードを読み込めませんでした。', 'Unable to load the signal dashboard.')));
+          });
       });
       $('signal-methods').addEventListener('toggle', function loadMethods() {
         if (!$('signal-methods').open) return;

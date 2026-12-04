@@ -169,3 +169,15 @@
 .plot-threshold { stroke:#e6bc73; stroke-dasharray:5 4; stroke-width:1.1; }
 .plot-detection { fill:#e6bc73; stroke:#172233; stroke-width:1.4; }
 @media(max-width:680px) { .signal-overview { grid-template-columns:minmax(0,1fr); } }
+
+#analysis-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+#analysis-sections button { min-width:0; overflow-wrap:anywhere; }
+#asset-analysis-panel { display:grid; gap:.8rem; margin:.7rem 0; }
+#asset-analysis-panel .signal-card { min-width:0; }
+.analysis-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.analysis-metrics .signal-metric { padding:.55rem; }
+.analysis-metrics .signal-metric strong { font-size:clamp(.95rem,3.7vw,1.5rem); }
+.analysis-legend { display:flex; flex-wrap:wrap; gap:.45rem .85rem; list-style:none; padding:0; margin:.25rem 0 .8rem; }
+.analysis-legend li::before { content:""; display:inline-block; width:.9rem; height:.2rem; margin:0 .32rem .2rem 0; background:var(--series-color); }
+.analysis-evidence .asset-signal-result { margin:.5rem 0; }
+#news-themes:not(:empty) { margin:.6rem 0; }

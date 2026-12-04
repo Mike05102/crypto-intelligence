@@ -148,6 +148,7 @@ LASER_LAUNCH = 'https://www.laserdigital.com/japan/announcements/laser-digital-j
 LASER_ASSETS = ('BTC', 'ETH', 'XRP', 'BCH', 'LTC', 'SHIB')
 GARAGE_ID = '6011001124112'
 GARAGE_PRO_PAUSE = 'https://cryptogarage.co.jp/news/20260909/'
+GARAGE_SERVICES = 'https://cryptogarage.co.jp/about/'
 HASHKEY_JP_ID = '3010401136678'
 HASHKEY_JP_SPOT = 'https://www.tokyohash.jp/'
 COINHUB_ID = '2010601046190'
@@ -296,6 +297,11 @@ VENUE_NOTICES = (
        'institutional_only': True, 'date': None, 'reviewed_at': '2026-12-03',
        'source_url': LASER_SPOT, 'eligibility_source_url': LASER_LAUNCH}
       for symbol in LASER_ASSETS),
+    *({'symbol': symbol, 'operator_id': GARAGE_ID, 'state': 'institutional_provider',
+       'date': None, 'reviewed_at': '2026-12-04', 'source_url': GARAGE_SERVICES}
+      for symbol in ('ADA', 'AVAX', 'BTC', 'DAI', 'ETH', 'MATIC', 'SAND', 'SOL')),
+    {'symbol': 'JMY', 'operator_id': BITTRADE_ID, 'state': 'uses_jasmy',
+     'date': None, 'reviewed_at': '2026-12-04', 'source_url': BITTRADE_SPOT},
     {'symbol': 'L-BTC', 'operator_id': GARAGE_ID, 'service': 'SETTLENET Pro', 'state': 'spot_paused',
      'date': '2026-09-09', 'reviewed_at': '2026-12-03', 'source_url': GARAGE_PRO_PAUSE},
     *({'symbol': symbol, 'operator_id': HASHKEY_JP_ID, 'state': 'spot_modes_listed', 'modes': ['otc'],

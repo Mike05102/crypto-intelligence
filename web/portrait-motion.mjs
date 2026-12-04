@@ -69,7 +69,7 @@ function cranedNod() {
 function overlay(symbol) {
   const art = drawings[symbol];
   const authoredAtHalfSize = Boolean(art.height);
-  const viewBox = authoredAtHalfSize ? '0 0 256 ' + art.height : '0 0 512 1024';
+  const viewBox = authoredAtHalfSize ? '0 0 ' + (art.width ?? 256) + ' ' + art.height : '0 0 512 1024';
   const layer = element('svg', {viewBox, class:'portrait-motion', 'aria-hidden':'true'});
   const defs = element('defs', {});
   for (const [name, palette] of [['skin', art.skin], ['pet', art.pet]]) {
@@ -117,7 +117,7 @@ export function mountPortraitMotion(root, toggle, t) {
     const mount = () => {
       const viewHeight = art.height ?? 512;
       if (image.dataset.fallback || !image.naturalWidth ||
-          image.naturalHeight * 256 !== image.naturalWidth * viewHeight) return;
+          image.naturalHeight * (art.width ?? 256) !== image.naturalWidth * viewHeight) return;
       figure.append(overlay(symbol));
     };
     if (image.complete) mount();

@@ -83,3 +83,7 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 2026-12-04、Pythonライブラリ既定のUser-Agentで本番サイトマップはHTTP 403・Cloudflare 1010を返した。アプリ識別子、Googlebot形式、Google検査ツール形式の公開試験ではHTTP 200。Cloudflare公式資料では、pages.devのBrowser Integrity Checkは無効化できない。検証クライアントは自分の識別子を送信する。User-Agentを変えた公開試験はGoogle本体の取得を示さない。Search Consoleはサインイン画面まで確認し、レポートの取得を確認できていない。 [Cloudflare 1010の仕様](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/)
 
 2026-12-04 07:21 UTC、Googleの公開ライブ検査で本番トップと正規XMLを直接検査した。Google Inspection Toolのスマートフォン設定で両方とも取得成功、クロール許可を確認。Search Consoleの定期取得・検出URL数・インデックス登録は別の処理であり、当該プロパティの最新レポートは未確認。同じ登録操作は実施していない。 [トップの検査](https://search.google.com/test/rich-results/result?id=-lzjdr-myrRj2-7h8qnOLA) · [正規XMLの検査](https://search.google.com/test/rich-results/result?id=NQ7xLAijiOKO5VeJdJJE0w)
+
+### 公式ニュースの独立更新
+
+`news.yml` は毎時41分にFSA・SECの公式RSSを確認する。`news-index` に最大60件、64 KiB以内の公開JSONを保存し、ニュースタブでのみ取得する。更新コミットにCloudflare公式の `[CF-Pages-Skip]` を付与する。失敗時は保存済みの観測と旧取得日時を保持する。Actionsの定刻発火はGitHub側の実行待ちに左右される。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)

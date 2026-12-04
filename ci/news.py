@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
+from ci.market_topics import NEWS as TOPIC_NEWS, QUANTUM
 from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE, BINANCE_JP_PAUSED,
                           BITPOINT_CLOSURE, BITPOINT_DELIST, BITPOINT_DELIST_AT, BITPOINT_DELISTED, BITPOINT_END,
                           BTCBOX_LIMITS, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
@@ -413,14 +414,14 @@ def collect(symbols):
                  'The confirmation anchors a historical analysis of the domestic listing.'],
             next=['上場前後の価格推移には、別途時刻付きの許諾済み取引データが必要。',
                   'Price changes around the listing require separate licensed trade observations.']))
-    for article in EDITORIAL_RELEASES:
+    for article in (*EDITORIAL_RELEASES, *TOPIC_NEWS):
         if article['symbol'] is None or article['symbol'] in symbols:
             url = article['url']
             entries = [entry for entry in entries
                        if entry['url'].replace('%2F', '/') != url.replace('%2F', '/')]
             entries.append(dict(article, id=url))
     entries.sort(key=lambda row: row['published_at'] or '', reverse=True)
-    return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, items=entries)
+    return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, topics=[QUANTUM], items=entries)
 
 
 if __name__ == '__main__':

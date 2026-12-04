@@ -1,5 +1,71 @@
 import {pricePlot} from './price-chart.mjs';
 
+function requiredInputs(t) {
+  return {
+    'CI-S01': t('連続21日の出来高と終値', '21 consecutive daily observations of volume and close'),
+    'CI-S02': t('同じ大口アドレス群の7日間の残高', 'Seven-day balances for a fixed holder cohort'),
+    'CI-S04': t('同種5銘柄以上の比較可能な利用実績と時価総額', 'Comparable usage and market caps for at least five peers'),
+    'CI-S05': t('公表時刻付き放出予定と流通量', 'Timestamped release schedules and circulating supply'),
+    'CI-S07': t('複数国内取引所の時刻・数量・手数料付き板', 'Synchronized domestic order books with size and fees'),
+  };
+}
+
+export function assetSignalDetails(market, ui, symbol, ids) {
+  const {t, node, date, format, pct, link} = ui;
+  const {signals} = market;
+  const gaps = requiredInputs(t);
+  function measurement(id, value) {
+    const f = format.format;
+    switch (id) {
+      case 'CI-S01': return t('直前中央値比 ', 'Volume vs prior median ') + f(value.volume_ratio) + '× · ' +
+        t('終値変化 ', 'Close change ') + pct(value.close_change);
+      case 'CI-S02': return t('7日残高変化 ', '7-day balance change ') + pct(value.increase) + ' · ' +
+        f(value.previous_balance) + ' → ' + f(value.current_balance);
+      case 'CI-S03': return t('活動アドレス ', 'Active addresses ') + f(value.active_addresses) + '× · ' +
+        (value.scope === 'ethereum_token_transfers' ? t('移転イベント ', 'Transfer events ') : t('取引件数 ', 'Transactions ')) + f(value.transactions) + '×';
+      case 'CI-S04': return t('1アドレス当たり時価評価 ', 'Valuation per active address ') + '$' + f(value.multiple) +
+        ' · ' + t('比較群の中央値 ', 'Peer median ') + '$' + f(value.peer_median);
+      case 'CI-S05': return t('公表流通量に対する予定割合 ', 'Scheduled share of published supply ') + pct(value.ratio);
+      case 'CI-S06': return t('前日下落率 ', 'Prior drawdown ') + pct(value.drawdown) + ' · ' +
+        t('終値 / 判定水準 ', 'Close / trigger level ') + f(value.close) + ' / ' + f(value.trigger);
+      case 'CI-S07': return t('手数料後価格差 ', 'Net spread ') + pct(value.net_spread) + ' · ' +
+        t('数量 ', 'Quantity ') + f(value.quantity);
+      case 'CI-S08': return [value.listing_day ? value.listing_day + ' JST' : date(value.listing_time * 1000),
+        value.operator, value.observed_change != null ? pct(value.observed_change) : null].filter(Boolean).join(' · ');
+    }
+  }
+  const content = document.createDocumentFragment();
+  for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
+    if (!ids.includes(id)) continue;
+    const row = signals.coverage?.[id]?.[symbol];
+    const status = !row ? t('未判定', 'No usable input') : row.matched
+      ? t('最新観測で検出', 'Detected in latest observation')
+      : t('最新観測では未検出', 'No detection in latest observation');
+    const item = node('details', null, 'asset-signal-result');
+    const title = node('summary');
+    title.append(node('strong', id + ' · ' + t(ja, en)), node('span', status));
+    item.append(title, node('p', t(ruleJa, ruleEn)));
+    if (row) {
+      const sample = row.performance_24h;
+      item.append(node('p', measurement(id, row.values)), node('p',
+        t('観測期間 ', 'Observation period ') + date(row.first * 1000) + ' → ' + date(row.latest * 1000) +
+        ' · ' + t('判定 ', 'Checks ') + format.format(row.checks) +
+        ' · ' + t('検出 ', 'Detections ') + format.format(row.matches), 'caption'));
+      if (row.last_detection) item.append(node('p', t('最終検出 ', 'Last detection ') +
+        date(row.last_detection * 1000), 'caption'));
+      const history = t('24時間後の検証標本 ', '24-hour outcomes ') + format.format(sample.count);
+      item.append(node('p', sample.count ? history + ' · ' +
+        t('中央値 ', 'Median ') + pct(sample.median) + ' · ' + t('上昇率 ', 'Positive share ') +
+        pct(sample.up_probability) + ' · ' + t('最大下落 ', 'Maximum adverse ') + pct(sample.max_adverse)
+        : history, 'caption'));
+      const source = market.sources[row.sources[0]];
+      if (source) item.append(link(source.publisher + ' · ' + source.license, source.attribution ?? row.sources[0]));
+    } else if (gaps[id]) item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
+    content.append(item);
+  }
+  return content;
+}
+
 export function renderSignalMethods(market, ui) {
   const {names, symbols, venues, t, date, chartLabels, format, node, table, missing, pct, link, $} = ui;
   const {signals} = market;
@@ -19,77 +85,7 @@ export function renderSignalMethods(market, ui) {
   const poolVolume = market.dex_activity;
   const holderActivity = market.holder_activity;
   const bookCount = market.spreads?.compared.length ?? 0;
-  const gaps = {
-    'CI-S01': t('連続21日の出来高と終値', '21 consecutive daily observations of volume and close'),
-    'CI-S02': t('同じ大口アドレス群の7日間の残高', 'Seven-day balances for a fixed holder cohort'),
-    'CI-S04': t('同種5銘柄以上の比較可能な利用実績と時価総額', 'Comparable usage and market caps for at least five peers'),
-    'CI-S05': t('公表時刻付き放出予定と流通量', 'Timestamped release schedules and circulating supply'),
-    'CI-S07': t('複数国内取引所の時刻・数量・手数料付き板', 'Synchronized domestic order books with size and fees'),
-  };
-  if (signals.coverage) {
-    const picker = $('signal-asset');
-    const detail = $('signal-asset-detail');
-    for (const symbol of symbols) {
-      const option = node('option', symbol + ' · ' + (names.get(symbol) ?? symbol));
-      option.value = symbol;
-      picker.append(option);
-    }
-    picker.value = symbols.includes('BTC') ? 'BTC' : symbols[0];
-    function measurement(id, value) {
-      const f = format.format;
-      switch (id) {
-        case 'CI-S01': return t('直前中央値比 ', 'Volume vs prior median ') + f(value.volume_ratio) + '× · ' +
-          t('終値変化 ', 'Close change ') + pct(value.close_change);
-        case 'CI-S02': return t('7日残高変化 ', '7-day balance change ') + pct(value.increase) + ' · ' +
-          f(value.previous_balance) + ' → ' + f(value.current_balance);
-        case 'CI-S03': return t('活動アドレス ', 'Active addresses ') + f(value.active_addresses) + '× · ' +
-          (value.scope === 'ethereum_token_transfers' ? t('移転イベント ', 'Transfer events ') : t('取引件数 ', 'Transactions ')) + f(value.transactions) + '×';
-        case 'CI-S04': return t('1アドレス当たり時価評価 ', 'Valuation per active address ') + '$' + f(value.multiple) +
-          ' · ' + t('比較群の中央値 ', 'Peer median ') + '$' + f(value.peer_median);
-        case 'CI-S05': return t('公表流通量に対する予定割合 ', 'Scheduled share of published supply ') + pct(value.ratio);
-        case 'CI-S06': return t('前日下落率 ', 'Prior drawdown ') + pct(value.drawdown) + ' · ' +
-          t('終値 / 判定水準 ', 'Close / trigger level ') + f(value.close) + ' / ' + f(value.trigger);
-        case 'CI-S07': return t('手数料後価格差 ', 'Net spread ') + pct(value.net_spread) + ' · ' +
-          t('数量 ', 'Quantity ') + f(value.quantity);
-        case 'CI-S08': return [value.listing_day ? value.listing_day + ' JST' : date(value.listing_time * 1000),
-          value.operator, value.observed_change != null ? pct(value.observed_change) : null].filter(Boolean).join(' · ');
-      }
-    }
-    function renderAssetSignals() {
-      const content = document.createDocumentFragment();
-      for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
-        const row = signals.coverage[id][picker.value];
-        const status = !row ? t('未判定', 'No usable input') : row.matched
-          ? t('最新観測で検出', 'Detected in latest observation')
-          : t('最新観測では未検出', 'No detection in latest observation');
-        const item = node('details', null, 'asset-signal-result');
-        const title = node('summary');
-        title.append(node('strong', id + ' · ' + t(ja, en)), node('span', status));
-        item.append(title, node('p', t(ruleJa, ruleEn)));
-        if (row) {
-          const sample = row.performance_24h;
-          item.append(node('p', measurement(id, row.values)), node('p',
-            t('観測期間 ', 'Observation period ') + date(row.first * 1000) + ' → ' + date(row.latest * 1000) +
-            ' · ' + t('判定 ', 'Checks ') + format.format(row.checks) +
-            ' · ' + t('検出 ', 'Detections ') + format.format(row.matches), 'caption'));
-          if (row.last_detection) item.append(node('p', t('最終検出 ', 'Last detection ') +
-            date(row.last_detection * 1000), 'caption'));
-          const history = t('24時間後の検証標本 ', '24-hour outcomes ') + format.format(sample.count);
-          item.append(node('p', sample.count ? history + ' · ' +
-            t('中央値 ', 'Median ') + pct(sample.median) + ' · ' + t('上昇率 ', 'Positive share ') +
-            pct(sample.up_probability) + ' · ' + t('最大下落 ', 'Maximum adverse ') + pct(sample.max_adverse)
-            : history, 'caption'));
-          const source = market.sources[row.sources[0]];
-          if (source) item.append(link(source.publisher + ' · ' + source.license, source.attribution ?? row.sources[0]));
-        } else if (gaps[id]) item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
-        content.append(item);
-      }
-      detail.replaceChildren(content);
-    }
-    picker.addEventListener('change', renderAssetSignals);
-    renderAssetSignals();
-    $('signal-coverage').hidden = false;
-  }
+  const gaps = requiredInputs(t);
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
     details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));

@@ -4,7 +4,7 @@ ADA,カルダノ,authored_pose_preview,天球儀を持つ技師と知恵のフ�
 ALGO,アルゴランド,original_still,幾何学者と折り紙の雪フクロウ,algo.webp
 APE,エイプコイン,original_still,ギャラリーの学芸員とオマキザル,ape.webp
 APT,アプトス,original_still,資料司書と真紅のハチドリ,apt.webp
-ARB,アービトラム,original_still,橋の設計士と白いヤギ,arb.webp
+ARB,アービトラム,authored_pose_preview,橋の設計士と白いヤギ,arb.webp
 ASTR,アスター,original_still,星の舞台役者と黒テン,astr.webp
 ATOM,コスモス,authored_pose_preview,旅する天文学者と星のレッサーパンダ,atom.webp
 AVAX,アバランチ,authored_pose_preview,雪山の地図職人とユキヒョウ,avax.webp
@@ -47,7 +47,7 @@ GIGGLE,ギグル・ファンド,original_still,奨学活動の案内役とタマ
 GMT,ステップン/グリーンメタバーストークン,original_still,ランナーとガゼル,gmt.webp
 GRAM,グラム,original_still,決済地図の調査員と透き通るコウイカ,gram.webp
 GRT,グラフ,original_still,索引の司書と宝石グモ,grt.webp
-HBAR,ヘデラ・ハッシュグラフ,original_still,評議会の案内役と斑点のジェネット,hbar.webp
+HBAR,ヘデラ・ハッシュグラフ,authored_pose_preview,評議会の案内役と斑点のジェネット,hbar.webp
 IMX,イミュータブル・エックス,original_still,甲冑の彫刻家と金属のカブトムシ,imx.webp
 IOST,アイオーエスティー,original_still,ネットワークの進行係とヘビクイワシ,iost.webp
 IOTX,アイオーテックス,original_still,センサー技師とグリーンアノール,iotx.webp
@@ -70,7 +70,7 @@ MNT,マントル,original_still,積層の技師とフェネック,mnt.webp
 MONA,モナコイン,original_still,書店の挿絵画家と三毛猫,mona.webp
 NAC,ノットアホテルコイン,original_still,宿泊施設の設計士とカモシカ,nac.webp
 NCXC,ネクスコイン,original_still,工業センサーの技師とチンチラ,ncxc.webp
-NEAR,ニア・プロトコル,original_still,道案内人と黄金のセンザンコウ,near.webp
+NEAR,ニア・プロトコル,authored_pose_preview,道案内人と黄金のセンザンコウ,near.webp
 NEIRO,ファースト・ネイロ・オン・イーサリアム,original_still,保護施設の世話係と立ち耳の保護犬,neiro.webp
 NEO,ネオ,original_still,公文書の司書と翡翠のスイギュウ,neo.webp
 NIDT,ニッポンアイドルトークン,original_still,舞台技師とオーストラリアガマグチヨタカ,nidt.webp
@@ -79,11 +79,11 @@ OAS,オアシス,original_still,ゲーム世界の庭師と苔を背負うカピ
 OKB,オーケービー,original_still,台帳修復士と銀のクロテン,okb.webp
 OMG,オーエムジー,original_still,ブリッジの設計士と灰色のツル,omg.webp
 ONT,オントロジー,original_still,本人認証の地図職人と透き通る蝶,ont.webp
-OP,オプティミズム,original_still,公共基盤の技師と赤いパフィン,op.webp
+OP,オプティミズム,authored_pose_preview,公共基盤の技師と赤いパフィン,op.webp
 OSHI,オシトークン,original_still,ファンイベントの企画係とコザクラインコ,oshi.webp
 PEPE,ペペ,original_still,絵具の職人とピンクのウーパールーパー,pepe.webp
 PLT,パレットトークン,original_still,ゲームの画材職人と熱帯のカエル,plt.webp
-POL,ポリゴンエコシステムトークン,original_still,軌道探査員と宝石ガメ,pol.webp
+POL,ポリゴンエコシステムトークン,authored_pose_preview,軌道探査員と宝石ガメ,pol.webp
 QTUM,クアンタム,original_still,幾何学の設計士とアジサシ,qtum.webp
 RENDER,レンダートークン,original_still,映像監督と水晶クジャク,render.webp
 RNDR,レンダートークン,original_still,照明監督とあかね色のハヤブサ,rndr.webp

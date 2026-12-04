@@ -18,7 +18,17 @@ async function screens(viewport) {
   await mkdir(directory, {recursive:true});
   const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
   try {
-    await page.goto(base + '#signals');
+    await page.goto(base + '#signals/XRP/chart');
+    await page.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
+    await page.locator('#asset-analysis-panel').screenshot({path:join(directory, 'asset-chart.png')});
+    await page.locator('#analysis-sections button').nth(1).tap();
+    await page.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
+    await page.locator('#asset-analysis-panel').screenshot({path:join(directory, 'asset-fundamentals.png')});
+    await page.locator('#analysis-sections button').nth(2).tap();
+    await page.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
+    await page.getByRole('heading', {name:/2027年の優先事項/}).locator('..')
+      .screenshot({path:join(directory, 'asset-news.png')});
+    await page.locator('#analysis-market > summary').tap();
     await page.locator('.signal-rule-button').first().waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals.png')});
     const chart = page.locator('.signal-rule-selected');
@@ -27,6 +37,7 @@ async function screens(viewport) {
       await chart.screenshot({path:join(directory, id + '.png')});
     }
     await page.locator('#language').tap();
+    await page.locator('#analysis-market > summary').tap();
     await page.locator('.signal-rule-button').first().waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals-en.png')});
   } finally {

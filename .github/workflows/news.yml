@@ -1,0 +1,51 @@
+name: Official news refresh
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crypto-intelligence-news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    if: github.repository == 'Mike05102/crypto-intelligence' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Update and verify the independent public news index
+        run: |
+          set -euo pipefail
+          branch='refs/heads/news-index'
+          target="$RUNNER_TEMP/news-index"
+          ref_status=0
+          git ls-remote --exit-code origin "$branch" > /dev/null || ref_status=$?
+          case "$ref_status" in
+            0)
+              git fetch --depth=1 origin "$branch"
+              git worktree add --detach "$target" FETCH_HEAD
+              ;;
+            2)
+              git worktree add --detach "$target" HEAD
+              git -C "$target" read-tree --empty
+              ;;
+            *) exit "$ref_status" ;;
+          esac
+          python -m ci.official_news "$target/official-news.json"
+          git -C "$target" add official-news.json
+          git -C "$target" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '[CF-Pages-Skip] Refresh official news index'
+          git -C "$target" push origin "HEAD:$branch"
+          revision=$(git -C "$target" rev-parse HEAD)
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 \
+            "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/$revision/official-news.json" \
+            -o "$RUNNER_TEMP/published-news.json"
+          cmp "$target/official-news.json" "$RUNNER_TEMP/published-news.json"
