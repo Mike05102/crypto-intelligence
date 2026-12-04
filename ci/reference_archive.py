@@ -9,6 +9,7 @@ from ci.sources import SPECTRUM_LIVE
 ARCHIVE = Path('data/reference-observations.json')
 SLOT = 21600
 SLOTS = 90 * 4
+MAX_BYTES = 2 * 1024 * 1024
 
 
 def read(path=ARCHIVE):
@@ -48,16 +49,19 @@ def coverage(rows):
                 by_asset=dict(Counter(symbol for row in rows for symbol in row['prices'])))
 
 
-def update(market, path=ARCHIVE):
-    rows = append(read(path), market['indicative_usd'], market['built_at'])
-    if not rows:
-        return
+def write(rows, path):
     payload = json.dumps(dict(version=1, observations=rows), separators=(',', ':'), allow_nan=False) + '\n'
-    if len(payload.encode()) > 2 * 1024 * 1024:
+    if len(payload.encode()) > MAX_BYTES:
         raise ValueError('Reference observation archive exceeds its storage budget')
     target = path.with_suffix('.tmp')
     target.write_text(payload, encoding='utf-8')
     target.replace(path)
+
+
+def update(market, path=ARCHIVE):
+    rows = append(read(path), market['indicative_usd'], market['built_at'])
+    if rows:
+        write(rows, path)
 
 
 if __name__ == '__main__':

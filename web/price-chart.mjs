@@ -13,7 +13,7 @@ export function pricePlot(host, series, options) {
   if (!rows.length) return;
   const end = options.end ?? Math.max(...rows.map(row => row.end));
   const start = options.start ?? Math.min(...rows.map(row => row.end));
-  const time = value => bounds.left + (value - start) / Math.max(DAY, end - start) * (bounds.right - bounds.left);
+  const time = value => bounds.left + (value - start) / Math.max(options.minimumSpan ?? DAY, end - start) * (bounds.right - bounds.left);
   const references = options.references ?? [];
   const values = [...rows.map(row => row.value), ...references.map(row => row.value)];
   const min = options.bars ? 0 : Math.min(...values);
@@ -33,7 +33,7 @@ export function pricePlot(host, series, options) {
     label.textContent = options.axis(value);
     chart.append(label);
   }
-  for (const index of [0, 1, 2, 3]) {
+  for (const index of (start === end ? [0] : [0, 1, 2, 3])) {
     const stamp = start + (end - start) * index / 3;
     const label = svg('text', {x:time(stamp), y:bounds.bottom + 19, class:'price-tick',
       'text-anchor':index === 0 ? 'start' : index === 3 ? 'end' : 'middle'});
@@ -54,7 +54,7 @@ export function pricePlot(host, series, options) {
     let last = null;
     let path = '';
     for (const row of item.rows) {
-      const fresh = last === null || row.end - last > DAY;
+      const fresh = last === null || (row.breakBefore ?? row.end - last > DAY);
       path += (fresh ? 'M' : 'L') + time(row.end) + ' ' + price(row.value) + ' ';
       if (fresh) chart.append(svg('circle', {cx:time(row.end), cy:price(row.value), r:1.75, fill:item.color}));
       last = row.end;

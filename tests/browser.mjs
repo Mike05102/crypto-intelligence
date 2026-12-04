@@ -107,12 +107,28 @@ try {
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     assert(await panel.locator('svg path').count() >= 5);
+    const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol]);
+    if (savedReference) {
+      await page.locator('#signal-asset').selectOption(savedReference);
+      await panel.getByRole('heading', {name:'参考価格の観測履歴'}).waitFor();
+      assert.match(await panel.locator('svg path').first().getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
+      assert.match(await panel.locator('output').innerText(), /\$.*市場/);
+      assert.equal(await panel.getByRole('heading', {name:'RSI (14)'}).count(), 0);
+      await page.locator('#signal-asset').selectOption('BTC');
+    }
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
     assert.equal(await panel.locator('details.asset-signal-result').count(), 4);
     await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
     const bitcoinUsage = panel.locator('details.asset-signal-result').filter({hasText:'CI-S03'});
     await bitcoinUsage.locator('summary').click();
     assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
+    if (market.supplies?.LINK?.recent.length > 1) {
+      await page.locator('#signal-asset').selectOption('LINK');
+      const supply = panel.getByRole('group', {name:'焼却先を除くEthereum上の供給量 · LINK'});
+      await supply.waitFor();
+      assert.match(await supply.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
+      assert.doesNotMatch(await supply.locator('path').getAttribute('d'), /NaN|Infinity/);
+    }
     await page.locator('#signal-asset').selectOption('XRP');
     await page.locator('#analysis-sections').getByRole('button', {name:'最新ニュース'}).click();
     await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();

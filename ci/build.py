@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
-from ci.reference_archive import coverage, read as read_reference_archive
+from ci.reference_archive import coverage, read as read_reference_archive, write as write_reference_archive
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
@@ -62,7 +62,8 @@ def main():
     market['news']['items'].extend(registry_notes(registry))
     market['news']['items'].sort(key=lambda item: item['published_at'] or '', reverse=True)
     market['registry']['observed_editions'] = len(registry)
-    market['reference_archive'] = coverage(read_reference_archive())
+    reference_observations = read_reference_archive()
+    market['reference_archive'] = dict(coverage(reference_observations), path='reference-observations.json')
     turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
     market['turnover_archive'] = dict(slots=len(turnover), latest=turnover[-1]['observed'] if turnover else None)
     market['signals'] = analyze(market, turnover)
@@ -70,6 +71,7 @@ def main():
     market.pop('signal_inputs', None)
     output = Path('dist')
     output.mkdir(exist_ok=True)
+    write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_histories(output, market['history'])
     write_event_archive(output, market['signals'], market['built_at'])
     (output / 'reference-fx.json').write_text(json.dumps(market['reference_jpy'], allow_nan=False,

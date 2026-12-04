@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
+from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage
 from ci.site import CORE_GUIDES
 from ci.refresh_receipt import read as read_refresh_receipt
 
@@ -148,6 +149,14 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    reference = market['reference_archive']
+    if reference.get('path') != 'reference-observations.json':
+        raise ValueError('Reference archive route missing')
+    body = get('/reference-observations.json', revision)
+    archive = json.loads(body)
+    if (len(body) > REFERENCE_BYTES or archive.get('version') != 1 or
+            reference != dict(reference_coverage(archive['observations']), path=reference['path'])):
+        raise ValueError('Reference archive does not match the published index')
     forward = market['signals'].get('forward')
     if forward is not None and set(forward['counts']) != set(market['signals']['rules']):
         raise ValueError('Prospective tracking does not cover the signal rules')
