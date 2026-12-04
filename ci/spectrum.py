@@ -105,6 +105,16 @@ def snapshot_observation(entry, feed):
                            feed['observed_at'], feed['retrieved_at'], SPECTRUM_ASSETS)
 
 
+def matches_bitcoin_anchor(row, canonical, matches):
+    # The provider documents native BTC as the owner of its live exchange row.
+    # Require a unique match to the published six-hour anchor before using it.
+    if not isinstance(row, dict) or canonical.get('stale_since'):
+        return False
+    anchor = row.get('snapshot_usd')
+    return (type(anchor) in (int, float) and anchor > 0 and anchor == canonical.get('price_usd')
+            and sum(entry.get('price_usd') == anchor for entry in matches) == 1)
+
+
 def turnover_observation(row, quote):
     volume = row.get('volume_usd_24h')
     if quote['venues'] < 3:
@@ -149,10 +159,11 @@ def select_observations(assets, live, symbols, feeds):
             live_check = snapshot_check = 'not_listed'
         else:
             if live_status == 'fresh':
-                if len(matches) != 1:
-                    live_check = 'ticker_collision'
+                live_row = live.get(symbol)
+                if len(matches) == 1 or (symbol == 'BTC' and matches_bitcoin_anchor(live_row, canonical[0], matches)):
+                    price, live_check, live_markets = live_observation(live_row, prices)
                 else:
-                    price, live_check, live_markets = live_observation(live.get(symbol), prices)
+                    live_check = 'ticker_collision'
             fallback, snapshot_check, snapshot_markets = snapshot_observation(canonical[0], catalog)
         volume_status = live_check
         selected_price = 'unavailable'

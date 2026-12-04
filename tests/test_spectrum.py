@@ -46,6 +46,22 @@ class CoinSpectrum(unittest.TestCase):
         self.assertEqual(audit['ETH']['live'], 'insufficient_markets')
         self.assertEqual(audit['ETH']['snapshot'], 'nonqualifying_method')
 
+    def test_bitcoin_live_requires_a_unique_native_anchor(self):
+        now = datetime(2026, 12, 4, 1, tzinfo=timezone.utc)
+        venues = ['Alpha', 'Beta', 'Gamma']
+        live = {'assets': {'BTC': dict(method='median', snapshot_usd=100, price_usd=95,
+                                       sources_consulted=venues, venue_count=3, volume_usd_24h=12)}}
+        for wrapped, accepted in [(50, True), (100, False)]:
+            with self.subTest(wrapped=wrapped):
+                assets = {'assets': [dict(symbol='BTC', slug='bitcoin', price_usd=100),
+                                     dict(symbol='BTC', slug='mezo-wrapped-btc', price_usd=wrapped)]}
+                prices, turnover, audit = select(assets, live, {'BTC'}, now)
+                self.assertEqual('BTC' in turnover, accepted)
+                if accepted:
+                    self.assertEqual(prices['BTC']['amount_usd'], 95)
+                else:
+                    self.assertEqual(audit['BTC']['live'], 'ticker_collision')
+
 
     def test_turnover_baseline_excludes_seeded_or_incomplete_windows(self):
         providers = ['Alpha', 'Beta', 'Gamma']
