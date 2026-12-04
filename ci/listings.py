@@ -1,7 +1,7 @@
 """Reconcile confirmed dates with licensed daily closes without guessing an opening time."""
 from datetime import date, datetime, time, timedelta, timezone
 
-from ci.sources import (BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, SBLOX_LISTING,
+from ci.sources import (BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, SBLOX_LISTING, TON_NATIVE_IDENTITY,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 DAY = 86400
@@ -46,14 +46,20 @@ def collect(symbols, histories):
         row = dict(symbol=symbol, market_kind='spot', listing_day=day, day_start=start, day_end=end,
                    observed_at=anchor, retrieved_at=reviewed_at, operator=operator, mode=mode,
                    source_urls=[source])
+        price_symbol = symbol
+        if source == BITFLYER_SEPT_LISTING and symbol == 'GRAM':
+            price_symbol = 'TON'
+            row.update(price_symbol=price_symbol, instrument='Native GRAM on TON')
         if source == SBLOX_LISTING and symbol == 'NIGHT':
             row['instrument'] = 'cNIGHT (Cardano)'
-        elif (series := histories.get(symbol)) and series['currency'] == 'USD':
+        elif (series := histories.get(price_symbol)) and series['currency'] == 'USD':
             closes = {item['end']: item['close'] for item in series['rows']}
             if before in closes and after in closes:
                 row['daily_prices'] = dict(before=before, after=after,
                                            before_close=closes[before], after_close=closes[after])
                 row['source_urls'].append(series['source_url'])
                 row['retrieved_at'] = max(row['retrieved_at'], series['retrieved_at'])
+        if price_symbol != symbol:
+            row['source_urls'].append(TON_NATIVE_IDENTITY)
         records.append(row)
     return records

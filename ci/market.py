@@ -132,6 +132,7 @@ def daily(symbol, now):
 
 
 def collect():
+    from ci.books import candidate_markets
     from ci.btc_cap import collect as collect_btc_cap
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
@@ -142,8 +143,8 @@ def collect():
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
-    from ci.token_valuation import collect as collect_token_valuation
-    from ci.token_releases import collect as collect_token_releases
+    from ci.token_valuation import COHORT, collect as collect_token_valuation
+    from ci import token_releases
     from ci.ton_balances import measure as measure_ton_balances
     from ci.ton_dex import read_panel as read_dex_panel
     from ci.onchain import collect_samples, collect_stale_blocks, collect_supply
@@ -170,19 +171,25 @@ def collect():
     venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
                      if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
-    indices, activity_inputs, networks, caps, ether_supply, token_activity = collect_keyhole(now, symbols)
+    indices, activity_inputs, networks, caps, ether_supply, token_activity = collect_keyhole(now, symbols, COHORT)
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
     payment_peers = collect_payment_peers(now, caps)
     peer_inputs = valuation_inputs(payment_peers, caps, symbols)
     token_valuation, token_inputs = collect_token_valuation(networks, caps)
+    for symbol in COHORT:
+        if symbol in networks:
+            networks[symbol]['recent_addresses'] = networks[symbol]['recent_addresses'][-7:]
+        if symbol in caps:
+            caps[symbol]['recent'] = caps[symbol]['recent'][-7:]
     if payment_peers:
         payment_peers.pop('latest_qualifying')
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
     reference, indicative_jpy = collect_reference(history, now.date(), indicative)
+    book_candidates = candidate_markets(venue_notices)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(registered), supplemental_assets=supplemental,
                               confirmed_purchase_count=None,
@@ -196,5 +203,7 @@ def collect():
                 payment_peers=payment_peers, token_valuation=token_valuation,
                 ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
-                    'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),
+                    'CI-S05': token_releases.collect(symbols, '2026-12-03T03:15:00+00:00')},
+                vesting_disclosures=token_releases.disclosures(symbols),
+                spreads=dict(eligible=0, candidates=book_candidates, compared=[], observations=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

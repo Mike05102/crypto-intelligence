@@ -1,5 +1,4 @@
-// Each overlay is a separately drawn pose in the original 512 × 1024 coordinate space.
-export const animatedPortraits = ['BTC', 'XRP', 'LINK'];
+import {blinkPoses} from './portrait-blink-poses.mjs';
 
 const drawings = {
   BTC: {
@@ -40,7 +39,10 @@ const drawings = {
       ['M137 672 Q144 658 150 657 Q158 660 160 669 L151 675Z', 'M139 671 Q149 666 157 666'],
     ],
   },
+  ...blinkPoses,
 };
+
+export const animatedPortraits = Object.keys(drawings);
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -66,7 +68,9 @@ function cranedNod() {
 
 function overlay(symbol) {
   const art = drawings[symbol];
-  const layer = element('svg', {viewBox:'0 0 512 1024', class:'portrait-motion', 'aria-hidden':'true'});
+  const authoredAtHalfSize = Boolean(art.height);
+  const viewBox = authoredAtHalfSize ? '0 0 256 ' + art.height : '0 0 512 1024';
+  const layer = element('svg', {viewBox, class:'portrait-motion', 'aria-hidden':'true'});
   const defs = element('defs', {});
   for (const [name, palette] of [['skin', art.skin], ['pet', art.pet]]) {
     if (!palette) continue;
@@ -74,23 +78,32 @@ function overlay(symbol) {
     color.append(...palette.map((fill, index) => element('stop', {offset:index, 'stop-color':fill})));
     defs.append(color);
   }
+  const softEdge = 'portrait-edge-' + symbol;
+  if (authoredAtHalfSize) {
+    const edge = element('filter', {id:softEdge, x:'-20%', y:'-25%', width:'140%', height:'150%'});
+    edge.append(element('feGaussianBlur', {stdDeviation:.65}));
+    defs.append(edge);
+  }
+  const paint = (d, fill) => element('path', authoredAtHalfSize
+    ? {d, fill, filter:'url(#' + softEdge + ')'} : {d, fill});
   layer.append(defs);
   const skin = 'url(#portrait-' + symbol + '-skin)';
   const closed = element('g', {class:'portrait-blink-frame', 'data-part':'character'});
   const half = element('g', {class:'portrait-half-frame'});
   for (const [outline, seam, drawnHalf] of art.eyes) {
-    closed.append(element('path', {d:outline, fill:skin}),
-      element('path', {d:seam, fill:'none', stroke:art.lash, 'stroke-width':2.8, 'stroke-linecap':'round'}));
-    half.append(element('path', {d:drawnHalf, fill:skin, stroke:art.lash, 'stroke-width':1.1}));
+    closed.append(paint(outline, skin),
+      element('path', {d:seam, fill:'none', stroke:art.lash, 'stroke-width':authoredAtHalfSize ? 1.1 : 2.8, 'stroke-linecap':'round'}));
+    if (drawnHalf) half.append(element('path', {d:drawnHalf, fill:skin, stroke:art.lash, 'stroke-width':1.1}));
   }
-  layer.append(closed, half);
+  layer.append(closed);
+  if (half.childElementCount) layer.append(half);
   if (art.companion) {
     const pet = element('g', {class:'portrait-companion-frame', 'data-part':'companion'});
     for (const [outline, seam] of art.companion) pet.append(
-      element('path', {d:outline, fill:'url(#portrait-' + symbol + '-pet)'}),
-      element('path', {d:seam, fill:'none', stroke:art.lash, 'stroke-width':2.3, 'stroke-linecap':'round'}));
+      paint(outline, 'url(#portrait-' + symbol + '-pet)'),
+      element('path', {d:seam, fill:'none', stroke:art.petLash ?? art.lash, 'stroke-width':authoredAtHalfSize ? .9 : 2.3, 'stroke-linecap':'round'}));
     layer.append(pet);
-  } else layer.append(cranedNod());
+  } else if (symbol === 'XRP') layer.append(cranedNod());
   return layer;
 }
 
@@ -98,10 +111,13 @@ export function mountPortraitMotion(root, toggle, t) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   for (const figure of root.querySelectorAll('.asset-portrait')) {
     const symbol = figure.dataset.character;
-    if (!drawings[symbol]) continue;
+    const art = drawings[symbol];
+    if (!art) continue;
     const image = figure.querySelector('img');
     const mount = () => {
-      if (image.dataset.fallback || image.naturalWidth !== 512 || image.naturalHeight !== 1024) return;
+      const viewHeight = art.height ?? 512;
+      if (image.dataset.fallback || !image.naturalWidth ||
+          image.naturalHeight * 256 !== image.naturalWidth * viewHeight) return;
       figure.append(overlay(symbol));
     };
     if (image.complete) mount();

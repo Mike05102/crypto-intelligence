@@ -14,11 +14,14 @@ class DepthComparison(unittest.TestCase):
         buy = book('buy', now, [], [('100', '50'), ('101', '50')])
         sell = book('sell', now, [('102', '100')], [])
         values = spread(buy, sell)['values']
-        self.assertEqual(values['quantity'], 100)
-        self.assertAlmostEqual(values['net_spread'], 10200 * .999 / (10050 * 1.001) - 1)
+        self.assertEqual(values['quantity'], 99.4)
+        self.assertLessEqual(values['buy_cost_jpy'], 10000)
+        self.assertAlmostEqual(values['net_spread'], 99.4 * 102 * .999 / ((5000 + 49.4 * 101) * 1.001) - 1)
 
-    def test_drops_inadequate_depth_and_mismatched_observation_time(self):
+    def test_reduces_quantity_to_sell_depth_and_drops_mismatched_observation_time(self):
         now = '2026-12-02T00:00:00+00:00'
         buy = book('buy', now, [], [('100', '100')])
-        self.assertIsNone(spread(buy, book('thin', now, [('102', '50')], [])))
+        self.assertEqual(spread(buy, book('thin', now, [('102', '50')], []))['values']['quantity'], 50)
+        self.assertIsNone(spread(buy, book('thin', now, [('102', '0.05')], [])))
+        self.assertIsNone(spread(buy, book('buy', now, [('102', '100')], [])))
         self.assertIsNone(spread(buy, book('later', '2026-12-02T00:00:06+00:00', [('102', '100')], [])))

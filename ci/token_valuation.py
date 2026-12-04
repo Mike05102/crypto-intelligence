@@ -1,4 +1,6 @@
 """Comparable Ethereum L1 observations for gaming and virtual-world tokens."""
+from statistics import median
+
 from ci.keyhole import stamp
 from ci.network_signals import timestamp, valuation
 
@@ -36,7 +38,18 @@ def collect(networks, caps):
         networks[symbol]['source_urls'][0], caps[symbol]['source_url'])})
     inputs = [dict(row, peers=[peer for peer in rows if peer is not row], observed_at=observed,
                    available_at=known, retrieved_at=known, source_urls=sources) for row in rows]
-    panel = dict(time=observed, aligned_days=len(common), retrieved_at=known, source_urls=sources,
+    # This is a comparison made with the latest source vintage. Only the
+    # current observation enters detection, with its real availability time.
+    history = {symbol: [] for symbol in COHORT}
+    for end in sorted(common):
+        multiples = {}
+        for symbol in COHORT:
+            addresses, cap = pairs[symbol][end]
+            multiples[symbol] = cap / addresses
+        for symbol, multiple in multiples.items():
+            baseline = median(value for peer, value in multiples.items() if peer != symbol)
+            history[symbol].append(dict(end=end, value=multiple / baseline))
+    panel = dict(history=history, time=observed, aligned_days=len(common), retrieved_at=known, source_urls=sources,
                  rows=[dict(symbol=row['symbol'], addresses=row['usage'], scope=CATEGORY,
                             cap_usd=row['capitalization'], cap_source=caps[row['symbol']]['attribution'],
                             detected=bool(valuation(row, day))) for row in inputs])

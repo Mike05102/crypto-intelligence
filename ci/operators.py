@@ -60,6 +60,9 @@ SBI_ORDER_BOOK = set('BTC ETH XRP BCH LINK LTC DOT NIDT'.split())
 BITPOINT_SPOT = 'https://www.bitpoint.co.jp/service/spot/'
 BITPOINT_CLOSURE = 'https://www.bitpoint.co.jp/news/info/info-2026111901/index.html'
 BITPOINT_END = '2026-12-23T13:00:00+09:00'
+BITPOINT_DELIST = 'https://www.bitpoint.co.jp/news/info/info-2026090401/'
+BITPOINT_DELISTED = ('BNB', 'DEP', 'JMY', 'OSHI', 'PEPE', 'TRUMP')
+BITPOINT_DELIST_AT = '2026-10-28T13:00:00+09:00'
 BITPOINT_DEALER = 'BTC BCH ETH LTC XRP TRX ADA DOT LINK SHIB POL FLR ATOM TON SOL DOGE AVAX SUI HBAR XLM'.split()
 MERCOIN_ID = '4010401159950'
 MERCOIN_SPOT = 'https://help.jp.mercari.com/guide/articles/2036/'
@@ -176,6 +179,8 @@ BITFLYER_DEALER = set(('BTC ETH ETC LTC BCH MONA LSK XRP BAT XLM XEM XTZ DOT LIN
 BITFLYER_ORDER_BOOK = set('BTC ELF ETH BCH XRP XLM MONA'.split())
 COINCHECK_ID = '1010001148860'
 COINCHECK_MARKETS = 'https://coincheck.com/ja/article/23?category_id=10'
+COINCHECK_POL_IDENTITY = 'https://coincheck.com/ja/article/593?category_id=28'
+COINCHECK_ONRAMP = 'https://faq.coincheck.com/answer/68756c1cda9d91b9b6ed6ae0/'
 COINCHECK_SPOT_END = 'https://corporate.coincheck.com/news/E_wqVjoR'
 COINCHECK_END = '2026-12-10T14:00:00+09:00'
 COINCHECK_ENDING = {'GRT', 'IMX', 'LSK', 'MANA', 'MASK', 'SAND'}
@@ -194,6 +199,11 @@ VENUE_NOTICES = (
     {'symbol': 'XYM', 'operator_id': COINCHECK_ID, 'state': 'custody_only',
      'date': '2026-11-02', 'reviewed_at': '2026-12-03',
      'source_url': 'https://assets.coincheck.com/uploads/agreement/document/japanese_file/coincheck_transaction_manual_20261102_jp.pdf'},
+    {'symbol': 'MATIC', 'operator_id': COINCHECK_ID, 'state': 'uses_pol',
+     'date': None, 'reviewed_at': '2026-12-04', 'source_url': COINCHECK_POL_IDENTITY},
+    {'symbol': 'POL', 'operator_id': COINCHECK_ID, 'service': 'Coincheck OnRamp', 'state': 'spot_modes_listed',
+     'modes': ['onramp'], 'restricted': True, 'date': None, 'reviewed_at': '2026-12-04',
+     'source_url': COINCHECK_ONRAMP},
     *({'symbol': symbol, 'operator_id': COINCHECK_ID, 'state': 'delisted', 'date': None, 'reviewed_at': '2026-12-03',
        'source_url': 'https://corporate.coincheck.com/news/OZebbIme'} for symbol in ('FLR', 'DAI')),
     *({'symbol': symbol, 'operator_id': '2011101068824', 'state': 'spot_modes_listed',
@@ -217,6 +227,9 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': SBI_ID, 'service': 'BITPOINT', 'state': 'spot_modes_listed',
        'modes': ['dealer'], 'restricted': True, 'date': None, 'reviewed_at': '2026-12-03',
        'source_url': BITPOINT_SPOT} for symbol in BITPOINT_DEALER),
+    *({'symbol': symbol, 'operator_id': SBI_ID, 'service': 'BITPOINT', 'state': 'delisted',
+       'date': BITPOINT_DELIST_AT, 'reviewed_at': '2026-12-04', 'source_url': BITPOINT_DELIST}
+      for symbol in BITPOINT_DELISTED),
     *({'symbol': symbol, 'operator_id': MERCOIN_ID, 'state': 'spot_modes_listed',
        'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': MERCOIN_SPOT}
       for symbol in ('BTC', 'ETH', 'XRP')),

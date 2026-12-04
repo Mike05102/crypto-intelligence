@@ -480,6 +480,7 @@ function render(market) {
       const name = registry.operators.find(operator => operator.id === notice.operator_id)?.name;
       const labels = {
         dealer: t('販売所', 'Dealer'), order_book: t('現物板取引', 'Spot order book'),
+        onramp: t('連携サービスでの購入', 'Purchase through an OnRamp partner'),
         brokered_dealer: t('Coincheck販売所（連携口座）', 'Coincheck dealer (linked account)'),
         cash_machine: t('現金両替機・設置場所により取扱いが異なる', 'Cash machine; supported assets vary by location'),
         otc: t('大口取引', 'OTC block trading'),
@@ -493,6 +494,7 @@ function render(market) {
         not_started_in_disclosure: t('当時の開示では交換業未開始・現在の購入可否未確認',
           'Exchange business not launched as of the disclosure; current availability unverified'),
         modes_unverified: t('公式取扱一覧に掲載・現在の取引方式未確認', 'Listed by the operator; current trading modes unverified'),
+        uses_pol: t('Polygon PoSのPOLを取扱い', 'Supports POL on Polygon PoS'),
         custody_only: t('保管・送金のみ', 'Custody and withdrawal only'),
         web_exchange_paused: t('WEB両替を一時停止', 'Online exchange temporarily paused'),
         cutoff_passed: t('売買停止予定時刻を経過・実施未確認', 'Scheduled trading cutoff passed; pending confirmation'),
@@ -513,7 +515,9 @@ function render(market) {
           'Limit orders within a price band; market orders and API suspended'), notice.limit_order_only_source));
       }
       if (hasModes && notice.restricted) {
-        evidence.append(node('small', t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
+        evidence.append(node('small', modes.includes('onramp')
+          ? t('購入可否は連携先による', 'Availability depends on the connected service')
+          : t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
       }
       if (notice.scheduled_end && (!passed || (hasModes && notice.ending_modes))) {
         const channel = notice.ending_modes?.map(mode => labels[mode]).join(' / ');

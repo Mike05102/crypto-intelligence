@@ -65,6 +65,8 @@ def fill(levels_, quantity):
 
 
 def spread(buy, sell):
+    if buy['venue'] == sell['venue'] or buy['symbol'] != sell['symbol']:
+        return None
     times = [datetime.fromisoformat(book['observed_at'].replace('Z', '+00:00')) for book in (buy, sell)]
     ages = [(datetime.fromisoformat(book['retrieved_at'].replace('Z', '+00:00')) - observed).total_seconds()
             for book, observed in zip((buy, sell), times)]
@@ -74,20 +76,45 @@ def spread(buy, sell):
         return None
     scale = Decimal(10) ** max(0, *(-book['step'].as_tuple().exponent for book in (buy, sell)))
     step = Decimal(lcm(*(int(book['step'] * scale) for book in (buy, sell)))) / scale
-    quantity = min(NOTIONAL_JPY / buy['asks'][0][0], buy['maximum'], sell['maximum']) // step * step
+    fee_factor = 1 + buy['fee']
+    remaining = NOTIONAL_JPY / fee_factor
+    affordable = Decimal(0)
+    for price, available in buy['asks']:
+        take = min(available, remaining / price)
+        affordable += take
+        remaining -= take * price
+        if take < available:
+            break
+    sell_depth = sum(quantity for _, quantity in sell['bids'])
+    quantity = min(affordable, sell_depth, buy['maximum'], sell['maximum']) // step * step
     if quantity < max(buy['minimum'], sell['minimum']):
         return None
     cost = fill(buy['asks'], quantity)
     proceeds = fill(sell['bids'], quantity)
     if cost is None or proceeds is None:
         return None
-    net_cost = cost * (1 + buy['fee'])
+    net_cost = cost * fee_factor
     net_proceeds = proceeds * (1 - sell['fee'])
+    if net_cost > NOTIONAL_JPY:
+        return None
     return dict(id='CI-S07', symbol=buy['symbol'], time=int(max(times).timestamp()),
                 values=dict(net_spread=float(net_proceeds / net_cost - 1), quantity=float(quantity),
-                            buy_cost_jpy=float(net_cost), sell_proceeds_jpy=float(net_proceeds)),
+                            buy_cost_jpy=float(net_cost), sell_proceeds_jpy=float(net_proceeds),
+                            buy_fee_rate=float(buy['fee']), sell_fee_rate=float(sell['fee']),
+                            clock_skew_s=abs((times[0] - times[1]).total_seconds())),
                 buy=buy['venue'], sell=sell['venue'],
                 sources=[book['source_url'] for book in (buy, sell)])
+
+
+def candidate_markets(notices):
+    """Official public listings for possible comparisons. No book prices are requested."""
+    by_symbol = {}
+    for row in notices:
+        if ('order_book' not in (row.get('modes') or ()) or row.get('limit_order_only_source')
+                or row.get('institutional_only') or row.get('restricted')):
+            continue
+        by_symbol.setdefault(row['symbol'], {})[row['operator_id']] = row['source_url']
+    return {symbol: sources for symbol, sources in sorted(by_symbol.items()) if len(sources) >= 2}
 
 
 def collect_spreads(venues):

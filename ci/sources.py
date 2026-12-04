@@ -245,6 +245,16 @@ SOURCES[ARB_UNLOCK_SOURCE] = dict(
     terms=ARB_UNLOCK_SOURCE, license='Editorial citation of public factual figures',
     reviewed_at='2026-12-03', scope='Dated circulation estimate, cliff date and team/investor allocation figures.')
 
+APT_UNLOCK_PLAN = 'https://aptosnetwork.com/currents/aptos-tokenomics-overview'
+ARB_VESTING_UPDATE = 'https://blog.arbitrum.foundation/arbitrum-foundation-reports-first-half-2026-progress-update/'
+for _url, _publisher, _scope in (
+        (APT_UNLOCK_PLAN, 'Aptos Foundation', 'Public initial allocations and the monthly vesting formula.'),
+        (ARB_VESTING_UPDATE, 'Arbitrum Foundation', 'Public aggregate remaining vesting as of the H1 2026 report.'),
+):
+    SOURCES[_url] = dict(publisher=_publisher, title='Official token vesting disclosure',
+        terms=_url, license='Editorial citation of public factual figures',
+        reviewed_at='2026-12-04', scope=_scope)
+
 BITFLYER_SEPT_LISTING = 'https://bitflyer.com/pub/20260929-handling-TRX-GRAM-ATOM-XDC-ja.pdf'
 SOURCES[BITFLYER_SEPT_LISTING] = dict(
     publisher='bitFlyer', title='TRX, GRAM, ATOM and XDC dealer opening notice',
@@ -252,8 +262,12 @@ SOURCES[BITFLYER_SEPT_LISTING] = dict(
     reviewed_at='2026-12-03', scope='Confirmed launch day, approximate local launch time and dealer channel.')
 
 TON_DEX = 'https://docs.ton.org/ecosystem/analytics'
+TON_NATIVE_IDENTITY = 'https://ton.org/media/'
 TON_DEX_TERMS = 'https://registry.opendata.aws/aws-public-blockchain/'
 TON_DEX_POOL = '0:8649CAD97B5C5BC96A960EF748EA6CCFF8601C01616FE995EE6893AE4AA7A6C6'
+SOURCES[TON_NATIVE_IDENTITY] = dict(publisher='TON', title='Native GRAM and TON network identity',
+    terms=TON_NATIVE_IDENTITY, license='Editorial citation of an identity disclosed by the project',
+    reviewed_at='2026-12-04', scope='Native GRAM, former Toncoin (TON) ticker, and chain naming.')
 SOURCES[TON_DEX] = dict(
     publisher='TON Studio / AWS Registry of Open Data',
     title='Raw TON DEX fills: STON.fi v2 and DeDust v2 GRAM/USDT',
@@ -274,7 +288,7 @@ SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
 SPECTRUM_ADDRESSES = 'https://coin-spectrum.com/api/v1/active-addresses.json'
 for _source, _scope in (
         (SPECTRUM_ASSETS, 'Canonical asset slug and publisher-computed multi-venue median from the asset row only. Excludes upstream fallbacks, supplies and caps.'),
-        (SPECTRUM_LIVE, 'Publisher-computed multi-venue median and summed in-band spot turnover. No single-venue quotes or upstream fallback values.'),
+        (SPECTRUM_LIVE, 'Publisher-computed multi-venue median, summed in-band spot turnover, and 30-day volume baselines after the start of own observations. No single-venue quotes, upstream fallbacks or seeded observations.'),
         (SPECTRUM_ADDRESSES, 'Daily native-chain address counts from CoinSpectrum’s own P2P reads. Third-party counts excluded.'),
 ):
     SOURCES[_source] = dict(

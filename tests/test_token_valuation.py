@@ -18,6 +18,7 @@ class TokenValuation(unittest.TestCase):
         panel, rows = collect(networks, caps)
         self.assertEqual(panel['time'], stamp(end))
         self.assertEqual(len(rows), 6)
+        self.assertEqual(panel['history'][COHORT[0]], [dict(end=end, value=.3)])
         self.assertEqual(rows[0]['available_at'], known)
         self.assertEqual(len(rows[0]['peers']), 5)
         self.assertEqual(valuation(rows[0], end)['multiple'], 3)

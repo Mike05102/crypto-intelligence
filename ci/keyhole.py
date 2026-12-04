@@ -82,7 +82,7 @@ def parse(body, metric, cutoff):
     return dict(sorted(final.items())[-730:])
 
 
-def collect(now, symbols):
+def collect(now, symbols, valuation_symbols=()):
     cap_symbols = sorted(KEYHOLE_CAPS.keys() & (symbols | {'DASH'}))
     def fetch(metric):
         url = KEYHOLE[metric]
@@ -138,9 +138,10 @@ def collect(now, symbols):
                                       retrieved_at=retrieved, source_urls=sources, scope=scope,
                                       baseline=observations[index-30:index]))
         inputs.extend(series_inputs)
+        retained = 90 if symbol in valuation_symbols else 7
         network = dict(symbol=symbol, source_urls=sources, retrieved_at=retrieved,
                        latest=observations[-1], dates=len(observations), scope=scope,
-                       recent_addresses=[dict(end=day, count=addresses['rows'][day]) for day in dates[-7:]])
+                       recent_addresses=[dict(end=day, count=addresses['rows'][day]) for day in dates[-retained:]])
         fees = feeds.get(KEYHOLE_FEES.get(symbol))
         if fees and dates[-1] in fees['rows']:
             network['daily_fees'] = dict(amount=fees['rows'][dates[-1]], currency=symbol,
@@ -158,7 +159,7 @@ def collect(now, symbols):
         record = feeds[symbol.lower() + '.MarketCapUSD']
         if record:
             end, value = next(reversed(record['rows'].items()))
-            retained = 90 if symbol in {'BCH', 'DASH', 'DOGE', 'LTC'} else 7
+            retained = 90 if symbol in {'BCH', 'DASH', 'DOGE', 'LTC'} or symbol in valuation_symbols else 7
             caps[symbol] = dict(symbol=symbol, time=stamp(end), amount_usd=value,
                                 source_url=record['source_url'], attribution=record['attribution'],
                                 retrieved_at=record['retrieved_at'],

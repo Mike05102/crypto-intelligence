@@ -111,13 +111,17 @@ try {
     }
     await page.locator('.signal-rule-button[data-rule="CI-S04"]').click();
     await selected.getByRole('button', {name:'APE', exact:true}).click();
-    assert.match(await selected.locator('output').innerText(), /APE.*アドレス/);
+    assert.match(await selected.locator('output').first().innerText(), /APE.*アドレス/);
+    await selected.getByRole('heading', {name:'APE · 同種銘柄との比較推移'}).waitFor();
+    await selected.locator('.plot-threshold').waitFor({state:'attached'});
     await page.locator('.signal-rule-button[data-rule="CI-S06"]').click();
     await selected.locator('.plot-threshold').waitFor({state:'attached'});
     assert(await selected.locator('.plot-detection').count());
     await page.locator('.signal-rule-button[data-rule="CI-S07"]').click();
     assert.match(await selected.innerText(), /未接続/);
-    assert.equal(await selected.locator('table').count(), 0);
+    assert.equal(await selected.locator('table:visible').count(), 0);
+    await selected.getByText(/公式の板取扱を照合した銘柄/).click();
+    assert(await selected.getByRole('link', {name:/Coincheck|GMO|BitTrade/}).count());
     await page.locator('#signal-methods > summary').click();
     await page.waitForSelector('#rule-list > details');
     assert.equal(await page.locator('#rule-list > details').count(), 8);

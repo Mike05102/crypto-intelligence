@@ -33,3 +33,17 @@ class CoinSpectrum(unittest.TestCase):
                                                        price_source={'method': 'snapshot'})]}
         live = {'generated_at': at, 'assets': {'ETH': {'method': 'single', 'price_usd': 50}}}
         self.assertEqual(parse(assets, live, {'ETH'}, now, at, at), ({}, {}, {'ETH': 'no_median'}))
+
+
+    def test_turnover_baseline_excludes_seeded_or_incomplete_windows(self):
+        providers = ['Alpha', 'Beta', 'Gamma']
+        for day, volume_days, expected in [(24, 30, None), (25, 29, None), (25, 30, 40)]:
+            with self.subTest(day=day, volume_days=volume_days):
+                now = datetime(2026, 11, day, tzinfo=timezone.utc)
+                at = now.isoformat()
+                assets = dict(generated_at=at, assets=[dict(symbol='ETH', slug='ethereum')])
+                row = dict(method='median', price_usd=10, sources_consulted=providers, venue_count=3,
+                           volume_usd_24h=50, volume_days=volume_days, volume_usd_30d=40)
+                live = dict(generated_at=at, assets={'ETH': row})
+                _, turnover, _ = parse(assets, live, {'ETH'}, now, at, at)
+                self.assertEqual(turnover['ETH'].get('volume_median_usd_30d'), expected)

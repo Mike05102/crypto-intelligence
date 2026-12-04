@@ -1,11 +1,13 @@
 """Identified, multi-venue CoinSpectrum USD medians for verified asset identities."""
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.error import URLError
 
 from ci.market import get, numeric
 from ci.sources import SPECTRUM_ASSETS, SPECTRUM_LIVE
+
+VOLUME_RECORDING_START = date(2026, 10, 26)
 
 IDENTITIES = {
     'A': 'vaulta', 'ASTR': 'astar', 'BERA': 'berachain', 'BOBA': 'boba', 'BORA': 'bora',
@@ -72,6 +74,16 @@ def parse(assets, live, symbols, now, asset_retrieved, live_retrieved):
                     if venues >= 3 and row.get('volume_usd_24h') is not None:
                         volume = numeric(row['volume_usd_24h'], price=True)
                         turnover[symbol] = dict(quotes[symbol], volume_usd_24h=volume)
+                        # The provider seeded early days with a third-party series.
+                        # Keep only a complete window entirely after recording began.
+                        if (live_time[:10] >= (VOLUME_RECORDING_START + timedelta(days=30)).isoformat()
+                                and row.get('volume_days') == 30 and row.get('volume_usd_30d') is not None):
+                            try:
+                                median = numeric(row['volume_usd_30d'], price=True)
+                            except (TypeError, ValueError):
+                                pass
+                            else:
+                                turnover[symbol].update(volume_median_usd_30d=median, volume_median_days=30)
             except (ValueError, KeyError, TypeError):
                 pass
         if symbol in quotes:
