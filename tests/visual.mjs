@@ -86,10 +86,7 @@ async function sequence(figure) {
     const start = performance.now();
     const timestamps = [];
     for (let index = 0; index < captureCount; index++) {
-      if (index) {
-        const due = start + Math.max(index * 84, timestamps[index - 1] + 54);
-        await new Promise(resolve => setTimeout(() => requestAnimationFrame(resolve), Math.max(0, due - performance.now())));
-      }
+      if (index) await new Promise(resolve => setTimeout(() => requestAnimationFrame(resolve), 80));
       if (!canvas.isConnected || !image.naturalWidth) throw new Error('Portrait stopped while recording');
       timestamps.push(Math.round(performance.now() - start));
       context.drawImage(canvas, width * (index % columns), height * Math.floor(index / columns), width, height);
