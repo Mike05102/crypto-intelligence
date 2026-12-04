@@ -1,6 +1,6 @@
 {
-  "slot": "v2:2026-12-03/2",
-  "trigger": "schedule",
-  "run_id": "47135345595",
-  "recorded_at": "2026-12-03T15:12:41.502346+00:00"
+  "slot": "v2:2026-12-04/0",
+  "trigger": "workflow_dispatch",
+  "run_id": "47245865505",
+  "recorded_at": "2026-12-04T01:50:46.611690+00:00"
 }
