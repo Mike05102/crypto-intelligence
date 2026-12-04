@@ -72,10 +72,14 @@ class Signals(unittest.TestCase):
                      published_at=iso(i * day + 3600), retrieved_at=iso(i * day + 3610),
                      partitions=['https://example.invalid/date']) for i in range(1, 22)]
         rows[-1]['volume'] = 30
-        panel = dict(symbol='TON', source_url='https://example.invalid/rules', venue='Test', rows=rows)
+        panel = dict(symbol='GRAM', price_symbol='TON', source_url='https://example.invalid/rules', venue='Test', rows=rows)
         count, events = pool_volume(panel, iso(22 * day))
         self.assertEqual(count, 1)
         self.assertEqual(events[0]['time'], 21 * day + 3600)
         self.assertEqual(events[0]['entry'], 22 * day)
+        self.assertEqual(events[0]['symbol'], 'GRAM')
+        self.assertEqual(events[0]['price_symbol'], 'TON')
+        prices = {'TON': {22 * day: 1, 23 * day: 1.1}, 'GRAM': {22 * day: 1, 23 * day: 5}}
+        self.assertAlmostEqual(observed_return(events[0], 24, prices)['change'], .1)
         self.assertEqual(pool_volume(panel, iso(21 * day)), (0, []))
         self.assertEqual(pool_volume(dict(panel, rows=rows[:5] + rows[6:]), iso(22 * day)), (0, []))

@@ -65,7 +65,7 @@ GoogleはPublic Suffix Listに掲載されるプラットフォームのサブ�
 
 通貨解説は `/assets/` と `/en/assets/` を入口として、各通貨の静的な本文を固有URLに公開する。サイトマップに両言語を含め、検索ロボットにcanonicalと相互の言語URLを提示する。Search Consoleの認証ファイル `web/google220f539104775fea.html` は編集せず、既存のサイトマップURLを継続使用する。
 
-Search Consoleのサイトマップが「取得できませんでした」の場合は、URLプレフィックス `https://crypto-intelligence.pages.dev/` を選び、レポートに登録された `https://crypto-intelligence.pages.dev/sitemap.xml` をURL検査の公開URLテストで確認する。取得できれば同じURLをサイトマップレポートから再送信する。取得できない場合はページの可用性の理由と取得日時を記録する。公開環境の模擬クローラー試験とGoogle側の取得結果を区別する。 [Googleの取得エラー手順](https://support.google.com/webmasters/answer/7451001#sitemap_errors)
+Search Consoleのサイトマップ取得状態は対象プロパティの最終読み込み日時とエラーの内訳で追跡する。送信済みのXML・テキストは同じURLのまま配信する。Googleはrobots.txtからの発見にも対応し、大きな変更がなければ再送信を求めていない。手動インデックス登録の日次枠はサイトマップ取得と別の機能。 [Googleのサイトマップレポート](https://support.google.com/webmasters/answer/7451001)
 
 申請前に用意できるのは公開ルート、ポリシー、サイト所有確認メタタグと `ads.txt` の生成、紹介タブの広告枠である。所有者のアカウントで受け取った出版社IDを設定し、サイトの確認と審査を行う。EEA・英国・スイス向けの運用では、AdSenseの「プライバシーとメッセージ」にある欧州規制メッセージを設定できる。設定後は対象地域から同意・拒否・変更の各経路を試験してから広告配信を有効にする。
 
@@ -77,3 +77,7 @@ Search Consoleのサイトマップが「取得できませんでした」の場
 ### サイトマップの測定とGoogle側の状態
 
 正規の `/sitemap.xml` は全URLを保持する。主要ページ限定XMLは `/sitemap-core.xml`、UTF-8の全URLリストは `/sitemap.txt`。公開robots.txtから3つに到達できる。Search Consoleのプロパティ `https://crypto-intelligence.pages.dev/` の「サイトマップ」で短いXMLを送信できる。URL検査の「インデックス登録をリクエスト」は別機能で、割り当て量の超過はページのライブテストの合否とは別に記録する。Googleによる取得・検索掲載はレポートで確認する。 [Googleのサイトマップ仕様](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) · [GoogleのURL検査](https://support.google.com/webmasters/answer/9012289) · [Yahoo!検索の更新](https://support.yahoo-net.jp/SccSearch/s/article/H000010324)
+
+#### 公開HTTPとGoogle側の取得記録
+
+2026-12-04、Pythonライブラリ既定のUser-Agentで本番サイトマップはHTTP 403・Cloudflare 1010を返した。アプリ識別子、Googlebot形式、Google検査ツール形式の公開試験ではHTTP 200。Cloudflare公式資料では、pages.devのBrowser Integrity Checkは無効化できない。検証クライアントは自分の識別子を送信する。User-Agentを変えた公開試験はGoogle本体の取得を示さない。Search Consoleはサインイン画面まで確認し、レポートの取得を確認できていない。 [Cloudflare 1010の仕様](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/)

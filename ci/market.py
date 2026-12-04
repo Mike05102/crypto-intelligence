@@ -180,7 +180,7 @@ def collect():
     if payment_peers:
         payment_peers.pop('latest_qualifying')
     listing_inputs = collect_listings(symbols, history)
-    holder_activity = measure_ton_balances() if 'TON' in symbols else None
+    holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
     reference, indicative_jpy = collect_reference(history, now.date(), indicative)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
@@ -194,7 +194,7 @@ def collect():
                 network_activity=networks.get('ETH'), network_activities=networks,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,
-                ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'TON' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
+                ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
                     'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

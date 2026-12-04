@@ -1,4 +1,4 @@
-"""Derive TON/USDT daily activity from a fixed STON.fi v2 spot pool."""
+"""Derive native GRAM/USDT daily activity from TON spot pools."""
 import argparse
 import json
 import re
@@ -153,10 +153,10 @@ def read_panel():
     broader = [dict(row['market'], published_at=row['published_at'], partitions=row['partitions'],
                     retrieved_at=row.get('market_retrieved_at', row['retrieved_at']))
                for row in rows if row.get('market')]
-    panel = dict(symbol='TON', current_ticker='GRAM', pair='GRAM/USDT', venue='STON.fi v2',
+    panel = dict(symbol='GRAM', price_symbol='TON', chain='TON', pair='GRAM/USDT', venue='STON.fi v2',
                  pool=TON_DEX_POOL, source_url=TON_DEX, license_url=TON_DEX_TERMS,
                  rows=[{key: value for key, value in row.items() if key != 'market'} for row in rows])
-    panel['multi_pool'] = dict(symbol='TON', pair='GRAM/USDT', venue='STON.fi + DeDust', source_url=TON_DEX,
+    panel['multi_pool'] = dict(symbol='GRAM', price_symbol='TON', chain='TON', pair='GRAM/USDT', venue='STON.fi + DeDust', source_url=TON_DEX,
                               rows=broader)
     return panel
 

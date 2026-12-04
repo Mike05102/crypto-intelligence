@@ -92,7 +92,7 @@ def measure():
         if any(item is None for item in window):
             continue
         prior = window[0]
-        samples.append(dict(symbol='TON', cohort_id=BASELINE.isoformat(), classification_changed=False,
+        samples.append(dict(symbol='GRAM', price_symbol='TON', cohort_id=BASELINE.isoformat(), classification_changed=False,
                             start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
                             observed_at=datetime.fromtimestamp(row['end'], timezone.utc).isoformat(),
                             available_at=max((item['published_at'] for item in window), key=timestamp),
@@ -100,7 +100,7 @@ def measure():
                             previous_balance=prior['balance_nano'] / NANO,
                             current_balance=row['balance_nano'] / NANO,
                             source_urls=[TON_BALANCES]))
-    result = dict(asset='TON', members=MEMBERS, baseline=BASELINE.isoformat(), samples=samples)
+    result = dict(asset='GRAM', chain='TON', members=MEMBERS, baseline=BASELINE.isoformat(), samples=samples)
     if REVIEW.is_file() and archive.get('members'):
         evidence = json.loads(REVIEW.read_text(encoding='utf-8'))
         digest = sha256('\n'.join(sorted(archive['members'])).encode()).hexdigest()

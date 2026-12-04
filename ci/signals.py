@@ -81,6 +81,8 @@ def pool_volume(panel, built_at, observe=None):
                                entry=(known // DAY + 1) * DAY, values=values, venue=panel['venue'],
                                sources=[panel['source_url'], *current['partitions']],
                                retrieved_at=current['retrieved_at']))
+            if 'price_symbol' in panel:
+                events[-1]['price_symbol'] = panel['price_symbol']
     return evaluated, events
 
 
@@ -107,7 +109,7 @@ def observed_return(event, hours, prices, minimum_start=0, before_exit=None):
     end = start + hours * 3600
     if start <= minimum_start or (before_exit is not None and end >= before_exit):
         return None
-    points = prices.get(event['symbol'], {})
+    points = prices.get(event.get('price_symbol', event['symbol']), {})
     window = range(start, end + 1, 86400)
     if end not in points or any(point not in points for point in window):
         return None
@@ -247,7 +249,8 @@ def analyze(market, turnover=()):
             detected = grouped.get((rule, symbol), [])
             # Outcome calculation uses the same non-overlapping windows as
             # the aggregate. A symbol with no outcome has no return estimate.
-            histories = {name: market['history'][name] for name in {symbol, 'BTC'} & market['history'].keys()}
+            price_symbols = {event.get('price_symbol', symbol) for event in detected} | {'BTC'}
+            histories = {name: market['history'][name] for name in price_symbols & market['history'].keys()}
             summary, = evaluate(detected, histories, rules=(rule,), horizons=(24,))[rule]
             row['performance_24h'] = summary
             row['last_detection'] = detected[-1]['time'] if detected else None

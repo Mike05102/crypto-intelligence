@@ -73,7 +73,7 @@ KEYHOLE_NETWORKS = {
 KEYHOLE_NATIVE_BTC = {'addresses.ActiveCount': 'addresses', 'transactions.Count': 'transactions', 'fees.VolumeSum': 'BTC'}
 KEYHOLE_FEES = {'BTC': 'fees.VolumeSum', **{symbol: symbol.lower() + '.FeesTotal' for symbol in KEYHOLE_NETWORKS}}
 KEYHOLE_TOKEN_SYMBOLS = ('APE', 'AXS', 'BAT', 'FET', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
-                         'MASK', 'MNT', 'PEPE', 'SAND', 'SHIB', 'SKY', 'WBTC')
+                         'MASK', 'MNT', 'PEPE', 'POL', 'SAND', 'SHIB', 'SKY', 'WBTC')
 KEYHOLE_TOKENS = {symbol: 'CryptoKeyhole Ethereum archive node' +
                   (' (LINK token transfers)' if symbol == 'LINK' else '') for symbol in KEYHOLE_TOKEN_SYMBOLS}
 KEYHOLE_TOKEN_METRICS = tuple(symbol.lower() + '.' + metric for symbol in KEYHOLE_TOKENS

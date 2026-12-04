@@ -22,6 +22,8 @@ PRICE_START = {
     'night.PriceUSD': '2025-12-10',
     'pol.PriceUSD': '2024-09-05',
     'pol.MarketCapUSD': '2024-09-05',
+    'pol.ActiveAddresses': '2024-09-05',
+    'pol.TransferCount': '2024-09-05',
     'render.PriceUSD': '2024-07-27',
     'sky.PriceUSD': '2025-07-11',
     'sky.MarketCapUSD': '2025-07-11',

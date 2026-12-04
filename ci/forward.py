@@ -31,11 +31,11 @@ def merge(records, events, captured_at):
                 or not captured_at - MAX_OBSERVATION_AGE <= observed <= captured_at):
             continue
         key = rule, symbol, event.get('observed_end', observed)
+        provenance = {field: event[field] for field in ('observed_end', 'price_symbol') if field in event}
         retained.setdefault(key, dict(id=rule, symbol=symbol, time=observed,
                                       captured_at=captured_at, values=event['values'],
                                       sources=event.get('sources', []),
-                                      retrieved_at=event.get('retrieved_at'),
-                                      **({'observed_end': event['observed_end']} if 'observed_end' in event else {})))
+                                      retrieved_at=event.get('retrieved_at'), **provenance))
     return sorted(retained.values(), key=lambda row: (row['captured_at'], row['id'], row['symbol'], row['time']))
 
 

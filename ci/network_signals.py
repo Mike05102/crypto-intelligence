@@ -173,6 +173,8 @@ def detect_network(inputs, approved_sources, built_at, observe=None):
             if values:
                 events.append(dict(id=rule, symbol=row['symbol'], time=available, values=values,
                                    sources=sources, retrieved_at=row['retrieved_at']))
+                if 'price_symbol' in row:
+                    events[-1]['price_symbol'] = row['price_symbol']
                 if available != observed:
                     events[-1].update(observed_end=observed, entry=(available // DAY + 1) * DAY)
     return checked, events

@@ -14,7 +14,8 @@ export function pricePlot(host, series, options) {
   const end = options.end ?? Math.max(...rows.map(row => row.end));
   const start = options.start ?? Math.min(...rows.map(row => row.end));
   const time = value => bounds.left + (value - start) / Math.max(DAY, end - start) * (bounds.right - bounds.left);
-  const values = rows.map(row => row.value);
+  const references = options.references ?? [];
+  const values = [...rows.map(row => row.value), ...references.map(row => row.value)];
   const min = options.bars ? 0 : Math.min(...values);
   const max = Math.max(...values);
   const pad = (max - min) * .09 || Math.max(Math.abs(max) * .005, .000001);
@@ -38,6 +39,10 @@ export function pricePlot(host, series, options) {
     label.textContent = options.day(stamp);
     chart.append(label);
   }
+  for (const item of references) {
+    const y = price(item.value);
+    chart.append(svg('line', {x1:bounds.left, x2:bounds.right, y1:y, y2:y, class:'plot-threshold'}));
+  }
   for (const item of series) {
     if (options.bars) {
       const width = Math.max(1, (bounds.right - bounds.left) / Math.max(1, (end - start) / DAY + 1) * .65);
@@ -58,6 +63,14 @@ export function pricePlot(host, series, options) {
   }
   const cursor = svg('line', {class:'price-cursor', y1:bounds.top, y2:bounds.bottom});
   chart.append(cursor);
+  for (const point of options.detections ?? []) {
+    if (point.end < start || point.end > end) continue;
+    const mark = svg('circle', {cx:time(point.end), cy:price(point.value), r:5.3, class:'plot-detection'});
+    const title = svg('title', {});
+    title.textContent = point.label;
+    mark.append(title);
+    chart.append(mark);
+  }
   const markers = series.map(item => svg('circle', {r:3.6, fill:item.color, class:'price-marker'}));
   chart.append(...markers);
   const readout = document.createElement('output');
@@ -81,7 +94,8 @@ export function pricePlot(host, series, options) {
       const actualPrice = row.display ? ' (' + row.display + ')' : '';
       return [label + options.value(row.value) + actualPrice];
     });
-    readout.textContent = options.date(stamp) + ' · ' + readings.join(' / ');
+    const detection = options.detections?.find(point => point.end === stamp);
+    readout.textContent = [options.date(stamp), ...readings, detection?.label].filter(Boolean).join(' · ');
   }
   chart.addEventListener('click', event => {
     const matrix = chart.getScreenCTM();

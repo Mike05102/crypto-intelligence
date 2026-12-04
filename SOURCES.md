@@ -80,3 +80,5 @@
 - CI-DATA02。CoinLoreの商用再利用に必要な許諾、CoinMarketCapの認証なしの公開APIによる本番再配信の許諾は確認できなかった。Binance VisionはCC BY-NC-SA 4.0。各系列は採用しない。 [CoinLore利用条件](https://dev.coinlore.com/terms-of-use) · [CoinMarketCap公式API](https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api/) · [Binance Vision規約](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md)
 
 - CI-S03、CI-S04。CryptoKeyholeのEthereumアーカイブノードに基づく確定済みERC-20活動アドレスと移転イベントを採用。APE、AXS、GALA、IMX、MANA、SANDの評価は同じEthereum台帳上の保有トークン評価額と移転アドレスを照合する。アドレス数をユーザー数、他チェーンの活動、売買意図の推定に流用しない。 [商用再利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [API](https://cryptokeyhole.com/data-access/)
+- CI-S03。POLのEthereumトークン契約の送受信アドレスと移転イベントを追加。移行後の確定UTC日足をPOLに使用する。旧MATIC契約やPolygon全体の件数は集計しない。 [活動アドレス](https://cryptokeyhole.com/charts/pol/?metric=pol.ActiveAddresses) · [移転イベント](https://cryptokeyhole.com/charts/pol/?metric=pol.TransferCount)
+- CI-S01、CI-S02。TONの公式資料はTONをチェーン、GRAMを旧Toncoin／TONと同じネイティブ通貨と説明。現物DEXの出来高とアドレス残高はGRAM。価格検証で使用するCryptoKeyhole提供元の指数名はToncoin／TONのまま記録する。 [TON公式表記](https://ton.org/media/) · [Toncoin価格指数](https://cryptokeyhole.com/toncoin-price-history/)

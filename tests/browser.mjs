@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
-  .split('\n').map(row => row.split(',')).filter(([, , state]) => state === 'art_and_masks_present')
+  .split('\n').map(row => row.split(',')).filter(([, , state]) => ['original_still', 'authored_pose_preview'].includes(state))
   .map(([symbol]) => symbol);
 
 const browser = await engine.launch({
@@ -99,6 +99,27 @@ try {
     assert.equal(await page.locator('#news-list article').count(), 2);
     assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
     await page.locator('#navigation a[href="#signals"]').click();
+    const rules = page.locator('.signal-rule-button');
+    await rules.first().waitFor();
+    assert.equal(await rules.count(), 8);
+    const selected = page.locator('.signal-rule-selected');
+    await selected.getByRole('heading', {name:/GRAM\/USDT/}).waitFor();
+    assert(await selected.locator('svg rect').count() >= 21);
+    for (const id of ['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05', 'CI-S06', 'CI-S07', 'CI-S08']) {
+      await page.locator('.signal-rule-button[data-rule="' + id + '"]').click();
+      assert(await selected.locator('h3').first().isVisible());
+    }
+    await page.locator('.signal-rule-button[data-rule="CI-S04"]').click();
+    await selected.getByRole('button', {name:'APE', exact:true}).click();
+    assert.match(await selected.locator('output').innerText(), /APE.*アドレス/);
+    await page.locator('.signal-rule-button[data-rule="CI-S06"]').click();
+    await selected.locator('.plot-threshold').waitFor({state:'attached'});
+    assert(await selected.locator('.plot-detection').count());
+    await page.locator('.signal-rule-button[data-rule="CI-S07"]').click();
+    assert.match(await selected.innerText(), /未接続/);
+    assert.equal(await selected.locator('table').count(), 0);
+    await page.locator('#signal-methods > summary').click();
+    await page.waitForSelector('#rule-list > details');
     assert.equal(await page.locator('#rule-list > details').count(), 8);
     const assetSignals = page.locator('#signal-asset-detail details');
     assert.equal(await assetSignals.count(), 8);
@@ -108,17 +129,20 @@ try {
     await page.locator('#signal-asset').selectOption('ZPGPT');
     assert.match(await assetSignals.filter({hasText:'CI-S07'}).locator('summary').innerText(), /未判定/);
     const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
-    if (await dexRule.getAttribute('open') === null) await dexRule.locator('summary').click();
+    if (await dexRule.getAttribute('open') === null) await dexRule.locator(':scope > summary').click();
     await dexRule.getByRole('heading', {name:'GRAM/USDT 日足出来高', exact:true}).waitFor();
     assert(await dexRule.locator('svg rect').count() >= 21);
     await dexRule.getByRole('heading', {name:'2DEXの直接約定 · GRAM/USDT', exact:true}).waitFor();
     const holderRule = page.locator('#rule-list > details').filter({hasText: 'CI-S02'});
+    await holderRule.locator('summary').click();
     await holderRule.locator('.holder-result').first().waitFor();
     assert(await holderRule.locator('.holder-result').first().evaluate(element =>
       element.clientWidth >= element.scrollWidth));
     const emptyRule = page.locator('#rule-list > details').filter({hasText: 'CI-S07'});
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
+    await page.locator('.signal-rule-button').first().waitFor();
+    await page.locator('#signal-methods > summary').click();
     await page.waitForSelector('#rule-list > details');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(new URL(page.url()).hash, '#signals');
@@ -154,33 +178,28 @@ try {
     const portraits = page.locator('#profiles .asset-portrait');
     const expectedArt = production.filter(symbol => registry.includes(symbol)).sort();
     assert.deepEqual(await portraits.evaluateAll(items => items.map(item => item.dataset.character).sort()), expectedArt);
-    const figure = portraits.first();
+    await page.locator('#profile-asset').selectOption('BTC');
+    const figure = page.locator('.asset-portrait[data-character="BTC"]');
     await figure.scrollIntoViewIfNeeded();
-    const canvas = figure.locator('canvas.portrait-motion');
-    await canvas.waitFor();
-    const pause = page.getByRole('button', {name: 'Pause animation'});
-    await pause.click();
+    const overlay = figure.locator('svg.portrait-motion');
+    await overlay.waitFor();
+    assert.equal(await page.locator('#profiles canvas').count(), 0);
+    await page.getByRole('button', {name: 'Pause animation'}).click();
     const resume = page.getByRole('button', {name: 'Resume animation'});
     assert.equal(await resume.getAttribute('aria-pressed'), 'true');
-    const frame = await canvas.evaluate(element => element.toDataURL());
-    await page.waitForTimeout(155);
-    assert.equal(await canvas.evaluate(element => element.toDataURL()), frame);
+    assert.equal(await overlay.locator('[data-part="character"]').evaluate(element =>
+      getComputedStyle(element).animationPlayState), 'paused');
     await resume.click();
-    await page.waitForFunction(initial => {
-      const active = document.querySelector('.asset-portrait canvas');
-      return active && active.toDataURL() !== initial;
-    }, frame);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(
+      '[data-character="BTC"] [data-part="character"]')).visibility === 'visible', null, {timeout:7000});
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.getByRole('button', {name:'Reduced motion is on'}).waitFor();
-    assert(await page.getByRole('button', {name:'Reduced motion is on'}).isDisabled());
     assert.equal(await page.locator('.portrait-motion:visible').count(), 0);
     assert(await figure.locator('img').isVisible());
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await canvas.waitFor();
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    await canvas.waitFor({state:'detached'});
-    await figure.scrollIntoViewIfNeeded();
-    await canvas.waitFor();
+    await page.locator('#profile-asset').selectOption('ZPGPT');
+    await page.locator('[data-character="ZPGPT"] img').waitFor();
+    assert.equal(await page.locator('[data-character="ZPGPT"] svg').count(), 0);
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
     assert.equal(await page.locator('.asset-portrait:visible').count(), 0);

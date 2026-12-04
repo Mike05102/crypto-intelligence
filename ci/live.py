@@ -18,19 +18,20 @@ SEARCH_CONSOLE = 'google220f539104775fea.html'
 SITEMAP_BYTES = 512 * 1024
 CORE_BYTES = 8 * 1024
 GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+INSPECTION = 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)'
 
 
-def get(path, revision=None, *, media_type=None, user_agent=None):
+def request(path, revision=None, *, media_type=None, user_agent=None, method='GET'):
     url = f'{ORIGIN}{path}' + (f'?revision={revision}' if revision else '')
     headers = {'User-Agent': user_agent or
                'Crypto-Intelligence-Release-Check/1.0 (+https://github.com/Mike05102/crypto-intelligence)'}
     if revision:
         headers['Cache-Control'] = 'no-cache'
-    request = Request(url, headers=headers)
-    with urlopen(request, timeout=12) as response:
+    with urlopen(Request(url, headers=headers, method=method), timeout=12) as response:
         if response.status != 200 or not response.url.startswith(ORIGIN + '/'):
             raise ValueError(f'Unexpected response for {path}')
         if media_type and (response.url != url or response.headers.get_content_type() != media_type
+                           or response.headers.get_content_charset() != 'utf-8'
                            or response.headers.get('CF-Mitigated') == 'challenge'):
             raise ValueError(f'Unexpected crawl response for {path}')
         for value in response.headers.get_all('X-Robots-Tag', []):
@@ -39,7 +40,29 @@ def get(path, revision=None, *, media_type=None, user_agent=None):
         body = response.read(MAX_BYTES + 1)
         if len(body) > MAX_BYTES:
             raise ValueError(f'Oversized response for {path}')
-        return body
+        return body, response.headers
+
+
+def get(path, revision=None, *, media_type=None, user_agent=None):
+    return request(path, revision, media_type=media_type, user_agent=user_agent)[0]
+
+
+def crawl_file(path, media_type):
+    body, headers = request(path, media_type=media_type, user_agent=GOOGLEBOT)
+    tag = headers.get('ETag')
+    cache = headers.get('Cache-Control', '')
+    if not tag or 'max-age=300' not in cache or 'must-revalidate' not in cache or 'no-store' in cache:
+        raise ValueError(f'Unexpected crawl cache policy on {path}')
+    body.decode('utf-8', 'strict')
+    empty, head = request(path, media_type=media_type, user_agent=GOOGLEBOT, method='HEAD')
+    if empty or head.get('ETag') != tag:
+        raise ValueError(f'Googlebot profile GET and HEAD disagree on {path}')
+    for agent in (None, INSPECTION):
+        other, other_headers = request(path, media_type=media_type, user_agent=agent)
+        empty, head = request(path, media_type=media_type, user_agent=agent, method='HEAD')
+        if body != other or other_headers.get('ETag') != tag or empty or head.get('ETag') != tag:
+            raise ValueError(f'GET and HEAD or crawler identities disagree on {path}')
+    return body
 
 
 def sitemap_urls(body, budget):
@@ -75,7 +98,7 @@ def verify(revision):
         raise ValueError('Published refresh attribution differs from the committed record')
     for route, language in (('/', 'ja'), ('/en/', 'en')):
         page = get(route, revision).decode('utf-8')
-        if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
+        if f'<html lang="{language}">' not in page or f'<link rel="canonical" href="{ORIGIN}{route}">' not in page:
             raise ValueError(f'Language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
@@ -83,15 +106,13 @@ def verify(revision):
     if not (ads.startswith('# No authorized sellers configured.') or
             re.fullmatch(r'google\.com, pub-[0-9]{16}, DIRECT, f08c47fec0942fa0\n', ads)):
         raise ValueError('Invalid ads.txt')
-    sitemap_body = get('/sitemap.xml', media_type='application/xml', user_agent=GOOGLEBOT)
-    if sitemap_body != get('/sitemap.xml', media_type='application/xml'):
-        raise ValueError('Sitemap differs between ordinary and crawler requests')
+    sitemap_body = crawl_file('/sitemap.xml', 'application/xml')
     if sitemap_body != get('/sitemap.xml/', media_type='application/xml', user_agent=GOOGLEBOT):
         raise ValueError('The sitemap alias did not serve the sitemap')
     urls = sitemap_urls(sitemap_body, SITEMAP_BYTES)
-    core_body = get('/sitemap-core.xml', media_type='application/xml', user_agent=GOOGLEBOT)
+    core_body = crawl_file('/sitemap-core.xml', 'application/xml')
     core_urls = sitemap_urls(core_body, CORE_BYTES)
-    text = get('/sitemap.txt', media_type='text/plain', user_agent=GOOGLEBOT)
+    text = crawl_file('/sitemap.txt', 'text/plain')
     lines = text.decode('utf-8').splitlines()
     if len(text) > SITEMAP_BYTES or not text.endswith(b'\n') or set(lines) != urls or len(lines) != len(urls):
         raise ValueError('Text sitemap differs from the complete sitemap')
@@ -111,13 +132,13 @@ def verify(revision):
     for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
-        if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
+        if f'<html lang="{language}">' not in page or f'<link rel="canonical" href="{ORIGIN}{route}">' not in page:
             raise ValueError(f'Policy language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
-    robots = get('/robots.txt', media_type='text/plain', user_agent=GOOGLEBOT).decode()
+    robots = crawl_file('/robots.txt', 'text/plain').decode()
     sitemaps = {'sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'}
     if not all(f'Sitemap: {ORIGIN}/{name}' in robots for name in sitemaps) or re.search(r'^Disallow:', robots, re.M | re.I):
         raise ValueError('Public crawl rules do not match the sitemap')
