@@ -148,6 +148,7 @@ async function sequence(figure) {
 try {
   const index = await pageFor(phone);
   await index.locator('#navigation a[href="#profiles"]').click();
+  await index.locator('.asset-portrait').first().waitFor();
   const symbols = await index.locator('.asset-portrait').evaluateAll(figures => figures.map(figure => figure.dataset.character));
   await index.close();
   assert.equal(symbols.length, Number(process.env.CI_PORTRAIT_COUNT ?? 119));

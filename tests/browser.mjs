@@ -125,6 +125,7 @@ try {
       return [...new Set([...operators.flatMap(operator => Object.keys(operator.assets)),
         ...Object.keys(supplemental_assets ?? {})])].sort();
     });
+    await page.locator('#profiles article.asset-guide').first().waitFor();
     const profiles = await page.locator('#profiles article.asset-guide').evaluateAll(items =>
       items.map(item => item.dataset.symbol).sort());
     assert(registry.length >= 118);
