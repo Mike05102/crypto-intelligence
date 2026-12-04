@@ -179,7 +179,7 @@ def collect():
         payment_peers.pop('latest_qualifying')
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'TON' in symbols else None
-    indicative = collect_spectrum(symbols, datetime.now(timezone.utc))
+    indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
     reference, indicative_jpy = collect_reference(history, now.date(), indicative)
     return dict(registry=dict(source_url=FSA, observed_at=edition, retrieved_at=retrieved,
                               operators=operators, reported_symbol_count=len(registered), supplemental_assets=supplemental,
@@ -188,7 +188,7 @@ def collect():
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=indicative, indicative_jpy=indicative_jpy,
-                reference_jpy=reference, news=collect_news(symbols),
+                reference_jpy=reference, rolling_turnover=turnover, quote_audit=quote_audit, news=collect_news(symbols),
                 network_activity=networks.get('ETH'), network_activities=networks,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers,

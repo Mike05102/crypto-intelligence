@@ -4,6 +4,8 @@ from math import sqrt
 from statistics import mean, median
 
 from ci.network_signals import detect_network, timestamp
+from ci.sources import SPECTRUM_LIVE
+from ci.turnover import observations as turnover_observations
 
 HORIZONS = (1, 6, 24, 72, 168, 720)
 RECOVERY_FEE = .005
@@ -184,7 +186,7 @@ def annotate_btc_regime(events, prices):
             event['values']['btc_7d'] = btc[day] / btc[baseline] - 1
 
 
-def analyze(market):
+def analyze(market, turnover=()):
     coverage = {rule: {} for rule in RULES}
 
     def observe(rule, symbol, when, values, matched, sources):
@@ -221,6 +223,13 @@ def analyze(market):
             observe(*details)
         events.extend(event for event in pool_events if event['observed_end'] not in checked)
         events.extend(market_events)
+    for symbol, observed, available, values in turnover_observations(turnover):
+        matched = volume_trigger(values)
+        observe('CI-S01', symbol, observed, values, matched, [SPECTRUM_LIVE])
+        if matched:
+            events.append(dict(id='CI-S01', symbol=symbol, time=available, observed_end=observed,
+                               entry=(available // DAY + 1) * DAY, values=values,
+                               sources=[SPECTRUM_LIVE], scope='reference_turnover'))
     for row in market['spreads'].get('observations', []):
         observe('CI-S07', row['symbol'], row['time'], row['values'],
                 row['values']['net_spread'] >= .005, row['sources'])

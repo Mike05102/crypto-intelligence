@@ -73,3 +73,7 @@ Search Consoleのサイトマップが「取得できませんでした」の場
 - [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)
 - [AdSenseへのサイト追加](https://support.google.com/adsense/answer/12169212)
 - [認定CMPの対象地域と要件](https://support.google.com/adsense/answer/13554116)
+
+### サイトマップの測定とGoogle側の状態
+
+正規の `/sitemap.xml` は全URLを保持する。主要ページ限定XMLは `/sitemap-core.xml`、UTF-8の全URLリストは `/sitemap.txt`。公開robots.txtから3つに到達できる。Search Consoleのプロパティ `https://crypto-intelligence.pages.dev/` の「サイトマップ」で短いXMLを送信できる。URL検査の「インデックス登録をリクエスト」は別機能で、割り当て量の超過はページのライブテストの合否とは別に記録する。Googleによる取得・検索掲載はレポートで確認する。 [Googleのサイトマップ仕様](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) · [GoogleのURL検査](https://support.google.com/webmasters/answer/9012289) · [Yahoo!検索の更新](https://support.yahoo-net.jp/SccSearch/s/article/H000010324)

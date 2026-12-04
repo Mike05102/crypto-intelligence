@@ -43,3 +43,23 @@ class Metadata(unittest.TestCase):
             self.assertIn('<html lang="en">', (output / 'en/privacy/index.html').read_text())
             self.assertIn('https://project.pages.dev/en/terms/', (output / 'sitemap.xml').read_text())
             self.assertNotIn('google.com, pub-', (output / 'ads.txt').read_text())
+
+    def test_core_and_plain_text_sitemaps_are_subsets_and_alternatives(self):
+        from xml.etree import ElementTree
+
+        domain = 'https://project.pages.dev'
+        registry = {'operators': [{'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}]}
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_SITE_ORIGIN': domain, 'CI_PUBLIC_BUILD': '1', 'CI_ADSENSE_PUBLISHER': ''
+        }):
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            metadata(output, registry)
+            def urls(name):
+                return {loc.text for loc in ElementTree.parse(output / name).findall('.//{*}loc')}
+            full = urls('sitemap.xml')
+            self.assertEqual(full, set((output / 'sitemap.txt').read_text().splitlines()))
+            core = urls('sitemap-core.xml')
+            self.assertLess(core, full)
+            self.assertIn(domain + '/en/assets/btc/', core)
+            self.assertNotIn(domain + '/en/assets/l-btc/', core)

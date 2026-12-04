@@ -1,7 +1,5 @@
-import {guides} from './guides.mjs';
 import {compareIndices} from './compare.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
-import {mountPortraitMotion} from './portrait-motion.mjs';
 
 const url = new URL(location.href);
 let savedLanguage;
@@ -31,7 +29,8 @@ $('language').textContent = t('English', '日本語');
 $('language').addEventListener('click', () => {
   const next = t('en', 'ja');
   try { localStorage.setItem('ci-language', next); } catch {}
-  url.searchParams.set('lang', next);
+  url.pathname = next === 'en' ? '/en/' : '/';
+  url.searchParams.delete('lang');
   url.hash = location.hash;
   location.assign(url);
 });
@@ -290,6 +289,7 @@ function render(market) {
     const entry = history[symbol];
     const box = $('series');
     box.replaceChildren();
+    if (symbol && market.indicative_usd?.[symbol] && entry) box.append(indicativePrice(symbol));
     if (!entry) {
       $('price-period').replaceChildren();
       if (symbol) box.append(indicativePrice(symbol));
@@ -307,6 +307,7 @@ function render(market) {
       }
       if (revision !== chartRevision) return;
       box.replaceChildren();
+      if (market.indicative_usd?.[symbol]) box.append(indicativePrice(symbol));
     }
     if (!available.length) { box.append(node('p', missing)); return; }
     const end = available.at(-1).end;
@@ -329,7 +330,12 @@ function render(market) {
       box.append(node('h3', volumeTitle));
       pricePlot(box, [{rows: traded.map(row => ({end: row.end, value: row.volume})), color:'var(--cyan)'}],
         {...chartLabels(volumeTitle, symbol, format.format), start, end, bars:true});
-    } else box.append(node('p', t('出来高は未収録。', 'Volume is unavailable.'), 'caption'));
+    }
+    const turnover = market.rolling_turnover?.[symbol];
+    if (turnover && !traded.length) box.append(node('p', t('直近24時間の現物出来高 ', 'Rolling 24-hour spot turnover ') +
+      '$' + format.format(turnover.volume_usd_24h) + ' · ' +
+      t('観測 ', 'Observed ') + date(turnover.time), 'caption'));
+    else if (!traded.length) box.append(node('p', t('出来高は未収録。', 'Volume is unavailable.'), 'caption'));
     const reference = market.reference_jpy?.[symbol];
     const converted = reference?.rows.filter(row => row.end >= start && row.end <= end) ?? [];
     if (converted.length) {
@@ -340,6 +346,8 @@ function render(market) {
       box.append(node('p', t('国内約定価格とは異なる参考値。USD終値 × JPY/EUR ÷ USD/EUR。為替の取得範囲内で表示。',
         'Informational conversion. USD close × JPY/EUR ÷ USD/EUR, limited to available FX dates.'), 'caption'),
         link(t('ECB為替出典（外部）', 'ECB reference rates (external)'), reference.source_urls[1]));
+      if (market.reference_fx_path) box.append(document.createTextNode(' · '),
+        link(t('換算に使用した為替レート', 'FX observations used'), new URL(market.reference_fx_path, import.meta.url)));
     }
     if (entry.history_path) {
       box.append(link(t('全日足（JSON、', 'Full daily series (JSON, ') + format.format(entry.row_count) +
@@ -360,7 +368,12 @@ function render(market) {
     item.append(node('strong', '$' + format.format(quote.amount_usd)),
       node('small', date(quote.time) + ' · ' + t('参考USD中央値 ', 'Indicative USD median ') +
         t('参加市場 ', 'Venues ') + quote.venues),
+      ...(quote.source_url.endsWith('/assets.json') ? [node('small',
+        t('銘柄別スナップショット', 'Asset-specific snapshot'))] : []),
       link('CoinSpectrum · CC BY 4.0', market.sources[quote.source_url]?.attribution ?? quote.source_url));
+    const turnover = market.rolling_turnover?.[symbol];
+    if (turnover && !history[symbol]) item.append(node('small',
+      t('直近24時間の現物出来高 ', 'Rolling 24-hour spot turnover ') + '$' + format.format(turnover.volume_usd_24h)));
     if (market.indicative_jpy?.[symbol]) {
       const converted = market.indicative_jpy[symbol];
       item.append(node('strong', t('参考円換算 ', 'Indicative JPY ') + jpy(converted.amount_jpy)),
@@ -391,8 +404,8 @@ function render(market) {
     ], [...compared].map(symbol => {
       const reference = referenceFor(symbol);
       const indicative = market.indicative_jpy?.[symbol];
-      return [symbol, reported.get(symbol)?.length ?? 0, jpy(reference?.close ?? indicative?.amount_jpy),
-        reference?.day ?? indicative?.fx_day, marketCap(symbol), venueEvidence(symbol)];
+      return [symbol, reported.get(symbol)?.length ?? 0, jpy(indicative?.amount_jpy ?? reference?.close),
+        indicative?.fx_day ?? reference?.day, marketCap(symbol), venueEvidence(symbol)];
     })));
     periodControl($('compare-period'), compareDays, days => { compareDays = days; compare(); });
     const selected = [...compared].filter(symbol => history[symbol]);
@@ -526,10 +539,13 @@ function render(market) {
       `${count} · `, t('金融庁への取扱記載 ', 'Assets reported to the FSA '), `${Object.keys(selected.assets).length}`);
     if (institutional) coverage.append(' · ', t('法人対象・個人対象外', 'Institutional clients only'));
   }
+  let guideNames = {};
+  let guidesRequest;
+  const getGuides = () => guidesRequest ??= import('./guides.mjs');
   function search() {
     const term = $('search').value.trim().toLowerCase();
     const operator = $('operator').value;
-    const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guides[symbol]?.name ?? '')).toLowerCase().includes(term) &&
+    const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guideNames[symbol]?.name ?? '')).toLowerCase().includes(term) &&
       (!operator || reported.get(symbol)?.some(venue => venue.id === operator) || supplemental[symbol]?.operator_id === operator));
     if ($('market-sort').value === 'venues') {
       rows.sort((a, b) => (reported.get(b)?.length ?? 0) - (reported.get(a)?.length ?? 0) || a.localeCompare(b));
@@ -557,9 +573,6 @@ function render(market) {
   $('search').addEventListener('input', search);
   $('operator').addEventListener('change', () => { search(); renderOperatorCoverage(); });
   $('market-sort').addEventListener('change', search);
-  search();
-  renderOperatorCoverage();
-
   const news = market.news ?? {feed_state: 'unavailable', items: []};
   const highlights = news.items.filter(entry => !entry.technical_log && entry.symbol).slice(0, 3);
   for (const item of highlights) {
@@ -588,7 +601,7 @@ function render(market) {
       card.append(node('p', [
         entry.symbol ?? entry.symbols?.join(' / ') ?? t('市場全体', 'Market-wide'),
         states[entry.state] ?? missing,
-        t('公表 ', 'Published ') + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
+        (entry.date_kind === 'observed' ? t('差分確認 ', 'Change observed ') : t('公表 ', 'Published ')) + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
         t('発生日 ', 'Event date ') + (entry.event_at ? date(entry.event_at) : entry.event_date ?? missing),
         t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
       ].join(' · '), 'caption'));
@@ -781,6 +794,21 @@ function render(market) {
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     const details = node('details', null, 'motion-panel');
     details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
+    if (id === 'CI-S01' && Object.keys(market.rolling_turnover ?? {}).length) {
+      const turnover = Object.entries(market.rolling_turnover).sort((a, b) =>
+        b[1].volume_usd_24h - a[1].volume_usd_24h);
+      const headline = t('複数市場の直近24時間出来高', 'Rolling 24-hour turnover across markets');
+      const browse = node('details');
+      browse.append(node('summary', t('観測をすべて表示 ', 'Show all observations ') + turnover.length),
+        table([t('銘柄', 'Asset'), t('参考USD出来高', 'USD turnover'), t('市場数', 'Venues'), t('観測', 'Observed')],
+          turnover.map(([symbol, row]) => [symbol, '$' + format.format(row.volume_usd_24h), row.venues, date(row.time)])));
+      details.append(node('h3', headline), node('p',
+        t('価格中央値の算出範囲内の現物市場を提供元が集計。対象市場は銘柄ごとに異なります。参考値は日時を固定して保存し、急増判定には同時刻帯の直前20日が必要です。',
+          'The publisher totals spot venues within its price filter. Venue coverage varies by asset. Each UTC-day check needs 20 preceding observations from the same time window.'),
+        'caption'), node('p', t('保存済み6時間枠 ', 'Six-hour snapshots retained ') +
+          (market.turnover_archive?.slots ?? 0), 'caption'),
+        link('CoinSpectrum · CC BY 4.0', market.sources[turnover[0][1].source_url].attribution), browse);
+    }
     if (id === 'CI-S01' && poolVolume?.rows.length) {
       const rows = poolVolume.rows;
       const latest = rows.at(-1);
@@ -911,6 +939,11 @@ function render(market) {
             event.venue + ' · ' + format.format(values.volume) + ' USDT · ' +
               format.format(values.volume_ratio) + '× · ' + pct(values.close_change), outcomeValue(event)];
         }
+        if (id === 'CI-S01' && event.scope === 'reference_turnover') {
+          return [event.symbol, date(event.time * 1000),
+            t('複数市場の現物 ', 'Multi-venue spot ') + '$' + format.format(values.volume) +
+            ' · ' + format.format(values.volume_ratio) + '× · ' + pct(values.close_change), outcomeValue(event)];
+        }
         if (id === 'CI-S05') {
           const detail = node('span', null, 'operator-links');
           detail.append(node('span', t('公表資料の権利確定予定 ', 'Scheduled vesting · ') +
@@ -935,6 +968,8 @@ function render(market) {
           : Object.values(values).map(value => format.format(value)).join(' / ');
         return [event.symbol, date(event.time * 1000), observation, outcomeValue(event)];
       })));
+      if (signals.event_path && events.length) details.append(link(t('全検出記録（JSON）', 'Complete detections (JSON)'),
+        new URL(signals.event_path, import.meta.url)));
       if (id === 'CI-S08' && events.length) details.append(node('p',
         t('取扱開始は各業者での開始を指します。同日に複数銘柄が開始する場合があり、集計の件数は独立した公表回数と一致しません。',
           'Listings are venue-specific. Assets launched together share a date, so asset counts may exceed the number of independent announcements.'), 'caption'));
@@ -1140,229 +1175,255 @@ function render(market) {
       link('CryptoKeyhole · CC BY 4.0', arbSupply.attribution));
     $('onchain').after(panel);
   }
-  const portraits = {
-    BTC: ['btc.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
-    ETH: ['eth.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
-    SOL: ['sol.webp', 2, t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon')],
-    XRP: ['xrp.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
-    ADA: ['ada.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
-    DOGE: ['doge.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
-    LTC: ['ltc.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
-    LINK: ['link.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
-    AVAX: ['avax.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
-    POL: ['pol.webp', null, t('軌道探査員と宝石ガメ', 'Orbital explorer and gem tortoise')],
-    RENDER: ['render.webp', null, t('映像監督と水晶クジャク', 'Art director and crystal peacock')],
-    SKY: ['sky.webp', null, t('整備士と真鍮のムササビ', 'Engineer and brass flying squirrel')],
-    KAIA: ['kaia.webp', null, t('航海士と水の麒麟', 'Navigator and water qilin')],
-    ATOM: ['atom.webp', null, t('旅する天文学者と星のレッサーパンダ', 'Traveling astronomer and stellar red panda')],
-    DOT: ['dot.webp', null, t('中継を指揮する導師と七色の蝶', 'Relay conductor and iridescent butterfly')],
-    SUI: ['sui.webp', null, t('水路の技師と水晶のアホロートル', 'Waterway engineer and crystal axolotl')],
-    XTZ: ['xtz.webp', null, t('仕立て職人と回路角のヒツジ', 'Tailor and circuit-horned ram')],
-    ALGO: ['algo.webp', null, t('幾何学者と折り紙の雪フクロウ', 'Geometer and origami snow owl')],
-    NEAR: ['near.webp', null, t('道案内人と黄金のセンザンコウ', 'Wayfinder and golden pangolin')],
-    HBAR: ['hbar.webp', null, t('評議会の案内役と斑点のジェネット', 'Council steward and spotted genet')],
-    FIL: ['fil.webp', null, t('記録保管士と装甲アルマジロ', 'Archivist and armored armadillo')],
-    APT: ['apt.webp', null, t('資料司書と真紅のハチドリ', 'Resource librarian and crimson hummingbird')],
-    ARB: ['arb.webp', null, t('橋の設計士と白いヤギ', 'Bridge architect and white mountain goat')],
-    OP: ['op.webp', null, t('公共基盤の技師と赤いパフィン', 'Public-goods engineer and red puffin')],
-    XLM: ['xlm.webp', null, t('星間配達人と銀のアマツバメ', 'Interstellar courier and silver swift')],
-    TRX: ['trx.webp', null, t('通信管制員と黄金のチーター', 'Network dispatcher and golden cheetah')],
-    BNB: ['bnb.webp', null, t('整備士と真鍮色のラーテル', 'Mechanic and brass honey badger')],
-    ETC: ['etc.webp', null, t('記録の守り手と緑のイグアナ', 'Continuity keeper and green iguana')],
-    TON: ['ton.webp', null, t('シャードの航海士と氷のイッカク', 'Shard navigator and icy narwhal')],
-    BCH: ['bch.webp', null, t('決済商人とアマガエル', 'Payments merchant and tree frog')],
-    ASTR: ['astr.webp', null, t('星の舞台役者と黒テン', 'Star-stage performer and dark stoat')],
-    BERA: ['bera.webp', null, t('流動性の巡視員と小さなクロクマ', 'Liquidity ranger and black bear cub')],
-    GRT: ['grt.webp', null, t('索引の司書と宝石グモ', 'Index librarian and jewel spider')],
-    IMX: ['imx.webp', null, t('甲冑の彫刻家と金属のカブトムシ', 'Armor sculptor and metal beetle')],
-    FET: ['fet.webp', null, t('分散エージェントの技師とミーアキャット', 'Agent engineer and meerkat')],
-    NIGHT: ['night.webp', null, t('天文台の観測員と月光のガ', 'Observatory keeper and moon moth')],
-    GALA: ['gala.webp', null, t('遊技場の設計士とカワウソ', 'Arcade architect and otter')],
-    MASK: ['mask.webp', null, t('仮面の配達人とカササギ', 'Masked courier and magpie')],
-    MNT: ['mnt.webp', null, t('積層の技師とフェネック', 'Layered-systems engineer and fennec')],
-    PEPE: ['pepe.webp', null, t('絵具の職人とピンクのウーパールーパー', 'Paint artisan and pink axolotl')],
-    APE: ['ape.webp', null, t('ギャラリーの学芸員とオマキザル', 'Gallery curator and capuchin')],
-    AXS: ['axs.webp', null, t('飛行士と金色のグリフォン', 'Aviator and golden griffin')],
-    BAT: ['bat.webp', null, t('グラフィックデザイナーと桃色のコウモリ', 'Graphic designer and peach bat')],
-    CHZ: ['chz.webp', null, t('審判とヤツガシラ', 'Referee and hoopoe')],
-    CYBER: ['cyber.webp', null, t('記者と機械仕掛けのカワセミ', 'Reporter and mechanical kingfisher')],
-    ENJ: ['enj.webp', null, t('鍛冶師と黒曜石のアンキロサウルス', 'Blacksmith and obsidian ankylosaur')],
-    JASMY: ['jasmy.webp', null, t('同意を守る鍵職人とガラスのサンショウウオ', 'Consent locksmith and glass salamander')],
-    LPT: ['lpt.webp', null, t('配信技師と冠羽のコトドリ', 'Broadcast engineer and crowned lyrebird')],
-    MANA: ['mana.webp', null, t('テラリウム設計士と宝石のシャコ', 'Terrarium architect and jewel mantis shrimp')],
-    NEO: ['neo.webp', null, t('公文書の司書と翡翠のスイギュウ', 'Civic archivist and jade water buffalo')],
-    OKB: ['okb.webp', null, t('台帳修復士と銀のクロテン', 'Ledger conservator and silver sable')],
-    ONT: ['ont.webp', null, t('本人認証の地図職人と透き通る蝶', 'Identity cartographer and glasswing butterfly')],
-    SAND: ['sand.webp', null, t('粘土の造形師とトビネズミ', 'Clay sculptor and desert jerboa')],
-    SEI: ['sei.webp', null, t('潜水調査員と真紅のオニイトマキエイ', 'Diver and crimson manta ray')],
-    SHIB: ['shib.webp', null, t('竹の曲芸師と白い九尾の狐', 'Bamboo acrobat and ivory nine-tailed fox')],
-    TAO: ['tao.webp', null, t('学習装置の技師と銅細工のカモノハシ', 'Learning instrument builder and copper platypus')],
-    THETA: ['theta.webp', null, t('映写技師と紫のスズメガ', 'Projectionist and violet hummingbird hawkmoth')],
-    TRUMP: ['trump.webp', null, t('祭礼の鐘職人とオオツノヒツジ', 'Ceremonial bellmaker and bighorn sheep')],
-    XDC: ['xdc.webp', null, t('航海装置の技師とカンムリワシ', 'Maritime instrument designer and crested eagle')],
-    CC: ['cc.webp', null, t('同期時計の技師とジャッカル', 'Clock synchronization engineer and jackal')],
-    FLR: ['flr.webp', null, t('電波観測員と発光するホタルの幼虫', 'Signal observer and luminous glowworm')],
-    BSV: ['bsv.webp', null, t('巻物の記録係とオオアリクイ', 'Scroll archivist and giant anteater')],
-    QTUM: ['qtum.webp', null, t('幾何学の設計士とアジサシ', 'Geometric architect and tern')],
-    GMT: ['gmt.webp', null, t('ランナーとガゼル', 'Runner and gazelle')],
-    GRAM: ['gram.webp', null, t('決済地図の調査員と透き通るコウイカ', 'Payments cartographer and glass cuttlefish')],
-    NAC: ['nac.webp', null, t('宿泊施設の設計士とカモシカ', 'Hotel grounds architect and Japanese serow')],
-    WBTC: ['wbtc.webp', null, t('金庫の点検官と銅のアルマジロ', 'Vault inspector and copper armadillo')],
-    FPL: ['fpl.webp', null, t('織物職人と霜色のカイコガ', 'Textile artisan and frost-colored moth')],
-    BRIL: ['bril.webp', null, t('ゲーム照明技師と模様入りのヤモリ', 'Game lighting designer and marbled gecko')],
-    FNCT: ['fnct.webp', null, t('コミュニティの案内役とプレーリードッグ', 'Community host and prairie dog')],
-    IOTX: ['iotx.webp', null, t('センサー技師とグリーンアノール', 'Sensor mechanic and green anole')],
-    JOC: ['joc.webp', null, t('公共設計の技師とタヌキ', 'Civic engineer and tanuki')],
-    IOST: ['iost.webp', null, t('ネットワークの進行係とヘビクイワシ', 'Network scheduler and secretary bird')],
-    MONA: ['mona.webp', null, t('書店の挿絵画家と三毛猫', 'Bookshop illustrator and calico bobtail')],
-    OAS: ['oas.webp', null, t('ゲーム世界の庭師と苔を背負うカピバラ', 'Game world gardener and moss-backed capybara')],
-    NIDT: ['nidt.webp', null, t('舞台技師とオーストラリアガマグチヨタカ', 'Concert technician and tawny frogmouth')],
-    A: ['a.webp', null, t('資源配分の調査員とハチクイ', 'Resource allocation researcher and bee-eater')],
-    BOBA: ['boba.webp', null, t('中継便の操縦士と翼のあるフェネック', 'Relay pilot and winged fennec')],
-    BORA: ['bora.webp', null, t('ゲーム小道具の職人とナキウサギ', 'Game prop artisan and pika')],
-    COT: ['cot.webp', null, t('衣装仕立て師とベニエボシクマゲラ', 'Costume tailor and scarlet-headed woodpecker')],
-    EFI: ['efi.webp', null, t('デジタル記念品の学芸員とハナカマキリ', 'Digital memorabilia curator and orchid mantis')],
-    'BCC': ['bcc.webp', null, t('旧ティッカーの記録係とノウサギ', 'Legacy-ticker archivist and grass hare')],
-    'CICC': ['cicc.webp', null, t('電子取引の配達員とセーブルアンテロープ', 'Trade courier and sable antelope')],
-    'CRTS': ['crts.webp', null, t('投票の進行役とオオハシ', 'Poll host and turquoise toucan')],
-    'DAI': ['dai.webp', null, t('担保の保管官と真珠色の海馬', 'Collateral conservator and pearl hippocamp')],
-    'DEP': ['dep.webp', null, t('ゲーム報酬の伝令と羽飾りのオセロット', 'Game rewards messenger and feathered ocelot')],
-    'ELF': ['elf.webp', null, t('台帳の道具職人と霧ガラスの竜', 'Ledger toolmaker and glass wyrm')],
-    'FCR': ['fcr.webp', null, t('沖縄のサッカー指導員とヤンバルクイナ', 'Football scout and Okinawan rail')],
-    'FSCC': ['fscc.webp', null, t('帳簿係と七宝のアメリカオシ', 'Bookkeeper and enameled wood duck')],
-    'FTT': ['ftt.webp', null, t('台帳の保管官と古い冠のメガネフクロウ', 'Ledger conservator and spectacled owl')],
-    'GIGGLE': ['giggle.webp', null, t('奨学活動の案内役とタマリン', 'Scholarship mentor and tamarin')],
-    'JMY': ['jmy.webp', null, t('ティッカーの記録係とヤドクガエル', 'Ticker archivist and dart frog')],
-    'KLAY': ['klay.webp', null, t('旧チェーンの地図職人とキバノロ', 'Legacy-chain cartographer and water deer')],
-    'L-BTC': ['l-btc.webp', null, t('サイドチェーンの連結係とシュモクザメ', 'Sidechain switch tender and hammerhead shark')],
-    'LSK': ['lsk.webp', null, t('ロールアップの移行技師とシロガシラトビ', 'Rollup migrator and whistling kite')],
-    'MATIC': ['matic.webp', null, t('旧ネットワークの設計士とツノトカゲ', 'Legacy-network architect and horned lizard')],
-    'MEME': ['meme.webp', null, t('ネット文化の収集家とヘラオヤモリ', 'Internet anthology collector and leaf-tailed gecko')],
-    'MKR': ['mkr.webp', null, t('準備資産の審議役とヒクイドリ', 'Reserve governance arbiter and cassowary')],
-    'NCXC': ['ncxc.webp', null, t('工業センサーの技師とチンチラ', 'Industrial sensor technician and chinchilla')],
-    'NEIRO': ['neiro.webp', null, t('保護施設の世話係と立ち耳の保護犬', 'Shelter worker and rescue dog')],
-    'OMG': ['omg.webp', null, t('ブリッジの設計士と灰色のツル', 'Bridge designer and gray crane')],
-    'OSHI': ['oshi.webp', null, t('ファンイベントの企画係とコザクラインコ', 'Fan-event organizer and peach-faced lovebird')],
-    'PLT': ['plt.webp', null, t('ゲームの画材職人と熱帯のカエル', 'Game artist and tropical frog')],
-    'RNDR': ['rndr.webp', null, t('照明監督とあかね色のハヤブサ', 'Set-lighting director and ember-colored peregrine')],
-    'SKEB': ['skeb.webp', null, t('イラスト依頼の調整係とミーアキャット', 'Illustration commission coordinator and meerkat')],
-    'SNPT': ['snpt.webp', null, t('街歩きの撮影係とアライグマ', 'Neighborhood photographer and raccoon')],
-    'SVL': ['svl.webp', null, t('お祭りの照明技師とハチドリ', 'Stage-lighting technician and hummingbird')],
-    'TRB': ['trb.webp', null, t('データ観測員とシャチ', 'Data oracle observer and orca')],
-    'UPC': ['upc.webp', null, t('決済端末の担当者とアオサギ', 'Payment checkpoint operator and heron')],
-    'WILD': ['wild.webp', null, t('仮想都市の設計士とオオヤマネコ', 'Virtual-city architect and knotted-fur lynx')],
-    'XCP': ['xcp.webp', null, t('資産の記録係と角のあるリンサン', 'Asset inscription scribe and horned linsang')],
-    'XEM': ['xem.webp', null, t('台帳の修復士と橙銀のオオカミ', 'Historical archivist and silver-orange wolf')],
-    'XYM': ['xym.webp', null, t('署名の司書と青緑のウーパールーパー', 'Signing librarian and turquoise axolotl')],
-    'ZAIF': ['zaif.webp', null, t('トークンの保管係とフクロウ顔のサル', 'Token curator and owl-faced monkey')],
-    'ZPG': ['zpg.webp', null, t('金の品位鑑定士と金色のアイベックス', 'Gold assayer and golden ibex')],
-    'ZPGAG': ['zpgag.webp', null, t('銀の分析技師と銀色のキツネ', 'Silver assay specialist and silver fox')],
-    'ZPGPT': ['zpgpt.webp', null, t('プラチナの計測技師と白いリャマ', 'Platinum metrologist and pale llama')],
-    'SHX': ['shx.webp', null, t('決済の配達員とカンムリバト', 'Payments courier and crowned pigeon')],
-    ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
-  };
-  const biography = $('profile-list');
-  const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
-  toggle.type = 'button';
-  toggle.setAttribute('aria-pressed', 'false');
-  biography.append(toggle);
-  for (const [symbol, guide] of Object.entries(guides)) {
-    if (!names.has(symbol)) continue;
-    const item = node('article', null, 'motion-panel');
-    item.classList.add('asset-guide');
-    item.dataset.symbol = symbol;
-    item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
-    if (Object.hasOwn(portraits, symbol)) {
-      const [file, panel, caption] = portraits[symbol];
-      const portrait = node('figure', null, 'asset-portrait');
-      const art = node('img');
-      art.alt = caption;
-      art.loading = 'lazy';
-      art.decoding = 'async';
-      const individual = panel === null;
-      art.width = 512;
-      art.height = individual ? 512 : 1024;
-      portrait.classList.toggle('asset-portrait-single', individual);
-      portrait.dataset.character = symbol;
-      art.addEventListener('error', () => {
-        if (individual || art.dataset.fallback) return;
-        art.dataset.fallback = 'true';
-        const sheet = ['BTC', 'ETH', 'SOL'].includes(symbol) ? 'asset-trio.webp'
-          : ['XRP', 'ADA', 'DOGE'].includes(symbol) ? 'asset-trio-2.webp' : 'asset-trio-3.webp';
-        portrait.style.setProperty('--fallback-offset', (-100 * panel / 3) + '%');
-        art.src = new URL('./art/' + sheet, import.meta.url);
-      });
-      portrait.append(art);
-      art.src = new URL('./art/' + file, import.meta.url);
-      item.append(portrait);
-    }
-    for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
-    if (supplemental[symbol]) {
-      item.append(link(t('国内業者が公開した取扱情報', 'Domestic operator’s product disclosure'),
-        supplemental[symbol].source_url));
-    }
-    const operators = node('details', null, 'guide-operators');
-    const reportedOperators = reported.get(symbol) ?? [];
-    operators.append(node('summary', t('国内取扱情報', 'Domestic availability') + ' · ' + reportedOperators.length),
-      node('p', t('確認済みの取引方式・廃止情報', 'Verified market types and delistings'), 'caption'),
-      venueEvidence(symbol),
-      node('p', t('金融庁登録への取扱記載 ', 'Handling reported to the FSA ') + registry.observed_at, 'caption'),
-      operatorLinks(reportedOperators));
-    item.append(operators, link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
-    $('profile-list').append(item);
-  }
-  const list = node('ul', null, 'market-directory');
-  for (const symbol of symbols) {
-    const item = node('li');
-    item.append(link(symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol)),
-      '#profiles/' + encodeURIComponent(symbol)));
-    list.append(item);
-  }
-  $('profile-list').append(list);
-  const guideSections = [...$('profile-list').querySelectorAll('.asset-guide')];
-  function showProfile() {
-    const raw = /^#profiles\/([A-Z0-9.%_-]+)$/.exec(location.hash)?.[1];
-    const selected = symbols.find(symbol => encodeURIComponent(symbol) === raw);
-    $('profile-asset').value = selected ?? '';
-    biography.toggleAttribute('data-single', Boolean(selected));
-    for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
-    const namesOnFile = selected ? reported.get(selected) ?? [] : [];
-    const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
-    const region = $('profile-news');
-    const state = news.release_state?.[selected];
-    const empty = state === 'observed'
-      ? t('取得したリリース一覧に公開済みの項目はありません。', 'The retrieved release list contains no published items.')
-      : state === 'unavailable'
-        ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
-        : t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.');
-    renderNews(region, related, empty);
-    region.hidden = !selected;
-    if (selected) {
-      const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
-      const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
-      evidence.append(operatorLinks(namesOnFile));
-      const status = node('p', t('購入可否・取引方式 ', 'Purchase availability and market type '), 'caption');
-      status.append(venueEvidence(selected));
-      region.prepend(heading, evidence, status);
-      for (const migration of registry.migrations ?? []) {
-        if (migration.previous !== selected && migration.current !== selected) continue;
-        const notice = node('p', migration.previous === 'TON'
-          ? t('同一ネイティブ通貨の名称変更 ', 'Rename of the same native asset ')
-          : t('公式移行情報 ', 'Official migration information '));
-        notice.append(document.createTextNode(migration.previous + ' → ' + migration.current + ' · '),
-          link(t('公式資料・出典（外部）', 'Official sources (external)'), migration.official_url));
-        region.append(notice);
+  function renderProfiles(guides, mountPortraitMotion) {
+    const portraits = {
+      BTC: ['btc.webp', 0, t('時計仕掛けの探検家と黄金の獅子', 'Clockwork explorer and golden lion')],
+      ETH: ['eth.webp', 1, t('水晶の学者と紫水晶の竜', 'Crystal scholar and amethyst dragon')],
+      SOL: ['sol.webp', 2, t('飛行レーサーと光速の隼', 'Flight racer and lightspeed falcon')],
+      XRP: ['xrp.webp', 0, t('白銀の橋を持つ案内人と折り鶴', 'Silver bridge keeper and origami crane')],
+      ADA: ['ada.webp', 1, t('天球儀を持つ技師と知恵のフクロウ', 'Astrolabe engineer and wise owl')],
+      DOGE: ['doge.webp', 2, t('紫の飛行服を着た案内人と柴犬', 'Purple flight suit and Shiba Inu')],
+      LTC: ['ltc.webp', 0, t('銀の配達員と雪ウサギ', 'Silver courier and snow hare')],
+      LINK: ['link.webp', 1, t('オラクル技師と青いオオカミ', 'Oracle engineer and blue wolf')],
+      AVAX: ['avax.webp', 2, t('雪山の地図職人とユキヒョウ', 'Mountain cartographer and snow leopard')],
+      POL: ['pol.webp', null, t('軌道探査員と宝石ガメ', 'Orbital explorer and gem tortoise')],
+      RENDER: ['render.webp', null, t('映像監督と水晶クジャク', 'Art director and crystal peacock')],
+      SKY: ['sky.webp', null, t('整備士と真鍮のムササビ', 'Engineer and brass flying squirrel')],
+      KAIA: ['kaia.webp', null, t('航海士と水の麒麟', 'Navigator and water qilin')],
+      ATOM: ['atom.webp', null, t('旅する天文学者と星のレッサーパンダ', 'Traveling astronomer and stellar red panda')],
+      DOT: ['dot.webp', null, t('中継を指揮する導師と七色の蝶', 'Relay conductor and iridescent butterfly')],
+      SUI: ['sui.webp', null, t('水路の技師と水晶のアホロートル', 'Waterway engineer and crystal axolotl')],
+      XTZ: ['xtz.webp', null, t('仕立て職人と回路角のヒツジ', 'Tailor and circuit-horned ram')],
+      ALGO: ['algo.webp', null, t('幾何学者と折り紙の雪フクロウ', 'Geometer and origami snow owl')],
+      NEAR: ['near.webp', null, t('道案内人と黄金のセンザンコウ', 'Wayfinder and golden pangolin')],
+      HBAR: ['hbar.webp', null, t('評議会の案内役と斑点のジェネット', 'Council steward and spotted genet')],
+      FIL: ['fil.webp', null, t('記録保管士と装甲アルマジロ', 'Archivist and armored armadillo')],
+      APT: ['apt.webp', null, t('資料司書と真紅のハチドリ', 'Resource librarian and crimson hummingbird')],
+      ARB: ['arb.webp', null, t('橋の設計士と白いヤギ', 'Bridge architect and white mountain goat')],
+      OP: ['op.webp', null, t('公共基盤の技師と赤いパフィン', 'Public-goods engineer and red puffin')],
+      XLM: ['xlm.webp', null, t('星間配達人と銀のアマツバメ', 'Interstellar courier and silver swift')],
+      TRX: ['trx.webp', null, t('通信管制員と黄金のチーター', 'Network dispatcher and golden cheetah')],
+      BNB: ['bnb.webp', null, t('整備士と真鍮色のラーテル', 'Mechanic and brass honey badger')],
+      ETC: ['etc.webp', null, t('記録の守り手と緑のイグアナ', 'Continuity keeper and green iguana')],
+      TON: ['ton.webp', null, t('シャードの航海士と氷のイッカク', 'Shard navigator and icy narwhal')],
+      BCH: ['bch.webp', null, t('決済商人とアマガエル', 'Payments merchant and tree frog')],
+      ASTR: ['astr.webp', null, t('星の舞台役者と黒テン', 'Star-stage performer and dark stoat')],
+      BERA: ['bera.webp', null, t('流動性の巡視員と小さなクロクマ', 'Liquidity ranger and black bear cub')],
+      GRT: ['grt.webp', null, t('索引の司書と宝石グモ', 'Index librarian and jewel spider')],
+      IMX: ['imx.webp', null, t('甲冑の彫刻家と金属のカブトムシ', 'Armor sculptor and metal beetle')],
+      FET: ['fet.webp', null, t('分散エージェントの技師とミーアキャット', 'Agent engineer and meerkat')],
+      NIGHT: ['night.webp', null, t('天文台の観測員と月光のガ', 'Observatory keeper and moon moth')],
+      GALA: ['gala.webp', null, t('遊技場の設計士とカワウソ', 'Arcade architect and otter')],
+      MASK: ['mask.webp', null, t('仮面の配達人とカササギ', 'Masked courier and magpie')],
+      MNT: ['mnt.webp', null, t('積層の技師とフェネック', 'Layered-systems engineer and fennec')],
+      PEPE: ['pepe.webp', null, t('絵具の職人とピンクのウーパールーパー', 'Paint artisan and pink axolotl')],
+      APE: ['ape.webp', null, t('ギャラリーの学芸員とオマキザル', 'Gallery curator and capuchin')],
+      AXS: ['axs.webp', null, t('飛行士と金色のグリフォン', 'Aviator and golden griffin')],
+      BAT: ['bat.webp', null, t('グラフィックデザイナーと桃色のコウモリ', 'Graphic designer and peach bat')],
+      CHZ: ['chz.webp', null, t('審判とヤツガシラ', 'Referee and hoopoe')],
+      CYBER: ['cyber.webp', null, t('記者と機械仕掛けのカワセミ', 'Reporter and mechanical kingfisher')],
+      ENJ: ['enj.webp', null, t('鍛冶師と黒曜石のアンキロサウルス', 'Blacksmith and obsidian ankylosaur')],
+      JASMY: ['jasmy.webp', null, t('同意を守る鍵職人とガラスのサンショウウオ', 'Consent locksmith and glass salamander')],
+      LPT: ['lpt.webp', null, t('配信技師と冠羽のコトドリ', 'Broadcast engineer and crowned lyrebird')],
+      MANA: ['mana.webp', null, t('テラリウム設計士と宝石のシャコ', 'Terrarium architect and jewel mantis shrimp')],
+      NEO: ['neo.webp', null, t('公文書の司書と翡翠のスイギュウ', 'Civic archivist and jade water buffalo')],
+      OKB: ['okb.webp', null, t('台帳修復士と銀のクロテン', 'Ledger conservator and silver sable')],
+      ONT: ['ont.webp', null, t('本人認証の地図職人と透き通る蝶', 'Identity cartographer and glasswing butterfly')],
+      SAND: ['sand.webp', null, t('粘土の造形師とトビネズミ', 'Clay sculptor and desert jerboa')],
+      SEI: ['sei.webp', null, t('潜水調査員と真紅のオニイトマキエイ', 'Diver and crimson manta ray')],
+      SHIB: ['shib.webp', null, t('竹の曲芸師と白い九尾の狐', 'Bamboo acrobat and ivory nine-tailed fox')],
+      TAO: ['tao.webp', null, t('学習装置の技師と銅細工のカモノハシ', 'Learning instrument builder and copper platypus')],
+      THETA: ['theta.webp', null, t('映写技師と紫のスズメガ', 'Projectionist and violet hummingbird hawkmoth')],
+      TRUMP: ['trump.webp', null, t('祭礼の鐘職人とオオツノヒツジ', 'Ceremonial bellmaker and bighorn sheep')],
+      XDC: ['xdc.webp', null, t('航海装置の技師とカンムリワシ', 'Maritime instrument designer and crested eagle')],
+      CC: ['cc.webp', null, t('同期時計の技師とジャッカル', 'Clock synchronization engineer and jackal')],
+      FLR: ['flr.webp', null, t('電波観測員と発光するホタルの幼虫', 'Signal observer and luminous glowworm')],
+      BSV: ['bsv.webp', null, t('巻物の記録係とオオアリクイ', 'Scroll archivist and giant anteater')],
+      QTUM: ['qtum.webp', null, t('幾何学の設計士とアジサシ', 'Geometric architect and tern')],
+      GMT: ['gmt.webp', null, t('ランナーとガゼル', 'Runner and gazelle')],
+      GRAM: ['gram.webp', null, t('決済地図の調査員と透き通るコウイカ', 'Payments cartographer and glass cuttlefish')],
+      NAC: ['nac.webp', null, t('宿泊施設の設計士とカモシカ', 'Hotel grounds architect and Japanese serow')],
+      WBTC: ['wbtc.webp', null, t('金庫の点検官と銅のアルマジロ', 'Vault inspector and copper armadillo')],
+      FPL: ['fpl.webp', null, t('織物職人と霜色のカイコガ', 'Textile artisan and frost-colored moth')],
+      BRIL: ['bril.webp', null, t('ゲーム照明技師と模様入りのヤモリ', 'Game lighting designer and marbled gecko')],
+      FNCT: ['fnct.webp', null, t('コミュニティの案内役とプレーリードッグ', 'Community host and prairie dog')],
+      IOTX: ['iotx.webp', null, t('センサー技師とグリーンアノール', 'Sensor mechanic and green anole')],
+      JOC: ['joc.webp', null, t('公共設計の技師とタヌキ', 'Civic engineer and tanuki')],
+      IOST: ['iost.webp', null, t('ネットワークの進行係とヘビクイワシ', 'Network scheduler and secretary bird')],
+      MONA: ['mona.webp', null, t('書店の挿絵画家と三毛猫', 'Bookshop illustrator and calico bobtail')],
+      OAS: ['oas.webp', null, t('ゲーム世界の庭師と苔を背負うカピバラ', 'Game world gardener and moss-backed capybara')],
+      NIDT: ['nidt.webp', null, t('舞台技師とオーストラリアガマグチヨタカ', 'Concert technician and tawny frogmouth')],
+      A: ['a.webp', null, t('資源配分の調査員とハチクイ', 'Resource allocation researcher and bee-eater')],
+      BOBA: ['boba.webp', null, t('中継便の操縦士と翼のあるフェネック', 'Relay pilot and winged fennec')],
+      BORA: ['bora.webp', null, t('ゲーム小道具の職人とナキウサギ', 'Game prop artisan and pika')],
+      COT: ['cot.webp', null, t('衣装仕立て師とベニエボシクマゲラ', 'Costume tailor and scarlet-headed woodpecker')],
+      EFI: ['efi.webp', null, t('デジタル記念品の学芸員とハナカマキリ', 'Digital memorabilia curator and orchid mantis')],
+      'BCC': ['bcc.webp', null, t('旧ティッカーの記録係とノウサギ', 'Legacy-ticker archivist and grass hare')],
+      'CICC': ['cicc.webp', null, t('電子取引の配達員とセーブルアンテロープ', 'Trade courier and sable antelope')],
+      'CRTS': ['crts.webp', null, t('投票の進行役とオオハシ', 'Poll host and turquoise toucan')],
+      'DAI': ['dai.webp', null, t('担保の保管官と真珠色の海馬', 'Collateral conservator and pearl hippocamp')],
+      'DEP': ['dep.webp', null, t('ゲーム報酬の伝令と羽飾りのオセロット', 'Game rewards messenger and feathered ocelot')],
+      'ELF': ['elf.webp', null, t('台帳の道具職人と霧ガラスの竜', 'Ledger toolmaker and glass wyrm')],
+      'FCR': ['fcr.webp', null, t('沖縄のサッカー指導員とヤンバルクイナ', 'Football scout and Okinawan rail')],
+      'FSCC': ['fscc.webp', null, t('帳簿係と七宝のアメリカオシ', 'Bookkeeper and enameled wood duck')],
+      'FTT': ['ftt.webp', null, t('台帳の保管官と古い冠のメガネフクロウ', 'Ledger conservator and spectacled owl')],
+      'GIGGLE': ['giggle.webp', null, t('奨学活動の案内役とタマリン', 'Scholarship mentor and tamarin')],
+      'JMY': ['jmy.webp', null, t('ティッカーの記録係とヤドクガエル', 'Ticker archivist and dart frog')],
+      'KLAY': ['klay.webp', null, t('旧チェーンの地図職人とキバノロ', 'Legacy-chain cartographer and water deer')],
+      'L-BTC': ['l-btc.webp', null, t('サイドチェーンの連結係とシュモクザメ', 'Sidechain switch tender and hammerhead shark')],
+      'LSK': ['lsk.webp', null, t('ロールアップの移行技師とシロガシラトビ', 'Rollup migrator and whistling kite')],
+      'MATIC': ['matic.webp', null, t('旧ネットワークの設計士とツノトカゲ', 'Legacy-network architect and horned lizard')],
+      'MEME': ['meme.webp', null, t('ネット文化の収集家とヘラオヤモリ', 'Internet anthology collector and leaf-tailed gecko')],
+      'MKR': ['mkr.webp', null, t('準備資産の審議役とヒクイドリ', 'Reserve governance arbiter and cassowary')],
+      'NCXC': ['ncxc.webp', null, t('工業センサーの技師とチンチラ', 'Industrial sensor technician and chinchilla')],
+      'NEIRO': ['neiro.webp', null, t('保護施設の世話係と立ち耳の保護犬', 'Shelter worker and rescue dog')],
+      'OMG': ['omg.webp', null, t('ブリッジの設計士と灰色のツル', 'Bridge designer and gray crane')],
+      'OSHI': ['oshi.webp', null, t('ファンイベントの企画係とコザクラインコ', 'Fan-event organizer and peach-faced lovebird')],
+      'PLT': ['plt.webp', null, t('ゲームの画材職人と熱帯のカエル', 'Game artist and tropical frog')],
+      'RNDR': ['rndr.webp', null, t('照明監督とあかね色のハヤブサ', 'Set-lighting director and ember-colored peregrine')],
+      'SKEB': ['skeb.webp', null, t('イラスト依頼の調整係とミーアキャット', 'Illustration commission coordinator and meerkat')],
+      'SNPT': ['snpt.webp', null, t('街歩きの撮影係とアライグマ', 'Neighborhood photographer and raccoon')],
+      'SVL': ['svl.webp', null, t('お祭りの照明技師とハチドリ', 'Stage-lighting technician and hummingbird')],
+      'TRB': ['trb.webp', null, t('データ観測員とシャチ', 'Data oracle observer and orca')],
+      'UPC': ['upc.webp', null, t('決済端末の担当者とアオサギ', 'Payment checkpoint operator and heron')],
+      'WILD': ['wild.webp', null, t('仮想都市の設計士とオオヤマネコ', 'Virtual-city architect and knotted-fur lynx')],
+      'XCP': ['xcp.webp', null, t('資産の記録係と角のあるリンサン', 'Asset inscription scribe and horned linsang')],
+      'XEM': ['xem.webp', null, t('台帳の修復士と橙銀のオオカミ', 'Historical archivist and silver-orange wolf')],
+      'XYM': ['xym.webp', null, t('署名の司書と青緑のウーパールーパー', 'Signing librarian and turquoise axolotl')],
+      'ZAIF': ['zaif.webp', null, t('トークンの保管係とフクロウ顔のサル', 'Token curator and owl-faced monkey')],
+      'ZPG': ['zpg.webp', null, t('金の品位鑑定士と金色のアイベックス', 'Gold assayer and golden ibex')],
+      'ZPGAG': ['zpgag.webp', null, t('銀の分析技師と銀色のキツネ', 'Silver assay specialist and silver fox')],
+      'ZPGPT': ['zpgpt.webp', null, t('プラチナの計測技師と白いリャマ', 'Platinum metrologist and pale llama')],
+      'SHX': ['shx.webp', null, t('決済の配達員とカンムリバト', 'Payments courier and crowned pigeon')],
+      ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
+    };
+    const biography = $('profile-list');
+    const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
+    toggle.type = 'button';
+    toggle.setAttribute('aria-pressed', 'false');
+    biography.append(toggle);
+    for (const [symbol, guide] of Object.entries(guides)) {
+      if (!names.has(symbol)) continue;
+      const item = node('article', null, 'motion-panel');
+      item.classList.add('asset-guide');
+      item.dataset.symbol = symbol;
+      item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
+      if (Object.hasOwn(portraits, symbol)) {
+        const [file, panel, caption] = portraits[symbol];
+        const portrait = node('figure', null, 'asset-portrait');
+        const art = node('img');
+        art.alt = caption;
+        art.loading = 'lazy';
+        art.decoding = 'async';
+        art.decoding = 'async';
+        const individual = panel === null;
+        art.width = 512;
+        art.height = individual ? 512 : 1024;
+        portrait.classList.toggle('asset-portrait-single', individual);
+        portrait.dataset.character = symbol;
+        art.addEventListener('error', () => {
+          if (individual || art.dataset.fallback) return;
+          art.dataset.fallback = 'true';
+          const sheet = ['BTC', 'ETH', 'SOL'].includes(symbol) ? 'asset-trio.webp'
+            : ['XRP', 'ADA', 'DOGE'].includes(symbol) ? 'asset-trio-2.webp' : 'asset-trio-3.webp';
+          portrait.style.setProperty('--fallback-offset', (-100 * panel / 3) + '%');
+          art.src = new URL('./art/' + sheet, import.meta.url);
+        });
+        portrait.append(art);
+        art.src = new URL('./art/' + file, import.meta.url);
+        item.append(portrait);
       }
-      if (!guides[selected]) region.append(node('p', t('通貨解説は編集中です。', 'The original guide is pending.')));
+      for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
+      if (supplemental[symbol]) {
+        item.append(link(t('国内業者が公開した取扱情報', 'Domestic operator’s product disclosure'),
+          supplemental[symbol].source_url));
+      }
+      const operators = node('details', null, 'guide-operators');
+      const reportedOperators = reported.get(symbol) ?? [];
+      operators.append(node('summary', t('国内取扱情報', 'Domestic availability') + ' · ' + reportedOperators.length),
+        node('p', t('確認済みの取引方式・廃止情報', 'Verified market types and delistings'), 'caption'),
+        venueEvidence(symbol),
+        node('p', t('金融庁登録への取扱記載 ', 'Handling reported to the FSA ') + registry.observed_at, 'caption'),
+        operatorLinks(reportedOperators));
+      item.append(operators, link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
+      $('profile-list').append(item);
+    }
+    const list = node('ul', null, 'market-directory');
+    for (const symbol of symbols) {
+      const item = node('li');
+      item.append(link(symbol + (english || !names.has(symbol) ? '' : ' · ' + names.get(symbol)),
+        '#profiles/' + encodeURIComponent(symbol)));
+      list.append(item);
+    }
+    $('profile-list').append(list);
+    const guideSections = [...$('profile-list').querySelectorAll('.asset-guide')];
+    function showProfile() {
+      const raw = /^#profiles\/([A-Z0-9.%_-]+)$/.exec(location.hash)?.[1];
+      const selected = symbols.find(symbol => encodeURIComponent(symbol) === raw);
+      $('profile-asset').value = selected ?? '';
+      biography.toggleAttribute('data-single', Boolean(selected));
+      for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
+      const namesOnFile = selected ? reported.get(selected) ?? [] : [];
+      const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
+      const region = $('profile-news');
+      const state = news.release_state?.[selected];
+      const empty = state === 'observed'
+        ? t('取得したリリース一覧に公開済みの項目はありません。', 'The retrieved release list contains no published items.')
+        : state === 'unavailable'
+          ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
+          : t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.');
+      renderNews(region, related, empty);
+      region.hidden = !selected;
+      if (selected) {
+        const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
+        const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
+        evidence.append(operatorLinks(namesOnFile));
+        const status = node('p', t('購入可否・取引方式 ', 'Purchase availability and market type '), 'caption');
+        status.append(venueEvidence(selected));
+        region.prepend(heading, evidence, status);
+        for (const migration of registry.migrations ?? []) {
+          if (migration.previous !== selected && migration.current !== selected) continue;
+          const notice = node('p', migration.previous === 'TON'
+            ? t('同一ネイティブ通貨の名称変更 ', 'Rename of the same native asset ')
+            : t('公式移行情報 ', 'Official migration information '));
+          notice.append(document.createTextNode(migration.previous + ' → ' + migration.current + ' · '),
+            link(t('公式資料・出典（外部）', 'Official sources (external)'), migration.official_url));
+          region.append(notice);
+        }
+        if (!guides[selected]) region.append(node('p', t('通貨解説は編集中です。', 'The original guide is pending.')));
+      }
+    }
+    $('profile-asset').addEventListener('change', () => {
+      const symbol = $('profile-asset').value;
+      location.hash = symbol ? 'profiles/' + encodeURIComponent(symbol) : 'profiles';
+    });
+    addEventListener('hashchange', showProfile);
+    showProfile();
+    mountPortraitMotion(biography, toggle, t);
+  }
+  let profilesRequested = false;
+  let directoryRequested = false;
+  function activateDeferredSections() {
+    if (!$('directory').hidden && !directoryRequested) {
+      directoryRequested = true;
+      search();
+      renderOperatorCoverage();
+      getGuides().then(({guides}) => {
+        guideNames = guides;
+        if (!$('directory').hidden && $('search').value) search();
+      }).catch(() => {});
+    }
+    if (!$('profiles').hidden && !profilesRequested) {
+      profilesRequested = true;
+      Promise.all([getGuides(), import('./portrait-motion.mjs')]).then(([guide, motion]) => {
+        renderProfiles(guide.guides, motion.mountPortraitMotion);
+      }).catch(() => {
+        $('profile-list').append(node('p', t('通貨紹介を読み込めませんでした。', 'Unable to load the asset gallery.')));
+      });
     }
   }
-  $('profile-asset').addEventListener('change', () => {
-    const symbol = $('profile-asset').value;
-    location.hash = symbol ? 'profiles/' + encodeURIComponent(symbol) : 'profiles';
-  });
-  addEventListener('hashchange', showProfile);
-  showProfile();
-  mountPortraitMotion(biography, toggle, t);
+  addEventListener('hashchange', activateDeferredSections);
+  activateDeferredSections();
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');

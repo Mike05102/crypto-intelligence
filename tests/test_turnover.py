@@ -1,0 +1,24 @@
+import unittest
+from datetime import datetime, timezone
+
+from ci.sources import SPECTRUM_LIVE
+from ci.turnover import append, observations
+
+
+class Turnover(unittest.TestCase):
+    def test_does_not_capture_stale_or_replace_same_slot(self):
+        current = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+        quote = dict(source_url=SPECTRUM_LIVE, time=current.isoformat(), retrieved_at=current.isoformat(),
+                     amount_usd=100, volume_usd_24h=10, venues=3)
+        rows = append([], {'AAA': quote}, current.isoformat())
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(append(rows, {'AAA': {**quote, 'volume_usd_24h': 20}}, current.isoformat()), rows)
+        self.assertEqual(append([], {'AAA': quote}, current.replace(hour=7).isoformat()), [])
+
+    def test_twenty_prior_utc_days_required_for_reference_detection(self):
+        daily = [dict(observed=86400 * index + 3600, retrieved=86400 * index + 3630,
+                      values={'AAA': [100, 10 if index < 21 else 30, 3]}) for index in range(1, 22)]
+        record, = observations(daily)
+        self.assertEqual(record[3]['volume_ratio'], 3)
+        self.assertEqual(list(observations(daily[1:])), [])
+        self.assertEqual(list(observations(daily[:13] + daily[14:])), [])

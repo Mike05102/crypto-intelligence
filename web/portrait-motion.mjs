@@ -10,7 +10,7 @@ const ease = value => value * value * (3 - 2 * value);
 const authored = {
   BTC: {
     eyes: [[.468,.227,.068,.024,-.05], [.619,.210,.066,.024,-.09]],
-    mouth: [.550,.256,.053,.023], lean: 3,
+    mouth: [.550,.256,.053,.023], lean: 3, action:'tail',
     hair: [[.274,.174], [.190,.162], [.106,.088], 5],
     head: [[.530,.283], [.519,.190], [.235,.139], 4],
     arm: [[.334,.308], [.224,.224], [.170,.130], -16],
@@ -18,9 +18,40 @@ const authored = {
     animal: [[.773,.682], [.799,.624], [.199,.093], -12],
     detail: [[.703,.596], [.683,.580], [.066,.042], 18],
   },
+  ADA: {
+    eyes: [[.237,.422,.066,.023,-.03], [.425,.423,.062,.025,.02]],
+    mouth: [.337,.466,.071,.021], lean: -1, action:'ear',
+    hair: [[.190,.332], [.147,.368], [.144,.102], -5],
+    head: [[.343,.501], [.329,.402], [.249,.125], -5],
+    arm: [[.238,.514], [.288,.561], [.134,.077], -12],
+    tip: [[.249,.557], [.353,.578], [.094,.048], 11],
+    animal: [[.733,.590], [.728,.479], [.220,.104], 12],
+    detail: [[.626,.463], [.611,.425], [.091,.067], -16],
+    animalEyes: [[.657,.471,.061,.019,-.05], [.831,.477,.069,.020,.03]],
+  },
+  ETH: {
+    eyes: [[.388,.236,.063,.021,.06], [.535,.246,.050,.016,.07]],
+    mouth: [.461,.275,.053,.017], lean: 1, action:'wing',
+    hair: [[.317,.161], [.230,.234], [.125,.103], -5],
+    head: [[.460,.304], [.418,.203], [.238,.149], 4],
+    arm: [[.593,.378], [.614,.316], [.116,.090], 12],
+    tip: [[.633,.330], [.610,.284], [.080,.055], -11],
+    animal: [[.701,.717], [.704,.636], [.147,.103], -11],
+    detail: [[.810,.753], [.887,.702], [.108,.081], 15],
+  },
+  SOL: {
+    eyes: [[.348,.243,.060,.021,-.10], [.509,.211,.055,.020,-.12]],
+    mouth: [.459,.269,.053,.018], lean: -1, action:'wing',
+    hair: [[.295,.139], [.195,.168], [.135,.106], -5],
+    head: [[.445,.323], [.384,.194], [.238,.139], -4],
+    arm: [[.324,.371], [.193,.361], [.144,.094], -13],
+    tip: [[.180,.377], [.156,.302], [.108,.057], 14],
+    animal: [[.830,.548], [.846,.485], [.120,.065], 15],
+    detail: [[.790,.515], [.730,.572], [.126,.084], -13],
+  },
   XRP: {
     eyes: [[.243,.414,.075,.025,-.01], [.428,.413,.073,.025,.025]],
-    mouth: [.351,.447,.052,.022], lean: -2,
+    mouth: [.351,.447,.052,.022], lean: -2, action:'wing',
     hair: [[.122,.359], [.101,.456], [.110,.087], -5],
     head: [[.363,.480], [.351,.386], [.263,.137], -4],
     arm: [[.287,.515], [.317,.548], [.127,.051], -15],
@@ -30,7 +61,7 @@ const authored = {
   },
   LINK: {
     eyes: [[.406,.354,.083,.027,-.11], [.655,.320,.066,.024,-.10]],
-    mouth: [.570,.381,.058,.023], lean: -3,
+    mouth: [.570,.381,.058,.023], lean: -3, action:'ear',
     hair: [[.252,.361], [.251,.363], [.151,.103], 5],
     head: [[.563,.438], [.502,.307], [.316,.177], -4],
     arm: [[.495,.491], [.499,.452], [.112,.077], 14],
@@ -58,7 +89,10 @@ function region(style, name) {
 
 function rig(element) {
   const symbol = element.dataset.character;
-  if (authored[symbol]) return authored[symbol];
+  // Offset the character and companion beats in the gallery, so separate
+  // portraits never appear to respond to a single global oscillator.
+  const timing = [...symbol].reduce((seed, letter) => seed * 17 + letter.charCodeAt(0), 0) % 11 / 25;
+  if (authored[symbol]) return {...authored[symbol], timing};
 
   // Existing per-artwork landmarks seed the shared rig. The shoulder,
   // secondary tip and companion neck use separate pivots.
@@ -84,7 +118,7 @@ function rig(element) {
     eyes: (symbol === 'SKY' ? [.47] : [.24, .76]).map(fraction =>
       [left + eyesWidth * fraction, eyeY, eyesWidth * .245, Math.min(.027, eyesWidth * .16)]),
     mouth: [center, eyeY + eyesWidth * .29, eyesWidth * .27, eyesWidth * .13],
-    lean: direction * 2,
+    lean: direction * 2, action: wing ? 'wing' : tail ? 'tail' : 'ear', timing,
     head: [[center, eyeY + eyesWidth * .53], [center, eyeY - eyesWidth * .18],
       [Math.max(hw * .66, eyesWidth * .94), Math.max(hh * .60, eyesWidth * .69)], direction * 4],
     hair: [[hx + hw * .55, hy + hh * .20], [hx + hw * .50, hy + hh * .59],
@@ -107,19 +141,28 @@ function gesture(time, start, reach, hold, release) {
   return 1 - ease((elapsed - reach - hold) / release);
 }
 
-function pose(time, lean) {
+function pose(time, {lean, action, timing}) {
   const t = time % 10.8;
+  const actor = (t + timing) % 10.8;
+  const companion = (t + timing * .55) % 10.8;
+  const neck = gesture(companion,.39,.39,.47,.69) - gesture(companion,5.72,.67,.76,.63) * .62;
+  const appendage = {
+    ear: gesture(companion,.24,.24,.14,.40) + gesture(companion,6.18,.19,.08,.34)
+      - gesture(companion,6.92,.26,.08,.53) * .38,
+    wing: gesture(companion,.23,.55,.31,.57) + gesture(companion,6.19,.49,.17,.65),
+    tail: gesture(companion,.18,.41,.17,.62) - gesture(companion,6.67,.56,.37,.58) * .62,
+  }[action];
   return {
-    blink: Math.max(gesture(t,.81,.085,.042,.145), gesture(t,4.31,.090,.050,.15),
-      gesture(t,8.73,.085,.048,.17)),
-    expression: gesture(t,1.73,.56,1.03,.8),
-    head: gesture(t,1.34,.53,1.35,.78) - gesture(t,7.51,.55,.48,.59) * .56,
-    arm: gesture(t,3.92,.48,1.0,.92) + gesture(t,8.47,.36,.17,.58) * .42,
-    tip: gesture(t,4.04,.52,.92,.88) + gesture(t,8.54,.37,.14,.52) * .55,
+    blink: Math.max(gesture(actor,.81,.085,.042,.145), gesture(actor,4.31,.090,.050,.15),
+      gesture(actor,8.73,.085,.048,.17)),
+    expression: gesture(actor,1.73,.56,1.03,.8),
+    head: gesture(actor,1.34,.53,1.35,.78) - gesture(actor,7.51,.55,.48,.59) * .56,
+    arm: gesture(actor,3.92,.48,1.0,.92) + gesture(actor,8.47,.36,.17,.58) * .42,
+    tip: gesture(actor,4.04,.52,.92,.88) + gesture(actor,8.54,.37,.14,.52) * .55,
     animal: gesture(t,.25,.38,.48,.72) - gesture(t,5.76,.67,.78,.63) * .62,
-    detail: gesture(t,.15,.32,.13,.60) + gesture(t,6.42,.33,.12,.63) - gesture(t,7.08,.26,.08,.58) * .42,
-    hair: gesture(t,1.70,.53,1.05,1.05) - gesture(t,7.72,.45,.50,.70) * .42,
-    brow: gesture(t,1.60,.48,1.04,.83) * lean,
+    detail: gesture(t,.15,.32,.13,.60) + gesture(t,6.42,.33,.12,.63) - gesture(actor,7.08,.26,.08,.58) * .42,
+    hair: gesture(actor,1.70,.53,1.05,1.05) - gesture(actor,7.72,.45,.50,.70) * .42,
+    brow: gesture(actor,1.60,.48,1.04,.83) * lean,
   };
 }
 
@@ -140,7 +183,7 @@ function controls(regions, width, height) {
     }
     return field;
   });
-  const features = [...regions.eyes, regions.mouth].map(([x,y,rx,ry,tilt = 0]) =>
+  const features = [...regions.eyes, ...(regions.animalEyes ?? []), regions.mouth].map(([x,y,rx,ry,tilt = 0]) =>
     [x * width, y * height, rx * width, ry * height, tilt * height / width]);
   // Transform the facial features after the inverse head transform. Expand
   // their target bounds to account for the shift when the head is angled.
@@ -216,7 +259,7 @@ function renderer(element) {
   return {
     canvas, time: 0,
     paint() {
-      const state = pose(this.time, regions.lean);
+      const state = pose(this.time, regions);
       const rotations = joints.map(joint => {
         const angle = state[joint.name] * joint.angle;
         return [Math.cos(angle) - 1, Math.sin(angle)];
@@ -233,7 +276,10 @@ function renderer(element) {
           x += (cosine * dx + sine * dy) * weight;
           y += (cosine * dy - sine * dx) * weight;
         }
-        for (let i = 0; i < features.length - 1; i++) y = eyelid(x, y, features[i], state.blink, state.brow);
+        for (let i = 0; i < features.length - 1; i++) {
+          const person = i < regions.eyes.length;
+          y = eyelid(x, y, features[i], person ? state.blink : state.companionBlink, person ? state.brow : 0);
+        }
         y = smile(x, y, features.at(-1), state.expression);
         sample(original, frame.data, width, index * 4, Math.max(0, Math.min(width - 1.01, x)),
           Math.max(0, Math.min(height - 1.01, y)));

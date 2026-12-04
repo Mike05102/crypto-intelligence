@@ -9,7 +9,22 @@ from ci.policy import write_policies
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
+CORE_GUIDES = ('btc', 'eth', 'xrp', 'sol', 'ada', 'doge')
+XML_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 AD_SLOT = re.compile(r'[0-9]{10}')
+
+
+def write_sitemaps(output, origin, paths, slugs, entry_paths):
+    urls = [origin + path for path in paths]
+    core_paths = set(entry_paths)
+    core_paths.update(f'{base}{slug}/' for base in ('/assets/', '/en/assets/')
+                      for slug in CORE_GUIDES if slug in slugs)
+    core = [origin + path for path in paths if path in core_paths]
+    for name, members in (('sitemap.xml', urls), ('sitemap-core.xml', core)):
+        entries = ''.join(f'  <url><loc>{escape(url)}</loc></url>\n' for url in members)
+        (output / name).write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<urlset xmlns="{XML_NS}">\n' + entries + '</urlset>\n', encoding='utf-8')
+    (output / 'sitemap.txt').write_text('\n'.join(urls) + '\n', encoding='utf-8')
 
 
 def metadata(output, registry=None):
@@ -55,15 +70,15 @@ def metadata(output, registry=None):
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
     asset_paths, slugs = write_pages(output, origin, public, registry) if registry is not None else ([], [])
-    paths = [*files.values(), *write_policies(output, origin, public), *asset_paths]
-    urls = ''.join(f'  <url><loc>{escape(origin + path)}</loc></url>\n' for path in paths)
-    (output / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n', encoding='utf-8')
+    entry_paths = [*files.values(), *write_policies(output, origin, public)]
+    core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
+    write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries)
     # Publisher verification is independent of loading advertising scripts.
     (output / 'ads.txt').write_text(
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',
         encoding='utf-8')
     (output / 'robots.txt').write_text(
-        f'User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n' if public else
+        ('User-agent: *\nAllow: /\n' + ''.join(f'Sitemap: {origin}/{name}\n'
+           for name in ('sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'))) if public else
         'User-agent: *\nDisallow: /\n', encoding='utf-8')
     return slugs

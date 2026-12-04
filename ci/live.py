@@ -9,11 +9,14 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
+from ci.site import CORE_GUIDES
 from ci.refresh_receipt import read as read_refresh_receipt
 
 ORIGIN = 'https://crypto-intelligence.pages.dev'
 MAX_BYTES = 8 * 1024 * 1024
 SEARCH_CONSOLE = 'google220f539104775fea.html'
+SITEMAP_BYTES = 512 * 1024
+CORE_BYTES = 8 * 1024
 GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
 
 
@@ -37,6 +40,19 @@ def get(path, revision=None, *, media_type=None, user_agent=None):
         if len(body) > MAX_BYTES:
             raise ValueError(f'Oversized response for {path}')
         return body
+
+
+def sitemap_urls(body, budget):
+    if len(body) > budget or not body.startswith(b'<?xml version="1.0" encoding="UTF-8"?>'):
+        raise ValueError('Unexpected sitemap size or encoding')
+    sitemap = ElementTree.fromstring(body)
+    namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+    if sitemap.tag != namespace + 'urlset':
+        raise ValueError('Unexpected sitemap document')
+    locations = [node.text for node in sitemap.findall(f'{namespace}url/{namespace}loc')]
+    if not locations or any(url is None for url in locations) or len(set(locations)) != len(locations):
+        raise ValueError('Missing or repeated sitemap URL')
+    return set(locations)
 
 
 def verify_missing_sitemap():
@@ -72,12 +88,13 @@ def verify(revision):
         raise ValueError('Sitemap differs between ordinary and crawler requests')
     if sitemap_body != get('/sitemap.xml/', media_type='application/xml', user_agent=GOOGLEBOT):
         raise ValueError('The sitemap alias did not serve the sitemap')
-    sitemap = ElementTree.fromstring(sitemap_body)
-    namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
-    if sitemap.tag != namespace + 'urlset':
-        raise ValueError('Unexpected sitemap document')
-    locations = [node.text for node in sitemap.findall(f'{namespace}url/{namespace}loc')]
-    urls = set(locations)
+    urls = sitemap_urls(sitemap_body, SITEMAP_BYTES)
+    core_body = get('/sitemap-core.xml', media_type='application/xml', user_agent=GOOGLEBOT)
+    core_urls = sitemap_urls(core_body, CORE_BYTES)
+    text = get('/sitemap.txt', media_type='text/plain', user_agent=GOOGLEBOT)
+    lines = text.decode('utf-8').splitlines()
+    if len(text) > SITEMAP_BYTES or not text.endswith(b'\n') or set(lines) != urls or len(lines) != len(urls):
+        raise ValueError('Text sitemap differs from the complete sitemap')
     policies = {'/privacy/', '/en/privacy/', '/terms/', '/en/terms/'}
     slugs = snapshot.get('guide_slugs', [])
     if not slugs or any(slug.lower() != slug or not SYMBOL.fullmatch(slug.upper()) for slug in slugs):
@@ -85,9 +102,13 @@ def verify(revision):
     base_paths = {'/assets/', '/en/assets/'}
     guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}
     expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths
-    if len(locations) != len(urls) or urls != {ORIGIN + route for route in expected_routes}:
+    if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
-    for route in sorted(policies | base_paths | {base + 'btc/' for base in base_paths}):
+    core_routes = {'/', '/en/'} | policies | base_paths | {
+        base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
+    if core_urls != {ORIGIN + route for route in core_routes}:
+        raise ValueError('Core sitemap routes mismatch')
+    for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
         if f'<html lang="{language}">' not in page or f'href="{ORIGIN}{route}"' not in page:
@@ -97,7 +118,8 @@ def verify(revision):
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
     robots = get('/robots.txt', media_type='text/plain', user_agent=GOOGLEBOT).decode()
-    if f'Sitemap: {ORIGIN}/sitemap.xml' not in robots or re.search(r'^Disallow:', robots, re.M | re.I):
+    sitemaps = {'sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'}
+    if not all(f'Sitemap: {ORIGIN}/{name}' in robots for name in sitemaps) or re.search(r'^Disallow:', robots, re.M | re.I):
         raise ValueError('Public crawl rules do not match the sitemap')
     if get('/' + SEARCH_CONSOLE, revision) != (Path('web') / SEARCH_CONSOLE).read_bytes():
         raise ValueError('Search Console verification file differs from the committed file')
@@ -108,6 +130,8 @@ def verify(revision):
     forward = market['signals'].get('forward')
     if forward is not None and set(forward['counts']) != set(market['signals']['rules']):
         raise ValueError('Prospective tracking does not cover the signal rules')
+    print(f'Sitemaps: XML {len(urls)} URLs / {len(sitemap_body)} B, '
+          f'core {len(core_urls)} URLs / {len(core_body)} B, text {len(lines)} URLs / {len(text)} B')
     print(f"Verified {revision} at {ORIGIN}, data built {snapshot['built_at']}")
 
 

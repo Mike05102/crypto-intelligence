@@ -5,7 +5,7 @@ const {webkit} = createRequire(import.meta.url)('playwright');
 const browser = await webkit.launch();
 const base = process.env.CI_TEST_URL;
 const output = process.env.CI_VISUAL_DIR;
-const symbols = ['BTC', 'XRP', 'LINK'];
+const symbols = process.env.CI_PORTRAIT_SAMPLE?.split(',') ?? ['BTC', 'XRP', 'LINK'];
 try {
   for (const symbol of symbols) {
     const page = await browser.newPage({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});

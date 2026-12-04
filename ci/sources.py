@@ -267,8 +267,8 @@ SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
 SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
 SPECTRUM_ADDRESSES = 'https://coin-spectrum.com/api/v1/active-addresses.json'
 for _source, _scope in (
-        (SPECTRUM_ASSETS, 'Canonical identifier verification only; upstream prices, supplies and market caps excluded.'),
-        (SPECTRUM_LIVE, 'Originator-computed multi-venue median only; no single-venue quotes or upstream snapshots.'),
+        (SPECTRUM_ASSETS, 'Canonical asset slug and publisher-computed multi-venue median from the asset row only. Excludes upstream fallbacks, supplies and caps.'),
+        (SPECTRUM_LIVE, 'Publisher-computed multi-venue median and summed in-band spot turnover. No single-venue quotes or upstream fallback values.'),
         (SPECTRUM_ADDRESSES, 'Daily native-chain address counts from CoinSpectrum’s own P2P reads. Third-party counts excluded.'),
 ):
     SOURCES[_source] = dict(

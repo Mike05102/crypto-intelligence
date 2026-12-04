@@ -65,7 +65,11 @@ try {
     await page.locator('#price-period').getByRole('button', {name:'1年', exact:true}).click();
     await price.locator('svg path').waitFor();
     assert.equal(await page.locator('#price-period [aria-pressed="true"]').textContent(), '1年');
-    const market = await page.request.get(new URL('/market.json', page.url()).href).then(response => response.json());
+    const market = await page.evaluate(async () => {
+      const response = await fetch('/market.json');
+      if (!response.ok) throw new Error('Unable to read the market snapshot');
+      return response.json();
+    });
     const referenceOnly = Object.keys(market.indicative_jpy ?? {}).find(symbol => !market.history[symbol]);
     if (referenceOnly) {
       await page.locator('#asset').selectOption(referenceOnly);
@@ -89,7 +93,7 @@ try {
     assert.equal(await page.locator('#news-list article').count(), 2);
     assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
     await page.locator('#navigation a[href="#signals"]').click();
-    assert.equal(await page.locator('#rule-list details').count(), 8);
+    assert.equal(await page.locator('#rule-list > details').count(), 8);
     const assetSignals = page.locator('#signal-asset-detail details');
     assert.equal(await assetSignals.count(), 8);
     const bitcoinUsage = assetSignals.filter({hasText:'CI-S03'});
@@ -97,19 +101,19 @@ try {
     assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
     await page.locator('#signal-asset').selectOption('ZPGPT');
     assert.match(await assetSignals.filter({hasText:'CI-S07'}).locator('summary').innerText(), /未判定/);
-    const dexRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
+    const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
     if (await dexRule.getAttribute('open') === null) await dexRule.locator('summary').click();
     await dexRule.getByRole('heading', {name:'GRAM/USDT 日足出来高', exact:true}).waitFor();
     assert(await dexRule.locator('svg rect').count() >= 21);
     await dexRule.getByRole('heading', {name:'2DEXの直接約定 · GRAM/USDT', exact:true}).waitFor();
-    const holderRule = page.locator('#rule-list details').filter({hasText: 'CI-S02'});
+    const holderRule = page.locator('#rule-list > details').filter({hasText: 'CI-S02'});
     await holderRule.locator('.holder-result').first().waitFor();
     assert(await holderRule.locator('.holder-result').first().evaluate(element =>
       element.clientWidth >= element.scrollWidth));
-    const emptyRule = page.locator('#rule-list details').filter({hasText: 'CI-S07'});
+    const emptyRule = page.locator('#rule-list > details').filter({hasText: 'CI-S07'});
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
-    await page.waitForSelector('#rule-list details');
+    await page.waitForSelector('#rule-list > details');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(new URL(page.url()).hash, '#signals');
     await page.locator('#navigation a[href="#profiles"]').click();
@@ -126,16 +130,16 @@ try {
     assert(registry.length >= 118);
     assert.deepEqual(registry.filter(symbol => !profiles.includes(symbol)), []);
     await page.locator('#navigation a[href="#signals"]').click();
-    const listing = page.locator('#rule-list details').filter({hasText: 'CI-S08'});
+    const listing = page.locator('#rule-list > details').filter({hasText: 'CI-S08'});
     if (!(await listing.getAttribute('open') !== null)) await listing.locator('summary').click();
     await listing.getByRole('row').filter({hasText: 'SNPT'}).getByRole('link', {name: 'Official announcement'}).waitFor();
     await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));
-    const recovery = page.locator('#rule-list details').filter({hasText: 'CI-S06'});
+    const recovery = page.locator('#rule-list > details').filter({hasText: 'CI-S06'});
     if (await recovery.getAttribute('open') === null) await recovery.locator('summary').click();
     await recovery.getByRole('heading', {name:'Recovery outcomes by prior BTC trend'}).waitFor();
     await recovery.locator('.recovery-group').filter({hasText: 'BTC flat or down'}).first().waitFor();
-    const unlock = page.locator('#rule-list details').filter({hasText: 'CI-S05'});
+    const unlock = page.locator('#rule-list > details').filter({hasText: 'CI-S05'});
     if (await unlock.getAttribute('open') === null) await unlock.locator('summary').click();
     await unlock.getByRole('row').filter({hasText: 'ARB'}).getByRole('link', {name: 'Dated primary source'}).waitFor();
 

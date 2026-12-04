@@ -41,7 +41,7 @@ async function screens(viewport) {
     await page.locator('#language').click();
     await page.locator('#summary strong').first().waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
-    const volume = page.locator('#rule-list details').filter({hasText:'CI-S01'});
+    const volume = page.locator('#rule-list > details').filter({hasText:'CI-S01'});
     await volume.getByRole('heading', {name:/GRAM/}).first().waitFor();
     await volume.locator('svg').first().screenshot({path:join(directory, 'gram-volume.png')});
     await page.locator('.holder-result').first().screenshot({path:join(directory, 'gram-balances.png')});

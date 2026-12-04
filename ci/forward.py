@@ -63,4 +63,9 @@ def update(snapshot, path=LEDGER):
 
 
 if __name__ == '__main__':
-    update(json.loads(Path('dist/market.json').read_text(encoding='utf-8')))
+    snapshot = json.loads(Path('dist/market.json').read_text(encoding='utf-8'))
+    archive = json.loads(Path('dist/signal-events.json').read_text(encoding='utf-8'))
+    if archive['built_at'] != snapshot['built_at']:
+        raise ValueError('Signal archive and market snapshot have different build times')
+    snapshot['signals']['events'] = archive['events']
+    update(snapshot)

@@ -1,0 +1,77 @@
+"""Retain observed multi-venue rolling turnover without filling missing slots."""
+import json
+from pathlib import Path
+from statistics import median
+
+from ci.network_signals import timestamp
+from ci.reference_archive import SLOT, SLOTS
+from ci.sources import SPECTRUM_LIVE
+
+ARCHIVE = Path('data/turnover-observations.json')
+DAY = 86400
+MAX_SAMPLE_AGE = 15 * 60
+
+
+def read(path=ARCHIVE):
+    if not path.exists():
+        return []
+    archive = json.loads(path.read_text(encoding='utf-8'))
+    if archive['version'] != 1 or len(archive['rows']) > SLOTS:
+        raise ValueError('Invalid rolling turnover archive')
+    return archive['rows']
+
+
+def append(rows, turnover, built_at):
+    cutoff = timestamp(built_at)
+    slot = cutoff // SLOT
+    if any(row['observed'] // SLOT == slot for row in rows):
+        return rows
+    valid = {symbol: item for symbol, item in turnover.items()
+             if item['source_url'] == SPECTRUM_LIVE and timestamp(item['time']) // SLOT == slot
+             and 0 <= cutoff - timestamp(item['time']) <= MAX_SAMPLE_AGE
+             and timestamp(item['time']) <= timestamp(item['retrieved_at']) <= cutoff}
+    if not valid:
+        return rows
+    observed = {timestamp(item['time']) for item in valid.values()}
+    if len(observed) != 1:
+        raise ValueError('Turnover values came from different publications')
+    row = dict(observed=observed.pop(), retrieved=max(timestamp(item['retrieved_at']) for item in valid.values()),
+               values={symbol: [item['amount_usd'], item['volume_usd_24h'], item['venues']]
+                       for symbol, item in sorted(valid.items())})
+    return sorted([*(item for item in rows if item['observed'] // SLOT > slot - SLOTS), row],
+                  key=lambda item: item['observed'])
+
+
+def observations(rows):
+    # One cross-section each UTC day. Same slot and no more than 45 minutes
+    # of timing drift, so newly acquired history cannot stand in for an earlier day.
+    daily = {row['observed'] // DAY: row for row in rows if row['observed'] % DAY < SLOT}
+    for day, current in sorted(daily.items()):
+        previous = [daily.get(offset) for offset in range(day - 20, day)]
+        if any(row is None or abs(row['observed'] % DAY - current['observed'] % DAY) > 2700
+               or row['retrieved'] > current['observed'] for row in previous):
+            continue
+        for symbol, (price, volume, markets) in current['values'].items():
+            if any(symbol not in row['values'] for row in previous):
+                continue
+            baseline = median(row['values'][symbol][1] for row in previous)
+            if baseline <= 0:
+                continue
+            yield symbol, current['observed'], current['retrieved'], dict(
+                volume_ratio=volume / baseline, volume=volume,
+                close_change=price / previous[-1]['values'][symbol][0] - 1,
+                market_count=markets, baseline=baseline, close=price)
+
+
+def update(snapshot, path=ARCHIVE):
+    rows = append(read(path), snapshot['rolling_turnover'], snapshot['built_at'])
+    payload = json.dumps(dict(version=1, rows=rows), separators=(',', ':'), allow_nan=False) + '\n'
+    if len(payload.encode()) > 2 * 1024 * 1024:
+        raise ValueError('Turnover archive exceeds its size budget')
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(payload, encoding='utf-8')
+    temporary.replace(path)
+
+
+if __name__ == '__main__':
+    update(json.loads(Path('dist/market.json').read_text(encoding='utf-8')))
