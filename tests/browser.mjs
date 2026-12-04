@@ -90,10 +90,18 @@ try {
     assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
     await page.locator('#navigation a[href="#signals"]').click();
     assert.equal(await page.locator('#rule-list details').count(), 8);
+    const assetSignals = page.locator('#signal-asset-detail details');
+    assert.equal(await assetSignals.count(), 8);
+    const bitcoinUsage = assetSignals.filter({hasText:'CI-S03'});
+    await bitcoinUsage.locator('summary').click();
+    assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
+    await page.locator('#signal-asset').selectOption('ZPGPT');
+    assert.match(await assetSignals.filter({hasText:'CI-S07'}).locator('summary').innerText(), /未判定/);
     const dexRule = page.locator('#rule-list details').filter({hasText: 'CI-S01'});
     if (await dexRule.getAttribute('open') === null) await dexRule.locator('summary').click();
-    await dexRule.getByRole('heading', {name: /GRAM\/USDT/}).waitFor();
+    await dexRule.getByRole('heading', {name:'GRAM/USDT 日足出来高', exact:true}).waitFor();
     assert(await dexRule.locator('svg rect').count() >= 21);
+    await dexRule.getByRole('heading', {name:'2DEXの直接約定 · GRAM/USDT', exact:true}).waitFor();
     const holderRule = page.locator('#rule-list details').filter({hasText: 'CI-S02'});
     await holderRule.locator('.holder-result').first().waitFor();
     assert(await holderRule.locator('.holder-result').first().evaluate(element =>

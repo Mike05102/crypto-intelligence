@@ -11,7 +11,6 @@ from ci.sources import SPECTRUM_ADDRESSES
 CHAINS = dict(BTC='bitcoin', BCH='bitcoin-cash', LTC='litecoin', DOGE='dogecoin', DASH='dash',
               DGB='digibyte', VTC='vertcoin')
 LOOKBACK_DAYS = 90
-CAP_PEERS = {'BTC', 'BCH', 'LTC', 'DOGE', 'DASH'}
 
 
 def parse(body, now):
@@ -42,7 +41,7 @@ def parse(body, now):
 
 def align(series, caps):
     cap_days = {symbol: {row['end']: row['amount_usd'] for row in cap['recent']}
-                for symbol, cap in caps.items() if symbol in CAP_PEERS}
+                for symbol, cap in caps.items() if symbol in CHAINS}
     days = {day for counts in series.values() for day in counts}
     if not days:
         return None
@@ -68,10 +67,32 @@ def align(series, caps):
                                       for day in panel for row in day['rows'] if row['symbol'] == symbol))
         for symbol in CHAINS
     }
+    qualifying = [day for day in panel if sum(bool(row['addresses'] and row['cap_usd'] and not row['estimated'])
+                                            for row in day['rows']) >= 6]
     return dict(latest, coverage=coverage, first_day=panel[0]['day'], last_day=panel[-1]['day'],
                 bin_counts={count: sum(day['paired'] == count for day in panel) for count in range(len(CHAINS) + 1)},
-                qualifying_days=sum(day['paired'] >= 6 for day in panel))
+                qualifying_days=len(qualifying), latest_qualifying=qualifying[-1] if qualifying else None)
 
+
+def valuation_inputs(snapshot, caps, allowed_symbols):
+    if not snapshot or not (day := snapshot.get('latest_qualifying')):
+        return []
+    # Estimated issued stock can be displayed with its label, but a detector
+    # must match circulating-value measurements of the same scope.
+    candidates = [row for row in day['rows'] if row['addresses'] and row['cap_usd'] and not row['estimated']]
+    if len(candidates) < 6:
+        return []
+    sources = sorted({caps[row['symbol']]['source_url'] for row in candidates} | {SPECTRUM_ADDRESSES})
+    known_at = max((snapshot['retrieved_at'], *(caps[row['symbol']]['retrieved_at'] for row in candidates)), key=timestamp)
+    # No time-of-publication vintage was supplied. Use the actual receipt
+    # time as availability and only let the forward ledger open an outcome.
+    common = dict(category='payment_pow', usage_metric='distinct_native_chain_addresses',
+                  currency='USD', time=day['end'])
+    aligned = [dict(common, asset_id=CHAINS[row['symbol']], symbol=row['symbol'],
+                    capitalization=row['cap_usd'], usage=row['addresses']) for row in candidates]
+    return [dict(row, observed_at=day['end'], retrieved_at=known_at, available_at=known_at,
+                 peers=[peer for peer in aligned if peer is not row], source_urls=sources)
+            for row in aligned if row['symbol'] in allowed_symbols]
 
 
 def collect(now, caps):

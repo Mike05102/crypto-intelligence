@@ -481,6 +481,10 @@ function render(market) {
       if (hasModes && notice.institutional_only) {
         evidence.append(link(t('法人対象・個人対象外', 'Institutional clients only'), notice.eligibility_source_url));
       }
+      if (hasModes && notice.limit_order_only_source) {
+        evidence.append(link(t('指値のみ・価格制限あり・成行とAPIを停止',
+          'Limit orders within a price band; market orders and API suspended'), notice.limit_order_only_source));
+      }
       if (hasModes && notice.restricted) {
         evidence.append(node('small', t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
       }
@@ -575,6 +579,7 @@ function render(market) {
       const display = values => values[english ? 1 : 0];
       const states = {
         published: t('公表済み', 'Published'),
+        resolved: t('復旧を公表', 'Resolution announced'),
         scheduled: entry.event_at && Date.parse(entry.event_at) <= Date.now()
           ? t('予定時刻を経過・実施未確認', 'Scheduled time passed; pending confirmation') : t('予定', 'Scheduled'),
         pre_activation_review: t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),

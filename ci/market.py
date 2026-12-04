@@ -138,7 +138,7 @@ def collect():
     from ci.news import collect as collect_news
     from ci.operators import (HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, SUPPLEMENTAL_ASSETS,
                               VENUE_NOTICES, current_spot_notice)
-    from ci.payment_peers import collect as collect_payment_peers
+    from ci.payment_peers import collect as collect_payment_peers, valuation_inputs
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
@@ -174,6 +174,9 @@ def collect():
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
     payment_peers = collect_payment_peers(now, caps)
+    peer_inputs = valuation_inputs(payment_peers, caps, symbols)
+    if payment_peers:
+        payment_peers.pop('latest_qualifying')
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'TON' in symbols else None
     indicative = collect_spectrum(symbols, datetime.now(timezone.utc))
@@ -190,6 +193,6 @@ def collect():
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers,
                 ether_supply=ether_supply, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'TON' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
-                    'CI-S03': activity_inputs, 'CI-S08': listing_inputs,
+                    'CI-S03': activity_inputs, 'CI-S04': peer_inputs, 'CI-S08': listing_inputs,
                     'CI-S05': collect_token_releases(symbols, '2026-12-03T03:15:00+00:00')}, spreads=dict(eligible=0, compared=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

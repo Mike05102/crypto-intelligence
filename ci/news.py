@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 
 from ci.market import get
 from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE, BINANCE_JP_PAUSED, BITPOINT_CLOSURE,
-                          BITPOINT_END, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
+                          BITPOINT_END, BTCBOX_LIMITS, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
                           COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE, LASER_ASSETS, LASER_LAUNCH,
                           MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
@@ -34,6 +34,38 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol=None, symbols=['BTC', 'BCH', 'LTC', 'ETH'], category='service', state='published',
+         url=BTCBOX_LIMITS, published_at='2026-09-16', event_date='2026-09-21', reviewed_at='2026-12-04',
+         title=['BTCBOXの現物取引所は指値注文に制限', 'BTCBOX restricts order-book trading to limit orders'],
+         change=['9月21日から、成行注文とAPIの利用を停止し、市場価格から5%を超えて離れる注文を制限すると告知した。',
+                 'From September 21, the operator announced suspension of market orders and API access, and a price band within 5% of its market reference.'],
+         why=['板取引の操作には指値と価格範囲の条件がある。販売所の提示価格による売買とは条件が異なる。',
+              'Order-book users need to enter a limit price inside the stated range. The dealer service has its own trading conditions.'],
+         next=['制限解除や注文価格の範囲を、BTCBOXの最新の取引案内で確認する。',
+               'Check the operator’s latest notice for lifting of restrictions and its accepted price range.']),
+    dict(symbol='HBAR', symbols=['BNB'], category='listing', state='published',
+         url='https://www.binance.com/ja/support/announcement/detail/8ca07e356efe4fcbb3daebf1d88b3417',
+         published_at='2026-11-18', event_at='2026-11-20T12:00:00+09:00', event_date='2026-11-20',
+         reviewed_at='2026-12-04',
+         title=['Binance Japan、HBAR/BNBの現物ペアを終了', 'Binance Japan removes the HBAR/BNB spot pair'],
+         change=['11月20日正午（日本時間）に、現物のHBAR/BNBペアと同ペア向け取引ボットを終了すると公表した。',
+                 'The operator announced the end of the HBAR/BNB spot pair and its associated trading bots at noon JST on November 20.'],
+         why=['対象はHBARとBNBの組み合わせ。残る取引ペアや販売所の利用状況は方式別に確認する必要がある。',
+              'The change applies to this specific pair. Remaining spot pairs and dealer availability require separate checks.'],
+         next=['HBARの取引を比較する場合は、利用できる取引ペアと決済通貨を確認する。',
+               'Check available pairs and their quote currencies when comparing HBAR markets.']),
+    dict(symbol=None, category='service', state='resolved',
+         url='https://www.binance.com/ja/support/announcement/detail/5413cdde278f421ba537de2256033a15',
+         published_at='2026-12-02', event_at='2026-12-01T22:30:00+09:00', event_date='2026-12-01',
+         reviewed_at='2026-12-04',
+         title=['Binance Japan、約1時間の暗号資産出庫障害を復旧', 'Binance Japan restores withdrawals after an approximately one-hour incident'],
+         change=['12月1日22時30分ごろから出庫しづらい状態が約1時間続いた。翌日の公式告知では原因となった技術的な問題は解消し、滞留分は順次処理中だった。',
+                 'Withdrawals were disrupted for about an hour from 22:30 JST on December 1. The operator reported that it had resolved the technical problem and was processing the backlog.'],
+         why=['システムの復旧後も、障害中に送信した出庫リクエストには順次処理の待ち時間が残る場合があった。',
+              'Requests submitted during the incident could remain queued after the service recovered.'],
+         next=['当時の出庫は、業者側の処理状況と対象チェーンのトランザクションを照合できる。',
+               'For an affected request, compare the operator’s withdrawal status with the corresponding on-chain transaction.']),
+
     dict(symbol=None, symbols=sorted(BINANCE_JP_PAUSED), category='listing', state='published',
          event_at='2026-10-30T12:00:00+09:00', event_date='2026-10-30',
          url=BINANCE_JP_BOOK_PAUSE, published_at='2026-10-27', reviewed_at='2026-12-03',

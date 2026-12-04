@@ -18,6 +18,24 @@ class NetworkSignals(unittest.TestCase):
         self.assertIsNone(comparison['rows'][0]['cap_usd'])
         self.assertEqual(comparison['rows'][1]['cap_usd'], 550)
 
+    def test_payment_detector_waits_for_comparable_peers_and_measured_availability(self):
+        from ci.payment_peers import CHAINS, align, valuation_inputs
+
+        symbols = tuple(name for name in CHAINS if name != 'BTC')
+        days = {name: {'2026-11-30': 20} for name in symbols}
+        timestamp = 1796083200
+        sources = {name: dict(recent=[dict(end=timestamp, amount_usd=500)], source_url='https://example.invalid/data',
+                              retrieved_at='2026-12-01T04:00:00+00:00') for name in symbols}
+        comparison = align(days, sources)
+        comparison['retrieved_at'] = '2026-12-01T03:00:00+00:00'
+        row, = valuation_inputs(comparison, sources, {'BCH'})
+        self.assertEqual(len(row['peers']), 5)
+        self.assertEqual(row['available_at'], '2026-12-01T04:00:00+00:00')
+        sources['DASH']['estimated'] = True
+        estimated = align(days, sources)
+        estimated['retrieved_at'] = comparison['retrieved_at']
+        self.assertEqual(valuation_inputs(estimated, sources, {'BCH'}), [])
+
     def test_holder_window_requires_all_days_and_uses_latest_publication(self):
         from ci.ton_balances import measure
 
