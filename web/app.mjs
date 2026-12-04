@@ -1113,23 +1113,29 @@ function render(market) {
         view.mountAssetAnalysis(market, {...analysisUI, guideNames:source.guides})).catch(() => {
           $('asset-analysis-panel').append(node('p', t('銘柄分析を読み込めませんでした。', 'Unable to load asset analysis.')));
         });
-      $('analysis-market').addEventListener('toggle', function loadDashboard() {
-        if (!this.open) return;
-        this.removeEventListener('toggle', loadDashboard);
+      const dashboard = $('analysis-market');
+      function loadDashboard() {
+        if (!dashboard.open) return;
+        dashboard.removeEventListener('toggle', loadDashboard);
         import('./signal-dashboard.mjs').then(({mountSignalDashboard}) =>
           mountSignalDashboard($('signal-lead'), market, analysisUI)).catch(() => {
             $('signal-lead').append(node('p', t('分析ダッシュボードを読み込めませんでした。', 'Unable to load the signal dashboard.')));
           });
-      });
-      $('signal-methods').addEventListener('toggle', function loadMethods() {
-        if (!$('signal-methods').open) return;
-        this.removeEventListener('toggle', loadMethods);
+      }
+      dashboard.addEventListener('toggle', loadDashboard);
+      loadDashboard();
+      const methods = $('signal-methods');
+      function loadMethods() {
+        if (!methods.open) return;
+        methods.removeEventListener('toggle', loadMethods);
         import('./signal-methods.mjs').then(({renderSignalMethods}) => {
           renderSignalMethods(market, {names, symbols, venues, t, date, chartLabels, format, node, table, missing, pct, link, $});
         }).catch(() => {
           $('rule-list').append(node('p', t('判定方法を読み込めませんでした。', 'Unable to load the methods.')));
         });
-      });
+      }
+      methods.addEventListener('toggle', loadMethods);
+      loadMethods();
     }
     if (!$('profiles').hidden && !profilesRequested) {
       profilesRequested = true;

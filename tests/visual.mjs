@@ -37,6 +37,7 @@ async function screens(viewport) {
       await chart.screenshot({path:join(directory, id + '.png')});
     }
     await page.locator('#language').tap();
+    await page.getByRole('heading', {name:/makes XRPL quantum readiness a 2027 priority/}).waitFor();
     const market = page.locator('#analysis-market');
     const summary = market.getByText('Market rankings and historical outcomes', {exact:true});
     await summary.waitFor();

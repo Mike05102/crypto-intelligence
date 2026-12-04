@@ -264,6 +264,24 @@ try {
     await page.getByText(/A 2008 paper/).waitFor();
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
       'https://crypto-intelligence.pages.dev/en/assets/btc/');
+    if (viewport.width === 390) {
+      let releaseMarket;
+      const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
+      await page.route('**/market.json', async route => {
+        await pendingMarket;
+        await route.continue();
+      });
+      try {
+        const base = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
+        await page.goto(new URL('/en/#signals/XRP/news', base).href, {waitUntil:'domcontentloaded'});
+        await page.locator('#analysis-market > summary').click();
+        await page.locator('#signal-methods > summary').click();
+        assert.equal(await page.locator('.signal-rule-button').count(), 0);
+        assert.equal(await page.locator('#rule-list > details').count(), 0);
+      } finally { releaseMarket(); }
+      await page.locator('.signal-rule-button').first().waitFor();
+      await page.locator('#rule-list > details').first().waitFor();
+    }
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);
