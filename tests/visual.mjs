@@ -76,15 +76,16 @@ async function sequence(figure) {
     const width = Math.min(140, canvas.width);
     const height = Math.round(canvas.height * width / canvas.width);
     const count = 24;
+    const captureCount = 58;
     const columns = 6;
     const sheet = document.createElement('canvas');
     sheet.width = width * columns;
-    sheet.height = height * Math.ceil(count / columns);
+    sheet.height = height * Math.ceil(captureCount / columns);
     const context = sheet.getContext('2d', {willReadFrequently:true});
     await new Promise(resolve => requestAnimationFrame(resolve));
     const start = performance.now();
     const timestamps = [];
-    for (let index = 0; index < count; index++) {
+    for (let index = 0; index < captureCount; index++) {
       if (index) {
         const due = start + Math.max(index * 84, timestamps[index - 1] + 54);
         await new Promise(resolve => setTimeout(() => requestAnimationFrame(resolve), Math.max(0, due - performance.now())));
@@ -122,7 +123,22 @@ async function sequence(figure) {
         return Math.round(change * 100 / (w * h)) / 100;
       });
     });
-    return {strip:sheet.toDataURL('image/jpeg', .94).split(',')[1], width, height, count, columns, timestamps, vectors};
+    // Retain a continuous window that includes the strongest sampled eye motion.
+    const eyeChanges = vectors[3];
+    const peak = eyeChanges.indexOf(Math.max(...eyeChanges));
+    const first = Math.max(0, Math.min(captureCount - count, peak - 10));
+    const strip = document.createElement('canvas');
+    strip.width = width * columns;
+    strip.height = height * Math.ceil(count / columns);
+    const pixels = strip.getContext('2d');
+    for (let index = 0; index < count; index++) {
+      const frame = first + index;
+      pixels.drawImage(sheet, width * (frame % columns), height * Math.floor(frame / columns), width, height,
+        width * (index % columns), height * Math.floor(index / columns), width, height);
+    }
+    const retained = timestamps.slice(first, first + count).map(time => time - timestamps[first]);
+    return {strip:strip.toDataURL('image/jpeg', .94).split(',')[1], width, height, count, columns,
+      timestamps:retained, vectors:vectors.map(series => series.slice(first, first + count - 1))};
   });
 }
 

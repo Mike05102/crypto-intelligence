@@ -104,8 +104,8 @@ function pixelsFor(width, height, regions) {
 }
 
 function blinkAt(time, phase) {
-  const distance = Math.abs((time + .94 - phase * .36) % 4.35 - 1.68);
-  return distance < .16 ? (Math.cos(Math.PI * distance / .16) + 1) / 2 : 0;
+  const distance = Math.abs((time + 1.05 - phase * .30) % 4.35 - 1.68);
+  return distance < .19 ? (Math.cos(Math.PI * distance / .19) + 1) / 2 : 0;
 }
 
 function sample(source, target, width, offset, x, y) {
@@ -185,7 +185,7 @@ export function mountPortraitMotion(gallery, toggle, translate) {
     const elapsed = previousTime ? time - previousTime : FRAME_INTERVAL;
     if (elapsed >= FRAME_INTERVAL - 2) {
       for (const instance of instances.values()) {
-        instance.time += Math.min(elapsed, 100) / 1000;
+        instance.time += Math.min(elapsed, 240) / 1000;
         instance.paint();
       }
       previousTime = time;
