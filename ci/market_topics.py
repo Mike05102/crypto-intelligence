@@ -60,7 +60,7 @@ NEWS = (
          next=['試験網での稼働結果と、正式なメインネット日程を確認する。',
                'Watch for testnet results and a separate mainnet announcement.']),
     dict(symbol='XRP', category='protocol', state='published', url=XRP_PRIORITY,
-         published_at='2026-12-03', event_date=None, reviewed_at='2026-12-04', topic=QUANTUM['id'],
+         published_at='2026-12-03T23:57:28+00:00', event_date=None, reviewed_at='2026-12-04', topic=QUANTUM['id'],
          references=[dict(label='Ripple · Roadmap', url=XRP_ROADMAP), dict(label='Ayo Akinyele · X', url=XRP_ENGINEERING)],
          title=['Ripple、XRPLの量子耐性を2027年の優先事項に', 'Ripple makes XRPL quantum readiness a 2027 priority'],
          change=['Rippleの経営・開発責任者は、2028年を目安としていた計画の前倒しを表明。耐量子署名は試験網で動作し、鍵の移行策や署名候補の評価を進めるとしている。',

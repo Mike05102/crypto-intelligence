@@ -91,6 +91,10 @@ try {
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
+    await page.locator('#news-date').fill('2026-12-04');
+    await page.locator('#news-list').getByRole('heading', {name:/2027年の優先事項/}).waitFor();
+    assert.equal(await page.locator('#news-list article').filter({hasText:'XLS-66'}).count(), 0);
+    await page.locator('#news-date').fill('');
     await page.locator('#news-asset').selectOption('SNPT');
     await page.locator('#news-category').selectOption('listing');
     await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
