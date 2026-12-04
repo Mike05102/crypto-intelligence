@@ -7,7 +7,7 @@ from unittest.mock import patch
 from urllib.error import URLError
 from xml.etree import ElementTree
 
-from ci.news import collect, parse, parse_releases
+from ci.news import collect, parse, parse_releases, update_release_archive
 from ci.reference import rates
 
 
@@ -123,3 +123,23 @@ class V3DataTests(unittest.TestCase):
         self.assertTrue(bitcoin)
         self.assertTrue(all(item['url'].startswith('https://github.com/bitcoin/bitcoin/releases/')
                             and item['retrieved_at'] > item['published_at'] for item in bitcoin))
+
+    def test_release_refresh_preserves_first_receipt_and_legacy_archive(self):
+        original = Path('data/official-release-archive.json').read_bytes()
+        release = dict(symbol='OP', technical_log=True,
+                       url='https://github.com/ethereum-optimism/optimism/releases/tag/test%2Fv9',
+                       published_at='2026-12-03T01:00:00+00:00', retrieved_at='2026-12-03T04:00:00+00:00')
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / 'releases.json'
+            archive.write_bytes(original)
+            update_release_archive({'items': [release]}, archive)
+            saved = archive.read_bytes()
+            repeated = dict(release, url=release['url'].replace('%2F', '/'), retrieved_at='2026-12-04T00:00:00+00:00')
+            update_release_archive({'items': [repeated]}, archive)
+            self.assertEqual(archive.read_bytes(), saved)
+            with patch('ci.news.RELEASE_ARCHIVE', archive), patch('ci.news.get', side_effect=URLError('offline')):
+                snapshot = collect({'OP', 'BTC'})
+            entry = next(item for item in snapshot['items'] if item['url'] == release['url'])
+            self.assertEqual(entry['retrieved_at'], release['retrieved_at'])
+            self.assertEqual(snapshot['release_state']['OP'], 'unavailable')
+            self.assertTrue(any(item['symbol'] == 'BTC' for item in snapshot['items']))

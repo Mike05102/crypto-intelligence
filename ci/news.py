@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
@@ -16,6 +16,9 @@ from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE,
                           MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
 from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
+
+RELEASE_ARCHIVE = Path('data/official-release-archive.json')
+MAX_RELEASES_PER_ASSET = 12
 
 XRP = {
     'id': 'xrpl-xls-66-update-2026-12-01', 'symbol': 'XRP', 'category': 'protocol',
@@ -317,8 +320,45 @@ def collect_releases(symbols):
             return symbol, 'unavailable', []
 
     candidates = sorted(RELEASE_FEEDS.keys() & symbols)
+    slot = int(datetime.now(timezone.utc).timestamp() // 21600)
+    offset = slot % (len(candidates) or 1)
+    candidates = candidates[offset:] + candidates[:offset]
     with ThreadPoolExecutor(max_workers=3) as pool:
         return list(pool.map(fetch, candidates))
+
+
+def archived_releases(record, symbol):
+    for release in record['releases']:
+        retrieved = release.get('retrieved_at') or record['retrieved_at']
+        yield from parse_releases(json.dumps([release]), symbol, retrieved)
+
+
+def update_release_archive(news, path=RELEASE_ARCHIVE):
+    archive = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    additions = {}
+    for item in news['items']:
+        symbol = item.get('symbol')
+        if not item.get('technical_log') or symbol not in RELEASE_FEEDS:
+            continue
+        tag = unquote(urlsplit(item['url']).path).partition('/releases/tag/')[2]
+        row = dict(tag_name=tag, html_url=item['url'], published_at=item['published_at'],
+                   retrieved_at=item['retrieved_at'])
+        if parse_releases(json.dumps([row]), symbol, row['retrieved_at']):
+            additions.setdefault(symbol, {})[unquote(row['html_url'])] = row
+    for symbol, added in additions.items():
+        record = archive.get(symbol, {'retrieved_at': None, 'releases': []})
+        cached = {unquote(row['html_url']): row for row in record['releases']}
+        for url, row in added.items():
+            if url not in cached or row['published_at'] != cached[url]['published_at']:
+                cached[url] = row
+        releases = sorted(cached.values(), key=lambda row: (row['published_at'], row['html_url']), reverse=True)
+        archive[symbol] = dict(retrieved_at=record['retrieved_at'], releases=releases[:MAX_RELEASES_PER_ASSET])
+    payload = json.dumps(archive, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n'
+    if len(payload.encode()) > 256 * 1024:
+        raise ValueError('Official release archive exceeds its size budget')
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(payload, encoding='utf-8')
+    temporary.replace(path)
 
 
 def collect(symbols):
@@ -334,12 +374,11 @@ def collect(symbols):
         entries.extend(items)
     # Keep previously collected publication facts and their original retrieval times
     # when a shared GitHub API address hits a limit or a release rolls out of the feed.
-    cached = json.loads(Path('data/official-release-archive.json').read_text(encoding='utf-8'))
-    live_ids = {entry['id'] for entry in entries}
+    cached = json.loads(RELEASE_ARCHIVE.read_text(encoding='utf-8'))
+    live_ids = {unquote(entry['id']) for entry in entries}
     for symbol in sorted(cached.keys() & release_state.keys()):
-        record = cached[symbol]
-        notes = parse_releases(json.dumps(record['releases']), symbol, record['retrieved_at'])
-        entries.extend(note for note in notes if note['id'] not in live_ids)
+        notes = archived_releases(cached[symbol], symbol)
+        entries.extend(note for note in notes if unquote(note['id']) not in live_ids)
     entries.append(XRP)
     if 'SNPT' in symbols:
         entries.append(dict(
@@ -360,3 +399,7 @@ def collect(symbols):
             entries.append(dict(article, id=url))
     entries.sort(key=lambda row: row['published_at'] or '', reverse=True)
     return dict(feed_state=state, retrieved_at=retrieved, release_state=release_state, items=entries)
+
+
+if __name__ == '__main__':
+    update_release_archive(json.loads(Path('dist/market.json').read_text(encoding='utf-8'))['news'])

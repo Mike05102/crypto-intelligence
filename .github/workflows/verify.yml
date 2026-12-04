@@ -81,6 +81,7 @@ jobs:
           python -m ci.reference_archive
           python -m ci.turnover
           python -m ci.registry_log
+          python -m ci.news
       - name: Trigger the connected Pages build
         id: trigger
         run: |
@@ -89,14 +90,17 @@ jobs:
           hour=$(date -u '+%H')
           marker="v2:$slot/$((10#$hour / 6))"
           mkdir -p data
-          if [[ -f data/refresh-slot.txt && -f data/refresh-run.json ]] && [[ $(cat data/refresh-slot.txt) == "$marker" ]] && git diff --quiet -- data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json data/reference-observations.json data/turnover-observations.json data/registry-observations.json && [[ -z $(git ls-files --others --exclude-standard data/forward-ledger.json data/reference-observations.json data/turnover-observations.json data/registry-observations.json) ]]; then
+          archives=(data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json
+                    data/reference-observations.json data/turnover-observations.json data/registry-observations.json
+                    data/official-release-archive.json)
+          if [[ -f data/refresh-slot.txt && -f data/refresh-run.json ]] && [[ $(cat data/refresh-slot.txt) == "$marker" ]] && git diff --quiet -- "${archives[@]}" && [[ -z $(git ls-files --others --exclude-standard -- "${archives[@]}") ]]; then
             echo 'A refresh for this six-hour slot already exists.'
             echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           printf '%s\n' "$marker" > data/refresh-slot.txt
           python -m ci.refresh_receipt "$marker"
-          git add data/refresh-slot.txt data/refresh-run.json data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json data/reference-observations.json data/turnover-observations.json data/registry-observations.json
+          git add data/refresh-slot.txt data/refresh-run.json "${archives[@]}"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Refresh Crypto Intelligence observations $marker"
           git push origin HEAD:main
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
