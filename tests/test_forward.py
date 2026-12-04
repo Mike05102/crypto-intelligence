@@ -27,3 +27,11 @@ class ProspectiveSignals(unittest.TestCase):
         outcome = summarize([detection], histories)['results']['CI-S06'][2]
         self.assertEqual(outcome['count'], 1)
         self.assertAlmostEqual(outcome['mean'], .1)
+
+    def test_new_retrieval_does_not_duplicate_the_same_closed_observation(self):
+        capture = 10 * DAY
+        first = dict(id='CI-S04', symbol='APE', time=capture, observed_end=capture - 3600,
+                     values={'multiple': 100})
+        records = merge([], [first], capture)
+        later = dict(first, time=capture + 150, values={'multiple': 90})
+        self.assertEqual(merge(records, [later], capture + 150), records)

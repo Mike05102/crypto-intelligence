@@ -293,7 +293,7 @@ function render(market) {
     if (!entry) {
       $('price-period').replaceChildren();
       if (symbol) box.append(indicativePrice(symbol));
-      box.append(node('p', t('日足と出来高は未収録。', 'Daily history and volume are unavailable.'), 'caption'));
+      box.append(node('p', t('日足の価格履歴は未収録。', 'Daily price history is unavailable.'), 'caption'));
       return;
     }
     periodControl($('price-period'), chartDays, days => { chartDays = days; chart(); });
@@ -656,6 +656,8 @@ function render(market) {
   };
   const networks = Object.values(market.network_activities ??
     (market.network_activity ? {ETH: market.network_activity} : {}));
+  const nativeNetworks = networks.filter(row => row.scope !== 'ethereum_token_transfers');
+  const tokenNetworks = networks.filter(row => row.scope === 'ethereum_token_transfers');
   const poolVolume = market.dex_activity;
   const holderActivity = market.holder_activity;
   const featuredRules = [
@@ -684,9 +686,9 @@ function render(market) {
         t('上場日前後のUSD終値変化 ', 'USD close change around listing ') + pct(last.values.observed_change)));
       if (outcome24(last)) article.append(node('p', outcomeLabel + ' ' + pct(outcome24(last).change)));
     } else article.append(node('p', t('対象データを観測。条件を満たす検出0件。', 'Source observed. Zero qualifying detections.')));
-    if (rule === 'CI-S03' && networks.length) {
+    if (rule === 'CI-S03' && nativeNetworks.length) {
       const summary = node('ul', null, 'network-observations');
-      for (const {symbol, latest, latest_ratios: ratios} of networks) {
+      for (const {symbol, latest, latest_ratios: ratios} of nativeNetworks) {
         const ratio = metric => ratios ? ' (' + format.format(ratios[metric]) + '×)' : '';
         summary.append(node('li', symbol + ' · ' + axisDay.format(new Date(latest.time)) + ' UTC · ' +
           t('取引 ', 'Transactions ') + format.format(latest.transactions) + ratio('transactions') + ' · ' +
@@ -695,6 +697,9 @@ function render(market) {
       article.append(summary, node('small',
         t('直前30日中央値の1.5倍以上が両指標に必要。各チェーン内で比較。',
           'Both metrics must reach 1.5× their preceding 30-day medians. Each chain is compared with its own history.')));
+      if (tokenNetworks.length) article.append(node('p', t('Ethereum上のトークン移転を観測 ', 'Ethereum token transfer observations ') +
+        format.format(tokenNetworks.length)));
+
     }
     if (rule === 'CI-S01' && poolVolume?.rows.length) {
       const latest = poolVolume.rows.at(-1);
@@ -744,7 +749,7 @@ function render(market) {
         case 'CI-S02': return t('7日残高変化 ', '7-day balance change ') + pct(value.increase) + ' · ' +
           f(value.previous_balance) + ' → ' + f(value.current_balance);
         case 'CI-S03': return t('活動アドレス ', 'Active addresses ') + f(value.active_addresses) + '× · ' +
-          t('取引件数 ', 'Transactions ') + f(value.transactions) + '×';
+          (value.scope === 'ethereum_token_transfers' ? t('移転イベント ', 'Transfer events ') : t('取引件数 ', 'Transactions ')) + f(value.transactions) + '×';
         case 'CI-S04': return t('1アドレス当たり時価評価 ', 'Valuation per active address ') + '$' + f(value.multiple) +
           ' · ' + t('比較群の中央値 ', 'Peer median ') + '$' + f(value.peer_median);
         case 'CI-S05': return t('公表流通量に対する予定割合 ', 'Scheduled share of published supply ') + pct(value.ratio);
@@ -869,6 +874,28 @@ function render(market) {
         details.append(result);
       }
     }
+    if (id === 'CI-S03' && tokenNetworks.length) {
+      details.append(node('h3', t('Ethereum上のトークン利用', 'Token activity on Ethereum')),
+        node('p', t('同じトークンの直近30日と比較。銘柄別のERC-20移転イベントと送受信アドレスを計測しています。',
+          'Compares each ERC-20 token with its own previous 30 days. Counts transfer events and the distinct addresses that sent or received them.'), 'caption'),
+        table([t('銘柄', 'Asset'), t('送受信アドレス', 'Transfer addresses'), t('移転イベント', 'Transfer events'),
+          t('UTC日足終了', 'UTC day end'), t('出典', 'Source')],
+          tokenNetworks.map(row => [row.symbol, format.format(row.latest.active_addresses),
+            format.format(row.latest.transactions), date(row.latest.time),
+            link('CryptoKeyhole', market.sources[row.source_urls[0]].attribution)])));
+    }
+    if (id === 'CI-S04' && market.token_valuation) {
+      const panel = market.token_valuation;
+      details.append(node('h3', t('ゲーム・仮想世界のEthereumトークン6銘柄', 'Six Ethereum tokens for games and virtual worlds')),
+        node('p', t('Ethereum上の口座にあるトークンのUSD評価額を、同日の移転アドレス数で比較します。別チェーンでの利用、固有ユーザー数、流通量、収益は含みません。',
+          'Compares the USD value held in Ethereum accounts per distinct address transferring the token on the same day. It omits activity on other chains, unique users, circulating supply and revenue.'), 'caption'),
+        node('p', t('観測終了 ', 'Period end ') + date(panel.time) + ' · ' +
+          t('取得 ', 'Retrieved ') + date(panel.retrieved_at), 'caption'),
+        table([t('銘柄', 'Asset'), t('活動アドレス', 'Transfer addresses'),
+          t('Ethereum上の保有評価', 'Value held on Ethereum'), t('1アドレス当たり', 'Value per address'), t('判定', 'Check')],
+          panel.rows.map(row => [row.symbol, format.format(row.addresses), link('$' + format.format(row.cap_usd), row.cap_source),
+            '$' + format.format(row.cap_usd / row.addresses), row.detected ? t('条件に該当', 'Threshold met') : t('該当なし', 'No detection')])));
+    }
     if (id === 'CI-S04' && market.payment_peers) {
       const payment = market.payment_peers;
       details.append(node('h3', t('送金系PoWチェーンの指標照合', 'Payment-oriented PoW networks')),
@@ -934,6 +961,12 @@ function render(market) {
           return [event.symbol, date(event.time * 1000), details, outcomeValue(event)];
         }
         const values = event.values;
+        if (id === 'CI-S04') {
+          const values = event.values;
+          const detail = t('1アドレス当たり ', 'Per address ') + '$' + format.format(values.multiple) +
+            ' · ' + t('比較先の中央値 ', 'Peer median ') + '$' + format.format(values.peer_median);
+          return [event.symbol, date(event.time * 1000), detail, outcomeValue(event)];
+        }
         if (id === 'CI-S01' && event.venue) {
           return [poolVolume.pair, date(event.time * 1000),
             event.venue + ' · ' + format.format(values.volume) + ' USDT · ' +
@@ -955,7 +988,9 @@ function render(market) {
         }
         if (id === 'CI-S03') {
           const detail = node('span', null, 'operator-links');
-          detail.append(node('span', t('取引件数 ', 'Transactions ') + format.format(values.transactions) + '×'),
+          const activityLabel = values.scope === 'ethereum_token_transfers'
+            ? t('Ethereum移転イベント ', 'Ethereum transfer events ') : t('取引件数 ', 'Transactions ');
+          detail.append(node('span', activityLabel + format.format(values.transactions) + '×'),
             node('span', t('活動アドレス ', 'Active addresses ') + format.format(values.active_addresses) + '×'));
           if (event.sources?.[0]) detail.append(link(t('観測値の出典', 'Observation source'),
             market.sources[event.sources[0]]?.attribution ?? event.sources[0]));
@@ -978,10 +1013,12 @@ function render(market) {
           'The first ARB vesting entry records the published date and allocation. Actual transfers and the change in circulating supply in March 2024 remain unverified.'), 'caption'));
       const measured = signals.performance[id].filter(row => row.count > 0);
       if (id === 'CI-S03' && signals.usage_by_network) {
-        details.append(table([t('チェーン', 'Network'), t('照合済み日数', 'Matched days'), t('検出件数', 'Detections'),
+        details.append(table([t('銘柄', 'Asset'), t('集計範囲', 'Observation scope'),
+          t('照合済み日数', 'Matched days'), t('検出件数', 'Detections'),
           t('24時間検証件数', '24h outcomes'), t('24時間平均', 'Mean 24h return')],
         Object.entries(signals.usage_by_network).map(([symbol, row]) =>
-          [symbol, row.days, row.detections, row.count, pct(row.mean)])));
+          [symbol, row.scope === 'ethereum_token_transfers' ? t('Ethereum ERC-20', 'Ethereum ERC-20')
+            : t('ネイティブチェーン', 'Native chain'), row.days, row.detections, row.count, pct(row.mean)])));
         const fees = networks.filter(network => network.daily_fees);
         if (fees.length) details.append(node('h3', t('確定日のネットワーク手数料', 'Network fees on the latest finalized day')),
           node('p', t('各チェーンの取引件数と同じUTC日で集計した手数料総額。',
@@ -1092,13 +1129,13 @@ function render(market) {
   }
   const cap = market.capitalization;
   const etherSupply = market.ether_supply;
-  if (networks.length || cap || etherSupply) {
+  if (nativeNetworks.length || cap || etherSupply) {
     const panel = node('section', null, 'motion-panel');
     panel.append(node('h2', t('ネットワーク観測', 'Network observations')));
-    if (networks.length) {
+    if (nativeNetworks.length) {
       panel.append(table([t('通貨', 'Asset'), t('観測終了', 'Period end'), t('活動アドレス', 'Active addresses'),
         t('取引数', 'Transactions'), t('出典', 'Sources')],
-      networks.map(activity => {
+      nativeNetworks.map(activity => {
         const sources = node('span', null, 'operator-links');
         for (const source of activity.source_urls) {
           sources.append(link(market.sources[source].title, market.sources[source].attribution));

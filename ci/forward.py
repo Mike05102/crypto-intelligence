@@ -23,18 +23,19 @@ def read(path=LEDGER):
 
 def merge(records, events, captured_at):
     cutoff = captured_at - RETENTION_DAYS * DAY
-    retained = {(record['id'], record['symbol'], record['time']): record
+    retained = {(record['id'], record['symbol'], record.get('observed_end', record['time'])): record
                 for record in records if record['captured_at'] >= cutoff}
     for event in events:
         rule, symbol, observed = event['id'], event['symbol'], event['time']
         if (rule not in RULES or not re.fullmatch(r'[A-Z0-9]{2,15}', symbol)
                 or not captured_at - MAX_OBSERVATION_AGE <= observed <= captured_at):
             continue
-        key = rule, symbol, observed
+        key = rule, symbol, event.get('observed_end', observed)
         retained.setdefault(key, dict(id=rule, symbol=symbol, time=observed,
                                       captured_at=captured_at, values=event['values'],
                                       sources=event.get('sources', []),
-                                      retrieved_at=event.get('retrieved_at')))
+                                      retrieved_at=event.get('retrieved_at'),
+                                      **({'observed_end': event['observed_end']} if 'observed_end' in event else {})))
     return sorted(retained.values(), key=lambda row: (row['captured_at'], row['id'], row['symbol'], row['time']))
 
 

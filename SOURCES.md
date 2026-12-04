@@ -78,3 +78,5 @@
 
 - CI-DATA02。CoinSpectrumの `assets.json` はスラッグを確認した行の提供元集計中央値だけを使用。同一ティッカーの `live.json` 行は使用しない。直近出来高は `live.json` で銘柄識別が一意、3市場以上の中央値、正の現物出来高を確認した場合のみ採用。6時間枠で保持するデータは実際の取得・観測時刻付き。取引所別の気配、上流集計値の代替、時価評価・供給は対象外。 [API再利用条件](https://coin-spectrum.com/api/#attribution) · [市場データの算出元](https://coin-spectrum.com/about/market-data)
 - CI-DATA02。CoinLoreの商用再利用に必要な許諾、CoinMarketCapの認証なしの公開APIによる本番再配信の許諾は確認できなかった。Binance VisionはCC BY-NC-SA 4.0。各系列は採用しない。 [CoinLore利用条件](https://dev.coinlore.com/terms-of-use) · [CoinMarketCap公式API](https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api/) · [Binance Vision規約](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md)
+
+- CI-S03、CI-S04。CryptoKeyholeのEthereumアーカイブノードに基づく確定済みERC-20活動アドレスと移転イベントを採用。APE、AXS、GALA、IMX、MANA、SANDの評価は同じEthereum台帳上の保有トークン評価額と移転アドレスを照合する。アドレス数をユーザー数、他チェーンの活動、売買意図の推定に流用しない。 [商用再利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [API](https://cryptokeyhole.com/data-access/)

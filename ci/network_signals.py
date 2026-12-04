@@ -42,12 +42,14 @@ def usage_ratios(row, observed):
         if previous <= 0:
             raise ValueError('Baseline is zero')
         ratios[metric] = amount(row[metric]) / previous
+    if row.get('scope') == 'ethereum_token_transfers':
+        ratios['scope'] = row['scope']
     return ratios
 
 
 def usage_surge(row, observed):
     ratios = usage_ratios(row, observed)
-    if min(ratios.values()) >= 1.5:
+    if min(ratios['active_addresses'], ratios['transactions']) >= 1.5:
         return ratios
 
 
@@ -66,7 +68,7 @@ def valuation(row, observed):
     peer_median = median(multiple(item) for item in peers)
     value = multiple(row)
     if value <= .5 * peer_median:
-        return dict(multiple=value, peer_median=peer_median, peers=len(peers))
+        return dict(multiple=value, peer_median=peer_median, peers=len(peers), scope=row['category'])
 
 
 def release(row, observed):
@@ -137,7 +139,7 @@ def measurements(rule, row, observed, values):
     if rule == 'CI-S04':
         ratio = amount(row['capitalization']) / amount(row['usage'])
         peer_median = median(amount(item['capitalization']) / amount(item['usage']) for item in row['peers'])
-        return dict(multiple=ratio, peer_median=peer_median, peers=len(row['peers']))
+        return dict(multiple=ratio, peer_median=peer_median, peers=len(row['peers']), scope=row['category'])
     if rule == 'CI-S05':
         quantity = sum(float(item['quantity']) for item in row['releases']
                        if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY

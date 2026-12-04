@@ -14,7 +14,7 @@ HOLDOUT_START = int(datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp())
 RULES = {
     'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
     'CI-S02': ('大口残高増加', 'Large-holder balances', '同一追跡アドレス群の残高が7日で2%以上増加', 'Tracked large-holder cohort balance up at least 2% in 7 days'),
-    'CI-S03': ('利用急増', 'Network usage surge', 'アクティブアドレスと取引件数がともに直前30日中央値の1.5倍以上', 'Both active addresses and transactions reach 1.5× their prior 30-day medians'),
+    'CI-S03': ('利用急増', 'Network usage surge', 'アクティブアドレスと、取引件数またはトークン移転件数がともに直前30日中央値の1.5倍以上', 'Active addresses and either native transactions or token transfers both reach 1.5× their prior 30-day medians'),
     'CI-S04': ('評価乖離', 'Network valuation divergence', '時価総額／利用実績が同種5銘柄以上の中央値の半分以下', 'Market cap per usage unit at or below half the median of at least five comparable peers'),
     'CI-S05': ('供給増加', 'Supply increase', '次の7日間の公式放出予定が現在の流通量の1%以上', 'Official releases within 7 days total at least 1% of circulating supply'),
     'CI-S06': ('低迷からの回復', 'Recovery from weakness', '前日が30日高値を15%以上下回り、当日終値が前日までの7日高値を上回る', 'Prior close at least 15% below its 30-day high, then a close above the prior 7-day high'),
@@ -269,7 +269,7 @@ def analyze(market, turnover=()):
     for symbol, observation in market.get('network_activities', {}).items():
         detections = [event for event in events if event['id'] == 'CI-S03' and event['symbol'] == symbol]
         outcome, = evaluate(detections, market['history'], rules=('CI-S03',), horizons=(24,))['CI-S03']
-        usage_by_network[symbol] = dict(days=observation['dates'], detections=len(detections),
+        usage_by_network[symbol] = dict(days=observation['dates'], scope=observation.get('scope'), detections=len(detections),
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count,

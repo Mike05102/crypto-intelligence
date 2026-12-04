@@ -72,9 +72,15 @@ KEYHOLE_NETWORKS = {
 }
 KEYHOLE_NATIVE_BTC = {'addresses.ActiveCount': 'addresses', 'transactions.Count': 'transactions', 'fees.VolumeSum': 'BTC'}
 KEYHOLE_FEES = {'BTC': 'fees.VolumeSum', **{symbol: symbol.lower() + '.FeesTotal' for symbol in KEYHOLE_NETWORKS}}
+KEYHOLE_TOKEN_SYMBOLS = ('APE', 'AXS', 'BAT', 'FET', 'GALA', 'GRT', 'IMX', 'JASMY', 'LINK', 'MANA',
+                         'MASK', 'MNT', 'PEPE', 'SAND', 'SHIB', 'SKY', 'WBTC')
+KEYHOLE_TOKENS = {symbol: 'CryptoKeyhole Ethereum archive node' +
+                  (' (LINK token transfers)' if symbol == 'LINK' else '') for symbol in KEYHOLE_TOKEN_SYMBOLS}
+KEYHOLE_TOKEN_METRICS = tuple(symbol.lower() + '.' + metric for symbol in KEYHOLE_TOKENS
+                             for metric in ('ActiveAddresses', 'TransferCount'))
 KEYHOLE_NETWORK = (
     *(symbol.lower() + '.' + metric for symbol in KEYHOLE_NETWORKS for metric in ('TransactionCount', 'ActiveAddresses', 'FeesTotal')),
-    'arb.CirculatingSupply', 'eth.CirculatingSupply', 'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply',
+    'arb.CirculatingSupply', 'eth.CirculatingSupply', 'fet.CirculatingSupply', *KEYHOLE_TOKEN_METRICS,
 )
 KEYHOLE_CAP_GROUPS = {
     'CryptoKeyhole supply and valuation': (
@@ -107,7 +113,7 @@ KEYHOLE = {
 }
 for _metric, _url in KEYHOLE.items():
     _chain = 'btc' if _metric in KEYHOLE_NATIVE_BTC else _metric.split('.')[0]
-    _checked = '2026-12-04' if _metric in KEYHOLE_FEES.values() else '2026-12-03' if _metric in KEYHOLE_NATIVE_BTC else '2026-12-02'
+    _checked = '2026-12-04' if _metric in KEYHOLE_FEES.values() or _metric in KEYHOLE_TOKEN_METRICS else '2026-12-03' if _metric in KEYHOLE_NATIVE_BTC else '2026-12-02'
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,
         terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse',
         license='CC BY 4.0', reviewed_at=_checked,
