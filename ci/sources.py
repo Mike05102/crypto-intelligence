@@ -70,9 +70,10 @@ KEYHOLE_NETWORKS = {
     'DOGE': 'CryptoKeyhole Dogecoin node',
     'LTC': 'CryptoKeyhole Litecoin node',
 }
-KEYHOLE_BTC_ACTIVITY = {'addresses.ActiveCount': 'addresses', 'transactions.Count': 'transactions'}
+KEYHOLE_NATIVE_BTC = {'addresses.ActiveCount': 'addresses', 'transactions.Count': 'transactions', 'fees.VolumeSum': 'BTC'}
+KEYHOLE_FEES = {'BTC': 'fees.VolumeSum', **{symbol: symbol.lower() + '.FeesTotal' for symbol in KEYHOLE_NETWORKS}}
 KEYHOLE_NETWORK = (
-    *(symbol.lower() + '.' + metric for symbol in KEYHOLE_NETWORKS for metric in ('TransactionCount', 'ActiveAddresses')),
+    *(symbol.lower() + '.' + metric for symbol in KEYHOLE_NETWORKS for metric in ('TransactionCount', 'ActiveAddresses', 'FeesTotal')),
     'arb.CirculatingSupply', 'eth.CirculatingSupply', 'fet.ActiveAddresses', 'fet.TransferCount', 'fet.CirculatingSupply',
 )
 KEYHOLE_CAP_GROUPS = {
@@ -102,13 +103,14 @@ KEYHOLE_CAPS = {symbol: method for method, members in KEYHOLE_CAP_GROUPS.items()
 KEYHOLE = {
     metric: f'{KEYHOLE_PAGE}/api/v1/series?metric={metric}&interval=24h&limit=20000'
     for metric in (*(symbol.lower() + '.PriceUSD' for symbol in KEYHOLE_PRICE_SYMBOLS),
-                   *(symbol.lower() + '.MarketCapUSD' for symbol in KEYHOLE_CAPS), *KEYHOLE_NETWORK, *KEYHOLE_BTC_ACTIVITY)
+                   *(symbol.lower() + '.MarketCapUSD' for symbol in KEYHOLE_CAPS), *KEYHOLE_NETWORK, *KEYHOLE_NATIVE_BTC)
 }
 for _metric, _url in KEYHOLE.items():
-    _chain = 'btc' if _metric in KEYHOLE_BTC_ACTIVITY else _metric.split('.')[0]
+    _chain = 'btc' if _metric in KEYHOLE_NATIVE_BTC else _metric.split('.')[0]
+    _checked = '2026-12-04' if _metric in KEYHOLE_FEES.values() else '2026-12-03' if _metric in KEYHOLE_NATIVE_BTC else '2026-12-02'
     SOURCES[_url] = dict(publisher='CryptoKeyhole', title=_metric,
         terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse',
-        license='CC BY 4.0', reviewed_at='2026-12-03' if _metric in KEYHOLE_BTC_ACTIVITY else '2026-12-02',
+        license='CC BY 4.0', reviewed_at=_checked,
         scope='Free first-party index or archive-node series; no raw exchange data.',
         attribution=f'{KEYHOLE_PAGE}/charts/{_chain}/?metric={_metric}')
 

@@ -14,7 +14,7 @@ class DailyIndexTests(unittest.TestCase):
 
         def get(url, ttl):
             metric = metric_by_url[url]
-            if metric not in {'bch.ActiveAddresses', 'bch.TransactionCount', 'ltc.ActiveAddresses'}:
+            if metric not in {'bch.ActiveAddresses', 'bch.TransactionCount', 'bch.FeesTotal', 'ltc.ActiveAddresses'}:
                 raise ValueError('Series unavailable')
             unit, source = SPEC[metric]
             start = int(now.timestamp()) - 31 * DAY
@@ -32,6 +32,9 @@ class DailyIndexTests(unittest.TestCase):
         self.assertEqual(observed['symbol'], 'BCH')
         self.assertEqual(set(networks), {'BCH'})
         self.assertEqual(networks['BCH']['latest_ratios'], {'transactions': 2.0, 'active_addresses': 2.0})
+        self.assertEqual(networks['BCH']['daily_fees']['end'], now.isoformat())
+        self.assertEqual(networks['BCH']['daily_fees']['amount'], 200)
+        self.assertEqual(networks['BCH']['daily_fees']['currency'], 'BCH')
 
     def test_accepts_only_exact_completed_days(self):
         sample = dict(interval='24h', metric=dict(id='eth.PriceUSD', unit='USD/ETH', method=dict(

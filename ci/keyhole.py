@@ -6,8 +6,8 @@ from urllib.error import URLError
 
 from ci.market import get, numeric
 from ci.network_signals import timestamp, usage_ratios
-from ci.sources import (KEYHOLE, KEYHOLE_BTC_ACTIVITY, KEYHOLE_CAPS, KEYHOLE_NETWORK, KEYHOLE_NETWORKS,
-                        KEYHOLE_PRICE_SYMBOLS, SOURCES)
+from ci.sources import (KEYHOLE, KEYHOLE_CAPS, KEYHOLE_FEES, KEYHOLE_NATIVE_BTC, KEYHOLE_NETWORK,
+                        KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, SOURCES)
 
 DAY = 86400
 # Use a full UTC day after the current asset began trading. Some source
@@ -28,9 +28,9 @@ SPEC = {
     **{symbol.lower() + '.PriceUSD': (f'USD/{symbol}', 'CryptoKeyhole price index')
        for symbol in KEYHOLE_PRICE_SYMBOLS},
     **{symbol.lower() + '.' + metric: (unit, source) for symbol, source in KEYHOLE_NETWORKS.items()
-       for metric, unit in (('TransactionCount', 'transactions'), ('ActiveAddresses', 'addresses'))},
+       for metric, unit in (('TransactionCount', 'transactions'), ('ActiveAddresses', 'addresses'), ('FeesTotal', symbol))},
     **{symbol.lower() + '.MarketCapUSD': ('USD', source) for symbol, source in KEYHOLE_CAPS.items()},
-    **{metric: (unit, 'Bitcoin Core mainnet, locally validated') for metric, unit in KEYHOLE_BTC_ACTIVITY.items()},
+    **{metric: (unit, 'Bitcoin Core mainnet, locally validated') for metric, unit in KEYHOLE_NATIVE_BTC.items()},
     'eth.CirculatingSupply': ('ETH', 'CryptoKeyhole Ethereum archive node'),
     'fet.ActiveAddresses': ('addresses', 'CryptoKeyhole Ethereum archive node'),
     'fet.TransferCount': ('transfers', 'CryptoKeyhole Ethereum archive node'),
@@ -45,7 +45,7 @@ def parse(body, metric, cutoff):
     unit, source_name = SPEC[metric]
     # Bitcoin's native charts use UTC bucket starts in the chart contract and
     # identify the canonical method separately from the other chain feeds.
-    bucket_schema = (method.get('id') == f'ckh-native-v1:{metric}' if metric in KEYHOLE_BTC_ACTIVITY
+    bucket_schema = (method.get('id') == f'ckh-native-v1:{metric}' if metric in KEYHOLE_NATIVE_BTC
                      else method.get('timestampConvention') == 'utc_period_start_exclusive_end')
     if (document['interval'] != '24h' or definition['id'] != metric or definition['unit'] != unit
             or method['sourceName'] != source_name or not bucket_schema or
@@ -88,7 +88,7 @@ def collect(now, symbols):
     network_pairs = {symbol: (symbol.lower() + '.ActiveAddresses', symbol.lower() + '.TransactionCount')
                      for symbol in KEYHOLE_NETWORKS}
     if 'BTC' in symbols:
-        metrics.extend(KEYHOLE_BTC_ACTIVITY)
+        metrics.extend(KEYHOLE_NATIVE_BTC)
         network_pairs['BTC'] = ('addresses.ActiveCount', 'transactions.Count')
     with ThreadPoolExecutor(max_workers=4) as pool:
         feeds = dict(pool.map(fetch, metrics))
@@ -124,6 +124,11 @@ def collect(now, symbols):
         inputs.extend(series_inputs)
         network = dict(symbol=symbol, source_urls=sources, retrieved_at=retrieved,
                        latest=observations[-1], dates=len(observations))
+        fees = feeds.get(KEYHOLE_FEES[symbol])
+        if fees and dates[-1] in fees['rows']:
+            network['daily_fees'] = dict(amount=fees['rows'][dates[-1]], currency=symbol,
+                                         end=stamp(dates[-1]), retrieved_at=fees['retrieved_at'],
+                                         source_url=fees['source_url'], attribution=fees['attribution'])
         networks[symbol] = network
         if series_inputs:
             try:

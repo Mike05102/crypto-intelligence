@@ -852,6 +852,13 @@ function render(market) {
           t('24時間検証件数', '24h outcomes'), t('24時間平均', 'Mean 24h return')],
         Object.entries(signals.usage_by_network).map(([symbol, row]) =>
           [symbol, row.days, row.detections, row.count, pct(row.mean)])));
+        const fees = networks.filter(network => network.daily_fees);
+        if (fees.length) details.append(node('h3', t('確定日のネットワーク手数料', 'Network fees on the latest finalized day')),
+          node('p', t('各チェーンの取引件数と同じUTC日で集計した手数料総額。',
+            'Total fees paid during the same UTC day as that network’s transaction count.'), 'caption'),
+          table([t('チェーン', 'Network'), t('合計手数料', 'Total fees'), t('観測終了', 'Period end'), t('取得日時', 'Retrieved')],
+            fees.map(({symbol, daily_fees: fee}) => [symbol, link(format.format(fee.amount) + ' ' + fee.currency, fee.attribution),
+              date(fee.end), date(fee.retrieved_at)])));
       }
       if (measured.length) details.append(node('h3', t('価格推移の検証', 'Forward-return review')),
         node('p', t('検出の翌UTC日足終値を起点に、欠測のない期間を集計。',
