@@ -297,3 +297,11 @@ for _source, _scope in (
         reviewed_at='2026-12-03', scope=_scope, attribution='https://coin-spectrum.com/api/')
 SOURCES[SPECTRUM_ADDRESSES]['title'] = 'CoinSpectrum native-chain active addresses'
 SOURCES[SPECTRUM_ADDRESSES]['attribution'] = 'https://coin-spectrum.com/active-addresses/'
+
+WHALE_ARCHIVE_PAGE = KEYHOLE_PAGE + '/large-crypto-transfers/'
+WHALE_ARCHIVE = KEYHOLE_PAGE + '/api/v1/whale-archive?format=csv'
+SOURCES[WHALE_ARCHIVE] = dict(
+    publisher='CryptoKeyhole', title='Large on-chain transfers of at least USD 100 million',
+    terms=WHALE_ARCHIVE_PAGE + '#what-each-plan-sees', license='CC BY 4.0',
+    reviewed_at='2026-12-04', attribution=WHALE_ARCHIVE_PAGE,
+    scope='Free first-party blockchain archive. Publish count aggregates with attribution, excluding wallet identifiers.')

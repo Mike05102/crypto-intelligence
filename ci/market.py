@@ -143,6 +143,7 @@ def collect():
     from ci.reference import collect as collect_reference
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
+    from ci.large_transfers import collect as collect_large_transfers
     from ci.token_valuation import COHORT, collect as collect_token_valuation
     from ci import token_releases
     from ci.ton_balances import measure as measure_ton_balances
@@ -205,5 +206,6 @@ def collect():
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
                     'CI-S05': token_releases.collect(symbols, '2026-12-03T03:15:00+00:00')},
                 vesting_disclosures=token_releases.disclosures(symbols),
+                large_transfers=collect_large_transfers(symbols, now),
                 spreads=dict(eligible=0, candidates=book_candidates, compared=[], observations=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

@@ -22,7 +22,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
-    assert(await page.locator('#quotes tbody tr').count() > 20);
+    await page.locator('#quotes tbody tr').nth(20).waitFor();
     await page.locator('#search').fill('BTC');
     assert(await page.locator('#quotes tbody tr').count() > 0);
     assert((await page.locator('#quotes tbody tr').allTextContents()).every(text => text.includes('BTC')));
@@ -108,6 +108,14 @@ try {
     for (const id of ['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05', 'CI-S06', 'CI-S07', 'CI-S08']) {
       await page.locator('.signal-rule-button[data-rule="' + id + '"]').click();
       assert(await selected.locator('h3').first().isVisible());
+    }
+    if (market.large_transfers) {
+      await page.locator('.signal-rule-button[data-rule="CI-S02"]').click();
+      await selected.getByRole('heading', {name:'1億ドル以上のオンチェーン移転'}).waitFor();
+      const days = selected.getByRole('button', {name:'30日', exact:true});
+      await days.click();
+      assert.equal(await days.getAttribute('aria-pressed'), 'true');
+      assert((await selected.innerText()).includes(market.large_transfers.windows['30'].from_day));
     }
     await page.locator('.signal-rule-button[data-rule="CI-S04"]').click();
     await selected.getByRole('button', {name:'APE', exact:true}).click();

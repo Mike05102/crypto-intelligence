@@ -178,6 +178,40 @@ export function mountSignalDashboard(host, market, ui) {
       target.append(node('p', t('残高には保管や移動も含まれ得るため、増加が買いを示すとは限りません。',
         'Balances can reflect custody and transfers. An increase does not establish a purchase.'), 'caption'));
     }
+    if (id === 'CI-S02' && market.large_transfers) {
+      const tape = market.large_transfers;
+      const heading = t('1億ドル以上のオンチェーン移転', 'On-chain transfers of $100M or more');
+      const kinds = {deposits:t('取引所への入金', 'Exchange deposits'), withdrawals:t('取引所から出金', 'Exchange withdrawals'),
+        internal:t('取引所内', 'Within exchanges'), transfers:t('その他の移転', 'Other transfers'),
+        minted:t('発行', 'Minted'), burned:t('焼却', 'Burned')};
+      const tabs = node('div', null, 'signal-scatter-key');
+      const content = node('div');
+      const buttons = {};
+      function showWindow(days) {
+        for (const [period, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(period === days));
+        const period = tape.windows[days];
+        const rows = Object.entries(period.assets).flatMap(([symbol, counts]) =>
+          Object.entries(counts).map(([kind, count]) => ({symbol, count, label:kinds[kind]})))
+          .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol));
+        content.replaceChildren(node('p', period.from_day + '–' + period.through_day + ' UTC', 'signal-keyline'));
+        if (rows.length) content.append(table([t('銘柄', 'Asset'), t('移転種別', 'Transfer type'), t('取引数', 'Transactions')],
+          rows.map(row => [row.symbol, row.label, formatNumber(row.count)])));
+        else content.append(unavailable());
+      }
+      for (const days of ['7','30']) {
+        const button = node('button', days + t('日', ' days'));
+        button.type = 'button';
+        button.onclick = () => showWindow(days);
+        buttons[days] = button;
+        tabs.append(button);
+      }
+      showWindow('7');
+      target.append(node('h3', heading), tabs, content,
+        node('p', t('公開元が分類した移転の取引数を種別ごとに集計。取引所の総入出金や大口保有残高とは集計範囲が異なります。',
+          'Counts transactions by the publisher’s transfer categories. Coverage differs from total exchange flows and from the large-holder balance sample.'), 'caption'),
+        node('p', t('最新観測 ', 'Latest observation ') + stamp(Date.parse(tape.last_observed_at) / 1000), 'caption'),
+        link('CryptoKeyhole · CC BY 4.0', market.sources[tape.source_url].attribution));
+    }
     if (id === 'CI-S03') {
       const recent = Object.values(market.network_activities ?? {}).filter(row => row.recent_addresses?.length);
       const activity = market.network_activities?.[events[0]?.symbol] ?? recent[0];
