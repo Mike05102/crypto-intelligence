@@ -89,10 +89,12 @@ export function mountAssetAnalysis(market, ui) {
     host.append(controls);
     const title = t('参考価格の観測履歴', 'Observed reference price history');
     const start = visible[0].end;
-    const axis = new Intl.DateTimeFormat(document.documentElement.lang, {
-      month:'numeric', day:'numeric', timeZone:'Asia/Tokyo',
-      ...(end - start <= 3 * DAY ? {hour:'numeric', minute:'2-digit', hourCycle:'h23'} : {}),
-    });
+    const days = new Intl.DateTimeFormat(document.documentElement.lang,
+      {month:'numeric', day:'numeric', timeZone:'Asia/Tokyo'});
+    const axis = end - start <= DAY ? new Intl.DateTimeFormat(document.documentElement.lang,
+      {hour:'numeric', minute:'2-digit', hourCycle:'h23', timeZone:'Asia/Tokyo'}) : days;
+    const coveredDates = days.formatRange(start * 1000, end * 1000);
+    host.append(node('p', coveredDates + ' · JST', 'caption'));
     chartBlock(host, title, 'USD', [{rows:visible, label:t('参考価格', 'Reference price'), color:colors[0]}],
       start, end, {value:usd, day:seconds => axis.format(seconds * 1000), minimumSpan:slot});
     host.append(node('p', t('6時間枠に保存した複数市場のUSD中央値です。時刻は日本時間で、空白は未観測の区間です。',
