@@ -1,8 +1,7 @@
 name: Official news refresh
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
+  workflow_call:
 
 permissions:
   contents: write

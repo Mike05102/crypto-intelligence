@@ -674,6 +674,11 @@ function render(market) {
         node('p', t('プロジェクト発表の比較 · 確認日 ', 'Comparison of project disclosures · Reviewed ') + topic.reviewed_on, 'caption'),
         table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('目標時期', 'Target')],
           topic.rows.map(row => [link(row.symbol, row.url), t(...row.stage), t(...row.target)])));
+      if (topic.context) {
+        const note = node('p', t(...topic.context.text), 'caption');
+        note.append(document.createTextNode(' '), link(topic.context.label, topic.context.url));
+        section.append(note);
+      }
       host.append(section);
     }
   }

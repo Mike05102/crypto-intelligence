@@ -10,17 +10,27 @@ on:
         default: false
   schedule:
     - cron: '23 0,6,12,18 * * *'
+    - cron: '23 1-5,7-11,13-17,19-23 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: crypto-intelligence-main
+  group: ${{ github.event.schedule == '23 1-5,7-11,13-17,19-23 * * *' && 'crypto-intelligence-hourly-news-dispatch' || 'crypto-intelligence-main' }}
   cancel-in-progress: false
 
 jobs:
+  official-news:
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/news.yml
+
   verify:
-    if: github.repository == 'Mike05102/crypto-intelligence' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'Mike05102/crypto-intelligence' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
+      github.event.schedule != '23 1-5,7-11,13-17,19-23 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

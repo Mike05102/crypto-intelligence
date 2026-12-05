@@ -7,12 +7,18 @@ SOL_ROADMAP = 'https://solana.com/news/solana-is-going-post-quantum'
 ETH_DRAFT = 'https://eips.ethereum.org/EIPS/eip-8530'
 ETH_ROADMAP = 'https://blog.ethereum.org/2026/11/23/pqai-0'
 BTC_DRAFT = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki'
+NIST_TRANSITION = 'https://csrc.nist.gov/pubs/ir/8547/final'
 NSA_ADVISORY = ('https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/'
                 'nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/')
 
 QUANTUM = dict(
     id='post-quantum', title=['量子耐性への移行', 'Post-quantum readiness'],
-    reviewed_on='2026-12-04',
+    reviewed_on='2026-12-05',
+    context=dict(
+        text=['米NISTは、現行の公開鍵暗号を段階的に廃止し、高リスクのシステムには先行移行を求める方針を示した。下表の日程は、各チェーンが公表した実装・検証の目標です。',
+              'NIST’s standards timeline phases out vulnerable public-key algorithms, with earlier migration for higher-risk systems. The table shows implementation and testing targets disclosed by each chain.'],
+        label='NIST IR 8547', url=NIST_TRANSITION,
+    ),
     rows=[
         dict(symbol='XRP', url=XRP_ROADMAP, priority_url=XRP_PRIORITY, engineering_url=XRP_ENGINEERING,
              stage=['耐量子署名を試験網で検証', 'Post-quantum signatures in testing'],
