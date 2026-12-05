@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.official_news import refresh
-from ci.sources import FED_NEWS, FSA_NEWS, SEC_NEWS
+from ci.sources import EF_NEWS, FED_NEWS, FSA_NEWS, SEC_NEWS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -18,7 +18,7 @@ class OfficialNews(unittest.TestCase):
         when = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
 
         def fetch(url, ttl):
-            self.assertIn(url, (FSA_NEWS, SEC_NEWS, FED_NEWS))
+            self.assertIn(url, (FSA_NEWS, SEC_NEWS, FED_NEWS, EF_NEWS))
             if url != SEC_NEWS:
                 return b'<rss><channel/></rss>', when.isoformat()
             return FEED, when.isoformat()
@@ -46,4 +46,4 @@ class OfficialNews(unittest.TestCase):
         manual = refresh(scheduled, when.replace(hour=15), fetch, trigger='workflow_dispatch', run_id='917')
         self.assertEqual(manual['last_scheduled']['run_id'], '914')
         self.assertEqual(manual['run']['run_id'], '917')
-        self.assertEqual(scheduled['last_scheduled']['retrieved'], ['FSA', 'SEC', 'FED'])
+        self.assertEqual(scheduled['last_scheduled']['retrieved'], ['FSA', 'SEC', 'FED', 'EF'])

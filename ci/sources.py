@@ -329,3 +329,8 @@ FED_NEWS = 'https://www.federalreserve.gov/feeds/press_all.xml'
 SOURCES[FED_NEWS] = dict(publisher='Federal Reserve Board', title='Federal Reserve Press Releases RSS',
     terms='https://www.federalreserve.gov/disclaimer.htm', license='US public domain for Federal Reserve Board material',
     reviewed_at='2026-12-04', scope='Public official financial-technology and digital-asset release metadata.')
+
+EF_NEWS = 'https://blog.ethereum.org/en/feed.xml'
+SOURCES[EF_NEWS] = dict(publisher='Ethereum Foundation', title='Ethereum Foundation Blog RSS',
+    terms='https://ethereum.org/terms-of-use/', license='CC BY 4.0',
+    reviewed_at='2026-12-05', scope='Ethereum Foundation protocol, research and ecosystem announcement metadata.')

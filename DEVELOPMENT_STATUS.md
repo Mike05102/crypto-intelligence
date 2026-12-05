@@ -255,5 +255,6 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - CI-NEWS01、CI-OPS02。独立ニュースジョブの定刻起動が最初の3時間で記録されなかったため、市場更新の定刻稼働を確認済みのワークフローから毎時呼び出す。6時間ごとの市場ビルドは従来のcronのみ。量子耐性比較にNISTの標準移行指針と各チェーンの開発目標の関係を追記。 [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final)
 - CI-06、CI-AN01、CI-S03。Arbitrum One、OP Mainnet、Mantle、Polygon PoSの確定済み日次取引件数と送信アドレス数を1リクエストで収集。ARBとOPのS03を前向き判定に追加し、MantleとPolygon PoSは既存のEthereum契約の移転観測と並べる。提供元の過去公表時刻がないため、過去の活動値には検出後リターンを付けない。
 - CI-03、CI-16、CI-S07。メルコインの直接取扱とCoincheck連携、デジタルアセットマーケッツの個人向けジパングコイン群、Binance JapanのBTC建て15ペアを一次資料で照合。BTC建ては円建て板の比較候補から除外する。 [メルコイン](https://help.jp.mercari.com/guide/articles/1336/) · [デジタルアセットマーケッツ](https://www.digiasset.co.jp/) · [Binance Japan](https://www.binance.com/ja/support/announcement/detail/86fee8f6a3c24a91a584d60c84962e83)
+- CI-17、CI-NEWS01。Ethereum Foundationの公式ブログを時間更新に追加。ETHのニュース欄で財団の研究、プロトコル、エコシステム発表を表示し、編集記事と同じリンクは重複表示しない。Keccak-256の提案を一次資料に基づいて日英で解説。 [財団ブログの利用条件](https://ethereum.org/terms-of-use/) · [量子耐性研究の発表](https://blog.ethereum.org/en/2026/11/24/pqai-1)
 - CI-S07。無償の公開ティッカー比較と日次スプレッドを追加調査。手数料・板数量・商用再配布が確認できる同期データは未確保。適格な配信が得られるまで公式取扱資料と算定条件を提示する。
 - CI-Q13、CI-18。APT、PEPE、SHIBの人物と相棒の目元を別レイヤーで作画。プレビューは計22組。残り97組と、まばたき以外の姿勢・表情および物理iPhoneでの受入は未完。

@@ -37,6 +37,17 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol='ETH', category='protocol', state='published',
+         url='https://blog.ethereum.org/en/2026/11/24/pqai-1',
+         published_at='2026-11-24', event_date=None, reviewed_at='2026-12-05', topic=QUANTUM['id'],
+         title=['Ethereum研究者、耐量子方式のハッシュにKeccak-256を推奨',
+                'Ethereum researchers recommend Keccak-256 for post-quantum primitives'],
+         change=['既存のアドレスや実行層にも使うKeccak-256を、新しい署名を支えるハッシュの候補として提案した。検証の速さと安全性の研究蓄積を比較して選んだ。',
+                 'Researchers proposed using Keccak-256, already used for addresses and the execution layer, to build post-quantum signatures. They weighed verification performance against the depth of security research.'],
+         why=['導入する暗号部品を減らせる一方、バリデーターが負担する証明処理の性能評価が必要。ウォレットの鍵の切替は別途設計される。',
+              'Reusing existing cryptography limits the number of new components. Validators still need performance benchmarks, and wallet key migration needs a separate design.'],
+         next=['署名とその集約方式を組み込んだ試作、複数のクライアント間の検証、正式な採用手続きを確認する。',
+               'Watch for prototypes that aggregate signatures, interoperability across clients, and formal adoption.']),
     dict(symbol=None, category='adoption', state='published',
          url=('https://www.circle.com/pressroom/nairobi-securities-exchange-and-circle-collaborate-'
               'to-explore-onchain-infrastructure-for-capital-markets-in-kenya'),

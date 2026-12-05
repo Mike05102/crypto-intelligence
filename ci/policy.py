@@ -7,14 +7,14 @@ PAGES = {
         'ja': ('プライバシーポリシー', (
             ('端末に保存する情報', '選択した言語をURLとローカルストレージに保存します。サイトへのログインは不要です。ブラウザーのサイトデータ設定で保存内容を削除できます。'),
             ('アクセス時の処理', '本サイトはCloudflare Pagesで配信します。ページを配信し不正利用を防ぐため、ホスティング事業者がIPアドレスその他のリクエスト情報を処理する場合があります。'),
-            ('ニュースの更新確認', 'ニュース画面では、金融当局の更新索引を取得するためGitHubに接続します。配信と不正利用防止のためGitHubがIPアドレス等を処理する場合があります。この取得には認証情報や参照元URLを送信しません。'),
+            ('ニュースの更新確認', 'ニュース画面や銘柄分析で公式発表の索引を取得する際にGitHubへ接続します。配信と不正利用防止のためGitHubがIPアドレス等を処理する場合があります。この取得には認証情報や参照元URLを送信しません。'),
             ('広告とCookie', '現在は広告と広告Cookieを有効にしていません。将来Google AdSenseを使う場合は、認定同意管理プラットフォームを接続し、このページにデータ利用と選択肢を明示します。'),
             ('問い合わせ', '下記の公開窓口には、本人確認資料、パスワード、ウォレットの秘密鍵などの機密情報を書き込まないでください。'),
         )),
         'en': ('Privacy policy', (
             ('Information stored on your device', 'Your language preference is stored in the URL and in your browser’s local storage. The site does not require a login. You can clear stored settings using your browser’s site-data controls.'),
             ('Request processing', 'Cloudflare Pages hosts this site. The host may process the IP address and other request information to deliver pages and protect the service from abuse.'),
-            ('News refresh', 'The News page contacts GitHub to retrieve an index of regulator releases. GitHub may process the IP address and other request information to deliver the index and prevent abuse. The request omits credentials and referrer information.'),
+            ('News refresh', 'The News page and asset analysis can contact GitHub for an index of official releases. GitHub may process the IP address and other request information to deliver the index and prevent abuse. The request omits credentials and referrer information.'),
             ('Advertising and cookies', 'Advertising and advertising cookies are currently disabled. If Google AdSense is enabled, a certified consent platform will be connected and this page will describe the data use and choices.'),
             ('Contact', 'Please keep identity documents, passwords, wallet private keys and other confidential information out of the public contact channel.'),
         )),

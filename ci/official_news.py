@@ -1,4 +1,4 @@
-"""Publish a small, independently refreshed index of official regulatory releases."""
+"""Publish a small, independently refreshed index of official releases."""
 import json
 import os
 import re
@@ -10,19 +10,21 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import FED_NEWS, FSA_NEWS, SEC_NEWS
+from ci.sources import EF_NEWS, FED_NEWS, FSA_NEWS, SEC_NEWS
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
 FEEDS = {
-    'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン')),
-    'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(ASSETS, re.I)),
-    'FED': (FED_NEWS, 'www.federalreserve.gov', re.compile(ASSETS + r'|\bFedNow\b', re.I)),
+    'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン'), None),
+    'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(ASSETS, re.I), None),
+    'FED': (FED_NEWS, 'www.federalreserve.gov', re.compile(ASSETS + r'|\bFedNow\b', re.I), None),
+    'EF': (EF_NEWS, 'blog.ethereum.org', re.compile(r'\S'),
+           {'Protocol Announcements', 'Research & Development', 'Ecosystem Development'}),
 }
 LIMIT = 20
 
 
-def entries(body, domain, terms, retrieved_at):
+def entries(body, domain, terms, retrieved_at, categories=None):
     root = ElementTree.fromstring(body)
     channel = root.find('channel')
     if root.tag != 'rss' or channel is None:
@@ -34,6 +36,8 @@ def entries(body, domain, terms, retrieved_at):
         url = (item.findtext('link') or '').strip()
         parsed = urlsplit(url)
         if not terms.search(title) or parsed.scheme != 'https' or parsed.netloc != domain:
+            continue
+        if categories and not categories.intersection(element.text for element in item.findall('category')):
             continue
         try:
             published = parsedate_to_datetime((item.findtext('pubDate') or '').replace(' JST', ' +0900'))
@@ -49,13 +53,13 @@ def entries(body, domain, terms, retrieved_at):
 def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     cutoff = (now - timedelta(days=45)).isoformat()
     sources = {}
-    for name, (url, domain, terms) in FEEDS.items():
+    for name, (url, domain, terms, categories) in FEEDS.items():
         earlier = previous.get('sources', {}).get(name, {})
         articles = {row['url']: row for row in earlier.get('items', [])}
         last_success = earlier.get('last_success')
         try:
             body, retrieved_at = fetch(url, 900)
-            current = entries(body, domain, terms, retrieved_at)
+            current = entries(body, domain, terms, retrieved_at, categories)
             for key, row in current.items():
                 if key not in articles or any(articles[key][field] != row[field] for field in ('title', 'published_at')):
                     articles[key] = row
