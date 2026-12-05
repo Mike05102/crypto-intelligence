@@ -293,6 +293,13 @@ SOURCES[TON_BALANCES] = dict(
 SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
 SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
 SPECTRUM_ADDRESSES = 'https://coin-spectrum.com/api/v1/active-addresses.json'
+GROWTHEPIE = 'https://api.growthepie.com/v1/fundamentals.json'
+SOURCES[GROWTHEPIE] = dict(
+    publisher='growthepie / orbal GmbH', title='growthepie daily chain activity',
+    terms='https://www.growthepie.com/data-terms', license='CC BY 4.0', reviewed_at='2026-12-05',
+    scope='Derived on-chain counts of unique senders and transactions for identified chains. Excludes third-party prices and converted fees.',
+    attribution='https://www.growthepie.com/fundamentals/daily-active-addresses',
+)
 for _source, _scope in (
         (SPECTRUM_ASSETS, 'Canonical asset slug and publisher-computed multi-venue median from the asset row only. Excludes upstream fallbacks, supplies and caps.'),
         (SPECTRUM_LIVE, 'Publisher-computed multi-venue median, summed in-band spot turnover, and 30-day volume baselines after the start of own observations. No single-venue quotes, upstream fallbacks or seeded observations.'),

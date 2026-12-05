@@ -42,7 +42,7 @@ def usage_ratios(row, observed):
         if previous <= 0:
             raise ValueError('Baseline is zero')
         ratios[metric] = amount(row[metric]) / previous
-    if row.get('scope') == 'ethereum_token_transfers':
+    if row.get('scope') in {'ethereum_token_transfers', 'chain_sender_transactions'}:
         ratios['scope'] = row['scope']
     return ratios
 

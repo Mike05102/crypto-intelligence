@@ -214,14 +214,14 @@ export function mountSignalDashboard(host, market, ui) {
     }
     if (id === 'CI-S03') {
       const recent = Object.values(market.network_activities ?? {}).filter(row => row.recent_addresses?.length);
-      const activity = market.network_activities?.[events[0]?.symbol] ?? recent[0];
+      const activity = recent.find(row => row.symbol === events[0]?.symbol) ?? recent[0];
       if (!activity) { target.append(unavailable()); return; }
       const items = activity.recent_addresses.map(row => ({end:row.end, value:row.count}));
       const baseline = activity.latest_ratios ? activity.latest.active_addresses / activity.latest_ratios.active_addresses : null;
       const marks = events.filter(event => event.symbol === activity.symbol).flatMap(event => items
         .filter(row => row.end === (event.observed_end ?? event.time))
         .map(row => ({...row, label:t('利用急増を検出', 'Usage surge detected')})));
-      plot(target, activity.symbol + ' ' + t('活動アドレスの推移', 'active addresses'), t('アドレス数', 'addresses'),
+      plot(target, (activity.chain ?? activity.symbol) + ' ' + t('活動アドレスの推移', 'active addresses'), t('アドレス数', 'addresses'),
         items, {detections:marks, references:baseline ? [{value:baseline * 1.5}] : []});
       target.append(node('p', t('破線は最新日のアドレス数の基準。判定には取引または移転件数の条件も必要です。',
         'The dashed line is the address threshold on the latest day. Transactions or token transfers must also reach their threshold.'), 'caption'));

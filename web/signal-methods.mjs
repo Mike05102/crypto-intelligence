@@ -307,8 +307,12 @@ export function renderSignalMethods(market, ui) {
           t('照合済み日数', 'Matched days'), t('検出件数', 'Detections'),
           t('24時間検証件数', '24h outcomes'), t('24時間平均', 'Mean 24h return')],
         Object.entries(signals.usage_by_network).map(([symbol, row]) =>
-          [symbol, row.scope === 'ethereum_token_transfers' ? t('Ethereum ERC-20', 'Ethereum ERC-20')
-            : t('ネイティブチェーン', 'Native chain'), row.days, row.detections, row.count, pct(row.mean)])));
+          [symbol, row.chain ?? (row.scope === 'ethereum_token_transfers' ? 'Ethereum ERC-20'
+            : t('ネイティブチェーン', 'Native chain')), row.days, row.detections, row.count, pct(row.mean)])));
+        if (networks.some(network => network.chain)) details.append(node('p',
+          t('Arbitrum OneとOP Mainnetは初回取得時から判定を記録します。取得前の期間は、日次活動の観測グラフに使います。',
+            'Arbitrum One and OP Mainnet checks start on first retrieval. Earlier daily activity is available in the observation charts.'), 'caption'),
+          link('Source: growthepie · CC BY 4.0', 'https://www.growthepie.com/fundamentals/daily-active-addresses'));
         const fees = networks.filter(network => network.daily_fees);
         if (fees.length) details.append(node('h3', t('確定日のネットワーク手数料', 'Network fees on the latest finalized day')),
           node('p', t('各チェーンの取引件数と同じUTC日で集計した手数料総額。',

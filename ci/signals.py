@@ -272,7 +272,8 @@ def analyze(market, turnover=()):
     for symbol, observation in market.get('network_activities', {}).items():
         detections = [event for event in events if event['id'] == 'CI-S03' and event['symbol'] == symbol]
         outcome, = evaluate(detections, market['history'], rules=('CI-S03',), horizons=(24,))['CI-S03']
-        usage_by_network[symbol] = dict(days=observation['dates'], scope=observation.get('scope'), detections=len(detections),
+        usage_by_network[symbol] = dict(days=observation['dates'], scope=observation.get('scope'),
+                                        chain=observation.get('chain'), detections=len(detections),
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count,

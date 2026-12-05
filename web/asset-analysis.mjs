@@ -280,6 +280,7 @@ export function mountAssetAnalysis(market, ui) {
     const guide = guideNames[symbol];
     const cap = market.market_caps?.[symbol];
     const network = market.network_activities?.[symbol];
+    const chain = market.chain_activity?.[symbol];
     const supply = market.supplies?.[symbol];
     const vesting = market.vesting_disclosures?.[symbol];
     const rows = [];
@@ -287,19 +288,38 @@ export function mountAssetAnalysis(market, ui) {
       date(cap.time), link(t('出典', 'Source'), cap.attribution)]);
     if (supply) rows.push([t(...supplyLabels[supply.scope]), format.format(supply.amount) + ' ' + symbol,
       date(supply.time), link('CryptoKeyhole', supply.attribution)]);
-    if (network?.latest) {
-      const source = network.source_urls[0];
-      const scope = network.scope === 'ethereum_token_transfers' ? t('Ethereum上のトークン移転', 'Ethereum token transfers')
-        : t('ネイティブチェーン', 'Native chain');
-      const observed = network.latest;
+    for (const activity of [chain && network?.scope === chain.scope ? null : network, chain]) {
+      if (!activity?.latest) continue;
+      const source = activity.source_urls[0];
+      const scope = activity.chain ?? (activity.scope === 'ethereum_token_transfers'
+        ? t('Ethereum上のトークン移転', 'Ethereum token transfers') : t('ネイティブチェーン', 'Native chain'));
+      const observed = activity.latest;
+      const hint = activity.stale ? t(' · 3日以上前', ' · more than 3 days old') : '';
       rows.push([scope, t('活動アドレス ', 'Active addresses ') + format.format(observed.active_addresses) + ' · ' +
         t('取引・移転 ', 'Transactions or transfers ') + format.format(observed.transactions),
-      date(observed.time), link(t('出典', 'Source'), market.sources[source]?.attribution ?? source)]);
+      date(observed.time) + hint, link(activity.chain ? 'growthepie' : t('出典', 'Source'), market.sources[source]?.attribution ?? source)]);
     }
     if (rows.length) host.append(table([t('指標', 'Metric'), t('観測値', 'Measurement'),
       t('観測時点', 'Observed'), t('出典', 'Source')], rows));
     else host.append(node('p', t('時価評価、供給、利用の許諾済み観測値は未収録です。',
       'Licensed observations for valuation, supply and usage are unavailable.'), 'caption'));
+    if (chain?.daily.length > 1) {
+      const dates = chain.daily.map(row => Date.parse(row.time) / 1000);
+      const labels = {
+        transactions: t('日次取引件数', 'Daily transactions'),
+        active_addresses: t('日次の送信アドレス数', 'Daily unique senders'),
+      };
+      for (const [metric, label] of Object.entries(labels)) {
+        const points = chain.daily.map((row, index) => ({end:dates[index], value:row[metric],
+          breakBefore:index > 0 && dates[index] - dates[index - 1] > DAY}));
+        const unit = metric === 'transactions' ? t('件', 'tx') : t('アドレス', 'addresses');
+        chartBlock(host, chain.chain + ' · ' + label, unit, [{rows:points, color:colors[0]}], dates[0], dates.at(-1));
+      }
+      host.append(node('p', t('送信アドレスはUTC日ごとに重複を除いた数です。ひとりが複数のアドレスを利用できます。',
+        'Senders are deduplicated each UTC day. A person can use more than one address.'), 'caption'),
+      node('p', t('取得日時 ', 'Retrieved ') + date(chain.retrieved_at), 'caption'),
+      link('Source: growthepie · CC BY 4.0', market.sources[chain.source_urls[0]].attribution));
+    }
     if (supply) {
       const title = t(...supplyLabels[supply.scope]);
       const points = supply.recent.map(row => ({end:row.end, value:row.close}));

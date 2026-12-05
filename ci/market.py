@@ -134,8 +134,10 @@ def daily(symbol, now):
 def collect():
     from ci.books import candidate_markets
     from ci.btc_cap import collect as collect_btc_cap
+    from ci.growthepie import collect as collect_chain_activity
     from ci.history import collect_history
     from ci.keyhole import collect as collect_keyhole
+    from ci.network_signals import timestamp
     from ci.news import collect as collect_news
     from ci.operators import (HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, SUPPLEMENTAL_ASSETS,
                               VENUE_NOTICES, current_spot_notice, retail_evidence)
@@ -174,6 +176,15 @@ def collect():
                          or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
     retail = retail_evidence(venue_notices, reported_assets)
     indices, activity_inputs, networks, caps, ether_supply, token_activity, supplies = collect_keyhole(now, symbols, COHORT)
+    chain_activity, chain_inputs = collect_chain_activity(now, symbols)
+    # Respect distinct definitions for ERC-20 transfers and native chain senders.
+    for symbol, observation in chain_activity.items():
+        if symbol not in networks:
+            record = {key: value for key, value in observation.items() if key != 'daily'}
+            record['recent_addresses'] = [dict(end=timestamp(row['time']), count=row['active_addresses'])
+                                          for row in observation['daily'][-30:]]
+            networks[symbol] = record
+    activity_inputs.extend(row for row in chain_inputs if networks[row['symbol']]['scope'] == row['scope'])
     history = {**collect_history(now), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now):
         caps['BTC'] = btc_cap
@@ -203,7 +214,7 @@ def collect():
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=indicative, indicative_jpy=indicative_jpy,
                 reference_jpy=reference, rolling_turnover=turnover, quote_audit=quote_audit, news=collect_news(symbols),
-                network_activity=networks.get('ETH'), network_activities=networks,
+                network_activity=networks.get('ETH'), network_activities=networks, chain_activity=chain_activity,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,
                 ether_supply=ether_supply, supplies=supplies, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],

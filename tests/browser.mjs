@@ -142,6 +142,13 @@ try {
       assert.match(await supply.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
       assert.doesNotMatch(await supply.locator('path').getAttribute('d'), /NaN|Infinity/);
     }
+    if (market.chain_activity?.ARB?.daily.length > 1) {
+      await page.locator('#signal-asset').selectOption('ARB');
+      const chain = panel.getByRole('group', {name:'Arbitrum One · 日次の送信アドレス数 · アドレス'});
+      await chain.waitFor();
+      assert.match(await chain.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
+      await panel.getByRole('link', {name:'Source: growthepie · CC BY 4.0'}).waitFor();
+    }
     await page.locator('#signal-asset').selectOption('XRP');
     await page.locator('#analysis-sections').getByRole('button', {name:'最新ニュース'}).click();
     await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();

@@ -811,7 +811,8 @@ function render(market) {
         for (const source of activity.source_urls) {
           sources.append(link(market.sources[source].title, market.sources[source].attribution));
         }
-        return [activity.symbol, date(activity.latest.time), format.format(activity.latest.active_addresses),
+        return [activity.chain ? activity.symbol + ' · ' + activity.chain : activity.symbol,
+          date(activity.latest.time), format.format(activity.latest.active_addresses),
           format.format(activity.latest.transactions), sources];
       })));
     }
