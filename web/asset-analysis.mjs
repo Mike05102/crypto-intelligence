@@ -305,6 +305,10 @@ export function mountAssetAnalysis(market, ui) {
       'Licensed observations for valuation, supply and usage are unavailable.'), 'caption'));
     if (chain?.daily.length > 1) {
       const dates = chain.daily.map(row => Date.parse(row.time) / 1000);
+      const dailyAxis = new Intl.DateTimeFormat(document.documentElement.lang,
+        {month:'numeric', day:'numeric', timeZone:'UTC'});
+      const dailyReadout = new Intl.DateTimeFormat(document.documentElement.lang,
+        {year:'numeric', month:'short', day:'numeric', timeZone:'UTC'});
       const labels = {
         transactions: t('日次取引件数', 'Daily transactions'),
         active_addresses: t('日次の送信アドレス数', 'Daily unique senders'),
@@ -313,7 +317,8 @@ export function mountAssetAnalysis(market, ui) {
         const points = chain.daily.map((row, index) => ({end:dates[index], value:row[metric],
           breakBefore:index > 0 && dates[index] - dates[index - 1] > DAY}));
         const unit = metric === 'transactions' ? t('件', 'tx') : t('アドレス', 'addresses');
-        chartBlock(host, chain.chain + ' · ' + label, unit, [{rows:points, color:colors[0]}], dates[0], dates.at(-1));
+        chartBlock(host, chain.chain + ' · ' + label, unit, [{rows:points, color:colors[0]}], dates[0], dates.at(-1),
+          {day:end => dailyAxis.format((end - DAY) * 1000), date:end => dailyReadout.format((end - DAY) * 1000) + ' UTC'});
       }
       host.append(node('p', t('送信アドレスはUTC日ごとに重複を除いた数です。ひとりが複数のアドレスを利用できます。',
         'Senders are deduplicated each UTC day. A person can use more than one address.'), 'caption'),
