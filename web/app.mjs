@@ -509,7 +509,8 @@ function render(market) {
       const hasModes = Boolean(modes?.length);
       const review = notice.date && modes ? t('公式表 ', 'Official table ') + notice.date
         : notice.date ?? notice.reviewed_at;
-      const state = hasModes ? modes.map(mode => labels[mode]).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
+      const state = hasModes ? modes.map(mode => labels[mode] + (mode === 'order_book' && notice.quote_asset
+        ? ' (' + symbol + '/' + notice.quote_asset + ')' : '')).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
       evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
         passed && !hasModes ? notice.schedule_source_url : notice.source_url));
       if (hasModes && notice.retail_account_source_url) {

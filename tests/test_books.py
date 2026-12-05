@@ -1,6 +1,6 @@
 import unittest
 
-from ci.books import make_book, spread
+from ci.books import candidate_markets, make_book, spread
 
 
 def book(venue, observed, bids, asks, fee='0.001'):
@@ -9,6 +9,14 @@ def book(venue, observed, bids, asks, fee='0.001'):
 
 
 class DepthComparison(unittest.TestCase):
+    def test_crypto_quote_does_not_count_as_a_jpy_book(self):
+        row = dict(symbol='ADA', modes=['order_book'], source_url='https://example.invalid/spot')
+        btc = dict(row, operator_id='btc', quote_asset='BTC')
+        yen = dict(row, operator_id='yen')
+        another = dict(row, operator_id='another', quote_asset='JPY')
+        self.assertEqual(candidate_markets([btc, yen]), {})
+        self.assertEqual(set(candidate_markets([btc, yen, another])['ADA']), {'yen', 'another'})
+
     def test_walks_book_and_applies_both_fees(self):
         now = '2026-12-02T00:00:00+00:00'
         buy = book('buy', now, [], [('100', '50'), ('101', '50')])

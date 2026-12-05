@@ -167,6 +167,8 @@ BINANCE_JP_NEW = {'TRB', 'GIGGLE', 'MEME'}
 BINANCE_JP_LISTING = 'https://www.binance.com/ja/support/announcement/detail/11736f7eb40e480c9d35b93572f8ba4f'
 BINANCE_JP_PAUSED = {'ATOM', 'ETC', 'RENDER', 'THETA', 'XTZ'}
 BINANCE_JP_BOOK_PAUSE = 'https://www.binance.com/ja/support/announcement/detail/95b56ef80213461aaf0a06098a8a1cb6'
+BINANCE_JP_BTC_BOOKS = set('ADA ARB AVAX BCH DOT ETH FET FIL LINK LTC NEAR SOL SUI WBTC XRP'.split())
+BINANCE_JP_BTC_RULES = 'https://www.binance.com/ja/support/announcement/detail/86fee8f6a3c24a91a584d60c84962e83'
 
 # The operator's current regulated product disclosure can be newer than the FSA snapshot.
 SUPPLEMENTAL_ASSETS = {
@@ -193,6 +195,10 @@ COINCHECK_ORDER_BOOK = set(('BTC BRIL MONA WBTC LSK FNCT ETC ETH XRP SHIB XEM IO
                            'DOGE PEPE MASK MANA GRT FPL SOL TRX SUI').split())
 
 # Individual account eligibility is checked separately from a reported asset.
+RETAIL_ACCOUNT_DEC_05 = {
+    (MERCOIN_ID, None): 'https://help.jp.mercari.com/guide/articles/1336/',
+    (DIGIASSET_ID, None): DIGIASSET_SPOT,
+}
 RETAIL_ACCOUNT = {
     (COINCHECK_ID, None): 'https://faq.coincheck.com/answer/6886c199d5225ee0cf695a6a/',
     ('2011101068824', None): 'https://bitflyer.com/ja-jp/trading-requirements',
@@ -210,6 +216,7 @@ RETAIL_ACCOUNT = {
     (BTCBOX_ID, None): 'https://support.btcbox.co.jp/hc/ja/articles/360000236801',
     (BINANCE_JP_ID, None): 'https://www.binance.com/ja/support/faq/detail/360027287111',
     (BACKSEAT_ID, None): 'https://www.backseat-exchange.com/rules/a4-solicitation-and-start-transaction-standard',
+    **RETAIL_ACCOUNT_DEC_05,
 }
 
 
@@ -224,10 +231,9 @@ def retail_evidence(notices, reported):
         if (key not in RETAIL_ACCOUNT or (operator, service, symbol) in blocked or row.get('restricted')
                 or row.get('institutional_only') or row['state'] != 'spot_modes_listed'):
             continue
-        modes = sorted({'dealer', 'order_book'} & set(row.get('modes', ())))
-        if modes:
+        if {'dealer', 'order_book', 'brokered_dealer'}.intersection(row.get('modes', ())):
             row['retail_account_source_url'] = RETAIL_ACCOUNT[key]
-            row['retail_account_reviewed_at'] = '2026-12-04'
+            row['retail_account_reviewed_at'] = '2026-12-05' if key in RETAIL_ACCOUNT_DEC_05 else '2026-12-04'
             documented.setdefault(operator, set()).add(symbol)
     pairs = sum(len(symbols & reported.get(operator, set())) for operator, symbols in documented.items())
     return dict(documented_reported_pairs=pairs, reported_pairs=sum(map(len, reported.values())),
@@ -365,12 +371,15 @@ VENUE_NOTICES = (
     *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'spot_modes_listed',
        'modes': ['dealer', 'order_book'], 'date': '2026-06-26', 'reviewed_at': '2026-12-03',
        'source_url': BINANCE_JP_LISTING} for symbol in sorted(BINANCE_JP_NEW)),
+    *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'spot_modes_listed',
+       'modes': ['order_book'], 'quote_asset': 'BTC', 'date': '2026-11-19', 'reviewed_at': '2026-12-05',
+       'source_url': BINANCE_JP_BTC_RULES} for symbol in sorted(BINANCE_JP_BTC_BOOKS)),
     *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'order_book_paused',
        'date': '2026-10-30', 'reviewed_at': '2026-12-03', 'source_url': BINANCE_JP_BOOK_PAUSE}
       for symbol in sorted(BINANCE_JP_PAUSED)),
     *({'symbol': symbol, 'operator_id': BINANCE_JP_ID, 'state': 'modes_unverified',
        'date': None, 'reviewed_at': '2026-12-03', 'source_url': BINANCE_JP_ASSETS}
-      for symbol in sorted(set(BINANCE_JP_MARKETS) - BINANCE_JP_NEW - BINANCE_JP_PAUSED)),
+      for symbol in sorted(set(BINANCE_JP_MARKETS) - BINANCE_JP_NEW - BINANCE_JP_PAUSED - BINANCE_JP_BTC_BOOKS)),
 )
 
 SPOT_CUTOFFS = {

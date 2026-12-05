@@ -111,7 +111,7 @@ def candidate_markets(notices):
     by_symbol = {}
     for row in notices:
         if ('order_book' not in (row.get('modes') or ()) or row.get('limit_order_only_source')
-                or row.get('institutional_only') or row.get('restricted')):
+                or row.get('institutional_only') or row.get('restricted') or row.get('quote_asset', 'JPY') != 'JPY'):
             continue
         by_symbol.setdefault(row['symbol'], {})[row['operator_id']] = row['source_url']
     return {symbol: sources for symbol, sources in sorted(by_symbol.items()) if len(sources) >= 2}
