@@ -51,7 +51,9 @@ def write_pages(output, origin, public, registry):
         index = []
         for symbol, guide in records.items():
             name = names[symbol] if language == 'ja' else guide.get('name', CORE_NAMES.get(symbol, symbol))
-            title = name if name == symbol else f'{name} ({symbol})'
+            if language == 'ja':
+                name = {'BTC': 'ビットコイン', 'ETH': 'イーサリアム', 'XRP': 'リップル（XRP）', 'SOL': 'ソラナ', 'ADA': 'カルダノ', 'DOGE': 'ドージコイン'}.get(symbol, name)
+            title = name if name == symbol or f'（{symbol}）' in name else f'{name} ({symbol})'
             slug = symbol.lower() + '/'
             path = routes(slug)[language]
             index.append(f'<li><a href="{path}">{escape(title)}</a></li>')
@@ -79,6 +81,13 @@ def write_page(output, origin, public, language, paths, title, description, home
     privacy = 'プライバシーポリシー' if language == 'ja' else 'Privacy policy'
     terms = '利用規約・免責' if language == 'ja' else 'Terms and disclaimer'
     noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
+    search_title = (f'{title}とは？ 技術・用途・リスク | Crypto Intelligence' if language == 'ja'
+                    else f'{title}: Technology, Utility and Risks | Crypto Intelligence') if path != routes()[language] else (
+                        '仮想通貨・暗号資産の銘柄一覧・解説 | Crypto Intelligence' if language == 'ja'
+                        else 'Cryptocurrency Directory and Asset Guides | Crypto Intelligence')
+    schema = json.dumps({'@context': 'https://schema.org', '@type': 'WebPage',
+                         'name': search_title, 'description': description, 'url': origin + path,
+                         'inLanguage': language}, ensure_ascii=True).replace('<', '\\u003c')
     content = f'''<!doctype html>
 <html lang="{language}">
 <head>
@@ -87,10 +96,19 @@ def write_page(output, origin, public, language, paths, title, description, home
 {noindex}
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="{escape(description, quote=True)}">
-<title>{escape(title)} · Crypto Intelligence</title>
+<title>{escape(search_title)}</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:title" content="{escape(search_title, quote=True)}">
+<meta property="og:description" content="{escape(description, quote=True)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Crypto Intelligence">
+<meta property="og:url" content="{origin}{path}">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{schema}</script>
 <link rel="canonical" href="{origin}{path}">
 <link rel="alternate" hreflang="ja" href="{origin}{paths['ja']}">
 <link rel="alternate" hreflang="en" href="{origin}{paths['en']}">
+<link rel="alternate" hreflang="x-default" href="{origin}{paths['ja']}">
 <link rel="stylesheet" href="/world.css">
 <link rel="stylesheet" href="/terminal.css">
 <link rel="stylesheet" href="/crypto.css">
