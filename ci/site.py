@@ -45,9 +45,11 @@ def metadata(output, registry=None):
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
     if slot:
         page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
+    (output / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#11243b"/><path d="M33 19H24a13 13 0 0 0 0 26h9M43 19v26" fill="none" stroke="#65e5df" stroke-width="6" stroke-linecap="round"/></svg>', encoding='utf-8')
     files = {'ja': '/', 'en': '/en/'}
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
+    alternates += f'<link rel="alternate" hreflang="x-default" href="{origin}/">\n'
     verification = f'<meta name="google-adsense-account" content="ca-{publisher}">\n' if publisher else ''
     for language, path in files.items():
         url = origin + path
@@ -77,7 +79,7 @@ def metadata(output, registry=None):
                            ('og:type', 'website'), ('og:site_name', 'Crypto Intelligence'),
                            ('og:locale', 'ja_JP' if language == 'ja' else 'en_US')):
             tags += f'<meta property="{key}" content="{escape(value, quote=True)}">\n'
-        tags += '<meta name="twitter:card" content="summary">\n'
+        tags += '<meta name="twitter:card" content="summary">\n<link rel="icon" type="image/svg+xml" href="/favicon.svg">\n'
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
