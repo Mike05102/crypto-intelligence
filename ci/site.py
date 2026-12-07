@@ -66,6 +66,18 @@ def metadata(output, registry=None):
             content = content.replace('Crypto Intelligence | 国内暗号資産の市場分析',
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
+        title = ('仮想通貨・暗号資産の価格・市場分析 | Crypto Intelligence' if language == 'ja'
+                 else 'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence')
+        description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの仮想通貨・暗号資産の価格、出来高、市場動向、ニュース、分析と公式出典を確認。'
+                       if language == 'ja' else
+                       'Research Bitcoin, Ethereum, XRP and other crypto assets in Japan: prices, volume, market trends, news, analysis and official sources.')
+        content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
+        content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
+        for key, value in (('og:title', title), ('og:description', description), ('og:url', url),
+                           ('og:type', 'website'), ('og:site_name', 'Crypto Intelligence'),
+                           ('og:locale', 'ja_JP' if language == 'ja' else 'en_US')):
+            tags += f'<meta property="{key}" content="{escape(value, quote=True)}">\n'
+        tags += '<meta name="twitter:card" content="summary">\n'
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
