@@ -1,6 +1,6 @@
 // Artist-positioned, smoothly tapered local displacement fields. No whole-image movement.
 const NS = 'http://www.w3.org/2000/svg';
-export const regionalPortraits = ['BTC','ETH','XRP','SOL','DOGE','LINK'];
+export const regionalPortraits = ['BTC','ETH','XRP','SOL','DOGE','LINK','ADA','AVAX','LTC','SUI','BCH','ATOM'];
 const parts = ['human','pet'];
 function el(tag, attrs) {
   const node = document.createElementNS(NS, tag);
