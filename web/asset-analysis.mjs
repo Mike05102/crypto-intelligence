@@ -1,5 +1,5 @@
 import {DAY, pricePlot} from './price-chart.mjs';
-import {indicators} from './technical-indicators.mjs';
+import {indicators, trailingReturns} from './technical-indicators.mjs';
 import {assetSignalDetails} from './signal-methods.mjs';
 
 const sections = {
@@ -228,6 +228,23 @@ export function mountAssetAnalysis(market, ui) {
       color:colors[index + 1], label:'SMA ' + days}));
     const last = rows.at(-1).close;
     seriesHost.append(node('p', value(last), 'chart-price'), node('p', date(end * 1000), 'caption'));
+    const returns = trailingReturns(rows);
+    const latest = points => points.at(-1)?.end === end ? points.at(-1).value : null;
+    const currentRsi = latest(technical.rsi);
+    const macdValue = latest(technical.macd);
+    const signalValue = latest(technical.signal);
+    const signedPct = v => v == null ? '—' : (v > 0 ? '+' : '') + pct(v);
+    seriesHost.append(node('h3', t('価格変化と現在のテクニカル指標', 'Price changes and current technical indicators')),
+      table([t('指標', 'Metric'), t('観測値', 'Value'), t('読み方', 'Interpretation')], [
+        ...Object.entries(returns).map(([days, change]) => [
+          days + t('日騰落率', '-day return'), signedPct(change),
+          change == null ? t('連続日足不足', 'Insufficient consecutive closes') : t('確定終値同士の比較', 'Confirmed close-to-close return')]),
+        ['RSI (14)', currentRsi == null ? '—' : numeric.format(currentRsi),
+          currentRsi == null ? t('観測不足', 'Insufficient history') : currentRsi >= 70 ? t('70以上：上昇の勢いが強い', '70 or higher: strong upward momentum') : currentRsi <= 30 ? t('30以下：下落の勢いが強い', '30 or lower: strong downward momentum') : t('30〜70の範囲', 'Between 30 and 70')],
+        ['MACD − Signal', macdValue == null || signalValue == null ? '—' : value(macdValue - signalValue),
+          macdValue == null || signalValue == null ? t('観測不足', 'Insufficient history') : macdValue > signalValue ? t('MACDがシグナル線より上', 'MACD above signal line') : macdValue < signalValue ? t('MACDがシグナル線より下', 'MACD below signal line') : t('両線が一致', 'Lines equal')]
+      ]), node('p', t('全指標は上記の確定日足時点。将来の価格や売買の推奨を示すものではありません。',
+        'All metrics use the confirmed daily close shown above. They do not predict prices or recommend trades.'), 'caption'));
     const trend = node('div', null, 'analysis-metrics');
     movingPeriods.forEach((days, index) => {
       const item = node('div', null, 'signal-metric');

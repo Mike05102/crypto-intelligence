@@ -65,3 +65,14 @@ export function indicators(rows) {
   }
   return result;
 }
+
+// Returns use exact uninterrupted daily closes; never bridge missing sessions.
+export function trailingReturns(rows, periods = [1, 7, 30, 90]) {
+  const end = rows.at(-1);
+  return Object.fromEntries(periods.map(days => {
+    const window = rows.slice(-(days + 1));
+    const valid = end && window.length === days + 1 && window.every((row, i) =>
+      Number.isFinite(row.close) && row.close > 0 && (!i || row.end - window[i - 1].end === DAY));
+    return [days, valid ? end.close / window[0].close - 1 : null];
+  }));
+}

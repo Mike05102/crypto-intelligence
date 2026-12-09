@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DAY} from '../web/price-chart.mjs';
-import {indicators} from '../web/technical-indicators.mjs';
+import {indicators, trailingReturns} from '../web/technical-indicators.mjs';
 
 const series = (length, price, start = 1) => Array.from({length}, (_, index) =>
   ({end:(index + start) * DAY, close:price(index)}));
@@ -19,3 +19,11 @@ const broken = indicators([...series(200, day => 10 + day), ...series(19, () => 
 assert.equal(broken.sma[20].at(-1).end, 200 * DAY);
 assert.equal(broken.macd.at(-1).end, 200 * DAY);
 assert.equal(broken.rsi.at(-1).value, 50);
+
+const trailing = trailingReturns(series(91, day => 100 + day));
+assert.equal(trailing[90], 190 / 100 - 1);
+assert.equal(trailing[7], 190 / 183 - 1);
+assert.equal(trailingReturns(series(3, () => 5))[7], null);
+assert.equal(trailingReturns([...series(30, () => 5), ...series(2, () => 6, 32)])[7], null);
+assert.equal(trailingReturns(series(10, () => 0))[1], null);
+assert.equal(trailingReturns([])[1], null);
