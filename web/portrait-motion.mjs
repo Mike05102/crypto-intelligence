@@ -1,4 +1,5 @@
 import {blinkPoses} from './portrait-blink-poses.mjs';
+import {mountRegionalMotion} from './portrait-regional-motion.mjs';
 
 const drawings = {
   BTC: {
@@ -109,6 +110,7 @@ function overlay(symbol) {
 
 export function mountPortraitMotion(root, toggle, t) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  mountRegionalMotion(root, reduced);
   for (const figure of root.querySelectorAll('.asset-portrait')) {
     const symbol = figure.dataset.character;
     const art = drawings[symbol];

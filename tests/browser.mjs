@@ -248,10 +248,19 @@ try {
     await figure.scrollIntoViewIfNeeded();
     const overlay = figure.locator('svg.portrait-motion');
     await overlay.waitFor();
+    const regional = figure.locator('[data-motion-part="human"]');
+    await page.waitForFunction(() => {
+      const part = document.querySelector('[data-character="BTC"] [data-motion-part="human"]');
+      return part && Math.abs(Number(part.getAttribute('scale'))) > .01;
+    });
+    const firstScale = await regional.getAttribute('scale');
+    await page.waitForFunction(previous => document.querySelector('[data-character="BTC"] [data-motion-part="human"]').getAttribute('scale') !== previous, firstScale);
+    assert.notEqual(await figure.locator('img').evaluate(el => getComputedStyle(el).filter), 'none');
     assert.equal(await page.locator('#profiles canvas').count(), 0);
     await page.getByRole('button', {name: 'Pause animation'}).click();
     const resume = page.getByRole('button', {name: 'Resume animation'});
     assert.equal(await resume.getAttribute('aria-pressed'), 'true');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-character="BTC"] img')).filter === 'none');
     assert.equal(await overlay.locator('[data-part="character"]').evaluate(element =>
       getComputedStyle(element).animationPlayState), 'paused');
     await resume.click();
