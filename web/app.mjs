@@ -1,6 +1,8 @@
 import {coverageReason} from './market-data.mjs';
 import {compareIndices} from './compare.mjs';
-import {DAY, pricePlot} from './price-chart.mjs';
+import {DAY} from './price-chart.mjs';
+import {renderHomeQuotes} from './home-market.mjs';
+import {jstDay, nextJstMidnight, todayHeadlines} from './today-news.mjs';
 
 const url = new URL(location.href);
 let savedLanguage;
@@ -135,7 +137,22 @@ function render(market) {
   const quotesBySymbol = Map.groupBy ? Map.groupBy(quotes, row => row.symbol) : new Map(symbols.map(symbol => [symbol, quotes.filter(row => row.symbol === symbol)]));
   const current = quotes.filter(row => row.status === 'fresh' && Date.now() - Date.parse(row.observed_at) <= 900000);
   const recent = Date.now() / 1000 - 86400;
-  $('updated').textContent = t('取得処理終了 ', 'Build completed ') + date(market.built_at);
+  const observedTimes = Object.values(market.indicative_usd ?? {}).map(row => Date.parse(row.time)).filter(Number.isFinite);
+  const latestObservation = observedTimes.length ? Math.max(...observedTimes) : null;
+  function updateMarketFreshness() {
+    $('updated').dateTime = market.built_at;
+    $('updated').textContent = t('ビルド ', 'Built ') + date(market.built_at);
+    if (latestObservation) {
+      $('observed').dateTime = new Date(latestObservation).toISOString();
+      const stale = Date.now() - latestObservation > 900000;
+      const liveState = market.quote_audit?.feeds?.live?.state;
+      const feedIssue = liveState !== 'fresh';
+      $('observed').textContent = t('価格観測 ', 'Price observed ') + date(latestObservation) +
+        (feedIssue ? ' · ' + coverageReason(t, liveState) :
+          stale ? t(' · 速報鮮度低下', ' · Live data delayed') : '');
+    } else $('observed').textContent = t('価格観測を取得できません', 'No price observations available');
+  }
+  updateMarketFreshness();
   const usdHistories = Object.entries(history).filter(([, series]) => series.currency === 'USD' && series.rows.length);
   const latestDays = usdHistories.map(([, series]) => series.rows.at(-1).end);
   const latest = latestDays.length ? Math.max(...latestDays) : null;
@@ -155,135 +172,67 @@ function render(market) {
       t('同一日で比較可能 ', 'Comparable on the same day ') + format.format(comparable.length)
     : missing;
   const ranked = comparable.sort((a, b) => b.change - a.change);
-  function choose(symbol) {
-    if (!Object.hasOwn(history, symbol) && !market.indicative_usd?.[symbol]) return;
-    $('asset').value = symbol;
-    chart();
-    $('chart').scrollIntoView({block: 'start'});
-  }
-  const map = $('map');
-  const mapList = $('map-missing');
-  const latestRecovery = new Set(signals.events.filter(event => event.id === 'CI-S06' &&
-    indexDay && event.time === indexDay).map(event => event.symbol));
   const capRows = ranked.flatMap(row => {
     const cap = row.symbol === 'FET' ? null : market.market_caps?.[row.symbol];
     const matched = cap?.recent?.find(observation => observation.end === indexDay);
-    return matched?.amount_usd > 0 ? [{...row, cap: matched.amount_usd}] : [];
-  }).sort((a, b) => b.cap - a.cap);
-  const capBySymbol = new Map(capRows.map(row => [row.symbol, row.cap]));
-  const majors = ['BTC', 'ETH', 'BNB', 'XRP', 'SOL', 'DOGE', 'ADA'];
-  const comparableSymbols = new Set(ranked.map(row => row.symbol));
-  const missingMajors = majors.filter(symbol => !capBySymbol.has(symbol));
-  const majorStatus = $('map-major-status');
-  if (missingMajors.length) {
-    majorStatus.append(node('strong', t('主要銘柄の欠損', 'Missing major assets')));
-    for (const symbol of missingMajors) {
-      const entry = node('div', null, 'map-major-entry');
-      entry.append(node('span', symbol + ' · ' + (comparableSymbols.has(symbol)
-        ? t('同日の時価総額なし', 'No same-day market cap')
-        : t('同日の騰落率なし', 'No same-day return'))));
-      const series = history[symbol];
-      const close = series?.currency === 'USD' ? series.rows.at(-1) : null;
-      if (close) {
-        const button = node('button');
-        button.type = 'button';
-        button.dataset.symbol = symbol;
-        button.append(node('strong', t('直近日足 ', 'Latest daily close ') + '$' + format.format(close.close)),
-          node('small', date(close.end * 1000) + ' · ' + t('価格履歴を表示', 'Open price history')));
-        button.onclick = () => choose(symbol);
-        entry.append(button);
-      }
-      majorStatus.append(entry);
-    }
+    return matched?.amount_usd > 0 ? [{...row, cap:matched.amount_usd}] : [];
+  }).sort((a,b) => b.cap - a.cap);
+  const basis = capRows[0]?.cap;
+  const primary = capRows.filter(row => row.cap / basis >= .04);
+  const fxDay = indexDay ? new Date((indexDay - DAY) * 1000).toISOString().slice(0,10) : '';
+  const fx = market.home_market?.fx[fxDay];
+  const map = $('map');
+  const selection = $('map-selection');
+  const change = new Intl.NumberFormat(locale, {style:'percent', maximumFractionDigits:1, signDisplay:'exceptZero'});
+  const chartLink = symbol => link(t('価格・出来高の分析', 'Price and volume analysis'),
+    '#signals/' + encodeURIComponent(symbol) + '/chart');
+  for (const row of primary) {
+    const estimate = market.market_caps[row.symbol].estimated;
+    const button = node('button');
+    button.type = 'button';
+    button.dataset.symbol = row.symbol;
+    button.style.setProperty('--diameter', (208 * Math.sqrt(row.cap / basis)).toFixed(3));
+    button.dataset.direction = row.change < 0 ? 'down' : row.change > 0 ? 'up' : 'flat';
+    button.setAttribute('aria-label', row.symbol + ' · ' + change.format(row.change) +
+      (estimate ? t(' · 時価評価は推計', ' · Valuation estimate') : ''));
+    const circle = node('span', null, 'map-circle');
+    circle.append(node('b', row.symbol), node('small', change.format(row.change)));
+    button.append(circle);
+    button.addEventListener('click', () => {
+      selection.replaceChildren(node('strong', row.symbol + ' ' + (names.get(row.symbol) ?? '') + ' · ' + change.format(row.change)),
+        node('p', t('同日時価評価 ', 'Same-day valuation ') +
+          (estimate ? t('推計 ', 'estimated ') : '') + (fx ? jpy(row.cap * fx) : t('参考円換算の為替なし', 'FX unavailable for JPY conversion'))),
+        link(estimate ? t('発行量の出典', 'Issuance source') : t('評価の出典', 'Valuation source'),
+          market.market_caps[row.symbol].attribution),
+        ' · ', chartLink(row.symbol));
+      selection.hidden = false;
+    });
+    map.append(button);
   }
-  majorStatus.hidden = !missingMajors.length;
-  function pickMap(row) {
-    const selection = $('map-selection');
-    const estimate = row.symbol === 'BTC' && market.market_caps.BTC?.estimated;
-    const cap = capBySymbol.get(row.symbol);
-    selection.replaceChildren(node('strong', row.symbol + ' · ' + pct(row.change)),
-      node('p', indexDay ? date(indexDay * 1000) : missing),
-      node('p', cap == null ? t('同日の時価総額は未収録。', 'Same-day market cap is unavailable.') :
-        t('時価総額 ', 'Market cap ') + (estimate ? t('推計 ', 'estimate ') : '') + '$' + format.format(cap)));
-    if (estimate) {
-      selection.append(node('p', t('同じUTC日足の終値 × 累積実発行量。喪失したBTCを含む。',
-        'Same UTC close × cumulative issuance, including lost BTC.'), 'caption'),
-        link(t('発行量の出典', 'Issuance source'), market.market_caps.BTC.attribution),
-        document.createTextNode(' · '), link(t('終値の出典', 'Closing price source'), market.market_caps.BTC.price_source));
-    }
-    const chartButton = node('button', t('価格履歴を表示', 'Show price history'));
-    chartButton.type = 'button';
-    chartButton.onclick = () => choose(row.symbol);
-    selection.append(chartButton);
-    selection.hidden = false;
-  }
-  function drawMap() {
-    const recovery = $('map-mode').value === 'recovery';
-    const selected = recovery ? capRows.filter(row => latestRecovery.has(row.symbol)) : capRows;
-    const basis = selected[0]?.cap;
-    map.replaceChildren();
-    $('map-selection').hidden = true;
-    mapList.replaceChildren();
-    for (const row of selected) {
-      const button = node('button');
-      const diameter = 156 * Math.sqrt(row.cap / basis);
-      if (diameter < 12) continue;
-      button.style.setProperty('--diameter', diameter + 'px');
-      button.style.setProperty('--tone', row.change < 0 ? 'var(--red)' : row.change > 0 ? 'var(--green)' : 'var(--cyan)');
-      button.setAttribute('aria-label', row.symbol + ' · ' + pct(row.change));
-      button.title = row.symbol + ' · ' + pct(row.change) + ' · $' + format.format(row.cap);
-      const circle = node('span', null, 'map-circle');
-      if (diameter >= 45) circle.append(node('b', row.symbol), node('small', pct(row.change)));
-      button.append(circle);
-      if (diameter < 45) button.append(node('b', row.symbol));
-      if (row.symbol === 'BTC' && market.market_caps.BTC?.estimated) {
-        button.append(node('small', t('時価総額は推計', 'Market-cap estimate')));
-        button.title += t(' · 同日終値×累積発行量', ' · same-day close × issued supply');
-      }
-      button.dataset.symbol = row.symbol;
-      button.addEventListener('click', () => pickMap(row));
-      map.append(button);
-    }
-    if (!selected.length) map.append(node('p', recovery ? t('対象日に回復シグナルなし', 'No recovery detections on this date') : missing));
-    const other = ranked.filter(row => (!recovery || latestRecovery.has(row.symbol)) &&
-      (!capBySymbol.has(row.symbol) || (basis && 156 * Math.sqrt((capBySymbol.get(row.symbol) ?? 0) / basis) < 40)));
-    $('map-coverage').textContent = t('同日の価格・時価総額が揃う銘柄に限定 ', 'Map limited to assets with same-day price and market cap ') +
-      format.format(capRows.length) + ' / ' + format.format(ranked.length);
-    for (const row of other) {
-      const reason = capBySymbol.has(row.symbol) ? '' : t(' · 時価総額欠損', ' · market cap missing');
-      const button = node('button', row.symbol + ' · ' + pct(row.change) + reason);
-      button.addEventListener('click', () => pickMap(row));
-      mapList.append(button);
-    }
-    $('map-other').hidden = !other.length;
-  }
-  $('map-mode').addEventListener('change', drawMap);
-  drawMap();
-  for (const [label, count, tone] of [
-    [t('上昇銘柄', 'Advancing'), ranked.filter(row => row.change > 0).length, 'up'],
-    [t('下落銘柄', 'Declining'), ranked.filter(row => row.change < 0).length, 'down'],
+  if (!primary.length) map.append(node('p', t('同日に比較できる時価評価なし。', 'No comparable same-day valuations.'), 'market-meta'));
+  $('map-other').textContent = t('その他の銘柄 ', 'Other assets ') + format.format(symbols.length - primary.length) +
+    t('件を一覧で見る', ' · Open the directory');
+  $('map-coverage').textContent = t('時価評価あり ', 'Valuation covered ') + capRows.length + '/' + symbols.length +
+    ' · ' + t('確認分の合計 ', 'Covered total ') +
+    (fx && capRows.length ? jpy(capRows.reduce((sum,row) => sum + row.cap,0) * fx) + t('（参考円）', ' indicative JPY') +
+      (capRows.some(row => market.market_caps[row.symbol].estimated) ? t(' · 推計を含む', ' · includes estimates') : '') :
+      t('円換算に必要な同日データなし', 'No same-day FX or valuations'));
+  const unvalued = ['BTC','ETH','BNB','XRP','SOL','DOGE','ADA'].filter(symbol => names.has(symbol) &&
+    !capRows.some(row => row.symbol === symbol));
+  if (unvalued.length) $('map-coverage').append(node('small', t('主要銘柄の同日データ欠測 ', 'Major assets missing same-day data ') +
+    unvalued.join('、')));
+  for (const [label,count,tone] of [
+    [t('上昇', 'Up'), ranked.filter(row => row.change > 0).length, 'up'],
+    [t('下落', 'Down'), ranked.filter(row => row.change < 0).length, 'down'],
   ]) {
-    const card = node('div');
-    card.dataset.tone = tone;
-    card.append(node('small', label), node('strong', ranked.length ? format.format(count) : missing));
-    $('summary').append(card);
+    const group = node('div');
+    group.dataset.tone = tone;
+    group.append(node('span', label), node('strong', ranked.length ? format.format(count) : missing));
+    $('summary').append(group);
   }
-  const important = $('important');
-  const recoveryCount = latestRecovery.size;
-  important.append(link(t('回復シグナル', 'Recovery signals') + ' · ' + recoveryCount, '#signals'),
-    link(t('重要ニュース・上場イベント', 'Key news and listing events'), '#news'));
-  if (market.dex_activity?.rows.length || market.holder_activity?.samples.length) {
-    important.append(link(t('GRAMの現物DEX出来高・大口残高', 'GRAM spot DEX volume and large-address balances'),
-      '#signals'));
-  }
-  if (!current.length) important.append(node('p', t('国内現物の実売価格と板は取得範囲外です。',
-    'Domestic execution prices and order books are unavailable.'), 'caption'));
-  for (const symbol of [...new Set([...Object.keys(history), ...Object.keys(market.indicative_usd ?? {})])].sort()) {
-    const option = node('option', symbol);
-    option.value = symbol;
-    $('asset').append(option);
-  }
-  if (Object.hasOwn(history, 'BTC') || market.indicative_usd?.BTC) $('asset').value = 'BTC';
+  renderHomeQuotes(market.home_market, {node,link,t,format,jpy,names,sources:market.sources,
+    quoteAudit:market.quote_audit?.by_asset,chartLabels,
+    day:seconds => new Date(seconds * 1000).toISOString().slice(0,10),$});
   const fullHistory = new Map();
   const priceSeriesSymbol = symbol => market.price_series_aliases?.[symbol]?.symbol ?? symbol;
   function loadHistory(symbol) {
@@ -301,87 +250,6 @@ function render(market) {
     }
     return fullHistory.get(symbol);
   }
-  let chartDays = 90;
-  let chartRevision = 0;
-  async function chart() {
-    const revision = ++chartRevision;
-    const symbol = $('asset').value;
-    const entry = history[priceSeriesSymbol(symbol)];
-    const box = $('series');
-    box.replaceChildren();
-    if (symbol && market.indicative_usd?.[symbol] && entry) box.append(indicativePrice(symbol));
-    if (!entry) {
-      $('price-period').replaceChildren();
-      if (symbol) box.append(indicativePrice(symbol));
-      box.append(node('p', t('日足の価格履歴は未収録。', 'Daily price history is unavailable.'), 'caption'));
-      return;
-    }
-    periodControl($('price-period'), chartDays, days => { chartDays = days; chart(); });
-    let available = entry?.rows ?? [];
-    if (chartDays > 90 && entry?.history_path) {
-      box.append(node('p', t('価格履歴を取得中', 'Loading price history')));
-      try { available = await loadHistory(symbol); }
-      catch {
-        if (revision === chartRevision) box.replaceChildren(node('p', t('全履歴を取得できませんでした。短い期間を選択できます。', 'Full history unavailable. Choose a shorter period.')));
-        return;
-      }
-      if (revision !== chartRevision) return;
-      box.replaceChildren();
-      if (market.indicative_usd?.[symbol]) box.append(indicativePrice(symbol));
-    }
-    if (!available.length) { box.append(node('p', missing)); return; }
-    const alias = market.price_series_aliases?.[symbol];
-    if (alias) box.append(node('p', t('同じネイティブ資産の旧TON名による価格指数。', 'Price index for the same native asset under its former TON name.'), 'caption'),
-      link(t('名称変更の出典', 'Native asset identity'), alias.identity_source));
-    const end = available.at(-1).end;
-    const start = Math.max(available[0].end, end - (chartDays - 1) * DAY);
-    const rows = available.filter(row => row.end >= start);
-    const usd = entry.currency === 'USD';
-    const title = usd ? t('日足終値（米ドル）', 'Daily close (USD)') : t('日足終値（円）', 'Daily close (JPY)');
-    const value = usd ? number => '$' + format.format(number) : jpy;
-    const last = rows.at(-1).close;
-    box.append(node('h3', title), node('p', value(last), 'chart-price'),
-      node('p', t('表示期間の騰落率 ', 'Return over displayed period ') +
-        (rows.length > 1 ? pct(last / rows[0].close - 1) : missing), 'caption'));
-    const plot = node('div', null, 'primary-price-plot');
-    pricePlot(plot, [{rows: rows.map(row => ({end: row.end, value: row.close})), color:'var(--green)'}],
-      {...chartLabels(title, entry.currency, value), start, end});
-    box.append(plot);
-    const traded = rows.filter(row => row.volume != null);
-    const volumeTitle = t('日足出来高（暗号資産単位）', 'Daily volume (base units)');
-    if (traded.length) {
-      box.append(node('h3', volumeTitle));
-      pricePlot(box, [{rows: traded.map(row => ({end: row.end, value: row.volume})), color:'var(--cyan)'}],
-        {...chartLabels(volumeTitle, symbol, format.format), start, end, bars:true});
-    }
-    const turnover = market.rolling_turnover?.[symbol];
-    if (turnover && !traded.length) box.append(node('p', t('直近24時間の現物出来高 ', 'Rolling 24-hour spot turnover ') +
-      '$' + format.format(turnover.volume_usd_24h) + ' · ' +
-      t('観測 ', 'Observed ') + date(turnover.time), 'caption'));
-    else if (!traded.length) box.append(node('p', t('出来高は未収録。', 'Volume is unavailable.'), 'caption'));
-    const reference = market.reference_jpy?.[symbol];
-    const converted = reference?.rows.filter(row => row.end >= start && row.end <= end) ?? [];
-    if (converted.length) {
-      const heading = t('参考円換算（ECB公表日のみ）', 'Indicative JPY (ECB publication days only)');
-      box.append(node('h3', heading));
-      pricePlot(box, [{rows: converted.map(row => ({end: row.end, value: row.close})), color:'var(--cyan)'}],
-        {...chartLabels(heading, 'JPY', jpy), start:converted[0].end, end:converted.at(-1).end});
-      box.append(node('p', t('国内約定価格とは異なる参考値。USD終値 × JPY/EUR ÷ USD/EUR。為替の取得範囲内で表示。',
-        'Informational conversion. USD close × JPY/EUR ÷ USD/EUR, limited to available FX dates.'), 'caption'),
-        link(t('ECB為替出典（外部）', 'ECB reference rates (external)'), reference.source_urls[1]));
-      if (market.reference_fx_path) box.append(document.createTextNode(' · '),
-        link(t('換算に使用した為替レート', 'FX observations used'), new URL(market.reference_fx_path, import.meta.url)));
-    }
-    if (entry.history_path) {
-      box.append(link(t('全日足（JSON、', 'Full daily series (JSON, ') + format.format(entry.row_count) +
-        t('本）', ' rows)'), new URL(entry.history_path, import.meta.url)), document.createTextNode(' · '));
-    }
-    if (entry.attribution) box.append(link((entry.publisher ?? 'Maketo') + ' · CC BY 4.0', entry.attribution), document.createTextNode(' · '));
-    box.append(link(t('日足API', 'Daily API'), entry.source_url), node('p', t('取得 ', 'Retrieved ') + date(entry.retrieved_at), 'caption'));
-  }
-  $('asset').addEventListener('change', chart);
-  chart();
-
   const references = market.reference_jpy ?? {};
   const referenceFor = symbol => references[symbol]?.rows.at(-1);
   function indicativePrice(symbol, {includeTurnover = true} = {}) {
@@ -630,15 +498,25 @@ function render(market) {
     }
   }
   let guideNames = {};
+  function directoryChoices() {
+    const selected = $('directory-asset').value;
+    const title = symbol => t(names.get(symbol), guideNames[symbol]?.name ?? names.get(symbol)) ?? symbol;
+    const ordered = [...symbols].sort((a,b) => title(a).localeCompare(title(b), locale));
+    selectOptions($('directory-asset'), ordered.map(symbol => [symbol, title(symbol) + ' (' + symbol + ')']),
+      t('全候補から選択', 'All candidates'));
+    $('directory-asset').value = selected;
+  }
+  directoryChoices();
   let guidesRequest;
   const getGuides = () => guidesRequest ??= import('./guides.mjs');
   function search() {
+    const selected = $('directory-asset').value;
     const term = $('search').value.trim().toLowerCase();
     const operator = $('operator').value;
     const retail = $('retail-only').checked ? new Set((registry.venue_notices ?? []).filter(row =>
       (!operator || row.operator_id === operator) && row.retail_account_source_url && availableModes(row)?.length)
       .map(row => row.symbol)) : null;
-    const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guideNames[symbol]?.name ?? '')).toLowerCase().includes(term) &&
+    const rows = selected ? [selected] : symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guideNames[symbol]?.name ?? '')).toLowerCase().includes(term) &&
       (retail ? retail.has(symbol) : !operator || reported.get(symbol)?.some(venue => venue.id === operator) || supplemental[symbol]?.operator_id === operator));
     if ($('market-sort').value === 'venues') {
       rows.sort((a, b) => (reported.get(b)?.length ?? 0) - (reported.get(a)?.length ?? 0) || a.localeCompare(b));
@@ -660,20 +538,33 @@ function render(market) {
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
       const available = market.indicative_usd?.[symbol] || market.reference_archive?.previous?.[symbol];
       const converted = reference ? t('日足の参考円換算 ', 'Daily indicative JPY ') + jpy(reference.close) + ' · ' + reference.day : null;
-      return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
+      const asset = node('span', null, 'operator-links');
+      asset.append(node('strong', symbol), node('small', t(names.get(symbol), guideNames[symbol]?.name ?? names.get(symbol))),
+        link(t('分析', 'Analysis'), '#signals/' + encodeURIComponent(symbol) + '/chart'),
+        link(t('通貨紹介', 'Asset guide'), '#profiles/' + encodeURIComponent(symbol)));
+      return [asset,
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
         available || !converted ? indicativePrice(symbol) : converted, marketCap(symbol), venueEvidence(symbol), checkbox];
     })));
   }
-  $('search').addEventListener('input', search);
-  $('operator').addEventListener('change', () => { search(); renderOperatorCoverage(); });
-  $('retail-only').addEventListener('change', search);
+  $('directory-asset').addEventListener('change', () => {
+    if ($('directory-asset').value) {
+      $('search').value = '';
+      $('operator').value = '';
+      $('retail-only').checked = false;
+      renderOperatorCoverage();
+    }
+    search();
+  });
+  function filterDirectory() {
+    $('directory-asset').value = '';
+    search();
+  }
+  $('search').addEventListener('input', filterDirectory);
+  $('operator').addEventListener('change', () => { filterDirectory(); renderOperatorCoverage(); });
+  $('retail-only').addEventListener('change', filterDirectory);
   $('market-sort').addEventListener('change', search);
   const news = market.news ?? {feed_state: 'unavailable', items: []};
-  const highlights = news.items.filter(entry => !entry.technical_log && entry.symbol).slice(0, 3);
-  for (const item of highlights) {
-    important.append(link(item.symbol + ' · ' + item.title[english ? 1 : 0], '#news'));
-  }
   const choices = symbols.map(symbol => [symbol, symbol]);
   selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
   selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
@@ -749,6 +640,7 @@ function render(market) {
   }
   let officialIndex;
   let officialIndexRequest;
+  let officialIndexFailed = false;
   let officialIndexAttemptedAt = 0;
   let officialAssetHost;
   const officialSources = [
@@ -757,6 +649,9 @@ function render(market) {
     ['CFTC', 'https://www.cftc.gov', '', 'regulation', 'CFTC'],
     ['FED', 'https://www.federalreserve.gov', '', 'regulation', 'FED'],
     ['EF', 'https://blog.ethereum.org', 'ETH', 'protocol', 'Ethereum Foundation · CC BY 4.0'],
+    ['BTC', 'https://github.com', 'BTC', 'protocol', 'Bitcoin Core'],
+    ['SOL', 'https://github.com', 'SOL', 'protocol', 'Agave'],
+    ['XRP', 'https://github.com', 'XRP', 'protocol', 'XRPLF'],
   ];
   function officialKey(url) {
     const key = new URL(url);
@@ -766,6 +661,67 @@ function render(market) {
     key.pathname = key.pathname.replace(/\/$/, '') || '/';
     if (key.host === 'blog.ethereum.org') key.pathname = key.pathname.replace(/^\/en\//, '/');
     return key.href;
+  }
+  function collectOfficialItems(sourceName, origin, asset) {
+    const source = officialIndex?.sources?.[sourceName];
+    return (source?.items ?? []).flatMap(row => {
+      let address;
+      try { address = new URL(row.url); } catch { return []; }
+      if (address.origin !== origin) return [];
+      return [{...row, url:address.href, symbol:asset, headline:!english && row.title_ja ? row.title_ja : row.title}];
+    });
+  }
+  function renderToday() {
+    if ($('home').hidden) return;
+    const now = Date.now();
+    const clock = new Intl.DateTimeFormat(locale, {hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tokyo'});
+    const entries = new Map();
+    for (const [name,origin,symbol] of officialSources) {
+      for (const item of collectOfficialItems(name, origin, symbol)) entries.set(officialKey(item.url), item);
+    }
+    for (const item of news.items) {
+      if (!item.url || !item.title) continue;
+      const key = officialKey(item.url);
+      const feed = entries.get(key);
+      entries.set(key, {...item, published_at:feed?.published_at ?? item.published_at,
+        retrieved_at:item.retrieved_at ?? feed?.retrieved_at, headline:t(...item.title)});
+    }
+    const items = todayHeadlines([...entries.values()], now);
+    const list = $('today-news');
+    list.replaceChildren();
+    const line = $('today-news-status');
+    line.textContent = jstDay(now) + ' JST · ' + items.length + t('件', ' items');
+    if (officialIndex) {
+      const checked = Date.parse(officialIndex.checked_at);
+      const success = Object.values(officialIndex.sources).filter(source => source.status === 'observed').length;
+      line.append(' · ', t('最終取得処理 ', 'Last feed check '), date(officialIndex.checked_at), ' · ',
+        t('成功 ', 'Retrieved '), success + '/' + officialSources.length);
+      if (officialIndexFailed || now - checked > 2 * 3600000 || success < officialSources.length) {
+        line.append(' · ', t('一部遅延・取得未確認', 'Some feeds delayed or unverified'));
+      }
+      const scheduled = officialIndex.last_scheduled?.checked_at;
+      if (scheduled) line.append(node('small', t('最終定刻処理 ', 'Last scheduled check ') + date(scheduled) +
+        (now - Date.parse(scheduled) > 2 * 3600000 ? t(' · 定刻処理が遅延', ' · schedule delayed') : '')));
+      else line.append(node('small', t('定刻処理の記録なし', 'No scheduled check on record')));
+    } else line.append(' · ', officialIndexFailed ? t('速報索引の取得に失敗', 'Live index fetch failed') :
+      t('速報索引を確認中', 'Checking official feeds'));
+    for (const item of items) {
+      const symbols = item.symbol ? [item.symbol] : item.symbols ?? [];
+      const who = symbols.map(symbol => (names.get(symbol) && !english ? names.get(symbol) + ' ' : '') + symbol).join(' / ');
+      const headline = link(item.headline, item.url);
+      const published = node('time', clock.format(item.published) + ' JST');
+      published.dateTime = item.published_at;
+      const row = node('article', null, 'today-story');
+      const heading = node('h3');
+      heading.append(headline);
+      row.append(node('div', who || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
+      row.append(node('p', item.retrieved_at ? t('取得 ', 'Retrieved ') + date(item.retrieved_at) :
+        item.reviewed_at ? t('資料確認日 ', 'Source reviewed ') + item.reviewed_at :
+          t('取得時刻未収録', 'Retrieval time unavailable'), 'market-meta'));
+      list.append(row);
+    }
+    if (!items.length) list.append(node('p', t('日本時間の当日公表を確認できた記事は0件です。',
+      'No items with a verified publication time today in Japan.'), 'today-empty'));
   }
   function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
     category = $('news-category').value, cutoff = $('news-date').value) {
@@ -789,21 +745,19 @@ function render(market) {
         'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + scheduled.run_id),
         node('p', t('取得に成功した配信元 ', 'Feeds retrieved ') + (scheduled.retrieved?.join(' / ') || missing), 'caption'));
     } else section.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
-    for (const [name, origin, , , label] of feeds) {
+    for (const [name, origin, asset, , label] of feeds) {
       const source = officialIndex.sources?.[name];
       if (!source) continue;
       section.append(node('h3', label + ' · ' + (source.status === 'observed'
         ? t('取得成功', 'Retrieved') : t('取得失敗・保存済み', 'Fetch failed · saved results'))),
         node('p', t('最終取得成功 ', 'Last successful retrieval ') + date(source.last_success), 'caption'));
       const list = node('ul');
-      for (const item of (source.items ?? []).slice(0, 30)) {
-        let address;
-        try { address = new URL(item.url); } catch { continue; }
-        const key = officialKey(address.href);
-        if (address.origin !== origin || seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
+      for (const item of collectOfficialItems(name, origin, asset).slice(0,30)) {
+        const key = officialKey(item.url);
+        if (seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
         seen.add(key);
         const row = node('li');
-        row.append(link(item.title, address.href), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at) +
+        row.append(link(item.headline, item.url), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at) +
           ' · ' + t('取得 ', 'Retrieved ') + date(item.retrieved_at)));
         list.append(row);
       }
@@ -822,25 +776,42 @@ function render(market) {
       return response.json();
     }).then(data => {
       if (data.version !== 1 || !Number.isFinite(Date.parse(data.checked_at))) throw Error('Unknown news index');
+      if (!data.sources || typeof data.sources !== 'object') throw Error('Missing news sources');
       officialIndex = data;
-    }).catch(() => {}).finally(() => {
+      officialIndexFailed = false;
+    }).catch(() => { officialIndexFailed = true; }).finally(() => {
       clearTimeout(timeout);
       officialIndexRequest = null;
-      renderOfficialIndex();
-      if (officialAssetHost?.isConnected) renderOfficialIndex(officialAssetHost, 'ETH', 'protocol', '');
+      renderToday();
+      if (!$('news').hidden) renderOfficialIndex();
+      if (officialAssetHost?.isConnected) renderOfficialIndex(officialAssetHost, officialAssetHost.dataset.asset, 'protocol', '');
     });
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && (!$('news').hidden ||
-      (!$('signals').hidden && officialAssetHost?.isConnected))) loadOfficialIndex();
-  });
+  function refreshVisibleNews() {
+    if (document.hidden) return;
+    if (!$('home').hidden) {
+      updateMarketFreshness();
+      renderToday();
+    }
+    if (!$('home').hidden || !$('news').hidden || (!$('signals').hidden && officialAssetHost?.isConnected)) {
+      loadOfficialIndex();
+    }
+  }
+  function scheduleMidnight() {
+    setTimeout(() => {
+      refreshVisibleNews();
+      scheduleMidnight();
+    }, nextJstMidnight(Date.now()) - Date.now() + 30);
+  }
+  scheduleMidnight();
+  setInterval(refreshVisibleNews, 60000);
+  document.addEventListener('visibilitychange', refreshVisibleNews);
   function publicationDay(value) {
     if (!value) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) return '';
-    const jst = new Date(timestamp + 9 * 3600000);
-    return jst.toISOString().slice(0, 10);
+    return jstDay(timestamp);
   }
   function filterNews() {
     const asset = $('news-asset').value;
@@ -1195,7 +1166,7 @@ function render(market) {
   let directoryRequested = false;
   let signalsRequested = false;
   function activateDeferredSections() {
-    if (!$('news').hidden) loadOfficialIndex();
+    refreshVisibleNews();
     if (!$('directory').hidden && !directoryRequested) {
       directoryRequested = true;
       search();
@@ -1203,7 +1174,8 @@ function render(market) {
       renderDataCoverage();
       getGuides().then(({guides}) => {
         guideNames = guides;
-        if (!$('directory').hidden && $('search').value) search();
+        directoryChoices();
+        if (!$('directory').hidden && (english || $('search').value)) search();
       }).catch(() => {});
     }
     if (!$('signals').hidden && !signalsRequested) {
@@ -1217,10 +1189,11 @@ function render(market) {
           parent.append(stories);
           renderNews(stories, news.items.filter(entry => concernsAsset(entry, symbol)),
             t('この銘柄のニュースは未収録です。', 'No news is indexed for this asset.'));
-          if (symbol === 'ETH') {
+          if (officialSources.some(([, , asset]) => asset === symbol)) {
             officialAssetHost = node('div');
+            officialAssetHost.dataset.asset = symbol;
             parent.append(officialAssetHost);
-            renderOfficialIndex(officialAssetHost, 'ETH', 'protocol', '');
+            renderOfficialIndex(officialAssetHost, symbol, 'protocol', '');
             loadOfficialIndex();
           }
         }};

@@ -23,6 +23,18 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes tbody tr').nth(20).waitFor();
+    const market = await page.evaluate(async () => {
+      const response = await fetch('/market.json');
+      if (!response.ok) throw new Error('Unable to read the market snapshot');
+      return response.json();
+    });
+    assert.equal(await page.locator('#directory-asset option').count(), market.data_coverage.candidates + 1);
+    await page.locator('#directory-asset').selectOption('BTC');
+    assert.match(await page.locator('#directory-asset option:checked').innerText(), /ビットコイン.*BTC/);
+    assert.equal(await page.locator('#quotes tbody tr').count(), 1);
+    assert(await page.locator('#quotes a[href="#signals/BTC/chart"]').isVisible());
+    assert(await page.locator('#quotes a[href="#profiles/BTC"]').isVisible());
+    await page.locator('#directory-asset').selectOption('');
     await page.locator('#data-coverage > summary').click();
     await page.getByRole('row').filter({hasText:'参考USD価格'}).waitFor();
     await page.locator('#retail-only').check();
@@ -45,55 +57,52 @@ try {
     await page.waitForSelector('#comparison-chart svg path');
     await page.locator('#navigation a[href="#home"]').click();
     assert.equal(await page.locator('#heat').count(), 0);
-    assert(await page.locator('#map button').count() > 0);
+    assert.equal(await page.locator('#home .chart-periods').count(), 0);
+    assert.equal(market.home_market.end - market.home_market.start, 90 * 86400);
+    const tiles = page.locator('#home-quote-grid article');
+    assert.equal(await tiles.count(), Math.min(10, market.home_market.eligible));
+    assert.deepEqual(await tiles.evaluateAll(rows => rows.map(row => row.dataset.symbol)),
+      market.home_market.rows.map(row => row.symbol));
+    assert(!(await page.locator('#home').innerText()).includes('$'));
+    const circles = page.locator('#map button');
+    assert((await circles.evaluateAll(rows => rows.every(row => Number(row.style.getPropertyValue('--diameter')) >= 41.6))));
+    const others = market.data_coverage.candidates - await circles.count();
+    assert.match(await page.locator('#map-other').innerText(), new RegExp('その他の銘柄 ' + others));
     const btc = page.locator('#map button[data-symbol="BTC"]');
     if (await btc.count()) {
-      assert((await btc.textContent()).includes('推計'));
-      assert.equal(await page.locator('#map button').first().getAttribute('data-symbol'), 'BTC');
+      assert.match(await btc.getAttribute('aria-label'), /推計/);
       await btc.click();
+      assert(await page.locator('#map-selection a[href="#signals/BTC/chart"]').isVisible());
       assert(await page.locator('#map-selection').getByRole('link', {name:'発行量の出典'}).isVisible());
-      await page.locator('#map-selection').getByRole('button', {name:'価格履歴を表示'}).click();
-      assert.equal(await page.locator('#asset').inputValue(), 'BTC');
-    } else {
-      const missingMajor = page.locator('#map-major-status .map-major-entry').filter({hasText: 'BTC'});
-      const lastClose = missingMajor.locator('button[data-symbol="BTC"]');
-      assert.match(await lastClose.textContent(), /直近日足 \$[\d,.]+.*JST/);
-      await lastClose.click();
-      assert.equal(await page.locator('#asset').inputValue(), 'BTC');
     }
-    const small = page.locator('#map button');
-    assert((await small.allTextContents()).every(label => label.trim().length > 0));
-    await page.locator('#asset').selectOption('XRP');
-    const price = page.locator('#series .primary-price-plot');
-    await price.locator('svg path').waitFor();
-    assert.equal(await price.locator('.price-tick').count(), 9);
-    assert.equal(await price.locator('rect').count(), 0);
-    await price.scrollIntoViewIfNeeded();
-    const initial = await price.locator('output').textContent();
-    const bounds = await price.locator('svg').boundingBox();
-    if (viewport.width < 1000) await page.touchscreen.tap(bounds.x + bounds.width * .2, bounds.y + bounds.height * .4);
-    else await page.mouse.click(bounds.x + bounds.width * .2, bounds.y + bounds.height * .4);
-    assert.notEqual(await price.locator('output').textContent(), initial);
-    await page.locator('#price-period').getByRole('button', {name:'1年', exact:true}).click();
-    await price.locator('svg path').waitFor();
-    assert.equal(await page.locator('#price-period [aria-pressed="true"]').textContent(), '1年');
-    const market = await page.evaluate(async () => {
-      const response = await fetch('/market.json');
-      if (!response.ok) throw new Error('Unable to read the market snapshot');
-      return response.json();
-    });
-    const referenceOnly = Object.keys(market.indicative_jpy ?? {}).find(symbol => !market.history[symbol] && !market.price_series_aliases?.[symbol]);
-    if (referenceOnly) {
-      await page.locator('#asset').selectOption(referenceOnly);
-      await page.locator('#series').getByRole('link', {name: /^ECB為替 /}).waitFor();
-      assert.match(await page.locator('#series').innerText(), /参考円換算.*¥/);
-      assert.equal(await price.count(), 0);
-      assert.equal(await page.locator('#price-period button').count(), 0);
-      await page.locator('#asset').selectOption('XRP');
-      await price.locator('svg path').waitFor();
+    for (const row of market.home_market.rows) {
+      const tile = page.locator('.home-quote[data-symbol="' + row.symbol + '"]');
+      const chart = tile.getByRole('group', {name:'参考円価格 · JPY'});
+      assert.equal(await chart.count(), row.price.length ? 1 : 0);
+      if (row.price.length) {
+        assert.equal(await chart.locator('rect').count(), 0);
+        const out = await chart.locator('xpath=following-sibling::output[1]').textContent();
+        assert.match(out, /¥/);
+        if (row.price.some((point,i) => i > 0 && point.end - row.price[i-1].end > 86400)) {
+          assert((await chart.locator('path').getAttribute('d')).match(/M/g).length > 1);
+        }
+      }
+      const bars = tile.locator('svg rect');
+      assert.equal(await bars.count(), row.volume.length);
     }
-    await page.locator('#map-mode').selectOption('recovery');
-    await page.locator('#map-mode').selectOption('all');
+    await page.locator('#home #today-news-status').waitFor();
+    const today = await page.evaluate(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10));
+    assert((await page.locator('#today-news time').evaluateAll(items =>
+      items.map(item => new Date(Date.parse(item.dateTime) + 9 * 3600000).toISOString().slice(0,10))))
+      .every(day => day === today));
+    const priced = market.home_market.rows.find(row => row.price.length > 1 && market.history[row.symbol]?.row_count > 40);
+    if (priced) {
+      await page.locator('.home-quote[data-symbol="' + priced.symbol + '"] a[href^="#signals"]').click();
+      await page.waitForURL('**/#signals/' + priced.symbol + '/chart');
+      const selection = page.locator('#asset-analysis-panel .chart-periods');
+      await selection.getByRole('button', {name:'1年', exact:true}).click();
+      assert.equal(await selection.locator('[aria-pressed="true"]').textContent(), '1年');
+    }
     await page.locator('#navigation a[href="#news"]').click();
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
@@ -110,6 +119,9 @@ try {
     assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
     await page.locator('#navigation a[href="#signals"]').click();
     const panel = page.locator('#asset-analysis-panel');
+    await page.locator('#signal-asset').selectOption('BTC');
+    const resetPeriod = panel.getByRole('button', {name:'3か月',exact:true});
+    await resetPeriod.click();
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     assert(await panel.locator('svg path').count() >= 5);

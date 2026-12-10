@@ -42,7 +42,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: node --check web/app.mjs && node tests/technical-indicators.mjs
+      - run: node --check web/app.mjs && node tests/technical-indicators.mjs && node tests/today-news.mjs
       - run: CI_PUBLIC_BUILD=1 CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev python -m ci.build
       - if: github.event_name == 'push'
         run: python -m ci.live "$GITHUB_SHA"

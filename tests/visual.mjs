@@ -12,11 +12,15 @@ const base = process.env.CI_TEST_URL;
 const phone = {width:390, height:844};
 const landscape = {width:844, height:390};
 
-async function screens(viewport) {
+async function screens(viewport, homeOnly = false) {
   const directory = join(output, String(viewport.width));
   await mkdir(directory, {recursive:true});
-  const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
+  const page = await browser.newPage({viewport, isMobile:viewport.width < 1000, hasTouch:viewport.width < 1000});
   try {
+    await page.goto(base + '#home');
+    await page.locator('#home-quote-grid article').first().waitFor();
+    await page.screenshot({path:join(directory, 'homepage.png'), fullPage:true});
+    if (homeOnly) return;
     await page.goto(base + '#signals/XRP/chart');
     await page.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     await page.locator('#asset-analysis-panel').screenshot({path:join(directory, 'asset-chart.png')});
@@ -49,7 +53,7 @@ async function screens(viewport) {
 }
 
 try {
-  await Promise.all([screens(phone), screens(landscape)]);
+  await Promise.all([screens(phone), screens(landscape), screens({width:1440,height:900}, true)]);
   for (const viewport of [phone, landscape]) {
     await verifyPortraits(browser, base, join(output, 'portraits-' + viewport.width), viewport);
   }

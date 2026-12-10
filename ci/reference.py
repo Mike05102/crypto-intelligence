@@ -48,7 +48,7 @@ def collect(history, today, indicative):
         body, retrieved = get(ECB_FX, 21600)
         observed = rates(body, today)
     except (ValueError, KeyError, URLError, TimeoutError, ElementTree.ParseError):
-        return {}, {}
+        return {}, {}, {}
     result = {}
     for symbol, series in history.items():
         if series['currency'] != 'USD':
@@ -67,4 +67,4 @@ def collect(history, today, indicative):
                                   price_retrieved_at=series['retrieved_at'], rows=prices)
     conversions = {symbol: point for symbol, quote in indicative.items()
                    if (point := quote_conversion(quote, observed, retrieved)) is not None}
-    return result, conversions
+    return result, conversions, observed

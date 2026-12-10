@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
+from ci.home import panels as home_panels
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
 from ci.sources import SPECTRUM_LIVE, TON_NATIVE_IDENTITY
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
@@ -83,6 +84,7 @@ def main():
     market['data_coverage'] = dict(candidates=len(symbols), retail=len(retail), observations={
         name: dict(candidates=len(available & symbols), retail=len(available & retail)) for name, available in counts.items()})
     turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
+    market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'))
     previous_turnover = {}
     for row in turnover:
         for symbol, (_, amount, venues) in row['values'].items():

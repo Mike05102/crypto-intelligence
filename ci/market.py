@@ -201,7 +201,7 @@ def collect():
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
-    reference, indicative_jpy = collect_reference(history, now.date(), indicative)
+    reference, indicative_jpy, ecb_rates = collect_reference(history, now.date(), indicative)
     for symbol, checks in quote_audit['by_asset'].items():
         checks['jpy'] = ('observed' if symbol in indicative_jpy else
                          'fx_unavailable' if symbol in indicative else 'usd_unavailable')
@@ -213,7 +213,7 @@ def collect():
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=indicative, indicative_jpy=indicative_jpy,
-                reference_jpy=reference, rolling_turnover=turnover, quote_audit=quote_audit, news=collect_news(symbols),
+                reference_jpy=reference, ecb_rates=ecb_rates, rolling_turnover=turnover, quote_audit=quote_audit, news=collect_news(symbols),
                 network_activity=networks.get('ETH'), network_activities=networks, chain_activity=chain_activity,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,

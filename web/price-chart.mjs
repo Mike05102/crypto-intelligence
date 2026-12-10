@@ -8,7 +8,7 @@ function svg(tag, attributes) {
 }
 
 export function pricePlot(host, series, options) {
-  const bounds = {left: 9, right: 267, top: 14, bottom: 148};
+  const bounds = {left: 9, right: 267, top: 14, bottom: options.compact ? 73 : 148};
   const rows = series.flatMap(item => item.rows);
   if (!rows.length) return;
   const end = options.end ?? Math.max(...rows.map(row => row.end));
@@ -23,10 +23,11 @@ export function pricePlot(host, series, options) {
   const lower = options.domain?.[0] ?? low;
   const high = options.domain?.[1] ?? max + pad;
   const price = value => bounds.bottom - (value - lower) / (high - lower) * (bounds.bottom - bounds.top);
-  const chart = svg('svg', {viewBox:'0 0 360 181', class:'price-plot', role:'group',
+  const chart = svg('svg', {viewBox:options.compact ? '0 0 360 102' : '0 0 360 181', class:'price-plot', role:'group',
     'aria-label':options.title + ' · ' + options.unit, tabindex:0});
-  for (let index = 0; index <= 4; index++) {
-    const value = lower + (high - lower) * index / 4;
+  const ticks = options.compact ? 2 : 4;
+  for (let index = 0; index <= ticks; index++) {
+    const value = lower + (high - lower) * index / ticks;
     const y = price(value);
     chart.append(svg('line', {x1:bounds.left, x2:bounds.right, y1:y, y2:y, class:'price-grid'}));
     const label = svg('text', {x:bounds.right + 7, y:y + 3, class:'price-tick'});

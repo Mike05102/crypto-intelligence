@@ -10,7 +10,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, SEC_NEWS
+from ci.news import parse_releases
+from ci.sources import CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, RELEASE_FEEDS, SEC_NEWS
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
@@ -23,6 +24,7 @@ FEEDS = {
            {'Protocol Announcements', 'Research & Development', 'Ecosystem Development'}),
 }
 LIMIT = 20
+PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in ('BTC', 'SOL', 'XRP')}
 
 
 def item_key(url):
@@ -62,19 +64,26 @@ def entries(body, domain, terms, retrieved_at, categories=None):
 def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     cutoff = (now - timedelta(days=45)).isoformat()
     sources = {}
-    for name, (url, domain, terms, categories) in FEEDS.items():
+    urls = {name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
+    for name, url in urls.items():
         earlier = previous.get('sources', {}).get(name, {})
         articles = {item_key(row['url']): row for row in earlier.get('items', [])}
         last_success = earlier.get('last_success')
         try:
             body, retrieved_at = fetch(url, 900)
-            current = entries(body, domain, terms, retrieved_at, categories)
+            if name in PROJECT_FEEDS:
+                current = {item_key(row['url']): dict(url=row['url'], title=row['title'][1], title_ja=row['title'][0],
+                           published_at=row['published_at'], retrieved_at=row['retrieved_at'])
+                           for row in parse_releases(body, name, retrieved_at)}
+            else:
+                _, domain, terms, categories = FEEDS[name]
+                current = entries(body, domain, terms, retrieved_at, categories)
             for key, row in current.items():
                 if key not in articles or any(articles[key][field] != row[field] for field in ('title', 'published_at')):
                     articles[key] = row
             last_success = retrieved_at
             status = 'observed'
-        except (ValueError, TypeError, URLError, TimeoutError, ElementTree.ParseError):
+        except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, ElementTree.ParseError):
             status = 'unavailable'
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)

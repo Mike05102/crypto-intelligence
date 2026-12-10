@@ -12,26 +12,32 @@
 <link rel="stylesheet" href="crypto.css">
 <script type="module" src="app.mjs"></script>
 </head>
-<body>
-<header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><button id="language" type="button">English</button></header>
-<nav class="terminal-nav" id="navigation" aria-label="Navigation"></nav>
+<body class="ci-app">
+<div class="ci-shell">
+  <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><div id="market-freshness"><time id="observed"></time><time id="updated"></time></div><button id="language" type="button">English</button></header>
+  <nav class="terminal-nav" id="navigation" aria-label="Navigation"></nav>
+</div>
 <main class="world-main">
   <p id="load" role="status"></p>
   <section id="home">
-    <div class="section-title"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1><span id="updated"></span></div>
-    <h2 data-ja="市場サマリー" data-en="Market summary"></h2><div id="summary" class="motion-signals"></div>
-    <div class="dashboard">
-      <section class="motion-panel"><h2 data-ja="市場マップ" data-en="Market map"></h2>
-        <div class="world-controls"><label><span data-ja="表示" data-en="View"></span> <select id="map-mode"><option value="all" data-ja="時価総額" data-en="Market cap"></option><option value="recovery" data-ja="回復シグナル" data-en="Recovery signals"></option></select></label></div>
-        <p id="map-date" class="caption"></p><div id="map-major-status" class="caption" hidden></div><div id="map" class="map"></div><div id="map-selection" class="map-selection" aria-live="polite" hidden></div>
-        <p class="caption" data-ja="円の面積は時価総額。緑は上昇、赤は下落、青は横ばい。USD日足で比較。" data-en="Circle area shows market cap. Green means up, red down and blue flat. Returns use daily USD closes."></p>
-        <p id="map-coverage" class="caption"></p><details id="map-other"><summary data-ja="小さい円・時価総額が揃わない銘柄" data-en="Small circles and assets without matching market caps"></summary><div id="map-missing"></div></details>
+    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1><div id="summary" aria-label="Market breadth"></div></div>
+    <div class="market-overview">
+      <section class="market-news"><header class="market-section-heading"><h2 data-ja="今日のニュース" data-en="Today’s news"></h2><a href="#news" data-ja="過去のニュース" data-en="News archive"></a></header>
+        <p id="today-news-status" class="market-meta"></p><div id="today-news"></div></section>
+      <section class="market-map"><header class="market-section-heading"><h2 data-ja="市場マップ" data-en="Market map"></h2></header>
+        <p id="map-date" class="market-meta"></p><div id="map" class="map"></div>
+        <div id="map-selection" class="map-selection" aria-live="polite" hidden></div>
+        <p id="map-coverage" class="market-meta"></p>
+        <p class="market-meta" data-ja="面積は同日時価評価に比例。色はUSD日足の騰落。最大円の4%未満と欠測はその他に集約。" data-en="Area is proportional to same-day valuation. Color shows the USD daily return. Values below 4% of the largest circle and missing data are grouped."></p>
+        <a id="map-other" href="#directory"></a>
       </section>
-      <section class="motion-panel"><h2 data-ja="今日の重要な変化" data-en="Key market changes"></h2><div id="important"></div></section>
-      <section class="motion-panel" id="chart"><h2 data-ja="価格・出来高" data-en="Price and volume"></h2><label><span data-ja="銘柄" data-en="Asset"></span> <select id="asset"></select></label><div id="price-period"></div><div id="series"></div></section>
     </div>
+    <section id="home-quotes"><header class="market-section-heading"><h2 data-ja="主要10銘柄の価格・出来高" data-en="Top 10 · Price and volume"></h2></header>
+      <p id="home-window" class="market-meta"></p><p id="home-method" class="market-meta"></p>
+      <div id="home-quote-grid"></div>
+    </section>
   </section>
-  <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" id="operator-coverage" aria-live="polite"></p><div class="world-controls"><label><span data-ja="銘柄検索" data-en="Search assets"></span> <input id="search" type="search"></label>
+  <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" id="operator-coverage" aria-live="polite"></p><div class="world-controls directory-controls"><label><span data-ja="銘柄を選択" data-en="Select an asset"></span> <select id="directory-asset"></select></label><label><span data-ja="銘柄検索（任意）" data-en="Search assets (optional)"></span> <input id="search" type="search"></label>
 <label><span data-ja="取扱記載の業者" data-en="Reported operator"></span> <select id="operator"></select></label>
 <label><input id="retail-only" type="checkbox"> <span data-ja="個人口座と現物取扱を照合済み" data-en="Documented individual spot access"></span></label>
 <label><span data-ja="表示順" data-en="Sort"></span> <select id="market-sort"><option value="symbol" data-ja="銘柄順" data-en="Symbol"></option><option value="venues" data-ja="取扱記載の業者数順" data-en="Reported operator count"></option></select></label>

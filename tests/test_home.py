@@ -1,0 +1,32 @@
+import unittest
+from datetime import datetime
+
+from ci.home import DAY, panels
+
+
+class HomePanels(unittest.TestCase):
+    def test_ranking_requires_documented_spot_and_rolling_values_use_prior_fx(self):
+        end = int(datetime.fromisoformat('2026-12-10T00:00:00+00:00').timestamp())
+        market = dict(built_at='2026-12-10T03:00:00+00:00',
+            registry={'venue_notices':[
+                {'symbol':'BTC','retail_account_source_url':'https://example.invalid/eligibility','modes':['dealer']},
+                {'symbol':'ETH','retail_account_source_url':'https://example.invalid/eligibility','modes':['dealer'],
+                 'scheduled_end':'2026-12-09T09:00:00+00:00','ending_modes':['dealer']},
+            ]},
+            market_caps={'BTC':{'recent':[{'end':end,'amount_usd':1}]},
+                         'ETH':{'recent':[{'end':end,'amount_usd':2}]}},
+            history={'BTC':{'currency':'USD','rows':[{'start':end-DAY,'end':end,'volume':None}]}},
+            reference_jpy={'BTC':{'rows':[{'end':end,'close':125}],'source_urls':['https://example.invalid/price']}})
+        rows = [dict(observed=end-DAY+3600,retrieved=end-DAY+3700,values={'BTC':[1,4,3]}),
+                dict(observed=end+3600,retrieved=end+3700,values={'BTC':[1,5,3]})]
+        home = panels(market, rows, {'2026-12-08':{'JPY':'120','USD':'1'},
+                                    '2026-12-09':{'JPY':'135','USD':'1'}})
+        self.assertEqual(home['eligible'], 1)
+        self.assertEqual(home['end'] - home['start'], 90 * DAY)
+        row, = home['rows']
+        self.assertEqual(row['price'], [{'end':end-DAY,'value':125}])
+        self.assertEqual(row['volume_kind'], 'rolling')
+        self.assertEqual(row['volume'], [{'end':end-DAY+3600,'value':480,'fx_day':'2026-12-08'}])
+        missing = panels(market, rows, {})['rows'][0]
+        self.assertEqual(missing['rolling_count'], 1)
+        self.assertEqual(missing['volume'], [])
