@@ -112,9 +112,11 @@ try {
       !market.history[symbol].rows.some(row => row.volume != null));
     if (archivedAsset) {
       await page.locator('#signal-asset').selectOption(archivedAsset);
-      const archivedVolume = panel.getByRole('group', {name:'保存した24時間出来高の推移 · USD'});
-      await archivedVolume.waitFor();
-      assert(await archivedVolume.locator('rect').count() > 1);
+      const selectedChart = panel.locator('section').filter({has:page.getByRole('heading', {
+        name:archivedAsset + ' · チャート分析', exact:true,
+      })});
+      const archivedVolume = selectedChart.getByRole('group', {name:'保存した24時間出来高の推移 · USD'});
+      await archivedVolume.locator('rect').nth(1).waitFor();
       await page.locator('#signal-asset').selectOption('BTC');
     }
     const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol]);
