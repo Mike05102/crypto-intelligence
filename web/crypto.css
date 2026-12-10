@@ -24,7 +24,7 @@
 #comparison { margin-top: 1rem; }
 #comparison[hidden], .asset-guide[hidden] { display:none; }
 #operator { max-width:min(70vw, 28rem); }
-.asset-portrait { position:relative; }
+.asset-portrait { position:relative; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); }
 .operator-links { display:grid; gap:.3rem; min-width:10rem; }
 .operator-links a { min-height:24px; }
 #map button { display:grid; align-content:center; gap:.15rem; }
@@ -34,14 +34,17 @@
 .asset-portrait-single { aspect-ratio:1; }
 
 /* The original remains visible throughout playback. */
-.asset-portrait img, .portrait-motion { display:block; width:100%; height:100%; object-fit:contain; }
+.asset-portrait img, .portrait-motion, .portrait-regional-layer { grid-area:1 / 1; display:block; width:100%; height:100%; object-fit:contain; }
 .asset-portrait img[data-fallback] { width:300%; height:100%; max-width:none; object-fit:fill; transform:translateX(var(--fallback-offset)); }
-.portrait-motion { position:absolute; inset:0; pointer-events:none; }
+.portrait-motion, .portrait-regional-layer { pointer-events:none; }
+.portrait-regional-layer { z-index:1; }
+.portrait-motion { z-index:2; }
+.asset-portrait:not([data-moving]) .portrait-motion { display:none; }
  .portrait-motion g { visibility:hidden; animation:portrait-blink 5.3s steps(1,end) infinite; }
 .portrait-motion .portrait-half-frame { animation-name:portrait-half; }
 .portrait-motion .portrait-companion-frame { animation:portrait-pet 7.1s steps(1,end) infinite; }
 .asset-portrait[data-character="XRP"] .portrait-companion-frame { animation-name:portrait-crane; }
-.portrait-paused .portrait-motion g { animation-play-state:paused; }
+.asset-portrait:not([data-moving]) .portrait-motion g { animation-play-state:paused; }
 @keyframes portrait-blink { 0%, 30%, 100% { visibility:hidden } 28% { visibility:visible } }
 @keyframes portrait-half { 0%, 28%, 32%, 100% { visibility:hidden } 27%, 30% { visibility:visible } }
 @keyframes portrait-pet { 0%, 53%, 100% { visibility:hidden } 51% { visibility:visible } }
@@ -181,6 +184,3 @@
 .analysis-legend li::before { content:""; display:inline-block; width:.9rem; height:.2rem; margin:0 .32rem .2rem 0; background:var(--series-color); }
 .analysis-evidence .asset-signal-result { margin:.5rem 0; }
 #news-themes:not(:empty) { margin:.6rem 0; }
-
-/* Regional SVG definitions are invisible; the original image stays in its frame. */
-.portrait-regional-defs { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
