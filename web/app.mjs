@@ -1017,10 +1017,6 @@ function render(market) {
       ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
     };
     const biography = $('profile-list');
-    const toggle = node('button', t('アニメーションを一時停止', 'Pause animation'));
-    toggle.type = 'button';
-    toggle.setAttribute('aria-pressed', 'false');
-    biography.append(toggle);
     for (const [symbol, guide] of Object.entries(guides)) {
       if (!names.has(symbol)) continue;
       const item = node('article', null, 'motion-panel');
@@ -1049,7 +1045,12 @@ function render(market) {
         });
         portrait.append(art);
         art.src = new URL('./art/' + file, import.meta.url);
-        item.append(portrait);
+        const card = node('div', null, 'asset-portrait-card');
+        const play = node('button', t('アニメーションを再生', 'Play animation'));
+        play.type = 'button';
+        play.setAttribute('data-portrait-play', '');
+        card.append(portrait, play);
+        item.append(card);
       }
       for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
       if (supplemental[symbol]) {
@@ -1117,7 +1118,7 @@ function render(market) {
     });
     addEventListener('hashchange', showProfile);
     showProfile();
-    mountPortraitMotion(biography, toggle, t);
+    mountPortraitMotion(biography, t);
   }
   let profilesRequested = false;
   let directoryRequested = false;

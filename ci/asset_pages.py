@@ -9,9 +9,9 @@ from urllib.parse import quote, urlsplit
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
 CORE_NAMES = dict(BTC='Bitcoin', ETH='Ethereum', SOL='Solana', XRP='XRP', ADA='Cardano', DOGE='Dogecoin')
 LABELS = {
-    'ja': ('暗号資産の通貨解説', '日本の暗号資産市場', '公式資料・出典（外部）', '取扱情報・ニュースを見る',
+    'ja': ('暗号資産の通貨解説', '日本の暗号資産市場', '公式資料・出典（外部）', 'キャラクター・取扱情報・ニュースを見る',
            ('歴史', '技術と合意方式', '用途と供給', '強みとリスク')),
-    'en': ('Crypto asset guides', 'Japan crypto markets', 'Official sources (external)', 'See availability and news',
+    'en': ('Crypto asset guides', 'Japan crypto markets', 'Official sources (external)', 'See character, availability and news',
            ('History', 'Technology and consensus', 'Utility and supply', 'Strengths and risks')),
 }
 

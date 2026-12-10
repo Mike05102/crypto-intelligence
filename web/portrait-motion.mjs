@@ -108,9 +108,9 @@ function overlay(symbol) {
   return layer;
 }
 
-export function mountPortraitMotion(root, toggle, t) {
+export function mountPortraitMotion(root, t) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  mountRegionalMotion(root, reduced);
+  mountRegionalMotion(root, reduced, t);
   for (const figure of root.querySelectorAll('.asset-portrait')) {
     const symbol = figure.dataset.character;
     const art = drawings[symbol];
@@ -125,17 +125,4 @@ export function mountPortraitMotion(root, toggle, t) {
     if (image.complete) mount();
     else image.addEventListener('load', mount, {once:true});
   }
-  const update = () => {
-    const paused = root.classList.contains('portrait-paused');
-    toggle.disabled = reduced.matches;
-    toggle.setAttribute('aria-pressed', String(paused));
-    toggle.textContent = reduced.matches ? t('端末設定で動きを軽減中', 'Reduced motion is on')
-      : paused ? t('アニメーションを再開', 'Resume animation') : t('アニメーションを一時停止', 'Pause animation');
-  };
-  reduced.addEventListener('change', update);
-  toggle.addEventListener('click', () => {
-    root.classList.toggle('portrait-paused');
-    update();
-  });
-  update();
 }

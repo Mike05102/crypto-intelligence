@@ -250,33 +250,29 @@ try {
     await figure.scrollIntoViewIfNeeded();
     const overlay = figure.locator('svg.portrait-motion');
     await overlay.waitFor();
-    const regional = figure.locator('canvas.portrait-regional-layer');
+    const regional = figure.locator('.portrait-sprite-layer');
     await regional.waitFor();
-    await page.waitForFunction(() => {
-      const canvas = document.querySelector('[data-character="BTC"] canvas');
-      return canvas?.getContext('2d').getImageData(102, 654, 1, 1).data[3] === 255;
-    });
-    assert.equal(await page.locator('#profiles canvas').count(), 1);
-    await page.getByRole('button', {name: 'Pause animation'}).click();
-    const resume = page.getByRole('button', {name: 'Resume animation'});
-    assert.equal(await resume.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#profiles .portrait-sprite-layer').count(), 1);
+    const controls = figure.locator('..');
+    await controls.getByRole('button', {name:'Pause animation'}).click();
     await regional.waitFor({state:'detached'});
     assert.equal(await overlay.locator('[data-part="character"]').evaluate(element =>
       getComputedStyle(element).animationPlayState), 'paused');
-    await resume.click();
+    await controls.getByRole('button', {name:'Play animation'}).click();
     await figure.scrollIntoViewIfNeeded();
+    await regional.waitFor();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(
       '[data-character="BTC"] [data-part="character"]')).visibility === 'visible', null, {timeout:7000});
     await page.emulateMedia({reducedMotion:'reduce'});
-    await page.getByRole('button', {name:'Reduced motion is on'}).waitFor();
-    assert.equal(await page.locator('.portrait-motion:visible, .portrait-regional-layer').count(), 0);
+    assert(await controls.getByRole('button', {name:'Reduced motion is on'}).isDisabled());
+    assert.equal(await page.locator('.portrait-motion:visible, .portrait-sprite-layer').count(), 0);
     assert(await figure.locator('img').isVisible());
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#profile-asset').selectOption('ZPGPT');
     await page.locator('[data-character="ZPGPT"] img').waitFor();
     const other = page.locator('[data-character="ZPGPT"]');
     await other.scrollIntoViewIfNeeded();
-    await other.locator('.portrait-regional-layer').waitFor();
+    await other.locator('.portrait-sprite-layer').waitFor();
     assert.equal(await regional.count(), 0);
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});

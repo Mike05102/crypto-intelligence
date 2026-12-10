@@ -17,7 +17,9 @@
 
 .asset-guide { display:flow-root; margin-block:1rem; }
 .asset-guide p { margin-block:.6rem; }
-.asset-portrait { float:inline-start; width:clamp(7rem, 20vw, 12rem); aspect-ratio:1 / 2; margin:.7rem 1rem .7rem 0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }
+.asset-portrait-card { float:inline-start; width:clamp(7rem, 20vw, 12rem); margin:.7rem 1rem .7rem 0; }
+.asset-portrait-card button { width:100%; min-height:44px; margin-top:.35rem; text-wrap:balance; }
+.asset-portrait { aspect-ratio:1 / 2; margin:0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }
 
 .news-note { margin-block: .65rem; }
 .news-note h3 { margin-top: .55rem; }
@@ -34,10 +36,12 @@
 .asset-portrait-single { aspect-ratio:1; }
 
 /* The original remains visible throughout playback. */
-.asset-portrait img, .portrait-motion, .portrait-regional-layer { grid-area:1 / 1; display:block; width:100%; height:100%; object-fit:contain; }
+.asset-portrait img, .portrait-motion { grid-area:1 / 1; display:block; width:100%; height:100%; object-fit:contain; }
 .asset-portrait img[data-fallback] { width:300%; height:100%; max-width:none; object-fit:fill; transform:translateX(var(--fallback-offset)); }
-.portrait-motion, .portrait-regional-layer { pointer-events:none; }
-.portrait-regional-layer { z-index:1; }
+.portrait-motion, .portrait-sprite-layer { pointer-events:none; }
+.portrait-sprite-layer { grid-area:1 / 1; position:relative; place-self:center; z-index:1; overflow:hidden; }
+.portrait-sprite { position:absolute; background-repeat:no-repeat; animation:portrait-sprite steps(var(--sprite-frames), end) infinite; }
+@keyframes portrait-sprite { from { background-position:0 0; } to { background-position:100% 0; } }
 .portrait-motion { z-index:2; }
 .asset-portrait:not([data-moving]) .portrait-motion { display:none; }
  .portrait-motion g { visibility:hidden; animation:portrait-blink 5.3s steps(1,end) infinite; }
@@ -49,12 +53,12 @@
 @keyframes portrait-half { 0%, 28%, 32%, 100% { visibility:hidden } 27%, 30% { visibility:visible } }
 @keyframes portrait-pet { 0%, 53%, 100% { visibility:hidden } 51% { visibility:visible } }
 @keyframes portrait-crane { 0%, 54%, 100% { visibility:hidden } 51% { visibility:visible } }
-#profile-list[data-single] .asset-portrait { width:clamp(9rem, 42vw, 16rem); }
+#profile-list[data-single] .asset-portrait-card { width:clamp(9rem, 42vw, 16rem); }
 @media (max-width:36rem) {
-  #profile-list[data-single] .asset-portrait { float:none; width:min(100%, 16rem); margin:.75rem auto; }
-  #profile-list[data-single] .asset-portrait:not(.asset-portrait-single) { width:min(100%, 11rem); }
+  #profile-list[data-single] .asset-portrait-card { float:none; width:min(100%, 16rem); margin:.75rem auto; }
+  #profile-list[data-single] .asset-portrait:not(.asset-portrait-single) { width:min(100%, 11rem); margin-inline:auto; }
 }
-@media (prefers-reduced-motion:reduce) { .portrait-motion { display:none; } }
+@media (prefers-reduced-motion:reduce) { .portrait-motion, .portrait-sprite-layer { display:none; } }
 .map { gap:.45rem; min-height:11rem; align-content:center; }
 .map button { min-height:0; min-width:0; flex:none; background:color-mix(in srgb, currentColor 12%, var(--bg, #10171b)); box-shadow:none; }
 #map-missing { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
