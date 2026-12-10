@@ -1046,10 +1046,7 @@ function render(market) {
         portrait.append(art);
         art.src = new URL('./art/' + file, import.meta.url);
         const card = node('div', null, 'asset-portrait-card');
-        const play = node('button', t('アニメーションを再生', 'Play animation'));
-        play.type = 'button';
-        play.setAttribute('data-portrait-play', '');
-        card.append(portrait, play);
+        card.append(portrait);
         item.append(card);
       }
       for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
@@ -1118,7 +1115,7 @@ function render(market) {
     });
     addEventListener('hashchange', showProfile);
     showProfile();
-    mountPortraitMotion(biography, t);
+    mountPortraitMotion(biography);
   }
   let profilesRequested = false;
   let directoryRequested = false;

@@ -1,112 +1,92 @@
-import {spriteFrames, sprites} from './portrait-motion-sprites.mjs';
+import {portraitLayers} from './portrait-motion-layers.mjs';
 
-export function mountRegionalMotion(root, reduced, t) {
-  const paused = new Set();
-  const items = new Map();
-  let active;
+export function mountCompanionMotion(root, blink) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const figures = Array.from(root.querySelectorAll('.asset-portrait'));
+  const visible = new Set();
+  const active = new Map();
 
-  function updateButton(item) {
-    const playing = active?.item === item;
-    item.button.disabled = reduced.matches;
-    item.button.textContent = reduced.matches ? t('端末設定で動きを軽減中', 'Reduced motion is on')
-      : playing ? t('アニメーションを一時停止', 'Pause animation')
-      : t('アニメーションを再生', 'Play animation');
-  }
-
-  function stop() {
-    if (!active) return;
-    const {item, layer} = active;
-    active = null;
-    layer.remove();
-    item.figure.removeAttribute('data-moving');
-    updateButton(item);
-  }
-
-  function start(item, [width, height, ...patches]) {
-    const layer = document.createElement('div');
-    layer.className = 'portrait-sprite-layer';
-    layer.setAttribute('aria-hidden', 'true');
-    for (const [index, [left, top, w, h, period, phase]] of patches.entries()) {
-      const part = document.createElement('span');
-      part.className = 'portrait-sprite';
-      part.dataset.part = index === 0 ? 'person' : 'companion';
-      part.style.left = left / width * 100 + '%';
-      part.style.top = top / height * 100 + '%';
-      part.style.width = w / width * 100 + '%';
-      part.style.height = h / height * 100 + '%';
-      part.style.setProperty('--sprite-frames', spriteFrames);
-      part.style.backgroundSize = (spriteFrames + 1) * 100 + '% 100%';
-      const url = new URL('./art/portrait-sprites/' + item.symbol.toLowerCase() + '-' + index + '.webp', import.meta.url);
-      part.style.backgroundImage = 'url("' + url.href + '")';
-      part.style.animationDuration = period + 'ms';
-      part.style.animationDelay = -phase + 'ms';
-      layer.append(part);
-    }
-    active = {item, layer};
-    item.figure.append(layer);
-    item.figure.setAttribute('data-moving', '');
-    updateButton(item);
+  function stop(figure) {
+    const motion = active.get(figure);
+    if (!motion) return;
+    motion.frame.remove();
+    motion.blink.remove();
+    active.delete(figure);
   }
 
   function refresh() {
-    const figure = !reduced.matches && !document.hidden && !root.closest('[hidden]') &&
-      root.hasAttribute('data-single') ? root.querySelector('.asset-guide:not([hidden]) .asset-portrait') : null;
-    const item = items.get(figure);
-    const sprite = sprites[item?.symbol];
-    const bounds = figure?.getBoundingClientRect();
-    if (!sprite || paused.has(item.symbol) || !item.image.complete || item.image.dataset.fallback ||
-        item.image.naturalWidth !== sprite[0] || item.image.naturalHeight !== sprite[1] ||
-        !bounds?.width || bounds.bottom <= 0 || bounds.top >= innerHeight) {
-      stop();
-      return;
+    const idle = reduced.matches || document.hidden || root.closest('[hidden]');
+    for (const figure of active.keys()) {
+      if (idle || !visible.has(figure) || figure.closest('[hidden]')) stop(figure);
     }
-    if (active?.item !== item) {
-      stop();
-      start(item, sprite);
+    if (idle) return;
+    for (const figure of visible) {
+      if (figure.closest('[hidden]')) continue;
+      const symbol = figure.dataset.character;
+      const image = figure.querySelector('img');
+      if (!image.complete || image.dataset.fallback || !portraitLayers[symbol]) continue;
+      const [width,height,[left,top,w,h,travel],eyes] = portraitLayers[symbol];
+      if (image.naturalWidth !== width || image.naturalHeight !== height) continue;
+      let motion = active.get(figure);
+      if (!motion) {
+        const frame = document.createElement('div');
+        frame.className = 'portrait-jump-frame';
+        frame.setAttribute('aria-hidden','true');
+        const area = document.createElement('div');
+        area.className = 'portrait-jump-area';
+        area.style.left = left / width * 100 + '%';
+        area.style.top = top / height * 100 + '%';
+        area.style.width = w / width * 100 + '%';
+        area.style.height = h / height * 100 + '%';
+        area.style.setProperty('--hop', travel / h * 100 + '%');
+        area.style.setProperty('--hop-period', 3600 + symbol.charCodeAt(0) * 13 + 'ms');
+        const url = new URL('./art/portrait-jumps/' + symbol.toLowerCase() + '.webp', import.meta.url);
+        area.style.setProperty('--jump-image', 'url("' + url.href + '")');
+        for (const part of ['ground','companion']) {
+          const layer = document.createElement('span');
+          layer.className = 'portrait-jump-' + part;
+          area.append(layer);
+        }
+        frame.append(area);
+        motion = {frame, blink:blink(symbol,width,height,eyes)};
+        figure.append(motion.frame, motion.blink);
+        active.set(figure,motion);
+      }
+      const scale = Math.min(image.clientWidth / width, image.clientHeight / height);
+      motion.frame.style.width = width * scale + 'px';
+      motion.frame.style.height = height * scale + 'px';
     }
-    // Match the original's object-fit rectangle, including letterboxing.
-    const scale = Math.min(item.image.clientWidth / sprite[0], item.image.clientHeight / sprite[1]);
-    active.layer.style.width = sprite[0] * scale + 'px';
-    active.layer.style.height = sprite[1] * scale + 'px';
   }
 
-  for (const figure of root.querySelectorAll('.asset-portrait')) {
-    const symbol = figure.dataset.character;
-    const button = figure.nextElementSibling;
-    if (!sprites[symbol] || !button?.matches('button[data-portrait-play]')) continue;
-    const item = {figure, image:figure.querySelector('img'), button, symbol};
-    items.set(figure, item);
-    button.addEventListener('click', () => {
-      if (active?.item === item) paused.add(symbol);
-      else {
-        paused.delete(symbol);
-        if (!root.hasAttribute('data-single')) {
-          location.hash = 'profiles/' + encodeURIComponent(symbol);
-          addEventListener('hashchange', () => {
-            figure.scrollIntoView({block:'center'});
-            refresh();
-          }, {once:true});
-          return;
-        }
+  function checkViewport() {
+    visible.clear();
+    if (!root.closest('[hidden]')) {
+      for (const figure of figures) {
         const bounds = figure.getBoundingClientRect();
-        if (bounds.bottom <= 0 || bounds.top >= innerHeight) figure.scrollIntoView({block:'center'});
+        if (bounds.width && bounds.bottom > 0 && bounds.top < innerHeight) visible.add(figure);
+      }
+    }
+    refresh();
+  }
+
+  const supportsIntersection = typeof IntersectionObserver === 'function';
+  const change = supportsIntersection ? refresh : checkViewport;
+  if (supportsIntersection) {
+    const observer = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting} of entries) {
+        if (isIntersecting) visible.add(target);
+        else visible.delete(target);
       }
       refresh();
     });
-    updateButton(item);
-  }
+    figures.forEach(figure => observer.observe(figure));
+  } else addEventListener('scroll', checkViewport, {passive:true});
 
-  const observer = new MutationObserver(refresh);
-  const section = root.closest('#profiles');
-  if (section) observer.observe(section, {attributes:true, attributeFilter:['hidden']});
-  root.addEventListener('load', refresh, true);
-  reduced.addEventListener('change', () => {
-    refresh();
-    for (const item of items.values()) updateButton(item);
-  });
-  document.addEventListener('visibilitychange', refresh);
-  addEventListener('hashchange', refresh);
-  addEventListener('resize', refresh);
-  addEventListener('scroll', refresh, {passive:true});
-  refresh();
+  root.addEventListener('load', change, true);
+  reduced.addEventListener('change', change);
+  document.addEventListener('visibilitychange', change);
+  addEventListener('hashchange', change);
+  addEventListener('resize', change);
+  addEventListener('pageshow', change);
+  change();
 }
