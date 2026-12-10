@@ -251,8 +251,11 @@ def analyze(market, turnover=()):
             # the aggregate. A symbol with no outcome has no return estimate.
             price_symbols = {event.get('price_symbol', symbol) for event in detected} | {'BTC'}
             histories = {name: market['history'][name] for name in price_symbols & market['history'].keys()}
-            summary, = evaluate(detected, histories, rules=(rule,), horizons=(24,))[rule]
-            row['performance_24h'] = summary
+            results = evaluate(detected, histories, rules=(rule,),
+                               horizons=HORIZONS if detected else (24,))[rule]
+            row['performance_24h'] = next(result for result in results if result['hours'] == 24)
+            if settled := [result for result in results if result['count']]:
+                row['settled'] = settled
             row['last_detection'] = detected[-1]['time'] if detected else None
     prices = close_prices(market['history'])
     annotate_btc_regime(events, prices)

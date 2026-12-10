@@ -330,6 +330,28 @@ export function mountAssetAnalysis(market, ui) {
         transactions: t('日次取引件数', 'Daily transactions'),
         active_addresses: t('日次の送信アドレス数', 'Daily unique senders'),
       };
+      const fortnight = chain.daily.slice(-14);
+      const end = dates.at(-1);
+      const contiguous = fortnight.length === 14 && dates.slice(-14).every((stamp, i) => stamp === end - (13 - i) * DAY);
+      if (contiguous && fortnight.every(row => Number.isFinite(row.active_addresses) && Number.isFinite(row.transactions))) {
+        const summarize = (rows, key, scale) => rows.reduce((sum, row) => sum + row[key], 0) / scale;
+        const prior = fortnight.slice(0,7);
+        const recent = fortnight.slice(7);
+        const readings = [
+          [t('1日平均送信アドレス', 'Average daily senders'), 'active_addresses', 7],
+          [t('7日間の取引件数', 'Transactions in seven days'), 'transactions', 1],
+        ].map(([title, key, scale]) => {
+          const previous = summarize(prior, key, scale);
+          const current = summarize(recent, key, scale);
+          return [title, format.format(current), format.format(previous), previous > 0 ? pct(current / previous - 1) : '—'];
+        });
+        const range = (start, finish) => dailyAxis.format((end - start * DAY) * 1000) + '–' +
+          dailyAxis.format((end - finish * DAY) * 1000) + ' UTC';
+        host.append(node('h3', t('ネットワーク利用の週間比較', 'Weekly network activity comparison')),
+          table([t('指標', 'Metric'), range(7,1), range(14,8), t('前週比', 'Change')], readings),
+          node('p', t('複数日に利用した同一アドレスは各日で集計します。',
+            'Sender counts are daily averages. A sender active on several days can be counted on each day.'), 'caption'));
+      }
       for (const [metric, label] of Object.entries(labels)) {
         const points = chain.daily.map((row, index) => ({end:dates[index], value:row[metric],
           breakBefore:index > 0 && dates[index] - dates[index - 1] > DAY}));
@@ -357,13 +379,25 @@ export function mountAssetAnalysis(market, ui) {
     }
     if (vesting) host.append(node('h3', t('公表された供給計画', 'Published vesting plan')),
       link(t('財団の開示資料', 'Foundation disclosure'), vesting.source_url));
-    const peers = market.token_valuation?.rows;
-    if (peers?.some(row => row.symbol === symbol)) {
-      const comparable = [...peers].sort((a,b) => a.cap_usd/a.addresses - b.cap_usd/b.addresses);
+    const valuation = market.token_valuation;
+    const peer = valuation?.rows?.find(row => row.symbol === symbol);
+    if (peer) {
+      const comparable = valuation.rows.filter(row => row.scope === peer.scope)
+        .sort((a,b) => a.cap_usd/a.addresses - b.cap_usd/b.addresses);
       host.append(node('h3', t('同種銘柄の利用と評価', 'Peer usage and valuation')),
-        table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'), t('1アドレス当たりの保有評価額', 'Value held per active address')],
-          comparable.map(row => [row.symbol, format.format(row.addresses), usd(row.cap_usd / row.addresses)])),
-        node('p', date(market.token_valuation.time), 'caption'));
+        table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'), t('時価総額', 'Market cap'),
+          t('1アドレス当たり', 'Market cap per address')],
+          comparable.map(row => [row.symbol === symbol ? node('strong', row.symbol) : row.symbol,
+            format.format(row.addresses), usd(row.cap_usd), usd(row.cap_usd / row.addresses)])),
+        node('p', t('観測 ', 'Observed ') + date(valuation.time), 'caption'));
+      const history = valuation.history?.[symbol] ?? [];
+      if (history.length > 1) chartBlock(host, t('利用実績に対する時価評価の推移', 'Valuation relative to network usage'),
+        t('同種銘柄の中央値との比率', 'Ratio to peer median'), [{rows:history, color:colors[1]}],
+        history[0].end, history.at(-1).end, {value:value => numeric.format(value) + '×',
+          references:[{value:.5},{value:1}]});
+      host.append(node('p', t('1.0倍は同種銘柄の中央値、0.5倍はCI-S04の判定基準です。ひとりが複数のアドレスを利用できます。',
+        '1.0× is the peer median. 0.5× is the CI-S04 threshold. An address can be shared or controlled alongside other addresses.'), 'caption'),
+        link('CryptoKeyhole · CC BY 4.0', peer.cap_source));
     }
     const adoption = market.news.items.filter(entry => entry.symbol === symbol && entry.category === 'adoption');
     if (adoption.length) {

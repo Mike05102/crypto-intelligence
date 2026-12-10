@@ -42,10 +42,22 @@ def merge(records, events, captured_at):
 def summarize(records, histories):
     entries = [dict(row, entry=(row['captured_at'] // DAY + 1) * DAY) for row in records]
     entries.sort(key=lambda row: row['entry'])
+    groups = {}
+    for row in entries:
+        groups.setdefault((row['symbol'], row['id']), []).append(row)
+    by_asset = {}
+    for (symbol, rule), rows in groups.items():
+        names = {row.get('price_symbol', symbol) for row in rows} | {'BTC'}
+        prices = {name: histories[name] for name in names & histories.keys()}
+        results = evaluate(rows, prices, rules=(rule,))[rule]
+        by_asset.setdefault(symbol, {})[rule] = dict(
+            registered=len(rows), latest_capture=max(row['captured_at'] for row in rows),
+            settled=[result for result in results if result['count']])
     return dict(retention_days=RETENTION_DAYS,
                 counts={rule: sum(row['id'] == rule for row in entries) for rule in RULES},
                 first_capture=min((row['captured_at'] for row in entries), default=None),
                 latest_capture=max((row['captured_at'] for row in entries), default=None),
+                by_asset=by_asset,
                 results=evaluate(entries, histories),
                 recovery_regimes=recovery_regimes(entries, histories))
 

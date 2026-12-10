@@ -150,6 +150,21 @@ try {
       await chain.waitFor();
       assert.match(await chain.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
       await panel.getByRole('link', {name:'Source: growthepie · CC BY 4.0'}).waitFor();
+      const recent = market.chain_activity.ARB.daily.slice(-14);
+      if (recent.length === 14 && recent.every((row, i) => Date.parse(row.time) === Date.parse(recent[0].time) + i * 86400000)) {
+        const heading = panel.getByRole('heading', {name:'ネットワーク利用の週間比較'});
+        await heading.waitFor();
+        const weekly = heading.locator('xpath=following-sibling::div[1]');
+        const total = recent.slice(7).reduce((sum, row) => sum + row.transactions, 0);
+        assert.match(await weekly.innerText(), new RegExp(new Intl.NumberFormat('ja-JP', {maximumSignificantDigits:7}).format(total)));
+      }
+      const forward = market.signals.forward?.by_asset?.ARB?.['CI-S03'];
+      if (forward) {
+        const usage = panel.locator('details.asset-signal-result').filter({hasText:'CI-S03'});
+        await usage.locator('summary').click();
+        await usage.getByRole('heading', {name:'銘柄別の前向き検証'}).waitFor();
+        assert((await usage.innerText()).includes('事前登録 ' + forward.registered));
+      }
     }
     await page.locator('#signal-asset').selectOption('XRP');
     await page.locator('#analysis-sections').getByRole('button', {name:'最新ニュース'}).click();

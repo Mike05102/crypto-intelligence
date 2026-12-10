@@ -23,10 +23,16 @@ class ProspectiveSignals(unittest.TestCase):
         pending = summarize([detection], histories)
         self.assertEqual(pending['counts']['CI-S06'], 1)
         self.assertEqual(pending['results']['CI-S06'][2]['count'], 0)
+        self.assertEqual(pending['by_asset']['BTC']['CI-S06'],
+                         dict(registered=1, latest_capture=3 * DAY - 1, settled=[]))
         histories['BTC']['rows'] = rows
-        outcome = summarize([detection], histories)['results']['CI-S06'][2]
+        second = dict(detection, symbol='ETH')
+        report = summarize([detection, second], histories)
+        outcome = report['results']['CI-S06'][2]
         self.assertEqual(outcome['count'], 1)
         self.assertAlmostEqual(outcome['mean'], .1)
+        self.assertEqual(report['by_asset']['BTC']['CI-S06']['settled'], [outcome])
+        self.assertEqual(report['by_asset']['ETH']['CI-S06']['settled'], [])
 
     def test_new_retrieval_does_not_duplicate_the_same_closed_observation(self):
         capture = 10 * DAY
