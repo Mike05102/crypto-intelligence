@@ -9,6 +9,7 @@ from ci.turnover import observations as turnover_observations
 
 HORIZONS = (1, 6, 24, 72, 168, 720)
 RECOVERY_FEE = .005
+OUTCOME_COST_SCENARIO = .005
 DAY = 86400
 HOLDOUT_START = int(datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp())
 RULES = {
@@ -142,11 +143,13 @@ def evaluate(events, histories, *, from_event=0, before_exit=None, rules=RULES, 
                 last_exit[symbol] = result['end']
             count = len(gross)
             wins = sum(value > 0 for value in gross)
+            average = mean(gross) if count else None
             results.append(dict(hours=hours, count=count, up_probability=wins/count if count else None,
-                                mean=mean(gross) if count else None, median=median(gross) if count else None,
+                                mean=average, median=median(gross) if count else None,
                                 max_adverse=min(adverse) if count else None, wilson_95=wilson(wins,count),
                                 btc_mean_difference=mean(relative) if relative else None, btc_count=len(relative),
-                                net=None, independent=None, prospective=None))
+                                net=None, net_scenario=average - OUTCOME_COST_SCENARIO if count else None,
+                                independent=None, prospective=None))
         summary[rule] = results
     return summary
 
@@ -256,6 +259,10 @@ def analyze(market, turnover=()):
             row['performance_24h'] = next(result for result in results if result['hours'] == 24)
             if settled := [result for result in results if result['count']]:
                 row['settled'] = settled
+                early = evaluate(detected, histories, rules=(rule,), horizons=(24,), before_exit=HOLDOUT_START)[rule][0]
+                late = evaluate(detected, histories, rules=(rule,), horizons=(24,), from_event=HOLDOUT_START)[rule][0]
+                if early['count'] or late['count']:
+                    row['time_split_24h'] = dict(start=HOLDOUT_START, early=early, late=late)
             row['last_detection'] = detected[-1]['time'] if detected else None
     prices = close_prices(market['history'])
     annotate_btc_regime(events, prices)
@@ -279,6 +286,7 @@ def analyze(market, turnover=()):
                                         chain=observation.get('chain'), detections=len(detections),
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
-                windows=windows, recovery_regimes=recovery, pool_volume_windows=pool_count,
+                windows=windows, outcome_cost_scenario=OUTCOME_COST_SCENARIO,
+                recovery_regimes=recovery, pool_volume_windows=pool_count,
                 multi_pool_volume_windows=market_count,
                 usage_by_network=usage_by_network, coverage=coverage)

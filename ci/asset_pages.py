@@ -28,6 +28,11 @@ def routes(slug=''):
 
 def write_pages(output, origin, public, registry):
     names = {}
+    operators = {operator['id']: operator['name'] for operator in registry['operators']}
+    evidence = {}
+    for notice in registry.get('venue_notices', []):
+        if notice.get('retail_account_source_url') and notice['operator_id'] in operators:
+            evidence.setdefault(notice['symbol'], []).append(notice)
     for operator in registry['operators']:
         for symbol, name in operator['assets'].items():
             names.setdefault(symbol, name)
@@ -59,6 +64,15 @@ def write_pages(output, origin, public, registry):
             index.append(f'<li><a href="{path}">{escape(title)}</a></li>')
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
+            access = evidence.get(symbol, [])
+            if access:
+                h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
+                hint = ('下記は現物取扱と個人口座条件の照合済み業者です。' if language == 'ja' else
+                        'The operators below have documented spot availability and individual account terms.')
+                links = {(operators[notice['operator_id']], notice['source_url']) for notice in access}
+                listed = ''.join(f'<li><a href="{escape(url, quote=True)}">{escape(operator)}</a></li>'
+                                 for operator, url in sorted(links))
+                body += f'<section><h2>{h2}</h2><p>{hint}</p><ul>{listed}</ul></section>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'

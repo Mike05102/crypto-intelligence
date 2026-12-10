@@ -39,6 +39,17 @@ XRP = {
 
 
 EDITORIAL_RELEASES = (
+    dict(symbol=None, symbols=['BTC', 'ETH'], category='regulation', state='published',
+         url='https://www.cftc.gov/PressRoom/PressReleases/9331-26',
+         published_at='2026-11-23T22:00:00+00:00', event_date='2026-11-23', reviewed_at='2026-12-10',
+         title=['米CFTCスタッフ、デリバティブ事業者の暗号資産算入を整理',
+                'CFTC staff clarifies crypto assets in derivatives operators’ financial resources'],
+         change=['CFTCスタッフは、一部の事業者がBTC・ETH・決済用ステーブルコインを、適切な評価減を適用したうえで12か月分の事業費用を賄う財務要件に算入できると説明した。別枠の流動性要件には算入できない。',
+                 'CFTC staff said eligible operators could count bitcoin, ether and payment stablecoins toward resources covering 12 months of operating costs, subject to haircuts. These assets do not qualify for the separate liquidity requirement.'],
+         why=['規制下のデリバティブ事業者が保有資産をどう評価するかに関わる。見解はスタッフ文書の段階で、拘束力のある新規則と区別する。',
+              'This affects how regulated derivatives operators value their holdings. The publication is a staff view and carries a different status from a binding rule.'],
+         next=['評価減の適用実務と、委員会が今後正式な規則や追加文書を出すかを確認する。',
+               'Watch how firms apply haircuts and whether the Commission issues a formal rule or further guidance.']),
     dict(symbol=None, symbols=['BTC', 'BCH', 'LTC', 'ETH'], category='service', state='published',
          url=BTCBOX_LIMITS, published_at='2026-09-16', event_date='2026-09-21', reviewed_at='2026-12-04',
          title=['BTCBOXの現物取引所は指値注文に制限', 'BTCBOX restricts order-book trading to limit orders'],

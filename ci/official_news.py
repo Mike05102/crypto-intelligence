@@ -6,22 +6,30 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
-from ci.sources import EF_NEWS, FED_NEWS, FSA_NEWS, SEC_NEWS
+from ci.sources import CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, SEC_NEWS
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
 FEEDS = {
     'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン'), None),
     'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(ASSETS, re.I), None),
+    'CFTC': (CFTC_NEWS, 'www.cftc.gov', re.compile(ASSETS, re.I), None),
     'FED': (FED_NEWS, 'www.federalreserve.gov', re.compile(ASSETS + r'|\bFedNow\b', re.I), None),
     'EF': (EF_NEWS, 'blog.ethereum.org', re.compile(r'\S'),
            {'Protocol Announcements', 'Research & Development', 'Ecosystem Development'}),
 }
 LIMIT = 20
+
+
+def item_key(url):
+    parsed = urlsplit(url)
+    query = urlencode(sorted((key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+                             if not key.lower().startswith('utm_')))
+    return parsed._replace(path=parsed.path.rstrip('/') or '/', query=query, fragment='').geturl()
 
 
 def entries(body, domain, terms, retrieved_at, categories=None):
@@ -45,6 +53,7 @@ def entries(body, domain, terms, retrieved_at, categories=None):
             continue
         if published.tzinfo is None or published > now or not 0 < len(title) <= 300:
             continue
+        url = item_key(url)
         result[url] = dict(url=url, title=title, published_at=published.astimezone(timezone.utc).isoformat(),
                            retrieved_at=retrieved_at)
     return result
@@ -55,7 +64,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     sources = {}
     for name, (url, domain, terms, categories) in FEEDS.items():
         earlier = previous.get('sources', {}).get(name, {})
-        articles = {row['url']: row for row in earlier.get('items', [])}
+        articles = {item_key(row['url']): row for row in earlier.get('items', [])}
         last_success = earlier.get('last_success')
         try:
             body, retrieved_at = fetch(url, 900)

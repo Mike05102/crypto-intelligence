@@ -8,8 +8,8 @@ from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
-from ci.reference_archive import coverage, read as read_reference_archive, write as write_reference_archive
-from ci.sources import SPECTRUM_LIVE
+from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
+from ci.sources import SPECTRUM_LIVE, TON_NATIVE_IDENTITY
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
@@ -64,7 +64,24 @@ def main():
     market['news']['items'].sort(key=lambda item: item['published_at'] or '', reverse=True)
     market['registry']['observed_editions'] = len(registry)
     reference_observations = read_reference_archive()
-    market['reference_archive'] = dict(coverage(reference_observations), path='reference-observations.json')
+    symbols = set(market['quote_audit']['by_asset'])
+    previous = last_saved(reference_observations, market['indicative_usd'], symbols, market['built_at'])
+    market['reference_archive'] = dict(coverage(reference_observations), path='reference-observations.json', previous=previous)
+    # GRAM is the same TON-native instrument under the project’s newer name.
+    # Reference its licensed legacy series without duplicating the backtest universe.
+    market['price_series_aliases'] = ({'GRAM': dict(symbol='TON', identity_source=TON_NATIVE_IDENTITY)}
+                                      if 'GRAM' in symbols and market['history'].get('TON')
+                                      and 'GRAM' not in market['history'] else {})
+    retail = {row['symbol'] for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')}
+    counts = {
+        'usd': set(market['indicative_usd']), 'jpy_reference': set(market['indicative_jpy']),
+        'turnover': set(market['rolling_turnover']), 'capitalization': set(market['market_caps']),
+        'daily': {symbol for symbol, series in market['history'].items() if series and series['rows']},
+        'previous': set(previous),
+        'identity_linked_daily': set(market['price_series_aliases']),
+    }
+    market['data_coverage'] = dict(candidates=len(symbols), retail=len(retail), observations={
+        name: dict(candidates=len(available & symbols), retail=len(available & retail)) for name, available in counts.items()})
     turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
     previous_turnover = {}
     for row in turnover:

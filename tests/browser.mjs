@@ -23,6 +23,12 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes tbody tr').nth(20).waitFor();
+    await page.locator('#data-coverage > summary').click();
+    await page.getByRole('row').filter({hasText:'参考USD価格'}).waitFor();
+    await page.locator('#retail-only').check();
+    assert((await page.locator('#quotes tbody tr').count()) > 0);
+    assert((await page.locator('#quotes tbody tr').allTextContents()).every(row => row.includes('国内居住者の個人口座条件')));
+    await page.locator('#retail-only').uncheck();
     await page.locator('#search').fill('BTC');
     assert(await page.locator('#quotes tbody tr').count() > 0);
     assert((await page.locator('#quotes tbody tr').allTextContents()).every(text => text.includes('BTC')));
@@ -76,7 +82,7 @@ try {
       if (!response.ok) throw new Error('Unable to read the market snapshot');
       return response.json();
     });
-    const referenceOnly = Object.keys(market.indicative_jpy ?? {}).find(symbol => !market.history[symbol]);
+    const referenceOnly = Object.keys(market.indicative_jpy ?? {}).find(symbol => !market.history[symbol] && !market.price_series_aliases?.[symbol]);
     if (referenceOnly) {
       await page.locator('#asset').selectOption(referenceOnly);
       await page.locator('#series').getByRole('link', {name: /^ECB為替 /}).waitFor();
@@ -107,6 +113,12 @@ try {
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     assert(await panel.locator('svg path').count() >= 5);
+    if (market.price_series_aliases?.GRAM) {
+      await page.locator('#signal-asset').selectOption('GRAM');
+      await panel.getByRole('link', {name:'名称変更の出典'}).waitFor();
+      await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
+      await page.locator('#signal-asset').selectOption('BTC');
+    }
     const archivedAsset = Object.keys(market.turnover_archive?.by_asset ?? {}).find(symbol =>
       market.turnover_archive.by_asset[symbol] > 1 && market.history[symbol] &&
       !market.history[symbol].rows.some(row => row.volume != null));

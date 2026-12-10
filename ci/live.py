@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
-from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage
+from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.site import CORE_GUIDES
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
@@ -21,6 +21,7 @@ SITEMAP_BYTES = 512 * 1024
 CORE_BYTES = 8 * 1024
 GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
 INSPECTION = 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)'
+BINGBOT = 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'
 
 
 def request(path, revision=None, *, media_type=None, user_agent=None, method='GET'):
@@ -59,7 +60,7 @@ def crawl_file(path, media_type):
     empty, head = request(path, media_type=media_type, user_agent=GOOGLEBOT, method='HEAD')
     if empty or head.get('ETag') != tag:
         raise ValueError(f'Googlebot profile GET and HEAD disagree on {path}')
-    for agent in (None, INSPECTION):
+    for agent in (None, INSPECTION, BINGBOT):
         other, other_headers = request(path, media_type=media_type, user_agent=agent)
         empty, head = request(path, media_type=media_type, user_agent=agent, method='HEAD')
         if body != other or other_headers.get('ETag') != tag or empty or head.get('ETag') != tag:
@@ -98,16 +99,21 @@ def verify(revision):
         raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
     if snapshot.get('refresh') != read_refresh_receipt():
         raise ValueError('Published refresh attribution differs from the committed record')
+    ads = get('/ads.txt', revision).decode()
+    publisher = re.fullmatch(r'google\.com, (pub-[0-9]{16}), DIRECT, f08c47fec0942fa0\n', ads)
+    if not (ads == '# No authorized sellers configured.\n' or publisher):
+        raise ValueError('Invalid ads.txt')
     for route, language in (('/', 'ja'), ('/en/', 'en')):
         page = get(route, revision).decode('utf-8')
         if f'<html lang="{language}">' not in page or f'<link rel="canonical" href="{ORIGIN}{route}">' not in page:
             raise ValueError(f'Language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
-    ads = get('/ads.txt', revision).decode()
-    if not (ads.startswith('# No authorized sellers configured.') or
-            re.fullmatch(r'google\.com, pub-[0-9]{16}, DIRECT, f08c47fec0942fa0\n', ads)):
-        raise ValueError('Invalid ads.txt')
+        account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
+        if account != ([publisher[1]] if publisher else []):
+            raise ValueError(f'Publisher verification differs from ads.txt on {route}')
+        if re.search(r'<script[^>]+(?:adsbygoogle|googleadservices|googlesyndication|fundingchoices)', page, re.I):
+            raise ValueError(f'Unexpected live advertising integration on {route}')
     sitemap_body = crawl_file('/sitemap.xml', 'application/xml')
     if sitemap_body != get('/sitemap.xml/', media_type='application/xml', user_agent=GOOGLEBOT):
         raise ValueError('The sitemap alias did not serve the sitemap')
@@ -140,6 +146,12 @@ def verify(revision):
             raise ValueError(f'Unexpected noindex on {route}')
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
+        if route in guide_paths:
+            counterpart = route[3:] if language == 'en' else '/en' + route
+            other = 'ja' if language == 'en' else 'en'
+            if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page or
+                    f'href="{counterpart}"' not in page or 'name="description"' not in page):
+                raise ValueError(f'Guide metadata or its language link is missing on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
     sitemaps = {'sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'}
     if not all(f'Sitemap: {ORIGIN}/{name}' in robots for name in sitemaps) or re.search(r'^Disallow:', robots, re.M | re.I):
@@ -156,7 +168,9 @@ def verify(revision):
     body = get('/reference-observations.json', revision)
     archive = json.loads(body)
     if (len(body) > REFERENCE_BYTES or archive.get('version') != 1 or
-            reference != dict(reference_coverage(archive['observations']), path=reference['path'])):
+            reference != dict(reference_coverage(archive['observations']), path=reference['path'],
+                              previous=last_saved(archive['observations'], market['indicative_usd'],
+                                                  market['quote_audit']['by_asset'], market['built_at']))):
         raise ValueError('Reference archive does not match the published index')
     turnover = market['turnover_archive']
     if turnover.get('path') != 'turnover-observations.json':

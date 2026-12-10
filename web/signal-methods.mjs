@@ -10,21 +10,23 @@ function requiredInputs(t) {
   };
 }
 
-function sampleTable(rows, {t, table, pct, node, format}) {
+function sampleTable(rows, {t, table, pct, node, format}, cost) {
   return table([t('期間', 'Horizon'), t('件数', 'N'), t('平均 / 中央値', 'Mean / median'),
-    t('観測上昇率', 'Positive share'), t('最大下落', 'Max decline'), t('対BTC平均', 'Mean vs BTC')], rows.map(row => {
+    t('観測上昇率', 'Positive share'), t('最大下落', 'Max decline'), t('対BTC平均', 'Mean vs BTC'),
+    t('費用仮定後の平均', 'Mean after illustrative costs')], rows.map(row => {
       const share = node('span', null, 'operator-links');
       share.append(node('strong', pct(row.up_probability)), node('small', '95% CI ' + row.wilson_95.map(pct).join('–')));
       const relative = row.btc_count ? node('span', null, 'operator-links') : '—';
       if (row.btc_count) relative.append(node('span', (row.btc_mean_difference * 100).toFixed(2) + ' pp'),
         node('small', 'n=' + format.format(row.btc_count)));
       return [row.hours < 48 ? row.hours + t('時間', 'h') : row.hours / 24 + t('日', 'd'),
-        format.format(row.count), pct(row.mean) + ' / ' + pct(row.median), share, pct(row.max_adverse), relative];
+        format.format(row.count), pct(row.mean) + ' / ' + pct(row.median), share, pct(row.max_adverse), relative,
+        cost == null || row.net_scenario == null ? '—' : pct(row.net_scenario)];
     }));
 }
 
 export function assetSignalDetails(market, ui, symbol, ids) {
-  const {t, node, date, format, pct, link} = ui;
+  const {t, node, date, format, pct, link, table} = ui;
   const {signals} = market;
   const gaps = requiredInputs(t);
   function measurement(id, value) {
@@ -57,6 +59,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
     const item = node('details', null, 'asset-signal-result');
     const historical = row?.settled ?? (row?.performance_24h?.count ? [row.performance_24h] : []);
     const forward = signals.forward?.by_asset?.[symbol]?.[id];
+    const cost = signals.outcome_cost_scenario;
     const title = node('summary');
     title.append(node('strong', id + ' · ' + t(ja, en)), node('span', status));
     item.append(title, node('p', t(ruleJa, ruleEn)));
@@ -71,19 +74,29 @@ export function assetSignalDetails(market, ui, symbol, ids) {
       if (source) item.append(link(source.publisher + ' · ' + source.license, source.attribution ?? row.sources[0]));
     } else if (gaps[id]) item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
     if (historical.length) item.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')),
-      sampleTable(historical, ui));
+      sampleTable(historical, ui, cost));
     else if (row?.matches) item.append(node('p', t('検出後の価格を検証できる標本はありません。',
       'No price outcome could be measured after the observed detections.'), 'caption'));
     if (forward) {
       item.append(node('h4', t('銘柄別の前向き検証', 'Prospective outcomes for this asset')),
         node('p', t('事前登録 ', 'Registered before evaluation ') + format.format(forward.registered) +
           ' · ' + t('最終登録 ', 'Latest registration ') + date(forward.latest_capture * 1000), 'caption'));
-      if (forward.settled.length) item.append(sampleTable(forward.settled, ui));
+      if (forward.settled.length) item.append(sampleTable(forward.settled, ui, cost));
       else item.append(node('p', t('判定できる価格標本はまだありません。', 'Price outcomes are pending or unavailable.'), 'caption'));
     }
     if (historical.length || forward?.settled.length) item.append(node('p',
-      t('指定の日足終値が揃い、銘柄内で期間が重ならない標本を集計。手数料は未算入。対BTCは同期間の差（ポイント）。',
-        'Uses complete daily closes and non-overlapping windows within the asset. Returns exclude fees. The BTC comparison is the difference for matched windows in percentage points.'), 'caption'));
+      t('指定の日足終値が揃い、銘柄内で期間が重ならない標本を集計。対BTCは同期間の差（ポイント）。',
+        'Uses complete daily closes and non-overlapping windows within the asset. The BTC comparison is the difference for matched windows in percentage points.') +
+      (cost == null ? '' : t('費用欄は往復 ', 'Cost scenario deducts ') + pct(cost) +
+        t(' の仮定を平均から控除。実際の手数料とスリッページは未収録です。', ' round-trip from the mean. Actual fees and slippage are unavailable.')), 'caption'));
+    if (row?.time_split_24h) {
+      const split = row.time_split_24h;
+      item.append(node('h4', t('24時間成績の時系列分割', '24-hour outcomes by time period')),
+        table([t('観測期間', 'Period'), t('件数', 'N'), t('平均', 'Mean')], [
+          [t('分割前に決済', 'Closed before split'), split.early.count, split.early.count ? pct(split.early.mean) : '—'],
+          [t('分割以降に検出', 'Detected from split'), split.late.count, split.late.count ? pct(split.late.mean) : '—'],
+        ]), node('p', t('分割日 ', 'Split date ') + new Date(split.start * 1000).toISOString().slice(0,10) + ' UTC', 'caption'));
+    }
     content.append(item);
   }
   return content;

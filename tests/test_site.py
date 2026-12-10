@@ -8,7 +8,9 @@ from ci.site import metadata
 
 class Metadata(unittest.TestCase):
     def test_static_guides_are_bilingual_and_linked_from_index_and_sitemap(self):
-        registry = {'operators': [{'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}]}
+        registry = {'operators': [{'id':'example', 'name':'Example', 'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}],
+                    'venue_notices': [{'symbol':'BTC', 'operator_id':'example', 'source_url':'https://example.invalid/spot',
+                                       'retail_account_source_url':'https://example.invalid/eligibility'}]}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
@@ -21,6 +23,8 @@ class Metadata(unittest.TestCase):
             self.assertIn('2008年の論文', japanese)
             self.assertIn('A 2008 paper', english)
             self.assertIn('https://bitcoin.org/bitcoin.pdf', english)
+            self.assertIn('https://example.invalid/spot', japanese)
+            self.assertIn('Official disclosures for individual access in Japan', english)
             self.assertIn('hreflang="ja" href="https://project.pages.dev/assets/btc/"', english)
             self.assertIn('<link rel="canonical" href="https://project.pages.dev/en/assets/btc/">', english)
             self.assertNotIn('noindex', english)
@@ -48,7 +52,7 @@ class Metadata(unittest.TestCase):
         from xml.etree import ElementTree
 
         domain = 'https://project.pages.dev'
-        registry = {'operators': [{'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}]}
+        registry = {'operators': [{'id':'example', 'name':'Example', 'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}]}
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
             'CI_SITE_ORIGIN': domain, 'CI_PUBLIC_BUILD': '1', 'CI_ADSENSE_PUBLISHER': ''
         }):

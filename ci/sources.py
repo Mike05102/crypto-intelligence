@@ -325,6 +325,13 @@ SOURCES[SEC_NEWS] = dict(publisher='U.S. Securities and Exchange Commission', ti
     terms='https://www.sec.gov/about/rss-feeds', license='US government work / factual release metadata',
     reviewed_at='2026-12-04', scope='Official press release titles, URLs and publication dates. No press release text or third-party exhibits.')
 
+CFTC_NEWS = 'https://www.cftc.gov/RSS/RSSGP/rssgp.xml'
+SOURCES[CFTC_NEWS] = dict(publisher='U.S. Commodity Futures Trading Commission', title='CFTC Press Releases RSS',
+    terms='https://www.law.cornell.edu/uscode/text/17/105',
+    license='US government work under 17 USC 105', reviewed_at='2026-12-10',
+    attribution='https://www.cftc.gov/PressRoom/PressReleases',
+    scope='CFTC staff release titles, official links and publication timestamps only. Third-party material is excluded.')
+
 FED_NEWS = 'https://www.federalreserve.gov/feeds/press_all.xml'
 SOURCES[FED_NEWS] = dict(publisher='Federal Reserve Board', title='Federal Reserve Press Releases RSS',
     terms='https://www.federalreserve.gov/disclaimer.htm', license='US public domain for Federal Reserve Board material',

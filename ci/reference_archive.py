@@ -49,6 +49,25 @@ def coverage(rows):
                 by_asset=dict(Counter(symbol for row in rows for symbol in row['prices'])))
 
 
+def last_saved(rows, current, symbols, built_at):
+    now = timestamp(built_at)
+    missing = set(symbols) - current.keys()
+    previous = {}
+    for row in reversed(rows):
+        if timestamp(row['time']) > now or timestamp(row['retrieved_at']) > now:
+            continue
+        if now - timestamp(row['time']) > 7 * 86400:
+            break
+        for symbol in missing & row['prices'].keys():
+            amount, venues = row['prices'][symbol]
+            previous[symbol] = dict(amount_usd=amount, venues=venues, time=row['time'],
+                                    retrieved_at=row['retrieved_at'], source_url=SPECTRUM_LIVE)
+        missing.difference_update(previous)
+        if not missing:
+            break
+    return previous
+
+
 def write(rows, path):
     payload = json.dumps(dict(version=1, observations=rows), separators=(',', ':'), allow_nan=False) + '\n'
     if len(payload.encode()) > MAX_BYTES:

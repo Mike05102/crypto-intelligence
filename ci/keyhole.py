@@ -141,6 +141,7 @@ def collect(now, symbols, valuation_symbols=()):
         retained = 90 if symbol in valuation_symbols else 7
         network = dict(symbol=symbol, source_urls=sources, retrieved_at=retrieved,
                        latest=observations[-1], dates=len(observations), scope=scope,
+                       daily=observations[-90:],
                        recent_addresses=[dict(end=day, count=addresses['rows'][day]) for day in dates[-retained:]])
         fees = feeds.get(KEYHOLE_FEES.get(symbol))
         if fees and dates[-1] in fees['rows']:

@@ -1,3 +1,4 @@
+import {coverageReason} from './market-data.mjs';
 import {compareIndices} from './compare.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
 
@@ -17,8 +18,11 @@ const jpy = value => value == null ? missing : '¥' + format.format(value);
 const pct = value => value == null ? missing : percent.format(value);
 const date = value => value ? new Date(value).toLocaleString(locale, {timeZone: 'Asia/Tokyo'}) + ' JST' : missing;
 
-document.documentElement.lang = t('ja', 'en');
-document.title = t('Crypto Intelligence | 国内暗号資産の市場分析', 'Crypto Intelligence | Japan crypto market research');
+if (document.documentElement.lang !== t('ja', 'en')) {
+  document.documentElement.lang = t('ja', 'en');
+  document.title = t('仮想通貨・暗号資産の価格・市場分析 | Crypto Intelligence',
+    'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence');
+}
 $('asset-guide-index').href = t('/assets/', '/en/assets/');
 $('asset-guide-index').textContent = t('通貨解説一覧', 'Crypto asset guides');
 for (const page of ['privacy', 'terms']) {
@@ -281,7 +285,9 @@ function render(market) {
   }
   if (Object.hasOwn(history, 'BTC') || market.indicative_usd?.BTC) $('asset').value = 'BTC';
   const fullHistory = new Map();
+  const priceSeriesSymbol = symbol => market.price_series_aliases?.[symbol]?.symbol ?? symbol;
   function loadHistory(symbol) {
+    symbol = priceSeriesSymbol(symbol);
     const entry = history[symbol];
     if (!entry?.history_path) return Promise.resolve(entry?.rows ?? []);
     if (!fullHistory.has(symbol)) {
@@ -300,7 +306,7 @@ function render(market) {
   async function chart() {
     const revision = ++chartRevision;
     const symbol = $('asset').value;
-    const entry = history[symbol];
+    const entry = history[priceSeriesSymbol(symbol)];
     const box = $('series');
     box.replaceChildren();
     if (symbol && market.indicative_usd?.[symbol] && entry) box.append(indicativePrice(symbol));
@@ -324,6 +330,9 @@ function render(market) {
       if (market.indicative_usd?.[symbol]) box.append(indicativePrice(symbol));
     }
     if (!available.length) { box.append(node('p', missing)); return; }
+    const alias = market.price_series_aliases?.[symbol];
+    if (alias) box.append(node('p', t('同じネイティブ資産の旧TON名による価格指数。', 'Price index for the same native asset under its former TON name.'), 'caption'),
+      link(t('名称変更の出典', 'Native asset identity'), alias.identity_source));
     const end = available.at(-1).end;
     const start = Math.max(available[0].end, end - (chartDays - 1) * DAY);
     const rows = available.filter(row => row.end >= start);
@@ -377,13 +386,28 @@ function render(market) {
   const referenceFor = symbol => references[symbol]?.rows.at(-1);
   function indicativePrice(symbol, {includeTurnover = true} = {}) {
     const quote = market.indicative_usd?.[symbol];
-    if (!quote) return missing;
+    if (!quote) {
+      const audit = market.quote_audit?.by_asset?.[symbol];
+      const reason = coverageReason(t, audit?.live === 'catalog_unavailable' ? audit.snapshot : audit?.live);
+      const saved = market.reference_archive?.previous?.[symbol];
+      if (!saved) return node('small', reason);
+      const archived = node('span', null, 'operator-links');
+      archived.append(node('small', t('現在の参考価格は未収録。', 'Current reference unavailable. ') + reason),
+        node('strong', t('最終保存 ', 'Last saved ') + '$' + format.format(saved.amount_usd)),
+        node('small', t('観測 ', 'Observed ') + date(saved.time)),
+        node('small', t('取得 ', 'Retrieved ') + date(saved.retrieved_at)),
+        link('CoinSpectrum · CC BY 4.0', market.sources[saved.source_url].attribution));
+      return archived;
+    }
     const item = node('span', null, 'operator-links');
+    const isCatalog = quote.source_url.endsWith('/assets.json');
+    const age = Date.now() - Date.parse(quote.time);
     item.append(node('strong', '$' + format.format(quote.amount_usd)),
       node('small', date(quote.time) + ' · ' + t('参考USD中央値 ', 'Indicative USD median ') +
         t('参加市場 ', 'Venues ') + quote.venues),
-      ...(quote.source_url.endsWith('/assets.json') ? [node('small',
+      ...(isCatalog ? [node('small',
         t('銘柄別スナップショット', 'Asset-specific snapshot'))] : []),
+      ...(age > (isCatalog ? 86400000 : 900000) ? [node('small',t('表示時点で鮮度基準超過', 'Older than the freshness threshold'))] : []),
       link('CoinSpectrum · CC BY 4.0', market.sources[quote.source_url]?.attribution ?? quote.source_url));
     const turnover = market.rolling_turnover?.[symbol];
     if (includeTurnover && turnover && !history[symbol]) item.append(node('small',
@@ -571,14 +595,51 @@ function render(market) {
       `${count} · `, t('金融庁への取扱記載 ', 'Assets reported to the FSA '), `${Object.keys(selected.assets).length}`);
     if (institutional) coverage.append(' · ', t('法人対象・個人対象外', 'Institutional clients only'));
   }
+  function renderDataCoverage() {
+    const data = market.data_coverage;
+    if (!data) return;
+    const metrics = [
+      [t('参考USD価格', 'USD reference quote'), data.observations.usd],
+      [t('参考円換算', 'Indicative JPY conversion'), data.observations.jpy_reference],
+      [t('24時間出来高', '24-hour turnover'), data.observations.turnover],
+      [t('時価評価', 'Market valuation'), data.observations.capitalization],
+      [t('確定日足', 'Confirmed daily close series'), data.observations.daily],
+      [t('同一資産の旧名称で参照できる日足', 'Daily series under a former name'), data.observations.identity_linked_daily],
+      [t('現在欠測・7日以内に保存', 'Missing now, saved within seven days'), data.observations.previous],
+    ];
+    const percentOf = (count, total) => total ? count + '/' + total + ' · ' + pct(count / total) : '—';
+    const host = $('data-coverage-body');
+    host.replaceChildren(table([t('データ', 'Field'), t('国内候補', 'Registry and supplemental candidates'),
+      t('個人取扱を資料で照合', 'Documented individual access')], metrics.map(([title, count]) =>
+      [title, percentOf(count.candidates, data.candidates), percentOf(count.retail, data.retail)])),
+      node('p', t('許諾済み国内円価格 ', 'Licensed domestic JPY quotes ') +
+        percentOf(new Set(current.map(quote => quote.symbol)).size, data.candidates) + ' · ' +
+        t('集計時点 ', 'Coverage as of ') + date(market.built_at), 'caption'),
+      node('p', t('候補は金融庁の届出銘柄と新しい業者資料の補足。個人取扱は口座条件と現物資料の照合で、注文受付の実測は未収録です。',
+        'Candidates comprise the FSA filing and additional operator disclosures. Individual access reflects documented account terms and spot availability. Order acceptance is unverified.'), 'caption'));
+    for (const [id, feed] of Object.entries(market.quote_audit?.feeds ?? {})) {
+      const names = {live:t('速報配信', 'Live feed'),catalog:t('銘柄別配信', 'Asset catalog')};
+      const states = {fresh:t('鮮度基準内', 'Fresh'),stale:t('鮮度基準超過', 'Stale'),
+        transport_error:t('接続失敗', 'Connection failed'),rate_limited:t('取得制限', 'Rate limited'),
+        license_unverified:t('許諾未確認', 'License unverified'),invalid_time:t('時刻不正', 'Invalid timestamp'),
+        invalid_response:t('応答を検証できず', 'Invalid response')};
+      const line = node('p', `${names[id] ?? id} · ${t('生成時の判定 ', 'At build time ')}${states[feed.state] ?? missing}`, 'caption');
+      if (feed.observed_at) line.append(' · ', t('観測 ', 'Observed '), date(feed.observed_at));
+      if (feed.retrieved_at) line.append(' · ', t('取得 ', 'Retrieved '), date(feed.retrieved_at));
+      host.append(line);
+    }
+  }
   let guideNames = {};
   let guidesRequest;
   const getGuides = () => guidesRequest ??= import('./guides.mjs');
   function search() {
     const term = $('search').value.trim().toLowerCase();
     const operator = $('operator').value;
+    const retail = $('retail-only').checked ? new Set((registry.venue_notices ?? []).filter(row =>
+      (!operator || row.operator_id === operator) && row.retail_account_source_url && availableModes(row)?.length)
+      .map(row => row.symbol)) : null;
     const rows = symbols.filter(symbol => (symbol + ' ' + (names.get(symbol) ?? '') + ' ' + (guideNames[symbol]?.name ?? '')).toLowerCase().includes(term) &&
-      (!operator || reported.get(symbol)?.some(venue => venue.id === operator) || supplemental[symbol]?.operator_id === operator));
+      (retail ? retail.has(symbol) : !operator || reported.get(symbol)?.some(venue => venue.id === operator) || supplemental[symbol]?.operator_id === operator));
     if ($('market-sort').value === 'venues') {
       rows.sort((a, b) => (reported.get(b)?.length ?? 0) - (reported.get(a)?.length ?? 0) || a.localeCompare(b));
     }
@@ -597,13 +658,16 @@ function render(market) {
         compare();
       });
       const domestic = quotesBySymbol.get(symbol)?.find(quote => current.includes(quote));
+      const available = market.indicative_usd?.[symbol] || market.reference_archive?.previous?.[symbol];
+      const converted = reference ? t('日足の参考円換算 ', 'Daily indicative JPY ') + jpy(reference.close) + ' · ' + reference.day : null;
       return [link(symbol, '#profiles/' + encodeURIComponent(symbol)),
         operatorLinks(reported.get(symbol) ?? []), jpy(domestic?.price),
-        reference ? jpy(reference.close) + ' · ' + reference.day : indicativePrice(symbol), marketCap(symbol), venueEvidence(symbol), checkbox];
+        available || !converted ? indicativePrice(symbol) : converted, marketCap(symbol), venueEvidence(symbol), checkbox];
     })));
   }
   $('search').addEventListener('input', search);
   $('operator').addEventListener('change', () => { search(); renderOperatorCoverage(); });
+  $('retail-only').addEventListener('change', search);
   $('market-sort').addEventListener('change', search);
   const news = market.news ?? {feed_state: 'unavailable', items: []};
   const highlights = news.items.filter(entry => !entry.technical_log && entry.symbol).slice(0, 3);
@@ -690,10 +754,19 @@ function render(market) {
   const officialSources = [
     ['FSA', 'https://www.fsa.go.jp', '', 'regulation', 'FSA'],
     ['SEC', 'https://www.sec.gov', '', 'regulation', 'SEC'],
+    ['CFTC', 'https://www.cftc.gov', '', 'regulation', 'CFTC'],
     ['FED', 'https://www.federalreserve.gov', '', 'regulation', 'FED'],
     ['EF', 'https://blog.ethereum.org', 'ETH', 'protocol', 'Ethereum Foundation · CC BY 4.0'],
   ];
-  const officialKey = url => url.replace('https://blog.ethereum.org/en/', 'https://blog.ethereum.org/');
+  function officialKey(url) {
+    const key = new URL(url);
+    key.hash = '';
+    for (const name of [...key.searchParams.keys()]) if (name.toLowerCase().startsWith('utm_')) key.searchParams.delete(name);
+    key.searchParams.sort();
+    key.pathname = key.pathname.replace(/\/$/, '') || '/';
+    if (key.host === 'blog.ethereum.org') key.pathname = key.pathname.replace(/^\/en\//, '/');
+    return key.href;
+  }
   function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
     category = $('news-category').value, cutoff = $('news-date').value) {
     host.replaceChildren();
@@ -730,7 +803,8 @@ function render(market) {
         if (address.origin !== origin || seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
         seen.add(key);
         const row = node('li');
-        row.append(link(item.title, address.href), node('small', ' · ' + date(item.published_at)));
+        row.append(link(item.title, address.href), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at) +
+          ' · ' + t('取得 ', 'Retrieved ') + date(item.retrieved_at)));
         list.append(row);
       }
       if (list.childElementCount) section.append(list);
@@ -1126,6 +1200,7 @@ function render(market) {
       directoryRequested = true;
       search();
       renderOperatorCoverage();
+      renderDataCoverage();
       getGuides().then(({guides}) => {
         guideNames = guides;
         if (!$('directory').hidden && $('search').value) search();

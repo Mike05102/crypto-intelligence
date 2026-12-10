@@ -32,6 +32,8 @@ class Signals(unittest.TestCase):
         self.assertAlmostEqual(results[2]['mean'], .1)
         self.assertEqual(results[2]['btc_mean_difference'], 0)
         self.assertIsNone(results[2]['net'])
+        self.assertAlmostEqual(results[2]['net_scenario'], .095)
+        self.assertIsNone(results[0]['net_scenario'])
         self.assertIsNone(wilson(0, 0))
 
     def test_event_outcome_matches_summary_without_filling_gaps(self):

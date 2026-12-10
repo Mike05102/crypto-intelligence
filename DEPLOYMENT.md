@@ -87,3 +87,7 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 ### 公式ニュースの独立更新
 
 毎時23分に既存の `verify.yml` が `news.yml` を呼び出し、FSA・SEC・Federal Reserve Board・Ethereum Foundationの公式RSSを確認する。市場データ更新は従来の6時間枠で実行する。ニュースのみの枠では市場ビルドと受入試験を起動しない。`news-index` に最大80件、64 KiB以内の公開JSONを保存し、ニュースタブまたはEthereumの銘柄別ニュースを開いた場合に取得する。更新コミットにCloudflare公式の `[CF-Pages-Skip]` を付与する。失敗時は保存済みの観測と旧取得日時を保持する。`last_scheduled` はGitHubの定刻起動だけを記録し、手動確認の後も保持する。公開索引とActionsの実行ID・取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+
+### 2026-12-10 公開設定の確認
+
+審査状況は所有者のAdSense「サイト」で確認する。公開側の認証メタタグとads.txtは接続準備の証拠として利用できる。認定CMPの同意・拒否・変更を対象地域で検証し、審査承認と両方揃った時点が広告を有効化する再開点となる。支払先の登録は所有者の判断まで保留。Google Search ConsoleとBing Webmaster Toolsの登録・順位・流入は、それぞれの管理画面で判断する。Yahoo!検索も実際の掲載を確認してから記録する。
