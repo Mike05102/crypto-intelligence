@@ -11,7 +11,8 @@ export function renderHomeQuotes(home, {node, link, t, day, date, format, jpy, n
   $('home-window').textContent = day(start) + '–' + day(end - DAY) + ' UTC · ' +
     t('国内個人取扱の資料照合済み銘柄を同日の時価評価で順位付け ', 'Ranked by same-day valuation among assets with documented individual access ') +
     home.rows.length + '/' + eligible + ' · ' + t('評価日 ', 'Valuation date ') + day(ranking_end - DAY) +
-    t(' UTC · 同日評価の欠測は順位対象外', ' UTC · Assets with missing valuations are omitted from the ranking');
+    t(' UTC · 直近3日で取得銘柄数が最多日の80%以上の最新日を採用',
+      ' UTC · Latest of the past three days with at least 80% of peak valuation coverage');
   $('home-method').append(t('90暦日。日次の価格観測を同日のECBレートで円換算。国内実売価格は未取得。為替がない日は空白。縦軸は銘柄別。',
     '90 calendar days. Daily price observations converted at same-date ECB rates. Domestic execution prices are unavailable. Days without FX remain blank. Each asset has its own vertical scale.'),
     ' ', link(t('ECB為替', 'ECB reference rates'), home.fx_source));

@@ -8,6 +8,20 @@ from ci.sol_turnover import append, collect
 
 
 class HomePanels(unittest.TestCase):
+    def test_market_ranking_uses_a_broad_single_day_when_latest_coverage_is_thin(self):
+        end = int(datetime.fromisoformat('2026-12-11T00:00:00+00:00').timestamp())
+        assets = [f'A{i:02}' for i in range(15)]
+        market = dict(built_at='2026-12-11T01:00:00+00:00', history={}, reference_jpy={},
+                      registry={'venue_notices': [dict(symbol=s, modes=['dealer'], retail_account_source_url='official')
+                                                  for s in assets]},
+                      market_caps={s: {'recent':[dict(end=end-DAY, amount_usd=amount)]}
+                                   for amount, s in enumerate(assets, 1)})
+        for s in assets[:10]:
+            market['market_caps'][s]['recent'].append(dict(end=end, amount_usd=100))
+        home = panels(market, [], {})
+        self.assertEqual(home['ranking_end'], end-DAY)
+        self.assertEqual([row['symbol'] for row in home['rows']], list(reversed(assets[-10:])))
+
     def test_sol_quote_rejects_wrapped_and_keeps_first_six_hour_observation(self):
         now = datetime.fromisoformat('2026-12-11T01:00:00+00:00')
         end = int(now.timestamp()) - 30

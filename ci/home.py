@@ -1,5 +1,6 @@
 """UTC-aligned homepage panels from already licensed observations."""
 from datetime import datetime, timezone
+from math import ceil
 
 from ci.network_signals import timestamp
 from ci.reference import quote_conversion
@@ -29,10 +30,13 @@ def panels(market, turnover, fx, sol_turnover=()):
             continue
         for point in cap['recent']:
             day = point['end']
-            if end - 3 * DAY <= day <= end and point['amount_usd'] > 0:
+            if end - 3 * DAY < day <= end and point['amount_usd'] > 0:
                 cap_days.setdefault(day, {})[symbol] = point['amount_usd']
-    eligible_days = [day for day, caps in cap_days.items() if len(caps) >= LIMIT]
-    ranking_day = max(eligible_days or list(cap_days), default=None)
+    peak_coverage = max(map(len, cap_days.values()), default=0)
+    # Some providers publish smaller tokens before major assets. A thin date
+    # would push those tokens up the ranking solely because the majors are late.
+    threshold = max(min(LIMIT, peak_coverage), ceil(peak_coverage * 0.8))
+    ranking_day = max((day for day, caps in cap_days.items() if len(caps) >= threshold), default=None)
     caps = cap_days.get(ranking_day, {})
     selected = sorted(caps, key=lambda symbol: (-caps[symbol], symbol))[:LIMIT]
     series = {}
