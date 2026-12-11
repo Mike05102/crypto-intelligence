@@ -11,7 +11,7 @@ from ci import listings
 from ci import timed_inputs
 from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage
-from ci.turnover import baseline_progress, merge as merge_turnover, save_daily, saved_rows
+from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
 from ci.market import collect
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
@@ -100,6 +100,7 @@ def main():
         turnover = merge_turnover(turnover, read_turnover(Path(inbox)), market['built_at'])
     turnover = append_turnover(turnover, market['rolling_turnover'], market['built_at'])
     if persist:
+        write_turnover(turnover, TURNOVER_ARCHIVE)
         save_daily(turnover)
     sol_turnover = append_sol_turnover(read_sol_turnover(), market['sol_turnover'], market['built_at'])
     market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'), sol_turnover)

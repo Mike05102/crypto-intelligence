@@ -129,7 +129,6 @@ jobs:
           python -m ci.build
           python -m ci.forward
           python -m ci.reference_archive
-          python -m ci.turnover
           python -m ci.sol_turnover
           python -m ci.registry_log
           python -m ci.news
