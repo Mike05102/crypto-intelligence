@@ -344,4 +344,7 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 
 - CI-AN06。Binance JapanのTRB・GIGGLE・MEME・TAOの現物開始日を追加。ARBの権利確定の前後に必要な日足を既存許諾範囲から保持し、公表後の最初のUTC日足から過去検証。出来高はUTC4枠を個別に蓄積し、同枠・連続20日・時刻差45分以内の最初の観測で1日1回のみ判定する。
 - CI-OPS03。市場とニュースの定刻処理に相互の遅延復旧を設定。ニュースが2時間超遅延した場合のみ市場定刻から起動し、毎時定刻とはログで区別する。BCHの公式リリースの監視を追加。引用JSONで24時間順位の有効期限を確認できる。
+- 2026-12-12 07:47 JSTに公開版 `38bf1a9` を照合。全952組の実測241（+4）、正式判定107（+4）、過去検証88（+2）、前向き完了12（増減なし）。前向きの事前登録は33件。過去検証の追加はARBの供給とTAOの上場。BTCの出来高は同時刻の実測が増え、残18日。サイトマップは日英を含む246 URL、主要版20 URL。
+- [市場更新の公開照合](https://github.com/Mike05102/crypto-intelligence/actions/runs/48891839067)と[ニュース更新](https://github.com/Mike05102/crypto-intelligence/actions/runs/48891713653)は手動起動。ニュースは65情報源中64件を取得し、当日の量子確認を保存。[直近の市場定刻実行](https://github.com/Mike05102/crypto-intelligence/actions/runs/48818456584)は公開済みの枠をスキップ。毎時の新設定で定刻起動から本番反映までの照合は未完。
+- Python単体試験72件と関連するJavaScript試験3種に合格。本番のWebKit縦横でARB・TAOの過去検証、TAOの公式リンクと銘柄別ニュース、BTCの判定保留を確認。
 - 外部待ち。Search Consoleは対象プロパティへの閲覧権限、Web AnalyticsはPages本番の `CI_CF_WEB_ANALYTICS_TOKEN` に公開ビーコントークンを設定。AdSenseの承認・配信は未確認。
