@@ -338,3 +338,4 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - CI-HOME11、CI-12。初期トップに国内現物の最大3銘柄を表示。動物表と原画を照合し、SHIBの狐を柴犬、PEPEのウーパールーパーをカエルに表示上差し替え、DOGEは従来の柴犬。原画と瞬きの素材に変更なし。FLOKI・PENGUは候補外。
   [Dogecoin](https://dogecoin.com/dogepedia/articles/history-of-dogecoin/) · [Shiba Inu](https://shib.io/) · [Pepe](https://www.pepe.vip/)
 - CI-DISC01。日英銘柄ページの初期HTMLに観測、根拠、成績と発表を掲載。市場・量子情報の引用用JSONを公開。ニュースの定刻起動、Search Consoleとアクセス解析の実利用数、AdSense承認は公開HTTPの検査と分けて管理する。
+- 公開版 `9c686d9` は実測237/952、正式判定103、過去検証86、前向き完了12。12月11日21:17 JSTのTOP3はLSK、APE、LTC。本番WebKit縦・横・PC幅と単体試験71件を確認。ニュースの手動実行は64情報源中63件が成功。定刻、S01の同時刻履歴残19日、同期板、Search Consoleの成績とアクセス解析の受信、広告審査が再開点。
