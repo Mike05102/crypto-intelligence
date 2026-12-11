@@ -86,7 +86,7 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-毎時23分に既存の `verify.yml` が `news.yml` を呼び出し、FSA・SEC・Federal Reserve Board・Ethereum Foundationの公式RSSを確認する。市場データ更新は従来の6時間枠で実行する。ニュースのみの枠では市場ビルドと受入試験を起動しない。`news-index` に最大80件、64 KiB以内の公開JSONを保存し、ニュースタブまたはEthereumの銘柄別ニュースを開いた場合に取得する。更新コミットにCloudflare公式の `[CF-Pages-Skip]` を付与する。失敗時は保存済みの観測と旧取得日時を保持する。`last_scheduled` はGitHubの定刻起動だけを記録し、手動確認の後も保持する。公開索引とActionsの実行ID・取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+毎時17分に `verify.yml` が `news.yml` を呼び出す。既存の公式索引、量子耐性の日次確認、同じ取得から得た出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。市場更新を翌時の時点で確認できない場合だけ復旧を起動し、更新済み枠は重複収集しない。公開した実行ID、定刻起動と復旧の区別、取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
 
 ### 2026-12-10 公開設定の確認
 

@@ -1,10 +1,20 @@
 """Report actual inputs and outcomes separately from formal rule coverage."""
+import json
 from datetime import datetime, timezone
+from pathlib import Path
 
+from ci.network_signals import timestamp
 from ci.signals import DAY
 
+BASELINE = Path('data/signal-coverage-baseline.json')
+STATES = {'inputs': 'input', 'judged': 'checks', 'historical': 'historical', 'prospective': 'prospective'}
 
-def coverage(market, symbols):
+
+def epoch(value):
+    return timestamp(value) if value else 0
+
+
+def coverage(market, symbols, baseline_path=BASELINE):
     signals = market['signals']
     turnover = market['turnover_archive']
     valuation = market.get('token_valuation') or {}
@@ -21,6 +31,18 @@ def coverage(market, symbols):
         activity = max(len((market.get(key, {}).get(symbol) or {}).get('daily', []))
                        for key in ('network_activities', 'chain_activity'))
         supply = (market.get('supplies', {}).get(symbol) or {}).get('recent', [])
+        latest_activity = (market.get('chain_activity', {}).get(symbol) or
+                           market.get('network_activities', {}).get(symbol, {})).get('latest', {})
+        freshness = {
+            'CI-S01': max(turnover.get('last_by_asset', {}).get(symbol, 0),
+                          epoch(market['rolling_turnover'].get(symbol, {}).get('time'))),
+            'CI-S02': epoch((market.get('large_transfers') or {}).get('latest_by_asset', {}).get(symbol)),
+            'CI-S03': epoch(latest_activity.get('time')),
+            'CI-S04': epoch(valuation.get('time') if symbol in valuations else
+                            payment.get('end') if symbol in payments else None),
+            'CI-S05': epoch((market.get('supplies', {}).get(symbol) or {}).get('time')),
+            'CI-S06': daily[-1]['end'] if daily else 0,
+        }
         hints = {
             'CI-S01': (symbol in market['rolling_turnover'] or raw_volume,
                        turnover['by_asset'].get(symbol, 0) or raw_volume),
@@ -49,8 +71,11 @@ def coverage(market, symbols):
             forward = signals['forward']['by_asset'].get(symbol, {}).get(rule, {})
             assessments[rule] = dict(input=bool(row or partial or series), checks=row.get('checks', 0),
                                      series=max(series, len(observations)) if rule != 'CI-S08' else series,
+                                     latest_input=max(freshness.get(rule, 0), row.get('latest', 0)) or None,
                                      historical={str(point['hours']): point['count'] for point in row.get('settled', [])},
                                      prospective={str(point['hours']): point['count'] for point in forward.get('settled', [])})
+            if rule == 'CI-S01' and (symbol in turnover['by_asset'] or symbol in market['rolling_turnover']):
+                assessments[rule]['remaining_aligned_days'] = 20 - turnover['baselines'].get(symbol, 0)
         assets[symbol] = assessments
     summary = {rule: dict(inputs=sum(item[rule]['input'] for item in assets.values()),
                           judged=sum(item[rule]['checks'] > 0 for item in assets.values()),
@@ -58,4 +83,15 @@ def coverage(market, symbols):
                           historical=sum(bool(item[rule]['historical']) for item in assets.values()),
                           prospective=sum(bool(item[rule]['prospective']) for item in assets.values()))
                for rule in signals['rules']}
-    return dict(built_at=market['built_at'], candidates=len(assets), summary=summary, assets=assets)
+    baseline = json.loads(baseline_path.read_text(encoding='utf-8')) if baseline_path.exists() else {}
+    totals = dict(possible=len(assets) * len(signals['rules']),
+                  **{name:sum(row[name] for row in summary.values()) for name in STATES})
+    changes = {}
+    for rule, prior in baseline.get('rules', {}).items():
+        changes[rule] = {}
+        for field, key in STATES.items():
+            before = set(prior[field])
+            after = {symbol for symbol, rows in assets.items() if rows[rule][key]}
+            changes[rule][field] = dict(added=sorted(after - before), missing=sorted(before - after))
+    return dict(built_at=market['built_at'], candidates=len(assets), totals=totals, summary=summary, assets=assets,
+                baseline_revision=baseline.get('revision'), changes=changes)

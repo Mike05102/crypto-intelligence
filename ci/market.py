@@ -145,7 +145,7 @@ def collect():
     from ci.reference import collect as collect_reference
     from ci.sol_turnover import collect as collect_sol_turnover
     from ci.spectrum import collect as collect_spectrum
-    from ci.listings import collect as collect_listings
+    from ci.listings import collect as collect_listings, read as read_listings
     from ci.large_transfers import collect as collect_large_transfers
     from ci.token_valuation import COHORT, collect as collect_token_valuation
     from ci import token_releases
@@ -187,7 +187,7 @@ def collect():
             networks[symbol] = record
     activity_inputs.extend(row for row in chain_inputs if networks[row['symbol']]['scope'] == row['scope'])
     history = {**collect_history(now), **indices}
-    if btc_cap := collect_btc_cap(history.get('BTC'), now):
+    if btc_cap := collect_btc_cap(history.get('BTC'), now, supplies=supplies):
         caps['BTC'] = btc_cap
     payment_peers = collect_payment_peers(now, caps)
     peer_inputs = valuation_inputs(payment_peers, caps, symbols)
@@ -199,7 +199,7 @@ def collect():
             caps[symbol]['recent'] = caps[symbol]['recent'][-7:]
     if payment_peers:
         payment_peers.pop('latest_qualifying')
-    listing_inputs = collect_listings(symbols, history)
+    listing_inputs = collect_listings(symbols, history, read_listings())
     holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
     sol_turnover = collect_sol_turnover(datetime.now(timezone.utc)) if 'SOL' in symbols else None

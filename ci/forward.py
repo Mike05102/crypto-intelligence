@@ -10,6 +10,7 @@ DAY = 86400
 RETENTION_DAYS = 90
 MAX_OBSERVATION_AGE = 2 * DAY
 LEDGER = Path('data/forward-ledger.json')
+ARCHIVE = Path('data/forward-history')
 
 
 def read(path=LEDGER):
@@ -62,16 +63,38 @@ def summarize(records, histories):
                 recovery_regimes=recovery_regimes(entries, histories))
 
 
-def update(snapshot, path=LEDGER):
-    # Use the job clock, so an older snapshot cannot be backdated into the ledger.
-    captured_at = int(datetime.now(timezone.utc).timestamp())
-    records = merge(read(path), snapshot['signals']['events'], captured_at)
+def save(path, records, limit):
     payload = json.dumps(dict(version=1, records=records), separators=(',', ':'), allow_nan=False) + '\n'
-    if len(payload.encode()) > 512 * 1024:
+    if len(payload.encode()) > limit:
         raise ValueError('Forward ledger exceeds its storage budget')
     temporary = path.with_suffix('.tmp')
     temporary.write_text(payload, encoding='utf-8')
     temporary.replace(path)
+
+
+def preserve(root, records):
+    by_year = {}
+    for row in records:
+        year = datetime.fromtimestamp(row['captured_at'], timezone.utc).year
+        by_year.setdefault(year, []).append(row)
+    root.mkdir(parents=True, exist_ok=True)
+    for year, candidates in by_year.items():
+        path = root / f'{year}.json'
+        retained = {}
+        for row in [*read(path), *candidates]:
+            reference = row['id'], row['symbol'], row.get('observed_end', row['time'])
+            retained.setdefault(reference, row)
+        save(path, list(retained.values()), 8 * 1024 * 1024)
+
+
+def update(snapshot, path=LEDGER, *, archive=None):
+    # Use the job clock, so an older snapshot cannot be backdated into the ledger.
+    captured_at = int(datetime.now(timezone.utc).timestamp())
+    previous = read(path)
+    records = merge(previous, snapshot['signals']['events'], captured_at)
+    if archive is not None:
+        preserve(archive, [*previous, *records])
+    save(path, records, 512 * 1024)
     print(f'{len(records)} rolling prospective detections')
 
 
@@ -81,4 +104,4 @@ if __name__ == '__main__':
     if archive['built_at'] != snapshot['built_at']:
         raise ValueError('Signal archive and market snapshot have different build times')
     snapshot['signals']['events'] = archive['events']
-    update(snapshot)
+    update(snapshot, archive=ARCHIVE)

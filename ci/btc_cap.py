@@ -67,12 +67,20 @@ def boundary_values(body, supply, cutoff):
     return [values[end] for end in sorted(values)]
 
 
-def collect(history, now):
+def collect(history, now, *, supplies=None):
     try:
         body, retrieved = get(BTC_ISSUANCE, 21600)
         supply = issuance(body, now.timestamp())
     except (ValueError, KeyError, TypeError, TimeoutError, URLError):
         return None
+    if supplies is not None and supply:
+        rows = sorted(supply.items())[-90:]
+        end, value = rows[-1]
+        supplies['BTC'] = dict(symbol='BTC', scope='issued_pow',
+                               time=datetime.fromtimestamp(end, timezone.utc).isoformat(), amount=value,
+                               source_url=BTC_ISSUANCE, attribution=SOURCES[BTC_ISSUANCE]['attribution'],
+                               retrieved_at=retrieved,
+                               recent=[dict(end=day, close=amount) for day, amount in rows])
     history = history if history and history['currency'] == 'USD' else None
     fitted = [dict(end=row['end'], amount_usd=row['close'] * supply[row['end']],
                    issued_btc=supply[row['end']], close_usd=row['close'])

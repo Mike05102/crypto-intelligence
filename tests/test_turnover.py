@@ -1,8 +1,10 @@
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ci.sources import SPECTRUM_LIVE
-from ci.turnover import append, baseline_progress, observations
+from ci.turnover import append, baseline_progress, merge, observations, save_daily, saved_rows
 
 
 class Turnover(unittest.TestCase):
@@ -27,3 +29,18 @@ class Turnover(unittest.TestCase):
         self.assertEqual(baseline_progress(daily[:-1] + [
             {**daily[-1], 'observed': daily[-1]['observed'] + 3600},
         ]), {'AAA': 1})
+
+    def test_inbox_fills_only_missing_slots_and_first_daily_sample_survives(self):
+        day = 1796947200
+        first = dict(observed=day + 3600, retrieved=day + 3610, values={'BTC': [1, 10, 3]})
+        replacement = {**first, 'observed': day + 3900, 'retrieved': day + 3910, 'values': {'BTC': [1, 50, 3]}}
+        next_day = {**first, 'observed': first['observed'] + 86400, 'retrieved': first['retrieved'] + 86400}
+        late = {**next_day, 'retrieved': next_day['observed'] + 901}
+        now = datetime.fromtimestamp(day + 2 * 86400, timezone.utc).isoformat()
+        self.assertEqual(merge([first], [replacement, late], now), [first])
+        self.assertEqual(merge([first], [replacement, next_day], now), [first, next_day])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            save_daily([first], root)
+            save_daily([replacement, next_day], root)
+            self.assertEqual(saved_rows(root), [first, next_day])

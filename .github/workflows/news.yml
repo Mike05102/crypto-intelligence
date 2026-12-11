@@ -1,11 +1,11 @@
 name: Official news refresh
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
+  workflow_call:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: crypto-intelligence-news
@@ -44,7 +44,7 @@ jobs:
             *) exit "$ref_status" ;;
           esac
           python -m ci.official_news "$target/official-news.json"
-          git -C "$target" add official-news.json
+          git -C "$target" add official-news.json turnover-observations.json official-listings.json
           git -C "$target" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '[CF-Pages-Skip] Refresh official news index'
           git -C "$target" push origin "HEAD:$branch"
           revision=$(git -C "$target" rev-parse HEAD)
@@ -57,3 +57,18 @@ jobs:
             -o "$RUNNER_TEMP/public-edge-news.json"
           cmp "$target/official-news.json" "$RUNNER_TEMP/public-edge-news.json"
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
+      - name: Recover a missed six-hour market slot
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          now_hour=$(date -u '+%H')
+          hour=$((10#$now_hour))
+          (( hour % 6 == 0 )) && exit 0
+          marker="v2:$(date -u '+%Y-%m-%d')/$((hour / 6))"
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          if [[ $(git show FETCH_HEAD:data/refresh-slot.txt) != "$marker" ]]; then
+            gh workflow run verify.yml --ref main -f refresh=true -f fallback=true
+            echo "Queued recovery for $marker."
+          fi

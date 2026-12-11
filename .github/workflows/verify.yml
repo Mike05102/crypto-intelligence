@@ -8,17 +8,25 @@ on:
         description: Request a production data refresh
         type: boolean
         default: false
+      fallback:
+        description: Recover a missed slot from the hourly job
+        type: boolean
+        default: false
   schedule:
+    - cron: '17 * * * *'
     - cron: '43 0,6,12,18 * * *'
 
 permissions:
   contents: read
 
-concurrency:
-  group: crypto-intelligence-main
-  cancel-in-progress: false
-
 jobs:
+  hourly:
+    if: github.event_name == 'schedule' && github.event.schedule == '17 * * * *'
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/news.yml
+
   verify:
     if: >-
       github.repository == 'Mike05102/crypto-intelligence' &&
@@ -26,6 +34,9 @@ jobs:
       github.event_name != 'schedule' && inputs.refresh != true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    concurrency:
+      group: crypto-intelligence-verify
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,24 +72,58 @@ jobs:
     if: >-
       github.repository == 'Mike05102/crypto-intelligence' &&
       github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || inputs.refresh == true)
+      ((github.event_name == 'schedule' && github.event.schedule == '43 0,6,12,18 * * *') || inputs.refresh == true)
     permissions:
       contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    concurrency:
+      group: crypto-intelligence-main
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Check the market slot and read the hourly inbox
+        id: collect
+        env:
+          FALLBACK: ${{ inputs.fallback }}
+        run: |
+          set -euo pipefail
+          hour=$(date -u '+%H')
+          marker="v2:$(date -u '+%Y-%m-%d')/$((10#$hour / 6))"
+          if [[ ( "$GITHUB_EVENT_NAME" == schedule || "$FALLBACK" == true ) && -f data/refresh-slot.txt && $(cat data/refresh-slot.txt) == "$marker" ]]; then
+            echo 'This market slot was already published.'
+            exit 0
+          fi
+          echo "marker=$marker" >> "$GITHUB_OUTPUT"
+          ref_status=0
+          git ls-remote --exit-code origin refs/heads/news-index > /dev/null || ref_status=$?
+          case "$ref_status" in
+            0) git fetch --no-tags --depth=1 origin refs/heads/news-index ;;
+            2) echo 'The hourly branch has not been initialized.'; exit 0 ;;
+            *) exit "$ref_status" ;;
+          esac
+          for file in turnover-observations.json official-listings.json; do
+            if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
+              git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file"
+            fi
+          done
       - uses: actions/setup-python@v5
+        if: steps.collect.outputs.marker != ''
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
+        if: steps.collect.outputs.marker != ''
       - name: Record observed signals before they can have outcomes
+        if: steps.collect.outputs.marker != ''
         env:
           CI_PUBLIC_BUILD: '1'
           CI_SITE_ORIGIN: https://crypto-intelligence.pages.dev
+          CI_ARCHIVE_UPDATE: '1'
         run: |
+          export CI_TURNOVER_INBOX="$RUNNER_TEMP/turnover-observations.json"
+          export CI_LISTING_INBOX="$RUNNER_TEMP/official-listings.json"
           python -m ci.ton_dex
           python -m ci.ton_balances
           python -m ci.build
@@ -89,17 +134,22 @@ jobs:
           python -m ci.registry_log
           python -m ci.news
       - name: Trigger the connected Pages build
+        if: steps.collect.outputs.marker != ''
         id: trigger
+        env:
+          MARKET_SLOT: ${{ steps.collect.outputs.marker }}
         run: |
           set -euo pipefail
-          slot=$(date -u '+%Y-%m-%d')
-          hour=$(date -u '+%H')
-          marker="v2:$slot/$((10#$hour / 6))"
+          marker="$MARKET_SLOT"
           mkdir -p data
           archives=(data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json
                     data/reference-observations.json data/turnover-observations.json data/registry-observations.json
                     data/official-release-archive.json)
           if [[ -f data/sol-turnover.json ]]; then archives+=(data/sol-turnover.json); fi
+          for directory in data/turnover-daily data/timed-signal-inputs data/forward-history; do
+            if [[ -d "$directory" ]]; then archives+=("$directory"); fi
+          done
+          if [[ -f data/official-listings.json ]]; then archives+=(data/official-listings.json); fi
           if [[ -f data/refresh-slot.txt && -f data/refresh-run.json ]] && [[ $(cat data/refresh-slot.txt) == "$marker" ]] && git diff --quiet -- "${archives[@]}" && [[ -z $(git ls-files --others --exclude-standard -- "${archives[@]}") ]]; then
             echo 'A refresh for this six-hour slot already exists.'
             echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -112,6 +162,7 @@ jobs:
           git push origin HEAD:main
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Verify the refresh is served on Pages
+        if: steps.trigger.outputs.revision != ''
         env:
           CI_REVISION: ${{ steps.trigger.outputs.revision }}
         run: python -m ci.live "$CI_REVISION"

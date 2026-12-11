@@ -183,6 +183,12 @@ def verify(revision):
     forward = market['signals'].get('forward')
     if forward is not None and set(forward['counts']) != set(market['signals']['rules']):
         raise ValueError('Prospective tracking does not cover the signal rules')
+    signal_coverage = json.loads(get('/' + market['signals']['coverage_path'], revision))
+    if (signal_coverage['built_at'] != market['built_at']
+            or set(signal_coverage['assets']) != set(market['quote_audit']['by_asset'])
+            or signal_coverage['totals']['possible'] != len(signal_coverage['assets']) * len(market['signals']['rules'])):
+        raise ValueError('Published analysis coverage is inconsistent')
+    print('Signal coverage:', signal_coverage['totals'])
     print(f'Sitemaps: XML {len(urls)} URLs / {len(sitemap_body)} B, '
           f'core {len(core_urls)} URLs / {len(core_body)} B, text {len(lines)} URLs / {len(text)} B')
     print(f"Verified {revision} at {ORIGIN}, data built {snapshot['built_at']}")

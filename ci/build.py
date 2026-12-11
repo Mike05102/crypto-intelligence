@@ -7,8 +7,11 @@ from decimal import Decimal
 from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
+from ci import listings
+from ci import timed_inputs
+from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage
-from ci.turnover import baseline_progress
+from ci.turnover import baseline_progress, merge as merge_turnover, save_daily, saved_rows
 from ci.market import collect
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
@@ -63,6 +66,9 @@ def write_histories(output, history):
 
 
 def main():
+    persist = os.getenv('CI_ARCHIVE_UPDATE') == '1'
+    if persist and (listing_inbox := os.getenv('CI_LISTING_INBOX')):
+        listings.save(listings.ARCHIVE, listings.read(Path(listing_inbox)))
     market = collect()
     market['news']['official_feeds'] = news_catalog()
     market['refresh'] = read_refresh_receipt()
@@ -89,7 +95,12 @@ def main():
     }
     market['data_coverage'] = dict(candidates=len(symbols), retail=len(retail), observations={
         name: dict(candidates=len(available & symbols), retail=len(available & retail)) for name, available in counts.items()})
-    turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
+    turnover = read_turnover()
+    if inbox := os.getenv('CI_TURNOVER_INBOX'):
+        turnover = merge_turnover(turnover, read_turnover(Path(inbox)), market['built_at'])
+    turnover = append_turnover(turnover, market['rolling_turnover'], market['built_at'])
+    if persist:
+        save_daily(turnover)
     sol_turnover = append_sol_turnover(read_sol_turnover(), market['sol_turnover'], market['built_at'])
     market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'), sol_turnover)
     previous_turnover = {}
@@ -100,7 +111,10 @@ def main():
                                                  venues=venues, source_url=SPECTRUM_LIVE)
     market['turnover_archive'] = dict(turnover_coverage(turnover), previous=previous_turnover,
                                       path='turnover-observations.json', baselines=baseline_progress(turnover))
-    market['signals'] = analyze(market, turnover)
+    durable = {row['observed'] // SLOT: row for row in turnover}
+    durable.update({row['observed'] // SLOT: row for row in saved_rows()})
+    market['signal_inputs'] = timed_inputs.merge(market['signal_inputs'], persist=persist)
+    market['signals'] = analyze(market, [durable[key] for key in sorted(durable)])
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
     market.pop('signal_inputs', None)
     output = Path('dist')

@@ -8,7 +8,7 @@ from ci.sources import WHALE_ARCHIVE
 
 ASSET_CHAINS = {
     'BTC': 'bitcoin',
-    **dict.fromkeys(('ETH', 'AXS', 'DAI', 'GALA', 'GRT', 'IMX', 'LINK', 'MNT',
+    **dict.fromkeys(('ETH', 'AXS', 'DAI', 'FET', 'GALA', 'GRT', 'IMX', 'LINK', 'MNT',
                     'PEPE', 'POL', 'SAND', 'SHIB', 'SKY', 'WBTC'), 'ethereum'),
 }
 KINDS = {'Exchange deposit': 'deposits', 'Exchange withdrawal': 'withdrawals',
@@ -23,6 +23,7 @@ def summarize(body, symbols, now):
                            'from', 'to', 'tx', 'block', 'position']:
         raise ValueError('Unrecognized whale archive')
     grouped = {}
+    latest_by_asset = {}
     latest = None
     for row in rows:
         value = numeric(row['value_usd'])
@@ -40,6 +41,7 @@ def summarize(body, symbols, now):
         if symbol not in symbols or row['chain'] != ASSET_CHAINS.get(symbol) or not kind or not row['tx']:
             continue
         grouped.setdefault((day, symbol, kind), set()).add(row['tx'])
+        latest_by_asset[symbol] = max(latest_by_asset.get(symbol, observed), observed)
     if latest is None or latest.date() < now.date() - timedelta(days=3):
         return None
     windows = {}
@@ -52,7 +54,8 @@ def summarize(body, symbols, now):
                 totals = aggregates.setdefault(symbol, {})
                 totals[kind] = totals.get(kind, 0) + len(transactions)
         windows[str(days)] = dict(from_day=start.isoformat(), through_day=end.isoformat(), assets=aggregates)
-    return dict(last_observed_at=latest.isoformat(), minimum_usd=MINIMUM_USD, windows=windows)
+    return dict(last_observed_at=latest.isoformat(), minimum_usd=MINIMUM_USD, windows=windows,
+                latest_by_asset={symbol: observed.isoformat() for symbol, observed in latest_by_asset.items()})
 
 
 def collect(symbols, now):

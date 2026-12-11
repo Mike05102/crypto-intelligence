@@ -21,6 +21,8 @@ from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, G
                         RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS,
                         require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
+from ci import turnover as turnover_archive
+from ci import listings
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
@@ -113,6 +115,8 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
             row['symbols'] = sorted(set(re.findall(r'[（(]([A-Z][A-Z0-9-]{1,11})[）)]', title))
                                     | ({'XYM'} if 'XYMステーキング' in title else set()))
             row['title_ja'], row['title'] = NOTES.get(url, (f'{ja}、{topic[2]}を公表', f'{en} publishes a {topic[3].lower()}'))
+            if confirmed := listings.announcement(title, row, feed):
+                row['listing'] = confirmed
         elif feed == 'BTC-BLOG':
             if '/disclose-' not in parsed.path:
                 continue
@@ -178,7 +182,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name)
             for key, row in current.items():
-                if key not in articles or any(articles[key].get(field) != row.get(field) for field in ('title', 'published_at', 'quantum')):
+                if key not in articles or any(articles[key].get(field) != row.get(field) for field in ('title', 'published_at', 'quantum', 'listing')):
                     if key in articles:
                         row['retrieved_at'] = articles[key]['retrieved_at']
                     articles[key] = row
@@ -208,8 +212,13 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     return report
 
 
-def market_readings(now, previous):
+def market_readings(now, previous, inbox=None):
     quotes, volumes, audit = collect_quotes(set(IDENTITIES), now)
+    if inbox is not None:
+        saved = turnover_archive.append(turnover_archive.read(inbox), volumes, datetime.now(timezone.utc).isoformat())
+        turnover_archive.write(saved, inbox)
+        print('Turnover inbox:', len(saved), 'slots;',
+              len(saved[-1]['values']) if saved else 0, 'assets in latest slot')
     _, converted, rates = collect_rate({}, now.date(), quotes)
     prices = dict(previous.get('price', {}))
     turnover = dict(previous.get('volume', {}))
@@ -256,7 +265,11 @@ def main():
                      run_id=os.getenv('GITHUB_RUN_ID'))
     report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc),
                                       fetch=workflow_fetch)
-    report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}))
+    report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}),
+                                       path.with_name('turnover-observations.json'))
+    official = listings.save(path.with_name('official-listings.json'), (
+        item['listing'] for source in report['sources'].values() for item in source['items'] if 'listing' in item))
+    print('Confirmed spot listing notices archived:', len(official))
     body = json.dumps(report, ensure_ascii=False, separators=(',', ':')) + '\n'
     if len(body.encode()) > 256 * 1024:
         raise ValueError('Official release index exceeds its limit')
