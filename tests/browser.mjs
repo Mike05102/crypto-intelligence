@@ -18,7 +18,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
-    await page.waitForSelector('#summary strong');
+    await page.waitForSelector('#market-table tbody tr');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
@@ -75,17 +75,15 @@ try {
     assert(feeds.some(feed => feed.id === 'BTC-BLOG'));
     assert(feeds.some(feed => feed.id === 'GMO') && feeds.some(feed => feed.id === 'ZAIF'));
     assert.equal(new Set(feeds.map(feed => feed.source)).size, feeds.length);
-    const circles = page.locator('#map button');
-    assert((await circles.evaluateAll(rows => rows.every(row => Number(row.style.getPropertyValue('--diameter')) >= 41.6))));
-    const others = market.data_coverage.candidates - await circles.count();
-    assert.match(await page.locator('#map-other').innerText(), new RegExp('その他の銘柄 ' + others));
-    const btc = page.locator('#map button[data-symbol="BTC"]');
-    if (await btc.count()) {
-      assert.match(await btc.getAttribute('aria-label'), /推計/);
-      await btc.click();
-      assert(await page.locator('#map-selection a[href="#signals/BTC/chart"]').isVisible());
-      assert(await page.locator('#map-selection').getByRole('link', {name:'発行量の出典'}).isVisible());
-    }
+    assert.equal(await page.locator('#map, .market-map').count(), 0);
+    const marketTable = page.locator('#market-table');
+    assert.equal(await marketTable.locator('tbody tr').count(), Math.min(10, market.data_coverage.candidates));
+    const caps = await marketTable.locator('tbody tr').evaluateAll(rows => rows.map(row => Number(row.dataset.capUsd ?? 0)));
+    assert(caps.every((cap,i) => i === 0 || cap <= caps[i-1]));
+    await page.locator('#market-expand').click();
+    assert.equal(await marketTable.locator('tbody tr').count(), market.data_coverage.candidates);
+    assert(await marketTable.evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1));
+    await page.locator('#market-expand').click();
     for (const row of market.home_market.rows) {
       const tile = page.locator('.home-quote[data-symbol="' + row.symbol + '"]');
       const chart = tile.getByRole('group', {name:'90日の参考円価格 · JPY'});
@@ -206,6 +204,17 @@ try {
     }
     await page.locator('#signal-asset').selectOption('XRP');
     await page.locator('#analysis-sections').getByRole('button', {name:'最新ニュース'}).click();
+    await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
+    const assetHeadlines = panel.locator('.asset-headlines article');
+    const symbolsInNews = async () => assetHeadlines.evaluateAll(rows => rows.map(row => row.dataset.newsSymbols.split(' ')));
+    assert((await symbolsInNews()).every(symbols => symbols.includes('XRP')));
+    const dates = await assetHeadlines.evaluateAll(rows => rows.map(row => Date.parse(row.dataset.published)));
+    assert(dates.every((stamp,i) => i === 0 || stamp <= dates[i-1]));
+    await page.locator('#signal-asset').selectOption('ETH');
+    await panel.getByRole('heading', {name:'ETH · 最新ニュース', exact:true}).waitFor();
+    assert((await symbolsInNews()).every(symbols => symbols.includes('ETH')));
+    assert.equal(await panel.getByRole('heading', {name:/2027年の優先事項/}).count(), 0);
+    await page.locator('#signal-asset').selectOption('XRP');
     await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
     assert.equal(await panel.locator('details.asset-signal-result').count(), 1);
     assert.equal(new URL(page.url()).hash, '#signals/XRP/news');

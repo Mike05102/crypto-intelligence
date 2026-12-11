@@ -179,7 +179,9 @@ RELEASE_REPOSITORIES = {
     'ETH': 'ethereum/go-ethereum',
     'FET': 'fetchai/fetchd',
     'FIL': 'filecoin-project/lotus',
+    'ELF': 'AElfProject/AElf',
     'FLR': 'flare-foundation/go-flare',
+    'GRT': 'graphprotocol/graph-node',
     'HBAR': 'hiero-ledger/hiero-consensus-node',
     'IMX': 'immutable/ts-immutable-sdk',
     'IOST': 'iost-official/go-iost',
@@ -206,6 +208,7 @@ RELEASE_REPOSITORIES = {
     'TON': 'ton-blockchain/ton',
     'TRX': 'tronprotocol/java-tron',
     'XDC': 'XinFinOrg/XDPoSChain',
+    'XCP': 'CounterpartyXCP/counterparty-core',
     'XLM': 'stellar/stellar-core',
     'XRP': 'XRPLF/rippled',
     'XYM': 'symbol/symbol',
@@ -273,6 +276,7 @@ BTC_DAILY_VALUE = (KEYHOLE_PAGE + '/api/v1/series?metric=ckh.DailyIssuedSupplyMa
                    '&interval=24h&start=1790985600&limit=20000')
 BTC_BOUNDARY_QUOTE_TERMS = 'https://alternative.me/crypto/api/'
 SOL_TURNOVER = 'https://api.alternative.me/v2/ticker/solana/'
+MARKET_TICKERS = 'https://api.alternative.me/v2/ticker/?limit=0'
 SOURCES[BTC_ISSUANCE] = dict(
     publisher='CryptoKeyhole', title='Bitcoin cumulative actual issuance (UTC daily)',
     terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse', license='CC BY 4.0',
@@ -289,6 +293,10 @@ SOURCES[SOL_TURNOVER] = dict(publisher='Alternative.me', title='Solana reported 
     terms=BTC_BOUNDARY_QUOTE_TERMS, license='Alternative.me API terms allow commercial reuse',
     reviewed_at='2026-12-11', attribution=BTC_BOUNDARY_QUOTE_TERMS,
     scope='Native Solana (asset ID 11733) only. Publisher-reported USD-equivalent rolling 24-hour aggregate, sampled and converted to indicative JPY. Coverage differs from the CoinSpectrum spot aggregate.')
+SOURCES[MARKET_TICKERS] = dict(publisher='Alternative.me', title='Asset tickers and published 24-hour USD changes',
+    terms=BTC_BOUNDARY_QUOTE_TERMS, license='Alternative.me API terms allow commercial reuse',
+    reviewed_at='2026-12-11', attribution=BTC_BOUNDARY_QUOTE_TERMS,
+    scope='Verified symbol and provider slug, quote-level observation time, USD price and published USD 24-hour change. Market capitalization requires consistency with published circulating supply times the same quote.')
 
 ARB_UNLOCK_SOURCE = ('https://github.com/ArbitrumFoundation/docs/blob/'
                      '4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md')

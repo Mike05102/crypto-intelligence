@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 
 from ci.market import get
+from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
@@ -227,7 +228,8 @@ def market_readings(now, previous):
                                    value=value['amount_jpy'], source_url=SOL_TURNOVER)
     cutoff = (now - timedelta(days=7)).isoformat()
     return dict(feed=audit['feeds']['live']['state'], price={s:q for s,q in prices.items() if q['time'] >= cutoff},
-                volume={s:q for s,q in turnover.items() if q['time'] >= cutoff})
+                volume={s:q for s,q in turnover.items() if q['time'] >= cutoff},
+                table=collect_market_table(previous.get('table', {}), rates, cutoff))
 
 
 def workflow_fetch(url, ttl):

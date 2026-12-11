@@ -2,6 +2,8 @@ import {coverageReason} from './market-data.mjs';
 import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
+import {mountMarketTable} from './market-table.mjs';
+import {mergeAssetNews} from './asset-news.mjs';
 import {jstDay, nextJstMidnight, todayHeadlines} from './today-news.mjs';
 
 const url = new URL(location.href);
@@ -141,7 +143,8 @@ function render(market) {
   const recent = Date.now() / 1000 - 86400;
   let liveMarket;
   function updateMarketFreshness() {
-    const observedTimes = [...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {})]
+    const observedTimes = [...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
+      ...Object.values(liveMarket?.table ?? {}).filter(ticker => ticker.value > 0)]
       .map(row => Date.parse(row.time)).filter(Number.isFinite);
     const latestObservation = observedTimes.length ? Math.max(...observedTimes) : null;
     $('updated').dateTime = market.built_at;
@@ -157,102 +160,11 @@ function render(market) {
     if (latestObservation) {
       $('observed').dateTime = new Date(latestObservation).toISOString();
       const stale = Date.now() - latestObservation > 900000;
-      const liveState = liveMarket?.feed ?? market.quote_audit?.feeds?.live?.state;
-      const feedIssue = liveState !== 'fresh';
       $('observed').textContent = t('価格観測 ', 'Price observed ') + date(latestObservation) +
-        (feedIssue ? ' · ' + coverageReason(t, liveState) :
-          stale ? t(' · 速報鮮度低下', ' · Live data delayed') : '');
+        (stale ? t(' · 更新遅れ', ' · Delayed') : '');
     } else $('observed').textContent = t('価格観測を取得できません', 'No price observations available');
   }
   updateMarketFreshness();
-  const btcCap = market.market_caps?.BTC;
-  const sampledBtc = btcCap?.price_basis === 'utc_boundary_sample';
-  const mapHistory = sampledBtc ? {...history, BTC:{currency:'USD', rows:btcCap.recent.map(row => ({end:row.end, close:row.close_usd}))}} : history;
-  const usdHistories = Object.entries(mapHistory).filter(([, series]) => series.currency === 'USD' && series.rows.length);
-  const latestDays = usdHistories.map(([, series]) => series.rows.at(-1).end);
-  const latest = latestDays.length ? Math.max(...latestDays) : null;
-  const changesByDay = new Map();
-  for (const [symbol, series] of usdHistories) {
-    for (const [index, row] of series.rows.entries()) {
-      const previous = series.rows[index - 1];
-      if (!previous || row.end < latest - 2 * 86400 || row.end - previous.end !== 86400) continue;
-      if (!changesByDay.has(row.end)) changesByDay.set(row.end, []);
-      changesByDay.get(row.end).push({symbol, change: row.close / previous.close - 1});
-    }
-  }
-  const [indexDay, comparable] = [...changesByDay].sort(([a, first], [b, second]) =>
-    second.length - first.length || b - a)[0] ?? [null, []];
-  $('map-date').textContent = indexDay
-    ? t('対象日足終了 ', 'Close time ') + date(indexDay * 1000) + ' · ' +
-      t('同一日で比較可能 ', 'Comparable on the same day ') + format.format(comparable.length)
-    : missing;
-  const ranked = comparable.sort((a, b) => b.change - a.change);
-  const capRows = ranked.flatMap(row => {
-    const cap = row.symbol === 'FET' ? null : market.market_caps?.[row.symbol];
-    const matched = cap?.recent?.find(observation => observation.end === indexDay);
-    return matched?.amount_usd > 0 ? [{...row, cap:matched.amount_usd}] : [];
-  }).sort((a,b) => b.cap - a.cap);
-  const basis = capRows[0]?.cap;
-  const primary = capRows.filter(row => row.cap / basis >= .04);
-  const fxDay = indexDay ? new Date((indexDay - DAY) * 1000).toISOString().slice(0,10) : '';
-  const fx = market.home_market?.fx[fxDay];
-  const map = $('map');
-  const selection = $('map-selection');
-  const change = new Intl.NumberFormat(locale, {style:'percent', maximumFractionDigits:1, signDisplay:'exceptZero'});
-  const chartLink = symbol => link(t('価格・出来高の分析', 'Price and volume analysis'),
-    '#signals/' + encodeURIComponent(symbol) + '/chart');
-  for (const row of primary) {
-    const valuation = market.market_caps[row.symbol];
-    const estimate = valuation.estimated;
-    const button = node('button');
-    button.type = 'button';
-    button.dataset.symbol = row.symbol;
-    button.style.setProperty('--diameter', (208 * Math.sqrt(row.cap / basis)).toFixed(3));
-    button.dataset.direction = row.change < 0 ? 'down' : row.change > 0 ? 'up' : 'flat';
-    button.setAttribute('aria-label', row.symbol + ' · ' + change.format(row.change) +
-      (estimate ? t(' · 時価評価は推計', ' · Valuation estimate') : ''));
-    const circle = node('span', null, 'map-circle');
-    circle.append(node('b', row.symbol), node('small', change.format(row.change)));
-    button.append(circle);
-    button.addEventListener('click', () => {
-      selection.replaceChildren(node('strong', row.symbol + ' ' + (names.get(row.symbol) ?? '') + ' · ' + change.format(row.change)),
-        node('p', t('同日時価評価 ', 'Same-day valuation ') +
-          (estimate ? t('推計 ', 'estimated ') : '') + (fx ? jpy(row.cap * fx) : t('参考円換算の為替なし', 'FX unavailable for JPY conversion'))),
-        link(estimate ? t('発行量の出典', 'Issuance source') : t('評価の出典', 'Valuation source'),
-          valuation.issuance_source ?? valuation.attribution),
-        ' · ', chartLink(row.symbol));
-      if (valuation.quote_terms) selection.append(' · ', link('Data from Alternative.me', valuation.quote_terms));
-      selection.hidden = false;
-    });
-    map.append(button);
-  }
-  if (!primary.length) map.append(node('p', t('同日に比較できる時価評価なし。', 'No comparable same-day valuations.'), 'market-meta'));
-  $('map-other').textContent = t('その他の銘柄 ', 'Other assets ') + format.format(symbols.length - primary.length) +
-    t('件を一覧で見る', ' · Open the directory');
-  $('map-coverage').textContent = t('時価評価あり ', 'Valuation covered ') + capRows.length + '/' + symbols.length +
-    ' · ' + t('確認分の合計 ', 'Covered total ') +
-    (fx && capRows.length ? jpy(capRows.reduce((sum,row) => sum + row.cap,0) * fx) + t('（参考円）', ' indicative JPY') +
-      (capRows.some(row => market.market_caps[row.symbol].estimated) ? t(' · 推計を含む', ' · includes estimates') : '') :
-      t('円換算に必要な同日データなし', 'No same-day FX or valuations'));
-  const unvalued = ['BTC','ETH','BNB','XRP','SOL','DOGE','ADA'].filter(symbol => names.has(symbol) &&
-    !capRows.some(row => row.symbol === symbol));
-  if (unvalued.length) {
-    $('map-coverage').append(node('small', t('主要銘柄の同日データ欠測 ', 'Major assets missing same-day data ') + unvalued.join('、')));
-    const btc = market.market_caps.BTC?.recent.at(-1);
-    if (unvalued.includes('BTC') && btc) {
-      $('map-coverage').append(node('small', t('BTCの価格と発行量が揃う最終日 ',
-        'Last BTC day with both price and issuance ') + new Date((btc.end - DAY) * 1000).toISOString().slice(0,10) + ' UTC'));
-    }
-  }
-  for (const [label,count,tone] of [
-    [t('上昇', 'Up'), ranked.filter(row => row.change > 0).length, 'up'],
-    [t('下落', 'Down'), ranked.filter(row => row.change < 0).length, 'down'],
-  ]) {
-    const group = node('div');
-    group.dataset.tone = tone;
-    group.append(node('span', label), node('strong', ranked.length ? format.format(count) : missing));
-    $('summary').append(group);
-  }
   function yenAt(value, time) {
     const day = new Date(time).toISOString().slice(0,10);
     const rates = market.home_market?.fx ?? {};
@@ -273,6 +185,9 @@ function render(market) {
         source_url:market.reference_jpy[symbol].source_urls[0]},
       last && {value:last.value,time:iso(last.end + DAY),retrieved_at:row.price_retrieved_at,source_url:row.price_source}]);
   }
+  const refreshMarketTable = mountMarketTable({
+    node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
+  }, () => liveMarket?.table ?? {});
   function presentVolume(row) {
     const raw = market.rolling_turnover?.[row.symbol];
     const saved = row.volume_latest ?? row.volume.at(-1);
@@ -396,7 +311,8 @@ function render(market) {
     const indexed = $('compare-scale').value === 'indexed';
     const title = indexed ? t('USD指数比較', 'Rebased USD comparison') : t('USD価格比較', 'USD price comparison');
     const usd = number => '$' + format.format(number);
-    compareIndices($('comparison-chart'), selected, records, indexDay, compareDays, indexed, {
+    const latest = Math.max(0, ...selected.map(symbol => records[symbol]?.rows.at(-1)?.end ?? 0));
+    compareIndices($('comparison-chart'), selected, records, latest, compareDays, indexed, {
       ...chartLabels(title, indexed ? t('初日=100', 'First day = 100') : 'USD', indexed ? format.format : usd), usd,
       note: indexed ? t('初日を100に換算。初日の価格がない銘柄は対象外。タップで実際のUSD終値も表示。',
         'Rebased to 100 on the first day. Assets without that close are omitted. Tap to see the actual USD close too.')
@@ -734,8 +650,64 @@ function render(market) {
       try { address = new URL(row.url); } catch { return []; }
       if (address.origin !== 'https://' + feed.host) return [];
       return [{...row, url:address.href, symbol:feed.asset, symbols:(row.symbols ?? []).filter(symbol => names.has(symbol)),
-        category:row.category ?? feed.category, publisher:t(...feed.name), headline:!english && row.title_ja ? row.title_ja : row.title}];
+        category:row.category ?? feed.category, publisher:t(...feed.name), technical_log:feed.host === 'github.com',
+        headline:!english && row.title_ja ? row.title_ja : row.title}];
     });
+  }
+  function renderAssetNews(host, symbol) {
+    const open = new Set([...host.querySelectorAll('details[open]')].map(item => item.dataset.group));
+    const indexed = officialSources.flatMap(collectOfficialItems);
+    const items = mergeAssetNews(symbol, news.items, indexed, officialKey);
+    const main = items.filter(item => !item.technical_log);
+    const releases = items.filter(item => item.technical_log);
+    const all = link(t('全体のニュース', 'All market news'), '#news');
+    all.onclick = () => {
+      $('news-asset').value = $('news-category').value = $('news-date').value = '';
+      filterNews();
+    };
+    const list = node('div', null, 'asset-headlines');
+    host.replaceChildren(all, list);
+    if (!main.length) list.append(node('p', t('この銘柄の編集記事・公式発表は未収録です。',
+      'No editorial articles or official announcements are indexed for this asset.'), 'caption'));
+    for (const item of main) {
+      const card = node('article');
+      card.dataset.newsSymbols = [item.symbol, ...(item.symbols ?? [])].filter(Boolean).join(' ');
+      card.dataset.published = item.published_at;
+      card.append(node('p', (/^\d{4}-\d{2}-\d{2}$/.test(item.published_at) ? item.published_at : date(item.published_at)) +
+        ' · ' + (item.edited ? t('編集記事', 'Editorial') : item.publisher), 'caption'));
+      const headline = node('h3');
+      headline.append(link(item.edited ? t(...item.title) : item.headline, item.url));
+      card.append(headline);
+      if (item.edited && item.change) card.append(node('p', t(...item.change)));
+      list.append(card);
+    }
+    const status = officialIndex ? t('公式索引を確認 ', 'Official index checked ') + date(officialIndex.checked_at) +
+      (officialIndexFailed || Date.now() - Date.parse(officialIndex.checked_at) > 2 * 3600000 ? t(' · 更新遅れ', ' · Delayed') : '') :
+      t('公式索引の更新は未確認。', 'Official index refresh is unverified.');
+    host.append(node('p', status, 'caption'));
+    if (releases.length) {
+      const group = node('details', null, 'motion-panel');
+      group.dataset.group = 'releases';
+      group.open = open.has('releases');
+      group.append(node('summary', t('技術リリース', 'Software releases') + ' · ' + releases.length));
+      const entries = node('ul');
+      for (const item of releases) {
+        const entry = node('li');
+        entry.append(link(item.edited ? t(...item.title) : item.headline, item.url), ' · ', date(item.published_at));
+        entries.append(entry);
+      }
+      group.append(entries);
+      host.append(group);
+    }
+    const comparison = node('div');
+    topicComparison(comparison, symbol);
+    if (comparison.childElementCount) {
+      const group = node('details', null, 'motion-panel');
+      group.dataset.group = 'quantum';
+      group.open = open.has('quantum');
+      group.append(node('summary', t('量子耐性の比較と更新', 'Post-quantum comparison and checks')), comparison);
+      host.append(group);
+    }
   }
   function renderToday() {
     if ($('home').hidden) return;
@@ -875,11 +847,12 @@ function render(market) {
       officialIndexRequest = null;
       updateMarketFreshness();
       updateReadings?.();
+      refreshMarketTable();
       for (const host of document.querySelectorAll('.quantum-checks')) renderQuantumChecks(host);
       if (!$('directory').hidden) showDirectory();
       renderToday();
       if (!$('news').hidden) renderOfficialIndex();
-      if (officialAssetHost?.isConnected) renderOfficialIndex(officialAssetHost, officialAssetHost.dataset.asset, '', '');
+      if (officialAssetHost?.isConnected) renderAssetNews(officialAssetHost, officialAssetHost.dataset.asset);
       if (officialProfileHost?.isConnected) renderOfficialIndex(officialProfileHost, officialProfileHost.dataset.asset, '', '');
     });
   }
@@ -1274,6 +1247,7 @@ function render(market) {
   let signalsRequested = false;
   function activateDeferredSections() {
     refreshVisibleNews();
+    if (!$('news').hidden) renderOfficialIndex();
     if (!$('about').hidden) {
       renderOperatorCoverage();
       renderDataCoverage();
@@ -1294,18 +1268,11 @@ function render(market) {
         $, missing, periodControl, loadHistory, priceReference:indicativePrice, availability:venueEvidence,
         topicComparison,
         assetNews: (parent, symbol) => {
-          topicComparison(parent, symbol);
-          const stories = node('div');
-          parent.append(stories);
-          renderNews(stories, news.items.filter(entry => concernsAsset(entry, symbol)),
-            t('この銘柄のニュースは未収録です。', 'No news is indexed for this asset.'));
-          if (officialSources.length) {
-            officialAssetHost = node('div');
-            officialAssetHost.dataset.asset = symbol;
-            parent.append(officialAssetHost);
-            renderOfficialIndex(officialAssetHost, symbol, '', '');
-            loadOfficialIndex();
-          }
+          officialAssetHost = node('div');
+          officialAssetHost.dataset.asset = symbol;
+          parent.append(officialAssetHost);
+          renderAssetNews(officialAssetHost, symbol);
+          loadOfficialIndex();
         }};
       $('analysis-sections').setAttribute('aria-label', t('分析の切り替え', 'Analysis sections'));
       Promise.all([getGuides(), import('./asset-analysis.mjs')]).then(([source, view]) =>

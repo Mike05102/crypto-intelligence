@@ -20,16 +20,18 @@
 <main class="world-main">
   <p id="load" role="status"></p>
   <section id="home">
-    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1><div id="summary" aria-label="Market breadth"></div></div>
+    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1></div>
     <div class="market-overview">
       <section class="market-news"><header class="market-section-heading"><h2 data-ja="今日のニュース" data-en="Today’s news"></h2><a href="#news" data-ja="過去のニュース" data-en="News archive"></a></header>
         <p id="today-news-status" class="market-meta"></p><div id="today-news"></div></section>
-      <section class="market-map"><header class="market-section-heading"><h2 data-ja="市場マップ" data-en="Market map"></h2></header>
-        <p id="map-date" class="market-meta"></p><div id="map" class="map"></div>
-        <div id="map-selection" class="map-selection" aria-live="polite" hidden></div>
-        <details class="home-disclosure"><summary data-ja="集計・欠測" data-en="Coverage and gaps"></summary><p id="map-coverage" class="market-meta"></p>
-        <p class="market-meta" data-ja="面積は同日時価評価に比例。色はUSD日足の騰落。最大円の4%未満と欠測はその他に集約。" data-en="Area is proportional to same-day valuation. Color shows the USD daily return. Values below 4% of the largest circle and missing data are grouped."></p>
-        </details><a id="map-other" href="#directory"></a>
+      <section class="market-list"><header class="market-section-heading"><h2 data-ja="市場一覧" data-en="Market overview"></h2></header>
+        <div id="market-table"></div>
+        <button id="market-expand" type="button" aria-controls="market-table" aria-expanded="false"></button>
+        <details class="home-disclosure"><summary data-ja="時点・出典" data-en="Timing and sources"></summary>
+          <p data-ja="銘柄ごとの最新適格時価総額を同一の為替基準で参考円換算。円価格は海外配信の参考換算値です。24時間騰落はAlternative.meの公表USD騰落率で、円価格とは別配信の場合があります。各列に日本時間の観測時点を表示します。"
+             data-en="Each asset uses its latest eligible valuation, converted at a common reference exchange rate. JPY prices are indicative. The 24-hour USD change comes from Alternative.me and may use a different feed from the JPY price. Observation times are in JST."></p>
+          <a href="https://alternative.me/crypto/api/">Data from Alternative.me</a> · <a href="https://coin-spectrum.com/api/">CoinSpectrum · CC BY 4.0</a> · <a href="https://cryptokeyhole.com/methodology/">CryptoKeyhole · CC BY 4.0</a> · <a href="#about" data-ja="出典" data-en="Sources"></a>
+        </details>
       </section>
     </div>
     <section id="home-quotes"><header class="market-section-heading"><h2 data-ja="主要10銘柄の価格・出来高" data-en="Top 10 · Price and volume"></h2></header>
