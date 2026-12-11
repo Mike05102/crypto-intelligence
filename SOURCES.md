@@ -36,7 +36,7 @@
 - FET・NIGHT・TRUMPは金融庁の登録名、プロジェクト資料とCryptoKeyholeの個別指数名を照合。FETは統合後、NIGHTとTRUMPは初日の翌UTC日から確定系列を評価する。 [FET](https://cryptokeyhole.com/fetch-ai-price-history/) · [NIGHT](https://cryptokeyhole.com/midnight-price-history/) · [TRUMP](https://cryptokeyhole.com/official-trump-price-history/)
 - FETの活動アドレス、移転イベント、供給はCryptoKeyholeのEthereumアーカイブノードによる契約内観測。移転イベント数はチェーン取引件数に転用しない。供給には財務・権利確定用の残高を含む。時価評価も対象残高の範囲を明示する。 [データ利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse)
 
-- BTCの市場マップは、MaketoのCC BY 4.0の確定USD終値にCryptoKeyholeのCC BY 4.0の同じUTC日足終了時点における累積実発行量を乗じる。使用不能コインを含む発行量ベースの推計。日付の繰り越しや欠測補完を行わない。 [発行量](https://cryptokeyhole.com/charts/btc/?metric=ckh.CumulativeIssued) · [利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [終値](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)
+- BTCの過去の日次時価評価は、確定USD終値と同じUTC日足終了時点の累積実発行量を用いた推計。使用不能コインを含む発行量を基準にし、日付の繰り越しや欠測補完は行わない。 [発行量](https://cryptokeyhole.com/charts/btc/?metric=ckh.CumulativeIssued) · [利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [終値](https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit)
 
 - ARBの初回権利確定は、Arbitrum Foundationの2024年3月12日の固定資料にあるチーム・投資家の数値と3月7日の推定流通量を引用。資料が示す開始日をUTC日付の境界で扱い、実際の配布時刻・売却・実流通量の増加とは区別する。現在の推定流通量には財団の供給方式に基づくCryptoKeyholeの確定日足を用いる。 [固定資料](https://github.com/ArbitrumFoundation/docs/blob/4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md) · [現在の供給系列](https://cryptokeyhole.com/charts/arb/?metric=arb.CirculatingSupply)
 - bitFlyerの販売所と現物板取引は、2026年9月29日更新の公式取引条件表と金融庁の登録資料を照合。注文数量・相場・CFDは掲載範囲外。 [bitFlyerの取引条件](https://bitflyer.com/ja-jp/faq/trade_bitcoin) · [金融庁の登録資料](https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx)
@@ -77,6 +77,7 @@
 - CI-S04。Coin Metricsの公開アーカイブはCC BY-NC 4.0のため除外。CryptoKeyholeのDGB・VTCの該当時価評価APIは確認できず、CoinSpectrum起源のアドレス数と同日のDGB・VTC評価が欠損。CI-S01もCryptoKeyholeの無料対象外の出来高標本を採用しない。 [Coin Metricsのデータライセンス](https://github.com/coinmetrics/data#license) · [CryptoKeyholeの提供条件](https://cryptokeyhole.com/data-access/)
 
 - CI-DATA02。CoinSpectrumの `assets.json` はスラッグを確認した行の提供元集計中央値だけを使用。同一ティッカーの `live.json` 行は使用しない。直近出来高は `live.json` で銘柄識別が一意、3市場以上の中央値、正の現物出来高を確認した場合のみ採用。6時間枠で保持するデータは実際の取得・観測時刻付き。取引所別の気配、上流集計値の代替、時価評価・供給は対象外。 [API再利用条件](https://coin-spectrum.com/api/#attribution) · [市場データの算出元](https://coin-spectrum.com/about/market-data)
+- CI-HOME10。Alternative.meは公開APIデータの商用利用を明示している。銘柄を照合し、配信元のUSD価格と同じ観測の公表24時間騰落率を取得する。時価総額は配信元の流通量と価格で整合を確認する。参考円にはECB公表為替を使用し、観測・取得時刻を保持する。 [利用条件](https://alternative.me/crypto/api/) · [ティッカーAPI](https://api.alternative.me/v2/ticker/?limit=0)
 - CI-DATA02。CoinLoreの商用再利用に必要な許諾、CoinMarketCapの認証なしの公開APIによる本番再配信の許諾は確認できなかった。Binance VisionはCC BY-NC-SA 4.0。各系列は採用しない。 [CoinLore利用条件](https://dev.coinlore.com/terms-of-use) · [CoinMarketCap公式API](https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api/) · [Binance Vision規約](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md)
 
 - CI-S03、CI-S04。CryptoKeyholeのEthereumアーカイブノードに基づく確定済みERC-20活動アドレスと移転イベントを採用。APE、AXS、GALA、IMX、MANA、SANDの評価は同じEthereum台帳上の保有トークン評価額と移転アドレスを照合する。アドレス数をユーザー数、他チェーンの活動、売買意図の推定に流用しない。 [商用再利用条件](https://cryptokeyhole.com/methodology/#license-and-reuse) · [API](https://cryptokeyhole.com/data-access/)
