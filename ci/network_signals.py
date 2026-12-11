@@ -128,24 +128,32 @@ DETECTORS = {
 
 
 def measurements(rule, row, observed, values):
+    if rule == 'CI-S03':
+        result = dict(values or usage_ratios(row, observed))
+        for metric in ('active_addresses', 'transactions'):
+            result[metric + '_count'] = amount(row[metric])
+            result[metric + '_baseline'] = median(amount(item[metric]) for item in row['baseline'])
+        return result
+    if rule == 'CI-S05':
+        scheduled = {}
+        for item in row['releases']:
+            end = timestamp(item['release_at'])
+            if timestamp(item['published_at']) <= observed < end <= observed + 7 * DAY and item['kind'] == 'newly_circulating':
+                scheduled[end] = scheduled.get(end, 0) + amount(item['quantity'])
+        supply = amount(row['circulating_supply'], positive=True)
+        quantity = sum(scheduled.values())
+        return dict(values or dict(scheduled=quantity, circulating_supply=supply, ratio=quantity / supply),
+                    schedule=[dict(time=time, quantity=scheduled[time]) for time in sorted(scheduled)])
     if values:
         return values
     if rule == 'CI-S02':
         previous = amount(row['previous_balance'], positive=True)
         current = amount(row['current_balance'])
         return dict(previous_balance=previous, current_balance=current, increase=current / previous - 1)
-    if rule == 'CI-S03':
-        return usage_ratios(row, observed)
     if rule == 'CI-S04':
         ratio = amount(row['capitalization']) / amount(row['usage'])
         peer_median = median(amount(item['capitalization']) / amount(item['usage']) for item in row['peers'])
         return dict(multiple=ratio, peer_median=peer_median, peers=len(row['peers']), scope=row['category'])
-    if rule == 'CI-S05':
-        quantity = sum(float(item['quantity']) for item in row['releases']
-                       if timestamp(item['published_at']) <= observed < timestamp(item['release_at']) <= observed + 7 * DAY
-                       and item['kind'] == 'newly_circulating')
-        return dict(scheduled=quantity, circulating_supply=row['circulating_supply'],
-                    ratio=quantity / float(row['circulating_supply']))
     return {}
 
 

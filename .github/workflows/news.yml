@@ -15,7 +15,7 @@ jobs:
   news:
     if: github.repository == 'Mike05102/crypto-intelligence' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

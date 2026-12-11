@@ -22,7 +22,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
-    await page.locator('#quotes tbody tr').nth(20).waitFor();
+    await page.locator('#quotes h2').waitFor();
     const market = await page.evaluate(async () => {
       const response = await fetch('/market.json');
       if (!response.ok) throw new Error('Unable to read the market snapshot');
@@ -31,29 +31,18 @@ try {
     assert.equal(await page.locator('#directory-asset option').count(), market.data_coverage.candidates + 1);
     await page.locator('#directory-asset').selectOption('BTC');
     assert.match(await page.locator('#directory-asset option:checked').innerText(), /ビットコイン.*BTC/);
-    assert.equal(await page.locator('#quotes tbody tr').count(), 1);
+    assert.equal(await page.locator('#directory table, #directory input').count(), 0);
     assert(await page.locator('#quotes a[href="#signals/BTC/chart"]').isVisible());
-    assert(await page.locator('#quotes a[href="#profiles/BTC"]').isVisible());
-    await page.locator('#directory-asset').selectOption('');
+    await page.locator('#directory-portrait figure[data-character="BTC"]').waitFor();
+    const analysisLink = page.locator('#quotes a[href="#signals/BTC/chart"]');
+    await page.locator('#directory-asset').selectOption('ETH');
+    await page.locator('#directory-portrait figure[data-character="ETH"]').waitFor();
+    assert.equal(await analysisLink.count(), 0);
+    await page.locator('#navigation a[href="#about"]').click();
     await page.locator('#data-coverage > summary').click();
     await page.getByRole('row').filter({hasText:'参考USD価格'}).waitFor();
-    await page.locator('#retail-only').check();
-    assert((await page.locator('#quotes tbody tr').count()) > 0);
-    assert((await page.locator('#quotes tbody tr').allTextContents()).every(row => row.includes('国内居住者の個人口座条件')));
-    await page.locator('#retail-only').uncheck();
-    await page.locator('#search').fill('BTC');
-    assert(await page.locator('#quotes tbody tr').count() > 0);
-    assert((await page.locator('#quotes tbody tr').allTextContents()).every(text => text.includes('BTC')));
-    const btcVenues = page.locator('#quotes tbody tr').filter({has: page.getByText('BTC', {exact: true})});
-    await btcVenues.getByRole('link', {name: /VCTRADE.*現物板取引/}).waitFor();
-    await btcVenues.getByRole('link', {name: /楽天ウォレット.*販売所/}).waitFor();
-    await btcVenues.getByRole('link', {name: /Zaif.*現物板取引/}).waitFor();
-    const operator = await page.locator('#operator option').nth(1).getAttribute('value');
-    await page.locator('#operator').selectOption(operator);
-    await page.locator('#operator').selectOption('');
-    await page.locator('#market-sort').selectOption('venues');
-    await page.locator('#quotes input[type="checkbox"]').first().check();
-    await page.waitForSelector('#comparison tbody tr');
+    await page.locator('#navigation a[href="#signals"]').click();
+    await page.locator('#asset-comparison > summary').click();
     await page.waitForSelector('#comparison-chart svg path');
     await page.locator('#navigation a[href="#home"]').click();
     assert.equal(await page.locator('#heat').count(), 0);
@@ -64,6 +53,8 @@ try {
     assert.deepEqual(await tiles.evaluateAll(rows => rows.map(row => row.dataset.symbol)),
       market.home_market.rows.map(row => row.symbol));
     assert(!(await page.locator('#home-quotes').innerText()).includes('$'));
+    assert(!(await page.locator('#home-quotes').innerText()).includes('為替欠測'));
+    await page.locator('#home-quotes .compact-reading').filter({hasText:'参考円価格'}).first().waitFor();
     const accents = await page.locator('#home .market-section-heading h2').evaluateAll(headings =>
       headings.map(heading => {
         const style = getComputedStyle(heading);
@@ -71,7 +62,7 @@ try {
       }));
     assert.equal(new Set(accents.map(([color]) => color)).size, 3);
     assert(accents.every(([, marker]) => marker === '2px'));
-    assert(await page.locator('#market-schedule').isVisible());
+    assert(!(await page.locator('#market-schedule').isVisible()));
     assert(await page.locator('.ci-shell .world-header').evaluate(header => {
       const brand = header.querySelector('.world-brand').getBoundingClientRect();
       return [...header.querySelectorAll('#market-freshness time, #language')].every(item => {
@@ -97,7 +88,7 @@ try {
     }
     for (const row of market.home_market.rows) {
       const tile = page.locator('.home-quote[data-symbol="' + row.symbol + '"]');
-      const chart = tile.getByRole('group', {name:'参考円価格 · JPY'});
+      const chart = tile.getByRole('group', {name:'90日の参考円価格 · JPY'});
       assert.equal(await chart.count(), row.price.length ? 1 : 0);
       if (row.price.length) {
         assert.equal(await chart.locator('rect').count(), 0);
@@ -178,8 +169,11 @@ try {
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
     assert.equal(await panel.locator('details.asset-signal-result').count(), 4);
     await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
+    await panel.locator('.quantum-checks tbody tr').first().waitFor();
+    assert.equal(await panel.locator('.quantum-checks tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
     const bitcoinUsage = panel.locator('details.asset-signal-result').filter({hasText:'CI-S03'});
-    await bitcoinUsage.locator('summary').click();
+    await bitcoinUsage.locator(':scope > summary').click();
+    await bitcoinUsage.locator('.signal-evidence-chart svg path').first().waitFor();
     assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
     if (market.supplies?.LINK?.recent.length > 1) {
       await page.locator('#signal-asset').selectOption('LINK');
@@ -205,7 +199,7 @@ try {
       const forward = market.signals.forward?.by_asset?.ARB?.['CI-S03'];
       if (forward) {
         const usage = panel.locator('details.asset-signal-result').filter({hasText:'CI-S03'});
-        await usage.locator('summary').click();
+        await usage.locator(':scope > summary').click();
         await usage.getByRole('heading', {name:'銘柄別の前向き検証'}).waitFor();
         assert((await usage.innerText()).includes('事前登録 ' + forward.registered));
       }
@@ -253,7 +247,7 @@ try {
     await page.locator('#analysis-sections').getByRole('button', {name:'チャート分析'}).click();
     await page.locator('#signal-asset').selectOption('ZPGPT');
     await panel.getByRole('heading', {name:'ZPGPT · チャート分析'}).waitFor();
-    assert.match(await panel.locator('details.asset-signal-result').filter({hasText:'CI-S07'}).locator('summary').innerText(), /未判定/);
+    assert.match(await panel.locator('details.asset-signal-result').filter({hasText:'CI-S07'}).locator(':scope > summary').innerText(), /未判定/);
     const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
     if (await dexRule.getAttribute('open') === null) await dexRule.locator(':scope > summary').click();
     await dexRule.getByRole('heading', {name:'GRAM/USDT 日足出来高', exact:true}).waitFor();

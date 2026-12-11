@@ -14,7 +14,7 @@
 </head>
 <body class="ci-app">
 <div class="ci-shell">
-  <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><div id="market-freshness"><time id="observed"></time><time id="updated"></time><time id="market-schedule" hidden></time></div><button id="language" type="button">English</button></header>
+  <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><div id="market-freshness"><time id="observed"></time></div><button id="language" type="button">English</button></header>
   <nav class="terminal-nav" id="navigation" aria-label="Navigation"></nav>
 </div>
 <main class="world-main">
@@ -27,26 +27,30 @@
       <section class="market-map"><header class="market-section-heading"><h2 data-ja="市場マップ" data-en="Market map"></h2></header>
         <p id="map-date" class="market-meta"></p><div id="map" class="map"></div>
         <div id="map-selection" class="map-selection" aria-live="polite" hidden></div>
-        <p id="map-coverage" class="market-meta"></p>
+        <details class="home-disclosure"><summary data-ja="集計・欠測" data-en="Coverage and gaps"></summary><p id="map-coverage" class="market-meta"></p>
         <p class="market-meta" data-ja="面積は同日時価評価に比例。色はUSD日足の騰落。最大円の4%未満と欠測はその他に集約。" data-en="Area is proportional to same-day valuation. Color shows the USD daily return. Values below 4% of the largest circle and missing data are grouped."></p>
-        <a id="map-other" href="#directory"></a>
+        </details><a id="map-other" href="#directory"></a>
       </section>
     </div>
     <section id="home-quotes"><header class="market-section-heading"><h2 data-ja="主要10銘柄の価格・出来高" data-en="Top 10 · Price and volume"></h2></header>
-      <p id="home-window" class="market-meta"></p><p id="home-method" class="market-meta"></p>
+      <details class="home-disclosure"><summary data-ja="データ・出典" data-en="Data and sources"></summary><p id="home-window" class="market-meta"></p><p id="home-method" class="market-meta"></p></details>
       <div id="home-quote-grid"></div>
     </section>
   </section>
-  <section id="directory" hidden><h1 data-ja="国内登録情報と現物価格" data-en="Domestic registry and spot prices"></h1><p class="caption" id="operator-coverage" aria-live="polite"></p><div class="world-controls directory-controls"><label><span data-ja="銘柄を選択" data-en="Select an asset"></span> <select id="directory-asset"></select></label><label><span data-ja="銘柄検索（任意）" data-en="Search assets (optional)"></span> <input id="search" type="search"></label>
-<label><span data-ja="取扱記載の業者" data-en="Reported operator"></span> <select id="operator"></select></label>
-<label><input id="retail-only" type="checkbox"> <span data-ja="個人口座と現物取扱を照合済み" data-en="Documented individual spot access"></span></label>
-<label><span data-ja="表示順" data-en="Sort"></span> <select id="market-sort"><option value="symbol" data-ja="銘柄順" data-en="Symbol"></option><option value="venues" data-ja="取扱記載の業者数順" data-en="Reported operator count"></option></select></label>
-</div><details id="data-coverage" class="motion-panel"><summary data-ja="データ取得率と欠測" data-en="Market data coverage and gaps"></summary><div id="data-coverage-body"></div></details><div id="quotes"></div><section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div><div id="compare-period"></div><label><span data-ja="比較の単位" data-en="Comparison scale"></span> <select id="compare-scale"><option value="usd">USD</option><option value="indexed" data-ja="初日を100に換算" data-en="Rebase to 100"></option></select></label><div id="comparison-chart"></div></section></section>
+  <section id="directory" hidden>
+    <h1 data-ja="銘柄一覧" data-en="Assets"></h1>
+    <label class="directory-picker"><span data-ja="銘柄を選択" data-en="Select an asset"></span> <select id="directory-asset"></select></label>
+    <div id="quotes"></div><div id="directory-portrait"></div>
+  </section>
   <section id="signals" hidden>
     <h1 data-ja="銘柄分析" data-en="Asset analysis"></h1>
     <div class="world-controls"><label><span data-ja="銘柄" data-en="Asset"></span> <select id="signal-asset"></select></label></div>
     <div id="analysis-sections" class="chart-periods" role="group" aria-label="Analysis"></div>
     <div id="asset-analysis-panel"></div>
+    <details class="motion-panel" id="asset-comparison"><summary data-ja="銘柄比較" data-en="Compare assets"></summary>
+    <div class="world-controls"><label><span data-ja="銘柄1" data-en="First asset"></span> <select id="compare-first"></select></label>
+    <label><span data-ja="銘柄2" data-en="Second asset"></span> <select id="compare-second"></select></label></div>
+    <section id="comparison" hidden><h2 data-ja="銘柄比較" data-en="Asset comparison"></h2><div id="comparison-table"></div><div id="compare-period"></div><label><span data-ja="比較の単位" data-en="Comparison scale"></span> <select id="compare-scale"><option value="usd">USD</option><option value="indexed" data-ja="初日を100に換算" data-en="Rebase to 100"></option></select></label><div id="comparison-chart"></div></section></details>
     <details id="analysis-market" class="motion-panel"><summary data-ja="市場全体のランキング・検証成績" data-en="Market rankings and historical outcomes"></summary><div id="signal-lead"></div></details>
     <details id="signal-methods" class="motion-panel"><summary data-ja="判定方法・出典" data-en="Methods and sources"></summary><div id="rule-list"></div></details>
   </section>
@@ -62,7 +66,10 @@
     <div id="news-themes"></div><div id="news-list"></div><div id="official-news-index"></div>
   </section>
   <section id="about" hidden class="world-article"><h1 data-ja="出典・利用条件" data-en="Sources and terms"></h1>
+    <p class="caption"><time id="updated"></time> · <time id="market-schedule"></time></p>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>
+    <details id="data-coverage" class="motion-panel"><summary data-ja="データ取得率と欠測" data-en="Market data coverage and gaps"></summary><div id="data-coverage-body"></div></details>
+    <details class="motion-panel"><summary data-ja="個人取扱の根拠" data-en="Individual trading evidence"></summary><div id="operator-coverage"></div><label><span data-ja="銘柄" data-en="Asset"></span> <select id="source-asset"></select></label><div id="source-venue"></div></details>
     <section><h2 data-ja="利用規約・金融情報免責" data-en="Terms and financial disclaimer"></h2><p data-ja="この成果物は暗号資産の市場調査に使用できます。観測値の正確性、完全性、約定可能性は保証されません。運用判断は利用者の責任で行ってください。" data-en="You may use this artifact for crypto market research. Accuracy, completeness, and execution are not guaranteed. Users are responsible for investment decisions."></p></section>
     <section><h2 data-ja="プライバシー・同意" data-en="Privacy and consent"></h2><p data-ja="言語の選択はURLと端末のローカルストレージに保存します。現在、広告・アクセス解析は無効です。" data-en="Language preference is stored in the URL and on this device. Advertising and analytics are currently disabled."></p></section>
     <section><h2 data-ja="運営者・お問い合わせ" data-en="Operator and contact"></h2><p><a href="https://github.com/Mike05102">Mike05102 · GitHub</a> · <a href="https://github.com/Mike05102/crypto-intelligence/issues" data-ja="問い合わせ・訂正窓口（公開GitHub）" data-en="Contact and corrections (public GitHub)"></a></p></section>

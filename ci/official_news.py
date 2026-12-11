@@ -12,8 +12,12 @@ from xml.etree import ElementTree
 
 from ci.market import get
 from ci.news import parse_releases
+from ci.quantum import watch as watch_quantum
+from ci.reference import collect as collect_rate, quote_conversion
+from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS,
-                        RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS)
+                        RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS)
+from ci.spectrum import IDENTITIES, collect as collect_quotes
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
 
@@ -35,6 +39,7 @@ EXCHANGE_TOPICS = (
 EXCHANGES = {'GMO': (GMO_NEWS, 'coin.z.com', 'GMOコイン', 'GMO Coin'),
              'ZAIF': (ZAIF_NEWS, 'corp.zaif.jp', 'Zaif', 'Zaif')}
 LIMIT = 20
+QUANTUM_WORDS = re.compile(r'\b(?:post[- ]quantum|quantum[- ]resistan\w*|ML-DSA|SLH-DSA|Dilithium)\b', re.I)
 PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in HOURLY_RELEASE_ASSETS}
 URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
         | {name: config[0] for name, config in EXCHANGES.items()} | {'MSTR': STRATEGY_FILINGS})
@@ -156,8 +161,10 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
         try:
             body, retrieved_at = fetch(URLS[name], 900)
             if name in PROJECT_FEEDS:
+                relevant = {row.get('html_url') for row in json.loads(body)
+                            if QUANTUM_WORDS.search((row.get('name') or '') + ' ' + (row.get('body') or ''))}
                 current = {item_key(row['url']): dict(url=row['url'], title=row['title'][1], title_ja=row['title'][0],
-                           published_at=row['published_at'], retrieved_at=row['retrieved_at'])
+                           published_at=row['published_at'], retrieved_at=row['retrieved_at'], quantum=row['url'] in relevant)
                            for row in parse_releases(body, name, retrieved_at)}
             elif name in EXCHANGES:
                 _, domain, _, _ = EXCHANGES[name]
@@ -168,7 +175,9 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name)
             for key, row in current.items():
-                if key not in articles or any(articles[key][field] != row[field] for field in ('title', 'published_at')):
+                if key not in articles or any(articles[key].get(field) != row.get(field) for field in ('title', 'published_at', 'quantum')):
+                    if key in articles:
+                        row['retrieved_at'] = articles[key]['retrieved_at']
                     articles[key] = row
             last_success = retrieved_at
             status = 'observed'
@@ -176,9 +185,9 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
             status = 'unavailable'
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
-        return name, dict(status=status, last_success=last_success, items=items[:LIMIT])
+        return name, dict(status=status, last_success=last_success, items=items[:8 if name in PROJECT_FEEDS else LIMIT])
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         sources = dict(pool.map(collect, URLS))
     report = dict(version=1, checked_at=now.isoformat(), sources=sources)
     scheduled = previous.get('last_scheduled')
@@ -196,14 +205,39 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
     return report
 
 
+def market_readings(now, previous):
+    quotes, volumes, audit = collect_quotes(set(IDENTITIES), now)
+    _, converted, rates = collect_rate({}, now.date(), quotes)
+    prices = dict(previous.get('price', {}))
+    turnover = dict(previous.get('volume', {}))
+    for symbol, quote in quotes.items():
+        if symbol in converted and quote['time'] >= prices.get(symbol, {}).get('time', ''):
+            prices[symbol] = dict(quote, value=converted[symbol]['amount_jpy'])
+    for symbol, quote in volumes.items():
+        value = quote_conversion(dict(quote, amount_usd=quote['volume_usd_24h']), rates, None)
+        if value and quote['time'] >= turnover.get(symbol, {}).get('time', ''):
+            turnover[symbol] = dict(quote, value=value['amount_jpy'])
+    if alt := collect_sol(datetime.now(timezone.utc)):
+        when = datetime.fromtimestamp(alt['observed'], timezone.utc).isoformat()
+        value = quote_conversion(dict(time=when, amount_usd=alt['usd']), rates, None)
+        if value and when >= turnover.get('SOL', {}).get('time', ''):
+            turnover['SOL'] = dict(time=when, retrieved_at=datetime.fromtimestamp(alt['retrieved'], timezone.utc).isoformat(),
+                                   value=value['amount_jpy'], source_url=SOL_TURNOVER)
+    cutoff = (now - timedelta(days=7)).isoformat()
+    return dict(feed=audit['feeds']['live']['state'], price={s:q for s,q in prices.items() if q['time'] >= cutoff},
+                volume={s:q for s,q in turnover.items() if q['time'] >= cutoff})
+
+
 def main():
     import sys
     path = Path(sys.argv[1])
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     report = refresh(previous, datetime.now(timezone.utc), trigger=os.getenv('GITHUB_EVENT_NAME'),
                      run_id=os.getenv('GITHUB_RUN_ID'))
+    report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc))
+    report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}))
     body = json.dumps(report, ensure_ascii=False, separators=(',', ':')) + '\n'
-    if len(body.encode()) > 160 * 1024:
+    if len(body.encode()) > 256 * 1024:
         raise ValueError('Official release index exceeds its limit')
     temp = path.with_suffix('.tmp')
     temp.write_text(body, encoding='utf-8')

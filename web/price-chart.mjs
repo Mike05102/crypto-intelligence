@@ -16,10 +16,10 @@ export function pricePlot(host, series, options) {
   const time = value => bounds.left + (value - start) / Math.max(options.minimumSpan ?? DAY, end - start) * (bounds.right - bounds.left);
   const references = options.references ?? [];
   const values = [...rows.map(row => row.value), ...references.map(row => row.value)];
-  const min = options.bars ? 0 : Math.min(...values);
-  const max = Math.max(...values);
+  const min = options.bars ? options.signed ? Math.min(0, ...values) : 0 : Math.min(...values);
+  const max = options.bars && options.signed ? Math.max(0, ...values) : Math.max(...values);
   const pad = (max - min) * .09 || Math.max(Math.abs(max) * .005, .000001);
-  const low = options.bars ? 0 : options.signed ? min - pad : Math.max(0, min - pad);
+  const low = options.signed ? min - pad : options.bars ? 0 : Math.max(0, min - pad);
   const lower = options.domain?.[0] ?? low;
   const high = options.domain?.[1] ?? max + pad;
   const price = value => bounds.bottom - (value - lower) / (high - lower) * (bounds.bottom - bounds.top);
@@ -46,10 +46,10 @@ export function pricePlot(host, series, options) {
     chart.append(svg('line', {x1:bounds.left, x2:bounds.right, y1:y, y2:y, class:'plot-threshold'}));
   }
   for (const item of series) {
-    if (options.bars) {
+    if (item.bars ?? options.bars) {
       const width = Math.max(1, (bounds.right - bounds.left) / Math.max(1, (end - start) / (options.barInterval ?? DAY) + 1) * .65);
       for (const row of item.rows) chart.append(svg('rect', {x:time(row.end) - width / 2,
-        y:price(row.value), width, height:bounds.bottom - price(row.value), fill:item.color}));
+        y:Math.min(price(0), price(row.value)), width, height:Math.abs(price(0) - price(row.value)), fill:item.color}));
       continue;
     }
     let last = null;

@@ -43,6 +43,13 @@ def quote_conversion(quote, observed, retrieved):
                 rate_retrieved_at=retrieved, source_url=ECB_FX)
 
 
+def daily_rate(observed, day):
+    key = day if day in observed else max((key for key in observed if key < day), default=None)
+    if key is None or (date.fromisoformat(day) - date.fromisoformat(key)).days > 7:
+        return None, None
+    return key, observed[key]
+
+
 def collect(history, today, indicative):
     try:
         body, retrieved = get(ECB_FX, 21600)
@@ -56,11 +63,11 @@ def collect(history, today, indicative):
         prices = []
         for row in series['rows'][-90:]:
             day = datetime.fromtimestamp(row['start'], timezone.utc).date().isoformat()
-            fx = observed.get(day)
+            fx_day, fx = daily_rate(observed, day)
             if not fx:
                 continue
             usd, jpy = (numeric(fx[currency], price=True) for currency in ('USD', 'JPY'))
-            prices.append(dict(day=day, end=row['end'], close=row['close'] * jpy / usd,
+            prices.append(dict(day=day, fx_day=fx_day, end=row['end'], close=row['close'] * jpy / usd,
                                usd_price=row['close'], usd_per_eur=fx['USD'], jpy_per_eur=fx['JPY']))
         if prices:
             result[symbol] = dict(source_urls=[series['source_url'], ECB_FX], rate_retrieved_at=retrieved,

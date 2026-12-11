@@ -259,3 +259,19 @@
 }
 
 #map-coverage small { display:block; font-size:inherit; margin-top:.18rem; }
+
+.directory-picker { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:1rem 0; }
+.directory-picker select { max-width:100%; min-height:44px; }
+#directory-portrait { max-width:360px; margin-top:1rem; }
+#directory-portrait .asset-portrait-card { display:block; }
+#quotes h3 { margin-top:1rem; }
+#quotes ul { line-height:1.55; }
+.compact-reading { display:grid; grid-template-columns:minmax(0,1fr); margin:.35rem 0; }
+.compact-reading strong { font-size:1.18rem; font-variant-numeric:tabular-nums; }
+.compact-reading a { min-height:0; font-size:.78rem; }
+.compact-reading .market-meta { margin:.06rem 0; }
+.home-disclosure { margin:.3rem 0; color:var(--muted); font-size:.82rem; }
+.home-disclosure summary { cursor:pointer; }
+.signal-evidence-chart { margin:1rem 0; }
+.signal-evidence-chart figcaption { color:var(--ink); font-weight:650; }
+.signal-evidence-method { color:var(--muted); margin:.4rem 0; }

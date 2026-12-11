@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from math import ceil
 
 from ci.network_signals import timestamp
-from ci.reference import quote_conversion
+from ci.reference import daily_rate, quote_conversion
 from ci.sources import ECB_FX, SOL_TURNOVER, SPECTRUM_LIVE
 
 DAY = 86400
@@ -56,9 +56,10 @@ def panels(market, turnover, fx, sol_turnover=()):
             reference = []
             for point in observed:
                 day = datetime.fromtimestamp(point['end'] - DAY, timezone.utc).date().isoformat()
-                if rate := fx.get(day):
+                fx_day, rate = daily_rate(fx, day)
+                if rate:
                     reference.append(dict(end=point['end'] - DAY,
-                                          value=point['close_usd'] * float(rate['JPY']) / float(rate['USD'])))
+                                          fx_day=fx_day, value=point['close_usd'] * float(rate['JPY']) / float(rate['USD'])))
             prices = dict(prices, source_urls=[cap['price_source']], price_retrieved_at=cap['price_retrieved_at'])
         series[symbol] = dict(symbol=symbol, price=reference, close_days=close_days, sampled_boundary=sampled,
                               quote_terms=cap.get('quote_terms'),

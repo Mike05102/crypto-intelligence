@@ -1,12 +1,16 @@
 import {pricePlot} from './price-chart.mjs';
+import {outcomeFigure, signalEvidence} from './signal-evidence.mjs';
 
 function requiredInputs(t) {
   return {
     'CI-S01': t('連続21日の出来高と終値', '21 consecutive daily observations of volume and close'),
     'CI-S02': t('同じ大口アドレス群の7日間の残高', 'Seven-day balances for a fixed holder cohort'),
+    'CI-S03': t('30日分の比較基準となる活動データ', '30 days of comparable activity for the baseline'),
     'CI-S04': t('同種5銘柄以上の比較可能な利用実績と時価総額', 'Comparable usage and market caps for at least five peers'),
     'CI-S05': t('公表時刻付き放出予定と流通量', 'Timestamped release schedules and circulating supply'),
+    'CI-S06': t('連続31日の日足', '31 consecutive daily closes'),
     'CI-S07': t('複数国内取引所の時刻・数量・手数料付き板', 'Synchronized domestic order books with size and fees'),
+    'CI-S08': t('現物取扱開始の公式発表', 'Official announcement of a spot opening'),
   };
 }
 
@@ -62,8 +66,15 @@ export function assetSignalDetails(market, ui, symbol, ids) {
     const cost = signals.outcome_cost_scenario;
     const title = node('summary');
     title.append(node('strong', id + ' · ' + t(ja, en)), node('span', status));
-    item.append(title, node('p', t(ruleJa, ruleEn)));
+    const method = node('details', null, 'signal-evidence-method');
+    method.append(node('summary', t('判定方法', 'Detection method')), node('p', t(ruleJa, ruleEn)));
+    item.append(title, method);
     if (row) {
+      const chart = node('div', null, 'signal-evidence-data');
+      item.append(chart);
+      item.addEventListener('toggle', () => {
+        if (item.open && !chart.childElementCount) signalEvidence(chart, id, row, symbol, market, ui);
+      });
       item.append(node('p', measurement(id, row.values)), node('p',
         t('観測期間 ', 'Observation period ') + date(row.first * 1000) + ' → ' + date(row.latest * 1000) +
         ' · ' + t('判定 ', 'Checks ') + format.format(row.checks) +
@@ -73,15 +84,20 @@ export function assetSignalDetails(market, ui, symbol, ids) {
       const source = market.sources[row.sources[0]];
       if (source) item.append(link(source.publisher + ' · ' + source.license, source.attribution ?? row.sources[0]));
     } else if (gaps[id]) item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
-    if (historical.length) item.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')),
-      sampleTable(historical, ui, cost));
-    else if (row?.matches) item.append(node('p', t('検出後の価格を検証できる標本はありません。',
+    if (historical.length) {
+      item.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')));
+      outcomeFigure(item, historical, ui);
+      item.append(sampleTable(historical, ui, cost));
+    } else if (row?.matches) item.append(node('p', t('検出後の価格を検証できる標本はありません。',
       'No price outcome could be measured after the observed detections.'), 'caption'));
     if (forward) {
       item.append(node('h4', t('銘柄別の前向き検証', 'Prospective outcomes for this asset')),
         node('p', t('事前登録 ', 'Registered before evaluation ') + format.format(forward.registered) +
           ' · ' + t('最終登録 ', 'Latest registration ') + date(forward.latest_capture * 1000), 'caption'));
-      if (forward.settled.length) item.append(sampleTable(forward.settled, ui, cost));
+      if (forward.settled.length) {
+        outcomeFigure(item, forward.settled, ui);
+        item.append(sampleTable(forward.settled, ui, cost));
+      }
       else item.append(node('p', t('判定できる価格標本はまだありません。', 'Price outcomes are pending or unavailable.'), 'caption'));
     }
     if (historical.length || forward?.settled.length) item.append(node('p',

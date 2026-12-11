@@ -71,8 +71,9 @@ export function mountCompanionMotion(root, blink) {
 
   const supportsIntersection = typeof IntersectionObserver === 'function';
   const change = supportsIntersection ? refresh : checkViewport;
+  let observer;
   if (supportsIntersection) {
-    const observer = new IntersectionObserver(entries => {
+    observer = new IntersectionObserver(entries => {
       for (const {target,isIntersecting} of entries) {
         if (isIntersecting) visible.add(target);
         else visible.delete(target);
@@ -89,4 +90,16 @@ export function mountCompanionMotion(root, blink) {
   addEventListener('resize', change);
   addEventListener('pageshow', change);
   change();
+  return () => {
+    observer?.disconnect();
+    removeEventListener('scroll', checkViewport);
+    root.removeEventListener('load', change, true);
+    reduced.removeEventListener('change', change);
+    document.removeEventListener('visibilitychange', change);
+    removeEventListener('hashchange', change);
+    removeEventListener('resize', change);
+    removeEventListener('pageshow', change);
+    visible.clear();
+    for (const figure of active.keys()) stop(figure);
+  };
 }

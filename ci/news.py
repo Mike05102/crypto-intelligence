@@ -1,7 +1,6 @@
 """Bilingual factual notes from permitted official sources."""
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -16,7 +15,7 @@ from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE,
                           BTCBOX_LIMITS, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
                           COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE, LASER_ASSETS, LASER_LAUNCH,
                           MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
-from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, HOURLY_ONLY_RELEASE_ASSETS, RELEASE_FEEDS, RELEASE_REPOSITORIES,
+from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, HOURLY_RELEASE_ASSETS, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 RELEASE_ARCHIVE = Path('data/official-release-archive.json')
@@ -369,23 +368,6 @@ def parse_releases(body, symbol, retrieved):
     return list(entries.values())
 
 
-def collect_releases(symbols):
-    def fetch(symbol):
-        try:
-            body, retrieved = get(RELEASE_FEEDS[symbol], 21600)
-            return symbol, 'observed', parse_releases(body, symbol, retrieved)
-        except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError):
-            return symbol, 'unavailable', []
-
-    # The eight newly promoted sources are collected by the hourly index.
-    candidates = sorted((RELEASE_FEEDS.keys() & symbols) - set(HOURLY_ONLY_RELEASE_ASSETS))
-    slot = int(datetime.now(timezone.utc).timestamp() // 21600)
-    offset = slot % (len(candidates) or 1)
-    candidates = candidates[offset:] + candidates[:offset]
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return list(pool.map(fetch, candidates))
-
-
 def archived_releases(record, symbol):
     for release in record['releases']:
         retrieved = release.get('retrieved_at') or record['retrieved_at']
@@ -427,10 +409,7 @@ def collect(symbols):
         state = 'observed'
     except (ValueError, TypeError, URLError, TimeoutError, ElementTree.ParseError):
         state, retrieved, entries = 'unavailable', None, []
-    release_state = dict.fromkeys(symbols.intersection(HOURLY_ONLY_RELEASE_ASSETS), 'hourly')
-    for symbol, status, items in collect_releases(symbols):
-        release_state[symbol] = status
-        entries.extend(items)
+    release_state = dict.fromkeys(symbols.intersection(HOURLY_RELEASE_ASSETS), 'hourly')
     # Keep previously collected publication facts and their original retrieval times
     # when a shared GitHub API address hits a limit or a release rolls out of the feed.
     cached = json.loads(RELEASE_ARCHIVE.read_text(encoding='utf-8'))

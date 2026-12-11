@@ -52,5 +52,5 @@ function blink(symbol, width, height, eyes) {
 }
 
 export function mountPortraitMotion(root) {
-  mountCompanionMotion(root, blink);
+  return mountCompanionMotion(root, blink);
 }

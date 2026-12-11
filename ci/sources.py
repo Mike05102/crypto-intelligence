@@ -215,8 +215,16 @@ RELEASE_FEEDS = {
     symbol: f'https://api.github.com/repos/{repo}/releases?per_page=5'
     for symbol, repo in RELEASE_REPOSITORIES.items()
 }
-HOURLY_ONLY_RELEASE_ASSETS = ('ADA', 'AVAX', 'DOT', 'FIL', 'LINK', 'NEAR', 'SUI', 'XLM')
-HOURLY_RELEASE_ASSETS = ('BTC', 'SOL', 'XRP', *HOURLY_ONLY_RELEASE_ASSETS)
+HOURLY_RELEASE_ASSETS = tuple(RELEASE_REPOSITORIES)
+QUANTUM_PROPOSALS = {
+    'BTC': ('https://api.github.com/repos/bitcoin/bips/commits?path=bip-0360.mediawiki&per_page=2', 'bitcoin/bips'),
+    'ETH': ('https://api.github.com/repos/ethereum/EIPs/commits?path=EIPS/eip-8530.md&per_page=2', 'ethereum/EIPs'),
+}
+for _url, _repo in QUANTUM_PROPOSALS.values():
+    SOURCES[_url] = dict(publisher=_repo, title='Post-quantum proposal revision history',
+        terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',
+        license='Factual proposal revision metadata only', reviewed_at='2026-12-11',
+        scope='Official commit URL and commit timestamp; no source code or proposal text redistributed.')
 for _symbol, _url in RELEASE_FEEDS.items():
     SOURCES[_url] = dict(publisher=RELEASE_REPOSITORIES[_symbol], title=f'{_symbol} software releases',
         terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',

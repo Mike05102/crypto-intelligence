@@ -7,6 +7,7 @@ SOL_ROADMAP = 'https://solana.com/news/solana-is-going-post-quantum'
 ETH_DRAFT = 'https://eips.ethereum.org/EIPS/eip-8530'
 ETH_ROADMAP = 'https://blog.ethereum.org/2026/11/23/pqai-0'
 BTC_DRAFT = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki'
+SUI_MAINNET = 'https://www.sui.io/blog/post-quantum-signatures-mainnet'
 NIST_TRANSITION = 'https://csrc.nist.gov/pubs/ir/8547/final'
 NSA_ADVISORY = ('https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/'
                 'nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/')
@@ -33,6 +34,9 @@ QUANTUM = dict(
         dict(symbol='BTC', url=BTC_DRAFT,
              stage=['公開鍵を露出しにくくする出力方式のBIP-360は草案。', 'BIP-360, a less publicly exposed output type, is a draft.'],
              target=['有効化時期は未確定。署名方式の移行は別課題。', 'Activation is unconfirmed. Signature migration is separate.']),
+        dict(symbol='SUI', url=SUI_MAINNET, change_on='2026-12-09',
+             stage=['財団が本番で耐量子署名の対応を公表。', 'Foundation announced mainnet support for post-quantum signatures.'],
+             target=['既存の鍵やネットワーク全体の移行は別段階。', 'Migration of existing keys and network-wide adoption are separate steps.']),
     ],
 )
 

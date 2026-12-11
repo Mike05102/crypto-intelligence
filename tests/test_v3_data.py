@@ -120,7 +120,7 @@ class V3DataTests(unittest.TestCase):
     def test_preserves_official_release_archive_when_upstream_is_down(self):
         with patch('ci.news.get', side_effect=URLError('offline')):
             snapshot = collect({'BTC'})
-        self.assertEqual(snapshot['release_state']['BTC'], 'unavailable')
+        self.assertEqual(snapshot['release_state']['BTC'], 'hourly')
         bitcoin = [item for item in snapshot['items'] if item['symbol'] == 'BTC']
         self.assertTrue(bitcoin)
         self.assertTrue(all(item['url'].startswith('https://github.com/bitcoin/bitcoin/releases/')
@@ -143,5 +143,5 @@ class V3DataTests(unittest.TestCase):
                 snapshot = collect({'OP', 'BTC'})
             entry = next(item for item in snapshot['items'] if item['url'] == release['url'])
             self.assertEqual(entry['retrieved_at'], release['retrieved_at'])
-            self.assertEqual(snapshot['release_state']['OP'], 'unavailable')
+            self.assertEqual(snapshot['release_state']['OP'], 'hourly')
             self.assertTrue(any(item['symbol'] == 'BTC' for item in snapshot['items']))

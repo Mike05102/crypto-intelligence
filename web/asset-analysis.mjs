@@ -385,10 +385,13 @@ export function mountAssetAnalysis(market, ui) {
       host.append(node('p', t(...supplyNotes[supply.scope]), 'caption'));
     }
     if (guide) {
+      const background = node('details');
+      background.append(node('summary', t('技術・用途・背景', 'Technology, uses and background')));
       const labels = [t('歴史', 'History'), t('技術', 'Technology'), t('用途と供給', 'Use and supply'), t('強みとリスク', 'Strengths and risks')];
-      t(guide.ja, guide.en).forEach((paragraph, index) => host.append(node('h3', labels[index]), node('p', paragraph)));
-      host.append(link(t('プロジェクト公式資料', 'Project documentation'), guide.source),
+      t(guide.ja, guide.en).forEach((paragraph, index) => background.append(node('h3', labels[index]), node('p', paragraph)));
+      background.append(link(t('プロジェクト公式資料', 'Project documentation'), guide.source),
         document.createTextNode(' · '), link(t('通貨紹介へ', 'Open asset guide'), '#profiles/' + encodeURIComponent(symbol)));
+      host.append(background);
     }
     if (vesting) {
       host.append(node('h3', t('公表された供給計画', 'Published vesting plan')));

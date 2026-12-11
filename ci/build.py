@@ -111,7 +111,7 @@ def main():
         separators=(',', ':')), encoding='utf-8')
     market['reference_fx_path'] = 'reference-fx.json'
     for series in market['reference_jpy'].values():
-        series['rows'] = [{key: row[key] for key in ('day', 'end', 'close')} for row in series['rows']]
+        series['rows'] = [{key: row[key] for key in ('day', 'fx_day', 'end', 'close')} for row in series['rows']]
     payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')

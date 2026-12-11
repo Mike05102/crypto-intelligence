@@ -49,7 +49,8 @@ def volume_measurement(previous, today):
         return None
     baseline = median(volumes)
     if baseline:
-        return dict(volume_ratio=today['volume'] / baseline, close_change=today['close'] / previous[-1]['close'] - 1)
+        return dict(volume_ratio=today['volume'] / baseline, volume=today['volume'], baseline=baseline,
+                    close_change=today['close'] / previous[-1]['close'] - 1)
 
 
 def volume_trigger(values):
@@ -74,7 +75,8 @@ def pool_volume(panel, built_at, observe=None):
             continue
         evaluated += 1
         matches = volume_trigger(values)
-        values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'])
+        values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'],
+                      window_scope=panel['venue'])
         if observe:
             observe('CI-S01', panel['symbol'], current['end'], values, matches, [panel['source_url']])
         if matches:
@@ -195,12 +197,13 @@ def analyze(market, turnover=()):
     coverage = {rule: {} for rule in RULES}
 
     def observe(rule, symbol, when, values, matched, sources):
-        row = coverage[rule].setdefault(symbol, dict(first=when, latest=when, checks=0, matches=0))
+        row = coverage[rule].setdefault(symbol, dict(first=when, latest=when, checks=0, matches=0, observations={}))
         row['checks'] += 1
         row['matches'] += bool(matched)
         row['first'] = min(row['first'], when)
         if when >= row['latest']:
             row.update(latest=when, values=values, matched=bool(matched), sources=sources)
+        row['observations'][when] = dict(time=when, values=values, matched=bool(matched))
 
     events = []
     for symbol, series in market['history'].items():
@@ -229,6 +232,7 @@ def analyze(market, turnover=()):
         events.extend(event for event in pool_events if event['observed_end'] not in checked)
         events.extend(market_events)
     for symbol, observed, available, values in turnover_observations(turnover):
+        values['window_scope'] = 'reference_turnover'
         matched = volume_trigger(values)
         observe('CI-S01', symbol, observed, values, matched, [SPECTRUM_LIVE])
         if matched:
@@ -249,6 +253,8 @@ def analyze(market, turnover=()):
         grouped.setdefault(key, []).append(event)
     for rule, symbols in coverage.items():
         for symbol, row in symbols.items():
+            timeline = row.pop('observations')
+            row['observations'] = [timeline[stamp] for stamp in sorted(timeline)[-75:]]
             detected = grouped.get((rule, symbol), [])
             # Outcome calculation uses the same non-overlapping windows as
             # the aggregate. A symbol with no outcome has no return estimate.
