@@ -72,6 +72,13 @@ try {
     assert.equal(new Set(accents.map(([color]) => color)).size, 3);
     assert(accents.every(([, marker]) => marker === '2px'));
     assert(await page.locator('#market-schedule').isVisible());
+    assert(await page.locator('.ci-shell .world-header').evaluate(header => {
+      const brand = header.querySelector('.world-brand').getBoundingClientRect();
+      return [...header.querySelectorAll('#market-freshness time, #language')].every(item => {
+        const other = item.getBoundingClientRect();
+        return brand.right <= other.left || brand.bottom <= other.top || other.right <= brand.left || other.bottom <= brand.top;
+      });
+    }));
     const feeds = market.news.official_feeds;
     assert(feeds.some(feed => feed.category === 'adoption'));
     assert(feeds.some(feed => feed.id === 'BTC-BLOG'));
