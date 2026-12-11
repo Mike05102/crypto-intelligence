@@ -2,6 +2,7 @@ import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {verifyPortraits} from './portrait-motion.mjs';
+import {verifyAssetSignals} from './asset-signal-visual.mjs';
 
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
@@ -54,6 +55,8 @@ async function screens(viewport, homeOnly = false) {
 
 try {
   await Promise.all([screens(phone), screens(landscape), screens({width:1440,height:900}, true)]);
+  await Promise.all([phone, landscape].map(viewport =>
+    verifyAssetSignals(browser, base, join(output, 'asset-signals-' + viewport.width), viewport)));
   for (const viewport of [phone, landscape]) {
     await verifyPortraits(browser, base, join(output, 'portraits-' + viewport.width), viewport);
   }

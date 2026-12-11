@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from ci.sources import SPECTRUM_LIVE
-from ci.turnover import append, observations
+from ci.turnover import append, baseline_progress, observations
 
 
 class Turnover(unittest.TestCase):
@@ -22,3 +22,8 @@ class Turnover(unittest.TestCase):
         self.assertEqual(record[3]['volume_ratio'], 3)
         self.assertEqual(list(observations(daily[1:])), [])
         self.assertEqual(list(observations(daily[:13] + daily[14:])), [])
+        self.assertEqual(baseline_progress(daily[:20]), {'AAA': 20})
+        self.assertEqual(baseline_progress(daily[:13] + daily[14:]), {'AAA': 7})
+        self.assertEqual(baseline_progress(daily[:-1] + [
+            {**daily[-1], 'observed': daily[-1]['observed'] + 3600},
+        ]), {'AAA': 1})

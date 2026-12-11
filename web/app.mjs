@@ -1265,7 +1265,7 @@ function render(market) {
     if (!$('signals').hidden && !signalsRequested) {
       signalsRequested = true;
       const analysisUI = {node, table, link, t, date, format, pct, chartLabels, names, symbols, venues,
-        $, missing, periodControl, loadHistory, priceReference:indicativePrice, availability:venueEvidence,
+        $, missing, periodControl, loadHistory, priceReference:indicativePrice,
         topicComparison,
         assetNews: (parent, symbol) => {
           officialAssetHost = node('div');

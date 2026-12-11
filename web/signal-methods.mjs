@@ -1,5 +1,6 @@
 import {pricePlot} from './price-chart.mjs';
 import {outcomeFigure, signalEvidence} from './signal-evidence.mjs';
+import {signalReferences} from './signal-references.mjs';
 
 function requiredInputs(t) {
   return {
@@ -18,15 +19,25 @@ function sampleTable(rows, {t, table, pct, node, format}, cost) {
   return table([t('期間', 'Horizon'), t('件数', 'N'), t('平均 / 中央値', 'Mean / median'),
     t('観測上昇率', 'Positive share'), t('最大下落', 'Max decline'), t('対BTC平均', 'Mean vs BTC'),
     t('費用仮定後の平均', 'Mean after illustrative costs')], rows.map(row => {
+      const horizon = row.hours < 48 ? row.hours + t('時間', 'h') : row.hours / 24 + t('日', 'd');
+      if (!row.count) return [horizon, 0, '—', '—', '—', '—', '—'];
       const share = node('span', null, 'operator-links');
       share.append(node('strong', pct(row.up_probability)), node('small', '95% CI ' + row.wilson_95.map(pct).join('–')));
       const relative = row.btc_count ? node('span', null, 'operator-links') : '—';
       if (row.btc_count) relative.append(node('span', (row.btc_mean_difference * 100).toFixed(2) + ' pp'),
         node('small', 'n=' + format.format(row.btc_count)));
-      return [row.hours < 48 ? row.hours + t('時間', 'h') : row.hours / 24 + t('日', 'd'),
+      return [horizon,
         format.format(row.count), pct(row.mean) + ' / ' + pct(row.median), share, pct(row.max_adverse), relative,
         cost == null || row.net_scenario == null ? '—' : pct(row.net_scenario)];
     }));
+}
+
+export function assetSignalStatus(row, id, t) {
+  if (!row) return t('未判定', 'Not evaluated');
+  if (id === 'CI-S05') return t('公表時点の供給判定', 'Assessment at disclosure');
+  if (id === 'CI-S08') return t('取扱開始を確認', 'Opening verified');
+  return row.matched ? t('最新観測で検出', 'Detected in latest observation') :
+    t('最新観測では未検出', 'No detection in latest observation');
 }
 
 export function assetSignalDetails(market, ui, symbol, ids) {
@@ -57,39 +68,51 @@ export function assetSignalDetails(market, ui, symbol, ids) {
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     if (!ids.includes(id)) continue;
     const row = signals.coverage?.[id]?.[symbol];
-    const status = !row ? t('未判定', 'No usable input') : row.matched
-      ? t('最新観測で検出', 'Detected in latest observation')
-      : t('最新観測では未検出', 'No detection in latest observation');
-    const item = node('details', null, 'asset-signal-result');
+    const status = assetSignalStatus(row, id, t);
+    const item = node('section', null, 'asset-signal-result');
+    item.dataset.rule = id;
+    item.id = 'asset-' + id;
+    item.tabIndex = -1;
     const historical = row?.settled ?? (row?.performance_24h?.count ? [row.performance_24h] : []);
     const forward = signals.forward?.by_asset?.[symbol]?.[id];
     const cost = signals.outcome_cost_scenario;
-    const title = node('summary');
-    title.append(node('strong', id + ' · ' + t(ja, en)), node('span', status));
+    item.append(node('h3', t(ja, en)), node('p', status, 'asset-signal-status'));
     const method = node('details', null, 'signal-evidence-method');
-    method.append(node('summary', t('判定方法', 'Detection method')), node('p', t(ruleJa, ruleEn)));
-    item.append(title, method);
+    method.append(node('summary', t('判定方法・出典', 'Method and sources')), node('p', t(ruleJa, ruleEn)));
     if (row) {
       const chart = node('div', null, 'signal-evidence-data');
+      item.append(node('p', measurement(id, row.values)), node('p', date(row.latest * 1000) + ' · ' +
+        t('判定 ', 'Checks ') + format.format(row.checks) + ' · ' +
+        t('検出 ', 'Detections ') + format.format(row.matches), 'caption'));
+      if (id === 'CI-S08' && row.sources[0]) item.append(link(t('取扱開始の公式発表', 'Official opening announcement'), row.sources[0]));
       item.append(chart);
-      item.addEventListener('toggle', () => {
-        if (item.open && !chart.childElementCount) signalEvidence(chart, id, row, symbol, market, ui);
-      });
-      item.append(node('p', measurement(id, row.values)), node('p',
+      signalEvidence(chart, id, row, symbol, market, ui);
+      method.append(node('p',
         t('観測期間 ', 'Observation period ') + date(row.first * 1000) + ' → ' + date(row.latest * 1000) +
         ' · ' + t('判定 ', 'Checks ') + format.format(row.checks) +
         ' · ' + t('検出 ', 'Detections ') + format.format(row.matches), 'caption'));
-      if (row.last_detection) item.append(node('p', t('最終検出 ', 'Last detection ') +
+      if (row.last_detection) method.append(node('p', t('最終検出 ', 'Last detection ') +
         date(row.last_detection * 1000), 'caption'));
-      const source = market.sources[row.sources[0]];
-      if (source) item.append(link(source.publisher + ' · ' + source.license, source.attribution ?? row.sources[0]));
-    } else if (gaps[id]) item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
+      for (const url of row.sources) {
+        const source = market.sources[url];
+        if (source) method.append(link(source.publisher + ' · ' + source.license, source.attribution ?? url), ' ');
+      }
+    } else {
+      item.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id], 'caption'));
+      if (id === 'CI-S07') item.append(node('p', t('商用利用を確認できた同期板は未収録です。同数量の売買を手数料込みで比較します。',
+        'Licensed synchronized order books are unavailable. The rule compares buy and sell prices for the same size after fees.'), 'caption'));
+    }
+    const hasReference = signalReferences(item, id, row, symbol, market, ui);
+    if (!row && !hasReference) item.append(node('p', t('この銘柄の参考観測も未収録です。',
+      'Reference observations for this asset are also unavailable.'), 'caption'));
     if (historical.length) {
       item.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')));
       outcomeFigure(item, historical, ui);
-      item.append(sampleTable(historical, ui, cost));
-    } else if (row?.matches) item.append(node('p', t('検出後の価格を検証できる標本はありません。',
-      'No price outcome could be measured after the observed detections.'), 'caption'));
+      const horizons = [...new Set([...historical.map(point => point.hours), 24, 72, 168, 720])].sort((a,b) => a - b);
+      item.append(sampleTable(horizons.map(hours => historical.find(point => point.hours === hours) ?? {hours,count:0}), ui, cost));
+      if (historical.some(point => point.count < 10)) item.append(node('p', t('10件未満の期間は少数標本です。',
+        'Horizons with fewer than 10 outcomes have small samples.'), 'caption'));
+    } else item.append(node('p', t('銘柄別の過去検証 0標本', 'Historical outcomes for this asset · 0 samples'), 'caption'));
     if (forward) {
       item.append(node('h4', t('銘柄別の前向き検証', 'Prospective outcomes for this asset')),
         node('p', t('事前登録 ', 'Registered before evaluation ') + format.format(forward.registered) +
@@ -99,7 +122,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
         item.append(sampleTable(forward.settled, ui, cost));
       }
       else item.append(node('p', t('判定できる価格標本はまだありません。', 'Price outcomes are pending or unavailable.'), 'caption'));
-    }
+    } else item.append(node('p', t('銘柄別の前向き検証 0登録', 'Prospective outcomes for this asset · 0 registered'), 'caption'));
     if (historical.length || forward?.settled.length) item.append(node('p',
       t('指定の日足終値が揃い、銘柄内で期間が重ならない標本を集計。対BTCは同期間の差（ポイント）。',
         'Uses complete daily closes and non-overlapping windows within the asset. The BTC comparison is the difference for matched windows in percentage points.') +
@@ -107,12 +130,13 @@ export function assetSignalDetails(market, ui, symbol, ids) {
         t(' の仮定を平均から控除。実際の手数料とスリッページは未収録です。', ' round-trip from the mean. Actual fees and slippage are unavailable.')), 'caption'));
     if (row?.time_split_24h) {
       const split = row.time_split_24h;
-      item.append(node('h4', t('24時間成績の時系列分割', '24-hour outcomes by time period')),
+      method.append(node('h4', t('24時間成績の時系列分割', '24-hour outcomes by time period')),
         table([t('観測期間', 'Period'), t('件数', 'N'), t('平均', 'Mean')], [
           [t('分割前に決済', 'Closed before split'), split.early.count, split.early.count ? pct(split.early.mean) : '—'],
           [t('分割以降に検出', 'Detected from split'), split.late.count, split.late.count ? pct(split.late.mean) : '—'],
         ]), node('p', t('分割日 ', 'Split date ') + new Date(split.start * 1000).toISOString().slice(0,10) + ' UTC', 'caption'));
     }
+    item.append(method);
     content.append(item);
   }
   return content;

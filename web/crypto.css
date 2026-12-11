@@ -86,11 +86,17 @@
 .network-observations li { margin:.35rem 0; }
 
 
-.asset-signal-result { border-top:1px solid var(--line); padding:.55rem 0; }
-.asset-signal-result summary { display:flex; min-height:44px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .9rem; cursor:pointer; }
-.asset-signal-result summary span { color:var(--muted); font-size:.85rem; }
-.asset-signal-result summary::after { content:'+'; margin-inline-start:auto; color:var(--cyan); }
-.asset-signal-result[open] summary::after { content:'−'; }
+.asset-signal-result { border-top:1px solid var(--line); padding:1rem 0; scroll-margin-block-start:1rem; }
+.asset-signal-status { color:var(--cyan); font-size:.85rem; }
+.asset-signal-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.4rem; }
+.asset-signal-overview a { display:grid; align-content:center; min-height:44px; padding:.45rem .55rem; border:1px solid var(--line); border-radius:.35rem; }
+.asset-signal-overview small { color:var(--muted); }
+.asset-signal-overview a[aria-current] { border-color:var(--cyan); }
+.signal-reference { margin-block:1rem; }
+.signal-peer-bars { list-style:none; margin:.5rem 0; padding:0; max-width:42rem; }
+.signal-peer-bars li { display:grid; grid-template-columns:4rem 1fr max-content; gap:.6rem; align-items:center; margin:.4rem 0; font-variant-numeric:tabular-nums; }
+.signal-peer-bars li div { height:.65rem; width:var(--peer-share); background:#527895; border-radius:.2rem; }
+.signal-peer-bars li[data-selected] div { background:var(--cyan); }
 .asset-signal-result p { margin:.35rem 0; overflow-wrap:anywhere; }
 
 #signal-lead { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
@@ -158,6 +164,11 @@
 .analysis-legend { display:flex; flex-wrap:wrap; gap:.45rem .85rem; list-style:none; padding:0; margin:.25rem 0 .8rem; }
 .analysis-legend li::before { content:""; display:inline-block; width:.9rem; height:.2rem; margin:0 .32rem .2rem 0; background:var(--series-color); }
 .analysis-evidence .asset-signal-result { margin:.5rem 0; }
+.signal-measurements table { table-layout:fixed; }
+.signal-measurements table :is(td,th) { white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:540px) {
+  .signal-card .signal-measurements table :is(td,th) { padding:.38rem .25rem; }
+}
 #news-themes:not(:empty) { margin:.6rem 0; }
 
 

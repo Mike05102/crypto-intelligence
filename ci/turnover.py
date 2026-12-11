@@ -44,14 +44,34 @@ def append(rows, turnover, built_at):
                   key=lambda item: item['observed'])
 
 
+def daily_samples(rows):
+    return {row['observed'] // DAY: row for row in rows if row['observed'] % DAY < SLOT}
+
+
+def comparable(row, current):
+    return (row is not None and abs(row['observed'] % DAY - current['observed'] % DAY) <= 2700
+            and row['retrieved'] <= current['observed'])
+
+
+def baseline_progress(rows):
+    daily = daily_samples(rows)
+    if not daily:
+        return {}
+    day = max(daily)
+    current = daily[day]
+    return {symbol: next((offset for offset in range(1, 20)
+                          if not comparable(daily.get(day - offset), current)
+                          or symbol not in daily[day - offset]['values']), 20)
+            for symbol in current['values']}
+
+
 def observations(rows):
     # One cross-section each UTC day. Same slot and no more than 45 minutes
     # of timing drift, so newly acquired history cannot stand in for an earlier day.
-    daily = {row['observed'] // DAY: row for row in rows if row['observed'] % DAY < SLOT}
+    daily = daily_samples(rows)
     for day, current in sorted(daily.items()):
         previous = [daily.get(offset) for offset in range(day - 20, day)]
-        if any(row is None or abs(row['observed'] % DAY - current['observed'] % DAY) > 2700
-               or row['retrieved'] > current['observed'] for row in previous):
+        if any(not comparable(row, current) for row in previous):
             continue
         for symbol, (price, volume, markets) in current['values'].items():
             if any(symbol not in row['values'] for row in previous):

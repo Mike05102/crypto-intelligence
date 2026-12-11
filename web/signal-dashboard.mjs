@@ -312,20 +312,7 @@ export function mountSignalDashboard(host, market, ui) {
       ])));
       else target.append(node('p', t('未接続。商用利用できる複数国内取引所の板・数量・手数料を確保してから比較します。',
         'Not connected. This comparison requires licensed synchronized domestic order books, size and fee data.'), 'signal-empty'));
-      const candidates = Object.entries(market.spreads?.candidates ?? {})
-        .sort(([, a], [, b]) => Object.keys(b).length - Object.keys(a).length);
-      if (candidates.length) {
-        const list = node('details', null, 'signal-secondary');
-        list.append(node('summary', t('公式の板取扱を照合した銘柄 ', 'Assets with documented spot order books ') + candidates.length),
-          node('p', t('2業者以上に取扱案内がある銘柄。板価格、板データの利用許諾、約定可否は別に確認します。',
-            'Assets documented by at least two venues. Book prices, data permissions and trade availability are assessed separately.'), 'caption'),
-          table([t('銘柄', 'Asset'), t('業者の公式取扱案内', 'Official venue disclosures')], candidates.map(([symbol, sources]) => {
-            const cell = node('span', null, 'operator-links');
-            for (const [venue, url] of Object.entries(sources)) cell.append(link(venues.get(venue) ?? venue, url));
-            return [symbol, cell];
-          })));
-        target.append(list);
-      }
+      target.append(link(t('国内取扱は銘柄一覧へ', 'Domestic spot availability in the asset directory'), '#directory'));
     }
     if (id === 'CI-S08') {
       const priced = events.filter(event => Number.isFinite(event.values.observed_change));

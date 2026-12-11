@@ -139,11 +139,13 @@ def measurements(rule, row, observed, values):
         for item in row['releases']:
             end = timestamp(item['release_at'])
             if timestamp(item['published_at']) <= observed < end <= observed + 7 * DAY and item['kind'] == 'newly_circulating':
-                scheduled[end] = scheduled.get(end, 0) + amount(item['quantity'])
+                key = (end, item.get('release_day') or '')
+                scheduled[key] = scheduled.get(key, 0) + amount(item['quantity'])
         supply = amount(row['circulating_supply'], positive=True)
         quantity = sum(scheduled.values())
         return dict(values or dict(scheduled=quantity, circulating_supply=supply, ratio=quantity / supply),
-                    schedule=[dict(time=time, quantity=scheduled[time]) for time in sorted(scheduled)])
+                    schedule=[dict(time=time, day=day or None, quantity=scheduled[time, day])
+                              for time, day in sorted(scheduled)])
     if values:
         return values
     if rule == 'CI-S02':

@@ -96,6 +96,7 @@ class NetworkSignals(unittest.TestCase):
             listing(record, observed)
 
     def test_documented_unlock_uses_only_the_published_allocation(self):
+        from ci.network_signals import measurements, timestamp
         from ci.sources import SOURCES
         from ci.token_releases import collect
 
@@ -105,6 +106,8 @@ class NetworkSignals(unittest.TestCase):
         self.assertEqual(evaluated, {'CI-S05'})
         self.assertEqual(events[0]['values']['scheduled'], 1_111_750_000)
         self.assertEqual(events[0]['values']['release_days'], ['2024-03-16'])
+        observed = measurements('CI-S05', row, timestamp(row['observed_at']), events[0]['values'])
+        self.assertEqual(observed['schedule'][0]['day'], '2024-03-16')
         self.assertEqual(events[0]['values']['supply_day'], '2024-03-07')
         early = dict(row, observed_at='2024-03-12T16:16:04Z')
         self.assertEqual(detect_network({'CI-S05': [early]}, SOURCES, cutoff), ({'CI-S05'}, []))

@@ -20,7 +20,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
     'CI-S07': label('同時刻・同数量・費用後', 'Matching time and size, after fees'),
     'CI-S08': label('公式の現物取扱開始', 'Official spot opening'),
   };
-  function figure(title, unit, series, options = {}) {
+  function figure(title, unit, series, options = {}, target = host) {
     const available = series.filter(line => line.rows.length);
     if (!available.length) return;
     const wrapper = node('figure', null, 'signal-evidence-chart');
@@ -33,9 +33,8 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
     }
     wrapper.append(legend);
     pricePlot(wrapper, available, {...chartLabels(title, unit, options.value ?? num), ...options});
-    wrapper.append(node('p', options.note ?? label('色別の系列と比較基準を照合できます。点を選ぶと日時と実測値を表示します。',
-      'Compare the series with their baselines. Select a point for its time and observed value.'), 'caption'));
-    host.append(wrapper);
+    if (options.note) wrapper.append(node('p', options.note, 'caption'));
+    target.append(wrapper);
   }
   function line(heading, selector, color = 'var(--cyan)', settings = {}) {
     return {label:heading, color, ...settings, rows:observations.flatMap(point => {
@@ -60,6 +59,9 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
       figure(title, unit, [line(label('出来高', 'Volume'), v => v.volume, 'var(--cyan)', {bars:true}),
         line(label('20日中央値', '20-day median'), v => v.baseline, '#f7c575', {bars:false}),
         line(label('検出水準', 'Volume threshold'), v => v.baseline * 2, '#c2a2f7', {bars:false})], {bars:true});
+      figure(label('終値の変化', 'Close change'), '%',
+        [line(label('変化率', 'Change'), v => v.close_change)], {value:change,axis:change,signed:true,
+          references:[{value:-.03},{value:0},{value:.03}]});
       explanation = label('取引量が増えて価格の変化が小さい日を確認します。', 'Shows when trading rose while price moved little.');
       break;
     }
@@ -95,7 +97,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
         '$' + num(values.peer_median), '≤ $' + num(values.peer_median / 2)),
         details(label('比較中央値への比率', 'Share of peer median'), change(values.multiple / values.peer_median),
           '100%', '≤ 50%'), details(label('同種比較の件数', 'Comparable peers'), num(values.peers), '—', '≥ 5')];
-      figure(label('時価評価と同種銘柄の基準', 'Valuation and peer baseline'), 'USD',
+      if (observations.length > 1) figure(label('時価評価と同種銘柄の基準', 'Valuation and peer baseline'), 'USD',
         [line(label('対象銘柄', 'Selected asset'), v => v.multiple),
           line(label('同種中央値', 'Peer median'), v => v.peer_median, '#f7c575'),
           line(label('検出水準', 'Threshold'), v => v.peer_median / 2, '#c2a2f7')]);
@@ -108,9 +110,12 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
         details(label('流通量に対する割合', 'Share of circulating supply'), change(values.ratio), '0%', '≥ 1%')];
       const days = values.release_days ?? [];
       if (values.schedule?.length) {
+        const schedule = values.schedule.map(point => ({
+          end:point.day ? Date.parse(point.day) / 1000 : point.time,
+          value:point.quantity,
+        }));
         figure(label('公表された権利確定予定', 'Announced vesting date'), symbol,
-          [{label:label('予定量', 'Scheduled quantity'), color:'#f7c575',
-            rows:values.schedule.map(point => ({end:point.time,value:point.quantity}))}],
+          [{label:label('予定量', 'Scheduled quantity'), color:'#f7c575',rows:schedule}],
           {bars:true, date:stamp=>new Date(stamp * 1000).toISOString().slice(0,10),
             note:label('当日分として公表された量。実放出・売却・流通増加は未確認です。',
               'Announced quantity for this date. Actual release, selling and circulation change remain unverified.')});
@@ -123,7 +128,9 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
     }
     case 'CI-S06':
       comparisons = [details(label('前日下落率', 'Prior drawdown'), change(values.drawdown), '0%', '≤ −15%'),
-        details(label('当日終値', 'Daily close'), num(values.close), num(values.trigger), '> ' + num(values.trigger))];
+        details(label('当日終値', 'Daily close'), num(values.close), num(values.trigger), '> ' + num(values.trigger)),
+        details(label('回復水準からの乖離', 'Distance from recovery threshold'),
+          change(values.close / values.trigger - 1), '0%', '> 0%')];
       figure(label('終値・回復水準・検出点', 'Closes, recovery threshold and detections'), market.history[symbol]?.currency ?? 'USD',
         [line(label('日足終値', 'Daily close'), v => v.close),
           line(label('直前7日高値', 'Prior seven-day high'), v => v.trigger, '#f7c575')], {detections:mark});
@@ -147,7 +154,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
         comparisons.push(details(label('上場前・上場後終値', 'Pre- and post-listing closes'), num(values.after_close),
           num(values.before_close), values.currency ?? market.history[symbol]?.currency ?? '—'));
       }
-      const history = market.history[symbol];
+      const history = market.history[market.price_series_aliases?.[symbol]?.symbol ?? symbol];
       if (history?.rows.length && Number.isFinite(listing)) {
         const listingChart = node('div');
         host.append(listingChart);
@@ -158,10 +165,12 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
           if (rows.length) figure(label('取扱開始の前後7日', 'Closes within seven days of listing'), history.currency,
             [{label:label('日足終値', 'Daily close'), color:'var(--cyan)', rows}], {start:listing-7*DAY, end:listing+7*DAY,
               note:label('公開された開始日の前後を表示します。実測のない日は空白です。',
-                'Shows prices around the published opening, with gaps where no observation exists.')});
+                'Shows prices around the published opening, with gaps where no observation exists.'),
+              detections:rows.filter(point => point.end === values.after)
+                .map(point => ({...point,label:label('取扱開始後の比較終値', 'Comparison close after opening')}))}, listingChart);
           else listingChart.append(node('p', label('取扱開始前後の日足は未収録です。', 'Daily closes around this opening are unavailable.'), 'caption'));
         };
-        if (window(history.rows).length || !ui.loadHistory) chart(history.rows);
+        if (history.rows[0].end <= listing - 7 * DAY || !ui.loadHistory) chart(history.rows);
         else void ui.loadHistory(symbol).then(chart, () => chart(history.rows));
       } else host.append(node('p', label('取扱開始前後の日足は未収録です。', 'Daily closes around this opening are unavailable.'), 'caption'));
       explanation = label('取扱開始は業者ごとに異なります。時刻が公表された場合はその時刻を使用します。',
@@ -169,7 +178,9 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
       break;
     }
   }
-  host.prepend(table([label('観測項目', 'Measurement'), label('実測', 'Observed'), label('比較基準', 'Baseline'), label('検出条件', 'Threshold')], comparisons),
+  const grid = table([label('観測項目', 'Measurement'), label('実測', 'Observed'), label('比較基準', 'Baseline'), label('検出条件', 'Threshold')], comparisons);
+  grid.classList.add('signal-measurements');
+  host.prepend(grid,
     node('p', ranges[id] + ' · ' + date(row.latest * 1000) + ' · ' + explanation, 'caption'));
 }
 

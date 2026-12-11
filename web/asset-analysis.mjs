@@ -1,7 +1,7 @@
 import {coverageReason} from './market-data.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
 import {indicators, trailingReturns} from './technical-indicators.mjs';
-import {assetSignalDetails} from './signal-methods.mjs';
+import {assetSignalDetails, assetSignalStatus} from './signal-methods.mjs';
 
 const sections = {
   chart: {label:['チャート分析', 'Chart analysis'], rules:['CI-S01', 'CI-S06', 'CI-S07']},
@@ -27,7 +27,7 @@ const supplyNotes = {
 
 export function mountAssetAnalysis(market, ui) {
   const {node, table, t, date, format, pct, link, $, names, symbols, guideNames,
-    chartLabels, periodControl, loadHistory, priceReference, availability, assetNews, topicComparison} = ui;
+    chartLabels, periodControl, loadHistory, priceReference, assetNews, topicComparison} = ui;
   const picker = $('signal-asset');
   const sectionPicker = $('analysis-sections');
   const panel = $('asset-analysis-panel');
@@ -113,9 +113,9 @@ export function mountAssetAnalysis(market, ui) {
       link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url]?.attribution ?? archive.source_url));
   }
 
-  async function turnoverChart(symbol, host, revision) {
+  async function turnoverChart(symbol, host, revision, baseline) {
     const archive = market.turnover_archive;
-    if (!archive?.path || !(archive.by_asset?.[symbol] > 1)) return;
+    if (!archive?.path || !archive.by_asset?.[symbol]) return;
     let rows;
     try { rows = await loadArchive(archive.path, 'rows'); }
     catch {
@@ -135,33 +135,23 @@ export function mountAssetAnalysis(market, ui) {
     const start = visible[0].end;
     const day = observationAxis(host, start, end);
     chartBlock(host, title, 'USD', [{rows:visible, color:colors[1]}], start - slot / 2, end + slot / 2,
-      {bars:true, barInterval:slot, minimumSpan:slot, value:usd, day});
+      {bars:true, barInterval:slot, minimumSpan:slot, value:usd, day,
+        references:baseline > 0 ? [{value:baseline}] : []});
     host.append(node('p', t('各棒はその時刻までの24時間集計です。観測間隔は約6時間で、期間が重なるため棒の値は合算できません。',
       'Each bar is a trailing 24-hour total. Observations are about six hours apart, so the windows overlap.'), 'caption'),
       link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url].attribution));
-  }
-
-  function rollingVolume(host, symbol, volume) {
-    if (!volume) {
-      const check = market.quote_audit?.by_asset?.[symbol];
-      host.append(node('p', t('現在の24時間出来高は未収録。', 'Current 24-hour turnover is unavailable. ') +
-        coverageReason(t, check?.turnover), 'caption'));
-      const last = market.turnover_archive?.previous?.[symbol];
-      if (last) host.append(node('h3', t('最後に保存した24時間出来高', 'Last saved 24-hour turnover')),
-        node('p', usd(last.volume_usd_24h) + ' · ' + date(last.time * 1000), 'caption'),
-        link('CoinSpectrum · CC BY 4.0', market.sources[last.source_url].attribution));
-      return;
+    if (baseline > 0) host.append(node('p', t('破線は最新公表値の30日中央値です。',
+      'The dashed line shows the latest published 30-day median.'), 'caption'));
+    const initial = rows.find(row => row.observed >= start && row.values[symbol])?.values[symbol][0];
+    if (initial > 0 && visible.length > 1) {
+      const returns = rows.flatMap(row => row.observed >= start && row.values[symbol] ?
+        [{end:row.observed,value:row.values[symbol][0] / initial - 1}] : []);
+      returns.forEach((point, index) => {
+        if (index) point.breakBefore = Math.floor(point.end / slot) - Math.floor(returns[index-1].end / slot) > 1;
+      });
+      chartBlock(host, t('同じ観測時刻のUSD参考価格変化', 'Reference USD price change at the same observations'), '%',
+        [{rows:returns,color:colors[0]}], start, end, {value:pct,axis:pct,day,signed:true,references:[{value:0}]});
     }
-    host.append(node('h3', t('直近24時間の現物出来高', 'Rolling 24-hour spot turnover')),
-      node('p', usd(volume.volume_usd_24h) + ' · ' + date(volume.time), 'caption'));
-    if (volume.volume_median_usd_30d > 0) {
-      const baseline = volume.volume_median_usd_30d;
-      host.append(table([t('観測値', 'Observation'), t('USD', 'USD')],
-        [[t('24時間の複数市場集計', '24-hour multi-market total'), usd(volume.volume_usd_24h)],
-          [t('過去30日の中央値', '30-day median'), usd(baseline)],
-          [t('中央値比', 'Ratio to median'), numeric.format(volume.volume_usd_24h / baseline) + '×']]));
-    }
-    host.append(link('CoinSpectrum · CC BY 4.0', market.sources[volume.source_url].attribution));
   }
 
   async function charts(symbol, host, revision) {
@@ -170,7 +160,6 @@ export function mountAssetAnalysis(market, ui) {
     if (alias) host.append(node('p', t('同じネイティブ資産の旧TON名で配信される日足を使用。',
       'Daily closes are provided under the former TON name of the same native asset.'), 'caption'),
       link(t('名称変更の出典', 'Native asset identity'), alias.identity_source));
-    const volume = market.rolling_turnover?.[symbol];
     const seriesHost = node('div');
     const coverage = market.quote_audit?.by_asset?.[symbol];
     if (coverage?.price === 'unavailable') {
@@ -183,10 +172,6 @@ export function mountAssetAnalysis(market, ui) {
       host.append(priceReference(symbol, {includeTurnover:false}),
         node('p', t('日足履歴は未収録です。', 'Daily price history is unavailable.'), 'caption'));
       await referenceChart(symbol, host, revision);
-      if (revision === generation) {
-        rollingVolume(host, symbol, volume);
-        await turnoverChart(symbol, host, revision);
-      }
       return;
     }
     const periods = node('div');
@@ -257,11 +242,6 @@ export function mountAssetAnalysis(market, ui) {
     if (traded.length) {
       chartBlock(seriesHost, t('日足出来高', 'Daily volume'), symbol,
         [{rows:traded.map(row => ({end:row.end, value:row.volume})), color:colors[1]}], start, end, {bars:true});
-    } else {
-      rollingVolume(seriesHost, symbol, volume);
-      const archiveHost = node('div');
-      seriesHost.append(archiveHost);
-      void turnoverChart(symbol, archiveHost, revision);
     }
 
     const axis = v => numeric.format(v);
@@ -288,7 +268,6 @@ export function mountAssetAnalysis(market, ui) {
     const activityName = activity => activity.chain ?? (activity.scope === 'ethereum_token_transfers'
       ? t('Ethereum上のトークン移転', 'Ethereum token transfers') : t('ネイティブチェーン', 'Native chain'));
     const supply = market.supplies?.[symbol];
-    const vesting = market.vesting_disclosures?.[symbol];
     const rows = [];
     if (cap) rows.push([t('時価評価', 'Market valuation'), (cap.estimated ? t('推計 ', 'Estimated ') : '') + usd(cap.amount_usd),
       date(cap.time), link(t('出典', 'Source'), cap.attribution)]);
@@ -325,14 +304,7 @@ export function mountAssetAnalysis(market, ui) {
       const dates = activity.daily.map(row => Date.parse(row.time) / 1000);
       const dailyAxis = new Intl.DateTimeFormat(document.documentElement.lang,
         {month:'numeric', day:'numeric', timeZone:'UTC'});
-      const dailyReadout = new Intl.DateTimeFormat(document.documentElement.lang,
-        {year:'numeric', month:'short', day:'numeric', timeZone:'UTC'});
       const token = activity.scope === 'ethereum_token_transfers';
-      const labels = {
-        transactions: token ? t('日次移転イベント数', 'Daily transfer events') : t('日次取引件数', 'Daily transactions'),
-        active_addresses: activity.chain ? t('日次の送信アドレス数', 'Daily unique senders') :
-          t('日次活動アドレス', 'Daily active addresses'),
-      };
       const fortnight = activity.daily.slice(-14);
       const end = dates.at(-1);
       const contiguous = fortnight.length === 14 && dates.slice(-14).every((stamp, i) => stamp === end - (13 - i) * DAY);
@@ -358,13 +330,6 @@ export function mountAssetAnalysis(market, ui) {
           node('p', t('複数日に利用した同一アドレスは各日で集計します。',
             'Sender counts are daily averages. A sender active on several days can be counted on each day.'), 'caption'));
       }
-      for (const [metric, label] of Object.entries(labels)) {
-        const points = activity.daily.map((row, index) => ({end:dates[index], value:row[metric],
-          breakBefore:index > 0 && dates[index] - dates[index - 1] > DAY}));
-        const unit = metric === 'transactions' ? t('件', 'tx') : t('アドレス', 'addresses');
-        chartBlock(host, activityName(activity) + ' · ' + label, unit, [{rows:points, color:colors[0]}], dates[0], dates.at(-1),
-          {day:end => dailyAxis.format((end - DAY) * 1000), date:end => dailyReadout.format((end - DAY) * 1000) + ' UTC'});
-      }
       const definition = token ? t('Ethereum契約上の移転イベントと、その送受信に関わったアドレスです。別チェーンの活動は対象外です。',
         'Counts transfer events and participating addresses on the Ethereum contract. Activity on other chains is excluded.') :
         activity.chain ? t('送信アドレスはUTC日ごとに重複を除いた数です。ひとりが複数のアドレスを利用できます。',
@@ -377,13 +342,6 @@ export function mountAssetAnalysis(market, ui) {
         if (record) host.append(link(activity.chain ? 'Source: growthepie · CC BY 4.0' : record.title, record.attribution ?? source), ' ');
       }
     }
-    if (supply) {
-      const title = t(...supplyLabels[supply.scope]);
-      const points = supply.recent.map(row => ({end:row.end, value:row.close}));
-      if (points.length > 1) chartBlock(host, title, symbol,
-        [{rows:points, label:title, color:colors[1]}], points[0].end, points.at(-1).end);
-      host.append(node('p', t(...supplyNotes[supply.scope]), 'caption'));
-    }
     if (guide) {
       const background = node('details');
       background.append(node('summary', t('技術・用途・背景', 'Technology, uses and background')));
@@ -392,38 +350,6 @@ export function mountAssetAnalysis(market, ui) {
       background.append(link(t('プロジェクト公式資料', 'Project documentation'), guide.source),
         document.createTextNode(' · '), link(t('通貨紹介へ', 'Open asset guide'), '#profiles/' + encodeURIComponent(symbol)));
       host.append(background);
-    }
-    if (vesting) {
-      host.append(node('h3', t('公表された供給計画', 'Published vesting plan')));
-      if (vesting.scope === 'initial_community_foundation_formula') host.append(node('p',
-        t('初期のコミュニティ・財団配分の公表算式では月あたり約 ', 'The initial community and foundation formula implies about ') +
-        format.format(vesting.tokens_per_month) + ' ' + symbol + t('。実際の流通増加は別途確認が必要です。', ' per month. Actual changes in circulating supply require separate observation.')));
-      if (vesting.scope === 'original_allocations_at_report') host.append(node('p', vesting.observed_on + ' · ' +
-        t('当初配分の未解除残高 ', 'Locked balance from the original allocation ') +
-        format.format(vesting.remaining_tokens) + ' ' + symbol + ' · ' +
-        t('公表された満了月 ', 'Published vesting end month ') + vesting.maturity_month));
-      host.append(node('p', t('資料確認日 ', 'Disclosure reviewed ') + vesting.reviewed_on, 'caption'),
-        link(t('財団の開示資料', 'Foundation disclosure'), vesting.source_url));
-    }
-    const valuation = market.token_valuation;
-    const peer = valuation?.rows?.find(row => row.symbol === symbol);
-    if (peer) {
-      const comparable = valuation.rows.filter(row => row.scope === peer.scope)
-        .sort((a,b) => a.cap_usd/a.addresses - b.cap_usd/b.addresses);
-      host.append(node('h3', t('同種銘柄の利用と評価', 'Peer usage and valuation')),
-        table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'), t('時価総額', 'Market cap'),
-          t('1アドレス当たり', 'Market cap per address')],
-          comparable.map(row => [row.symbol === symbol ? node('strong', row.symbol) : row.symbol,
-            format.format(row.addresses), usd(row.cap_usd), usd(row.cap_usd / row.addresses)])),
-        node('p', t('観測 ', 'Observed ') + date(valuation.time), 'caption'));
-      const history = valuation.history?.[symbol] ?? [];
-      if (history.length > 1) chartBlock(host, t('利用実績に対する時価評価の推移', 'Valuation relative to network usage'),
-        t('同種銘柄の中央値との比率', 'Ratio to peer median'), [{rows:history, color:colors[1]}],
-        history[0].end, history.at(-1).end, {value:value => numeric.format(value) + '×',
-          references:[{value:.5},{value:1}]});
-      host.append(node('p', t('1.0倍は同種銘柄の中央値、0.5倍はCI-S04の判定基準です。ひとりが複数のアドレスを利用できます。',
-        '1.0× is the peer median. 0.5× is the CI-S04 threshold. An address can be shared or controlled alongside other addresses.'), 'caption'),
-        link('CryptoKeyhole · CC BY 4.0', peer.cap_source));
     }
     const adoption = market.news.items.filter(entry => entry.symbol === symbol && entry.category === 'adoption');
     if (adoption.length) {
@@ -436,10 +362,10 @@ export function mountAssetAnalysis(market, ui) {
   }
 
   function renderingState() {
-    const [, asset, section] = location.hash.split('/');
+    const [, asset, section, rule] = location.hash.split('/');
     const candidate = symbols.find(symbol => encodeURIComponent(symbol) === asset);
     return {symbol:candidate ?? (selection.symbol || 'BTC'),
-      section:Object.hasOwn(sections, section) ? section : selection.section || 'chart'};
+      section:Object.hasOwn(sections, section) ? section : selection.section || 'chart', rule};
   }
   function navigate(symbol, section) {
     const route = '#signals/' + encodeURIComponent(symbol) + '/' + section;
@@ -461,22 +387,43 @@ export function mountAssetAnalysis(market, ui) {
     const next = renderingState();
     if (!symbols.includes(next.symbol)) next.symbol = symbols.includes('BTC') ? 'BTC' : symbols[0];
     selection = next;
-    const {symbol, section} = selection;
+    const {symbol, section, rule} = selection;
     const revision = ++generation;
     picker.value = symbol;
     for (const [id, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(id === section));
     const {label, rules} = sections[section];
     const body = node('section', null, 'signal-card');
+    body.tabIndex = -1;
+    const overview = node('nav', null, 'asset-signal-overview');
+    overview.setAttribute('aria-label', t('8種類の分析', 'Eight analysis signals'));
+    const route = '#signals/' + encodeURIComponent(symbol) + '/';
+    for (const id of Object.keys(market.signals.rules)) {
+      const page = Object.keys(sections).find(key => sections[key].rules.includes(id));
+      const row = market.signals.coverage?.[id]?.[symbol];
+      const item = link(t(...market.signals.rules[id].slice(0,2)), route + page + '/' + id);
+      item.dataset.rule = id;
+      item.append(node('small', assetSignalStatus(row, id, t)));
+      if (id === rule) item.setAttribute('aria-current', 'location');
+      overview.append(item);
+    }
     const evidence = node('section', null, 'signal-card analysis-evidence');
     body.append(node('h2', symbol + ' · ' + t(...label)));
-    evidence.append(node('h2', t('この銘柄の判定', 'Observations for this asset')), assetSignalDetails(market, ui, symbol, rules));
-    if (section === 'chart' || section === 'news') {
-      evidence.append(node('h3', t('公式の国内取扱情報', 'Domestic venue disclosures')), availability(symbol));
-    }
-    panel.replaceChildren(body, evidence);
+    const jump = link(t(label[0] + 'へ移動', 'Jump to ' + label[1].toLowerCase()), route + section + '/content');
+    const evidenceUI = {...ui, supplyLabels, supplyNotes,
+      savedTurnover:(asset, target, baseline) => void turnoverChart(asset, target, revision, baseline)};
+    evidence.append(node('h2', symbol + ' · ' + t('シグナル分析', 'Signal analysis')),
+      assetSignalDetails(market, evidenceUI, symbol, rules));
+    if (market.signals.coverage_path) evidence.append(link(t('全候補の分析カバレッジ（JSON）', 'Analysis coverage for all candidates (JSON)'),
+      new URL(market.signals.coverage_path, import.meta.url)));
+    panel.replaceChildren(overview, ...(section === 'news' ? [body, evidence] : [jump, evidence, body]));
     if (section === 'chart') charts(symbol, body, revision);
     if (section === 'fundamentals') fundamentals(symbol, body);
     if (section === 'news') assetNews(body, symbol);
+    const target = rules.includes(rule) ? $('asset-' + rule) : rule === 'content' ? body : null;
+    if (target) {
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    }
   }
   addEventListener('hashchange', render);
   render();

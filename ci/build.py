@@ -7,6 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
+from ci.signal_coverage import coverage as signal_coverage
+from ci.turnover import baseline_progress
 from ci.market import collect
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
@@ -97,12 +99,15 @@ def main():
                 previous_turnover[symbol] = dict(volume_usd_24h=amount, time=row['observed'], retrieved=row['retrieved'],
                                                  venues=venues, source_url=SPECTRUM_LIVE)
     market['turnover_archive'] = dict(turnover_coverage(turnover), previous=previous_turnover,
-                                      path='turnover-observations.json')
+                                      path='turnover-observations.json', baselines=baseline_progress(turnover))
     market['signals'] = analyze(market, turnover)
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
     market.pop('signal_inputs', None)
     output = Path('dist')
     output.mkdir(exist_ok=True)
+    market['signals']['coverage_path'] = 'signal-coverage.json'
+    (output / market['signals']['coverage_path']).write_text(json.dumps(signal_coverage(market, symbols),
+        separators=(',', ':'), allow_nan=False), encoding='utf-8')
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_turnover(turnover, output / market['turnover_archive']['path'])
     write_histories(output, market['history'])
