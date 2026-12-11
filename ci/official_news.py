@@ -44,7 +44,7 @@ NOTES = {
     'https://corp.zaif.jp/info/20261208-1': (
         'Zaif、Symbolネットワークの事象がXYMの報酬に及ぼす影響を公表',
         'Zaif reports how a Symbol network incident affects XYM staking rewards'),
-    'https://www.sec.gov/Archives/edgar/data/1050446/000119312526488929/mstr-20261207.htm': (
+    'https://www.sec.gov/Archives/edgar/data/1050446/000119312526488929/0001193125-26-488929-index.htm': (
         'Strategy、株式売却を原資にビットコインを追加取得',
         'Strategy reports additional bitcoin purchases funded through stock sales'),
 }
@@ -118,25 +118,29 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
 
 
 def strategy_filings(body, retrieved_at):
-    document = json.loads(body)
-    if document['cik'] != '0001050446':
+    document = ElementTree.fromstring(body)
+    ns = {'a': 'http://www.w3.org/2005/Atom'}
+    if document.findtext('a:company-info/a:cik', namespaces=ns) != '0001050446':
         raise ValueError('Unexpected EDGAR issuer')
-    recent = document['filings']['recent']
     result = {}
-    for form, items, accession, file, time in zip(*(recent[field] for field in
-            ('form', 'items', 'accessionNumber', 'primaryDocument', 'acceptanceDateTime')), strict=True):
-        if (form != '8-K' or not {'7.01', '8.01'} <= set(items.split(','))
-                or not re.fullmatch(r'\d{10}-\d{2}-\d{6}', accession)
-                or not re.fullmatch(r'mstr-\d{8}\.htm', file)):
+    cutoff = datetime.fromisoformat(retrieved_at)
+    for entry in document.findall('a:entry', ns):
+        content = entry.find('a:content', ns)
+        if content is None or content.findtext('a:filing-type', namespaces=ns) != '8-K':
             continue
-        publication = datetime.fromisoformat(time)
-        if publication > datetime.fromisoformat(retrieved_at):
+        accession = content.findtext('a:accession-number', '', ns)
+        items = re.findall(r'\d+\.\d+', content.findtext('a:items-desc', '', ns))
+        if not {'7.01', '8.01'} <= set(items) or not re.fullmatch(r'\d{10}-\d{2}-\d{6}', accession):
             continue
-        url = 'https://www.sec.gov/Archives/edgar/data/1050446/' + accession.replace('-', '') + '/' + file
+        publication = datetime.fromisoformat(entry.findtext('a:updated', '', ns))
+        url = ('https://www.sec.gov/Archives/edgar/data/1050446/' + accession.replace('-', '')
+               + '/' + accession + '-index.htm')
+        if publication.tzinfo is None or publication > cutoff or content.findtext('a:filing-href', '', ns) != url:
+            continue
         ja, en = NOTES.get(url, ('Strategy、重要事象に関する臨時報告書を提出',
                                  'Strategy files a current report on material events'))
         result[url] = dict(url=url, title=en, title_ja=ja, category='adoption',
-                           published_at=publication.isoformat(), retrieved_at=retrieved_at)
+                           published_at=publication.astimezone(timezone.utc).isoformat(), retrieved_at=retrieved_at)
         if len(result) == LIMIT:
             break
     return result

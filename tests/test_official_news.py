@@ -1,4 +1,3 @@
-import json
 import re
 import unittest
 from datetime import datetime, timezone
@@ -14,17 +13,18 @@ FEED = """<rss><channel>
 <pubDate>Fri, 04 Dec 2026 09:00:00 -0500</pubDate></item>
 </channel></rss>""".encode()
 EMPTY = b'<rss><channel/></rss>'
-ISSUER = dict(cik='0001050446', filings={'recent':dict(form=['8-K', '8-K'], items=['7.01,8.01', '8.01'],
-    accessionNumber=['0001193125-26-488929', '0001193125-26-488930'],
-    primaryDocument=['mstr-20261207.htm', 'mstr-20261207.htm'],
-    acceptanceDateTime=['2026-12-07T13:00:16Z', '2026-12-07T13:00:17Z'])})
+ISSUER = b'''<feed xmlns="http://www.w3.org/2005/Atom"><company-info><cik>0001050446</cik></company-info>
+<entry><content><accession-number>0001193125-26-488929</accession-number><filing-type>8-K</filing-type>
+<items-desc>items 7.01 and 8.01</items-desc>
+<filing-href>https://www.sec.gov/Archives/edgar/data/1050446/000119312526488929/0001193125-26-488929-index.htm</filing-href>
+</content><updated>2026-12-07T08:00:16-05:00</updated></entry></feed>'''
 
 
 def payload(url):
     if url in PROJECT_FEEDS.values():
         return b'[]'
     if url == STRATEGY_FILINGS:
-        return json.dumps(ISSUER).encode()
+        return ISSUER
     return FEED if url == SEC_NEWS else EMPTY
 
 
@@ -68,7 +68,7 @@ class OfficialNews(unittest.TestCase):
 
     def test_company_and_exchange_publish_only_factual_metadata_and_original_text(self):
         when = '2026-12-10T22:00:00+00:00'
-        filing, = strategy_filings(json.dumps(ISSUER), when).values()
+        filing, = strategy_filings(ISSUER, when).values()
         self.assertEqual(filing['published_at'], '2026-12-07T13:00:16+00:00')
         self.assertIn('bitcoin purchases', filing['title'])
         feed = '''<rss><channel><item><title>特別な文章（ETH）の送付を一時停止</title>

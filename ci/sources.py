@@ -132,7 +132,8 @@ FSA_NEWS = 'https://www.fsa.go.jp/fsaNewsListAll_rss2.xml'
 GMO_NEWS = 'https://coin.z.com/jp/news/feed/'
 ZAIF_NEWS = 'https://corp.zaif.jp/info/rss.xml'
 BTC_BULLETINS = 'https://bitcoincore.org/en/rss.xml'
-STRATEGY_FILINGS = 'https://data.sec.gov/submissions/CIK0001050446.json'
+STRATEGY_FILINGS = ('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1050446'
+                    '&type=8-K&owner=exclude&count=10&output=atom')
 SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign exchange reference rates',
     terms='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html',
     license='ECB public statistics reuse policy', reviewed_at='2026-12-02',
