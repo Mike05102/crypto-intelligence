@@ -27,17 +27,20 @@ def read(path=ARCHIVE, *, max_rows=SLOTS):
 
 
 def saved_rows(path=DAILY):
-    return [row for part in sorted(path.glob('????.json')) for row in read(part, max_rows=366)]
+    parts = sorted([*path.glob('????.json'), *path.glob('????-[1-3].json')])
+    return [row for part in parts for row in read(part, max_rows=366)]
 
 
 def save_daily(rows, path=DAILY):
-    years = {}
-    for row in daily_samples(rows).values():
+    partitions = {}
+    for slot, row in slot_samples(rows).items():
         year = datetime.fromtimestamp(row['observed'], timezone.utc).year
-        years.setdefault(year, []).append(row)
+        phase = slot % (DAY // SLOT)
+        name = f'{year}-{phase}.json' if phase else f'{year}.json'
+        partitions.setdefault(name, []).append(row)
     path.mkdir(parents=True, exist_ok=True)
-    for year, samples in years.items():
-        file = path / f'{year}.json'
+    for name, samples in partitions.items():
+        file = path / name
         first = {row['observed'] // DAY: row for row in samples}
         first.update({row['observed'] // DAY: row for row in read(file, max_rows=366)})
         write([first[day] for day in sorted(first)], file, limit=DAILY_MAX_BYTES)
@@ -75,8 +78,8 @@ def append(rows, turnover, built_at):
                   key=lambda item: item['observed'])
 
 
-def daily_samples(rows):
-    return {row['observed'] // DAY: row for row in rows if row['observed'] % DAY < SLOT}
+def slot_samples(rows):
+    return {row['observed'] // SLOT: row for row in rows}
 
 
 def comparable(row, current):
@@ -85,35 +88,47 @@ def comparable(row, current):
 
 
 def baseline_progress(rows):
-    daily = daily_samples(rows)
-    if not daily:
+    samples = slot_samples(rows)
+    if not samples:
         return {}
-    day = max(daily)
-    current = daily[day]
-    return {symbol: next((offset for offset in range(1, 20)
-                          if not comparable(daily.get(day - offset), current)
-                          or symbol not in daily[day - offset]['values']), 20)
-            for symbol in current['values']}
+    per_day = DAY // SLOT
+    recent = max(samples)
+    progress = {}
+    for slot in range(recent - per_day + 1, recent + 1):
+        if not (current := samples.get(slot)):
+            continue
+        eligible = set(current['values'])
+        for offset in range(1, 21):
+            for symbol in eligible:
+                progress[symbol] = max(progress.get(symbol, 0), offset)
+            prior = samples.get(slot - offset * per_day)
+            if not comparable(prior, current):
+                break
+            eligible.intersection_update(prior['values'])
+    return progress
 
 
 def observations(rows):
-    # One cross-section each UTC day. Same slot and no more than 45 minutes
-    # of timing drift, so newly acquired history cannot stand in for an earlier day.
-    daily = daily_samples(rows)
-    for day, current in sorted(daily.items()):
-        previous = [daily.get(offset) for offset in range(day - 20, day)]
+    # Use the first eligible sample per symbol each UTC day. Only compare
+    # consecutive observations in the same six-hour slot, within 45 minutes.
+    samples = slot_samples(rows)
+    per_day = DAY // SLOT
+    observed_on = {}
+    for slot, current in sorted(samples.items()):
+        previous = [samples.get(slot - offset * per_day) for offset in range(20, 0, -1)]
         if any(not comparable(row, current) for row in previous):
             continue
         for symbol, (price, volume, markets) in current['values'].items():
-            if any(symbol not in row['values'] for row in previous):
+            if observed_on.get(symbol) == slot // per_day or any(symbol not in row['values'] for row in previous):
                 continue
             baseline = median(row['values'][symbol][1] for row in previous)
             if baseline <= 0:
                 continue
+            observed_on[symbol] = slot // per_day
             yield symbol, current['observed'], current['retrieved'], dict(
                 volume_ratio=volume / baseline, volume=volume,
                 close_change=price / previous[-1]['values'][symbol][0] - 1,
-                market_count=markets, baseline=baseline, close=price)
+                market_count=markets, baseline=baseline, close=price, slot_utc=(slot % per_day) * (SLOT // 3600))
 
 
 def coverage(rows):

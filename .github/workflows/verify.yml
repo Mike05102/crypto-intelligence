@@ -75,6 +75,7 @@ jobs:
       ((github.event_name == 'schedule' && github.event.schedule == '43 0,6,12,18 * * *') || inputs.refresh == true)
     permissions:
       contents: write
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
@@ -88,22 +89,43 @@ jobs:
         id: collect
         env:
           FALLBACK: ${{ inputs.fallback }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           hour=$(date -u '+%H')
           marker="v2:$(date -u '+%Y-%m-%d')/$((10#$hour / 6))"
+          duplicate=false
           if [[ ( "$GITHUB_EVENT_NAME" == schedule || "$FALLBACK" == true ) && -f data/refresh-slot.txt && $(cat data/refresh-slot.txt) == "$marker" ]]; then
+            duplicate=true
+          fi
+          if [[ "$duplicate" == true && "$GITHUB_EVENT_NAME" != schedule ]]; then
             echo 'This market slot was already published.'
             exit 0
           fi
-          echo "marker=$marker" >> "$GITHUB_OUTPUT"
           ref_status=0
           git ls-remote --exit-code origin refs/heads/news-index > /dev/null || ref_status=$?
           case "$ref_status" in
             0) git fetch --no-tags --depth=1 origin refs/heads/news-index ;;
-            2) echo 'The hourly branch has not been initialized.'; exit 0 ;;
+            2) echo 'The hourly branch has not been initialized.' ;;
             *) exit "$ref_status" ;;
           esac
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            checked=''
+            if [[ "$ref_status" == 0 ]]; then
+              checked=$(git show FETCH_HEAD:official-news.json | jq -r '.checked_at // empty') || checked=''
+            fi
+            last=$(date -u -d "$checked" +%s 2>/dev/null) || last=0
+            if [[ -z "$checked" ]] || (( $(date -u +%s) - last > 7200 )); then
+              gh workflow run news.yml --ref main -f market_recovery=true ||
+                echo '::warning::Unable to queue the overdue official-news refresh.'
+            fi
+          fi
+          if [[ "$duplicate" == true ]]; then
+            echo 'This market slot was already published.'
+            exit 0
+          fi
+          echo "marker=$marker" >> "$GITHUB_OUTPUT"
+          [[ "$ref_status" == 0 ]] || exit 0
           for file in turnover-observations.json official-listings.json; do
             if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
               git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file"

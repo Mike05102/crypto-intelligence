@@ -44,3 +44,22 @@ class Turnover(unittest.TestCase):
             save_daily([first], root)
             save_daily([replacement, next_day], root)
             self.assertEqual(saved_rows(root), [first, next_day])
+
+    def test_two_six_hour_windows_use_same_slot_and_only_first_eligible_each_day(self):
+        rows = []
+        for day in range(1, 22):
+            for hour in (1, 7):
+                observed = day * 86400 + hour * 3600
+                symbols = {'AAA': [100,10,3]} if hour == 7 or day > 1 else {}
+                if hour == 1:
+                    symbols['BBB'] = [200,20,4]
+                else:
+                    symbols['BBB'] = [300,30,4]
+                rows.append(dict(observed=observed, retrieved=observed + 30, values=symbols))
+        results = {symbol: values for symbol, _, _, values in observations(rows)}
+        self.assertEqual({symbol: value['slot_utc'] for symbol,value in results.items()}, {'AAA':6, 'BBB':0})
+        self.assertEqual(len(list(observations(rows))), 2)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            save_daily(rows, root)
+            self.assertEqual(sorted(saved_rows(root), key=lambda row: row['observed']), rows)

@@ -48,8 +48,8 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         const available = archive?.baselines?.[symbol] ?? 0;
         reference.append(node('p', t('直近の同時刻帯 ', 'Recent aligned observations ') +
           available + '/20 · ' + Math.max(0, 20 - available) + t('日不足', ' days short'), 'caption'));
-        note('20日連続で揃った翌日に、同じ時刻帯の出来高と価格を取得できれば判定できます。',
-          'The first check requires 20 consecutive daily observations plus turnover and price in the next matching time window.');
+        note('UTCの6時間枠ごとに連続20日を照合し、同じ時刻帯の次の観測で判定します。1日1銘柄1判定です。',
+          'Each UTC six-hour slot needs 20 consecutive matching daily observations. The next matching observation can trigger one check per asset per day.');
       }
       if (archive?.by_asset?.[symbol]) {
         const series = node('div');

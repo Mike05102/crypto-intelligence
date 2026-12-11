@@ -1,6 +1,11 @@
 name: Official news refresh
 on:
   workflow_dispatch:
+    inputs:
+      market_recovery:
+        description: Recover an overdue index from the scheduled market job
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -25,6 +30,7 @@ jobs:
       - name: Update and verify the independent public news index
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_MARKET_RECOVERY: ${{ inputs.market_recovery }}
         run: |
           set -euo pipefail
           started=$(date -u +%s)

@@ -89,6 +89,8 @@ def coverage(market, symbols, baseline_path=BASELINE):
     baseline = json.loads(baseline_path.read_text(encoding='utf-8')) if baseline_path.exists() else {}
     totals = dict(possible=len(assets) * len(signals['rules']),
                   **{name:sum(row[name] for row in summary.values()) for name in STATES})
+    pending = {rule: [symbol for symbol, rows in assets.items() if rows[rule]['input'] and not rows[rule]['checks']]
+               for rule in signals['rules']}
     changes = {}
     for rule, prior in baseline.get('rules', {}).items():
         changes[rule] = {}
@@ -97,4 +99,4 @@ def coverage(market, symbols, baseline_path=BASELINE):
             after = {symbol for symbol, rows in assets.items() if rows[rule][key]}
             changes[rule][field] = dict(added=sorted(after - before), missing=sorted(before - after))
     return dict(built_at=market['built_at'], candidates=len(assets), totals=totals, summary=summary, assets=assets,
-                baseline_revision=baseline.get('revision'), changes=changes)
+                unjudged_with_input=pending, baseline_revision=baseline.get('revision'), changes=changes)

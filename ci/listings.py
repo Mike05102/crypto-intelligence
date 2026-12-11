@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ci.sources import (BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
+from ci.sources import (BINANCE_JP_LISTING, BINANCE_JP_TAO, BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 DAY = 86400
@@ -20,6 +20,28 @@ TICKER = re.compile(r'[（(]([A-Z][A-Z0-9]{1,11})[）)]')
 # Retrieval of the reviewed notices was verified before these timestamps.
 RECENTLY_REVIEWED_AT = '2026-12-03T00:00:00+00:00'
 COINCHECK_REVIEWED_AT = '2026-12-02T22:47:07+00:00'
+BINANCE_OPENINGS = (
+    (('GIGGLE','MEME','TRB'), '2026-06-26', BINANCE_JP_LISTING, '2026-06-23T08:00:00+00:00', '2026-12-11T22:37:49+00:00'),
+    (('TAO',), '2026-01-09', BINANCE_JP_TAO, '2026-01-06T08:00:00+00:00', '2026-12-11T22:38:39+00:00'),
+)
+
+
+def listing_news(symbols):
+    for affected, day, url, published, retrieved in BINANCE_OPENINGS:
+        assets = sorted(symbols.intersection(affected))
+        if not assets:
+            continue
+        label = '・'.join(assets)
+        yield dict(symbol=assets[0], symbols=assets, url=url, event_date=day, state='published',
+                   category='listing', published_at=published, retrieved_at=retrieved,
+                   title=[f'Binance Japanが{label}の円建て現物取扱を公表',
+                          f'Binance Japan announces JPY spot access for {", ".join(assets)}'],
+                   change=[f'公式告知で現物と円建てペアの開始日を{day}と確認。',
+                           f'The official notice gives {day} as the opening date for spot trading and JPY pairs.'],
+                   why=['国内取扱開始日の前後で、許諾済みの日足を比較する基準になります。',
+                        'The opening date anchors a comparison using licensed daily closes.'],
+                   next=['最新の取扱条件と、前後の価格系列に欠測がないかを確認する。',
+                         'Check current venue terms and price observations on either side of the opening.'])
 
 
 def announcement(title, item, feed):
@@ -72,6 +94,8 @@ def collect(symbols, histories, official=()):
            '2026-12-03T09:38:00+00:00') for symbol in ('NIGHT', 'ADA')),
         *((symbol, '2026-09-29', BITFLYER_SEPT_LISTING, 'bitFlyer', None, 'dealer',
            '2026-12-03T03:30:00+00:00') for symbol in ('TRX', 'GRAM', 'ATOM', 'XDC')),
+        *((symbol, day, source, 'Binance Japan', published, 'order_book', retrieved)
+          for affected, day, source, published, retrieved in BINANCE_OPENINGS for symbol in affected),
     ]
     reviewed = {(symbol, day, operator) for symbol, day, _, operator, *_ in notices}
     for item in official:
@@ -96,7 +120,7 @@ def collect(symbols, histories, official=()):
         after = (end + DAY - 1) // DAY * DAY
         available = after
         actual_notice = source[1] if isinstance(source, tuple) else None
-        if actual_notice:
+        if publication_day and 'T' in publication_day:
             available = max(available, datetime.fromisoformat(publication_day).timestamp())
         elif publication_day:
             published_end = int(datetime.combine(date.fromisoformat(publication_day), time.min, JST).timestamp()) + DAY

@@ -339,3 +339,9 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
   [Dogecoin](https://dogecoin.com/dogepedia/articles/history-of-dogecoin/) · [Shiba Inu](https://shib.io/) · [Pepe](https://www.pepe.vip/)
 - CI-DISC01。日英銘柄ページの初期HTMLに観測、根拠、成績と発表を掲載。市場・量子情報の引用用JSONを公開。ニュースの定刻起動、Search Consoleとアクセス解析の実利用数、AdSense承認は公開HTTPの検査と分けて管理する。
 - 公開版 `9c686d9` は実測237/952、正式判定103、過去検証86、前向き完了12。12月11日21:17 JSTのTOP3はLSK、APE、LTC。本番WebKit縦・横・PC幅と単体試験71件を確認。ニュースの手動実行は64情報源中63件が成功。定刻、S01の同時刻履歴残19日、同期板、Search Consoleの成績とアクセス解析の受信、広告審査が再開点。
+
+### Issue #1 コメント7637148804
+
+- CI-AN06。Binance JapanのTRB・GIGGLE・MEME・TAOの現物開始日を追加。ARBの権利確定の前後に必要な日足を既存許諾範囲から保持し、公表後の最初のUTC日足から過去検証。出来高はUTC4枠を個別に蓄積し、同枠・連続20日・時刻差45分以内の最初の観測で1日1回のみ判定する。
+- CI-OPS03。市場とニュースの定刻処理に相互の遅延復旧を設定。ニュースが2時間超遅延した場合のみ市場定刻から起動し、毎時定刻とはログで区別する。BCHの公式リリースの監視を追加。引用JSONで24時間順位の有効期限を確認できる。
+- 外部待ち。Search Consoleは対象プロパティへの閲覧権限、Web AnalyticsはPages本番の `CI_CF_WEB_ANALYTICS_TOKEN` に公開ビーコントークンを設定。AdSenseの承認・配信は未確認。

@@ -8,6 +8,7 @@ from ci.market import get, numeric
 from ci.network_signals import timestamp, usage_ratios
 from ci.sources import (KEYHOLE, KEYHOLE_CAPS, KEYHOLE_FEES, KEYHOLE_NATIVE_BTC, KEYHOLE_NETWORK,
                         KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, KEYHOLE_SUPPLY, KEYHOLE_TOKENS, SOURCES)
+from ci.token_releases import ARB_PUBLICATION
 
 DAY = 86400
 # Use a full UTC day after the current asset began trading. Some source
@@ -79,7 +80,15 @@ def parse(body, metric, cutoff):
         final[end] = value
     if not final:
         raise ValueError('No completed observations')
-    return dict(sorted(final.items())[-730:])
+    points = sorted(final.items())
+    if metric == 'arb.PriceUSD':
+        # Preserve the registered cliff's outcome window after the usual
+        # two-year price window rolls past it.
+        day = timestamp(ARB_PUBLICATION) // DAY * DAY
+        recent = dict(points[-730:])
+        recent.update((end, value) for end, value in points if day <= end <= day + 31 * DAY)
+        return dict(sorted(recent.items()))
+    return dict(points[-730:])
 
 
 def collect(now, symbols, valuation_symbols=()):

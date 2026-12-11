@@ -208,4 +208,8 @@ def export(output, market, origin, index):
     doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['08:00','12:00','20:00'],
                latest_hourly_index=PUBLIC_NEWS_INDEX, movers=moves, signals=records, quantum=index.get('quantum'),
                exploratory_recovery=market['signals']['joint_recovery'])
+    doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
+                               if moves else None)
+    doc['movers_kind'] = 'gainers' if len(moves) == 3 and all(
+        row['values']['change_24h'] > 0 for row in moves) else 'moves'
     (output / 'market-brief.json').write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n', encoding='utf-8')

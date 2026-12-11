@@ -790,6 +790,8 @@ function render(market) {
       t('取得成功 ', 'Sources retrieved ') + succeeded + '/' + officialSources.length, 'caption'),
       node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
       (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
+    if (officialIndex.run?.requested_by === 'scheduled_market_recovery') section.append(node('p',
+      t('市場の定刻起動からニュースの遅延を補完しました。', 'The scheduled market job recovered a delayed news refresh.'), 'caption'));
     if (!symbol) {
       const published = Math.max(0, ...feeds.flatMap(feed => collectOfficialItems(feed))
         .map(item => Date.parse(item.published_at)).filter(Number.isFinite));

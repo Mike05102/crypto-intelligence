@@ -1,5 +1,6 @@
 """Exact endpoints cleared for collection, analysis and publication."""
 from urllib.parse import urlsplit
+from ci.operators import BINANCE_JP_LISTING
 
 FSA = 'https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx'
 STALE_BLOCKS = 'https://raw.githubusercontent.com/bitcoin-data/stale-blocks/refs/heads/master/stale-blocks.csv'
@@ -169,6 +170,7 @@ RELEASE_REPOSITORIES = {
     'AVAX': 'ava-labs/avalanchego',
     'AXS': 'ronin-chain/ronin',
     'BERA': 'berachain/beacon-kit',
+    'BCH': 'bitcoin-cash-node/bitcoin-cash-node',
     'BNB': 'bnb-chain/bsc',
     'BOBA': 'bobanetwork/boba',
     'BSV': 'bitcoin-sv/bitcoin-sv',
@@ -266,6 +268,12 @@ for _symbol, (_day, _url) in COINCHECK_LISTINGS.items():
         terms=_url, license='Editorial citation of a public historical fact',
         reviewed_at='2026-12-03',
         scope='Confirmed listing date only. Planned auction times and market data are excluded.')
+
+BINANCE_JP_TAO = 'https://www.binance.com/ja/support/announcement/detail/50f5a35ea8d9471da16081b8d7805fa4'
+for _url, _assets in ((BINANCE_JP_LISTING, 'TRB, GIGGLE and MEME'), (BINANCE_JP_TAO, 'TAO')):
+    SOURCES[_url] = dict(publisher='Binance Japan', title=f'{_assets} JPY spot openings',
+        terms=_url, license='Editorial citation of publicly confirmed facts', reviewed_at='2026-12-12',
+        scope='Spot opening date and publication time only. No exchange market data or article text.')
 
 GMO_MNT_NOTICE = 'https://coin.z.com/jp/news/2026/11/16771/'
 SOURCES[GMO_MNT_NOTICE] = dict(

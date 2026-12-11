@@ -189,5 +189,7 @@ def detect_network(inputs, approved_sources, built_at, observe=None):
                 if 'price_symbol' in row:
                     events[-1]['price_symbol'] = row['price_symbol']
                 if available != observed:
-                    events[-1].update(observed_end=observed, entry=(available // DAY + 1) * DAY)
+                    events[-1]['observed_end'] = observed
+                if available != observed or rule in {'CI-S05', 'CI-S08'}:
+                    events[-1]['entry'] = (available // DAY + 1) * DAY
     return checked, events
