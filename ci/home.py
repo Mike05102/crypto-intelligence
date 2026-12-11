@@ -87,21 +87,27 @@ def panels(market, turnover, fx, sol_turnover=()):
     for symbol, rows in rolling.items():
         if rows:
             series[symbol].update(volume=rows, volume_kind='rolling', volume_source=SPECTRUM_LIVE)
-    if 'SOL' in series and not series['SOL']['volume'] and sol_turnover:
+    if 'SOL' in series and not series['SOL']['volume']:
         rows = []
         last = None
-        for point in sol_turnover:
+        receipt = None
+        samples = [(point, True) for point in sol_turnover]
+        if current := market.get('sol_turnover'):
+            samples.append((current, False))
+        for point, archived in samples:
             observed = point['observed']
             quote = dict(time=datetime.fromtimestamp(observed, timezone.utc).isoformat(), amount_usd=point['usd'])
             converted = quote_conversion(quote, fx, None)
             if not converted or not start <= observed <= now:
                 continue
-            last = dict(end=observed, value=converted['amount_jpy'], fx_day=converted['fx_day'])
-            if observed < end:
-                rows.append(last)
+            sample = dict(end=observed, value=converted['amount_jpy'], fx_day=converted['fx_day'])
+            if last is None or observed > last['end']:
+                last, receipt = sample, point['retrieved']
+            if archived and observed < end:
+                rows.append(sample)
         if last:
             series['SOL'].update(volume=rows, volume_kind='provider_rolling', volume_source=SOL_TURNOVER,
-                                 volume_retrieved_at=sol_turnover[-1]['retrieved'], volume_latest=last,
+                                 volume_retrieved_at=receipt, volume_latest=last,
                                  rolling_count=sum(start <= point['observed'] < end for point in sol_turnover))
     # Market-cap controls share the price observation’s UTC calendar day.
     fx_days = {day: float(rate['JPY']) / float(rate['USD']) for day, rate in fx.items()}

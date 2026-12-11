@@ -35,6 +35,18 @@ class HomePanels(unittest.TestCase):
         with patch('ci.sol_turnover.get', return_value=(body.replace('solana', 'wrapped-sol'), now.isoformat())):
             self.assertIsNone(collect(now))
 
+    def test_sol_home_uses_newer_live_observation_without_adding_a_saved_bar(self):
+        end = int(datetime.fromisoformat('2026-12-11T00:00:00+00:00').timestamp())
+        archived = dict(observed=end+10, retrieved=end+20, usd=10)
+        current = dict(observed=end+30, retrieved=end+40, usd=12)
+        market = dict(built_at='2026-12-11T01:00:00+00:00', history={}, reference_jpy={}, sol_turnover=current,
+                      registry={'venue_notices':[dict(symbol='SOL', modes=['dealer'], retail_account_source_url='official')]},
+                      market_caps={'SOL':{'recent':[dict(end=end, amount_usd=100)]}})
+        row, = panels(market, [], {'2026-12-10':{'JPY':'150','USD':'1'}}, [archived])['rows']
+        self.assertEqual(row['volume_latest']['end'], current['observed'])
+        self.assertEqual(row['volume_latest']['value'], 1800)
+        self.assertEqual(row['volume'], [])
+
     def test_ranking_requires_documented_spot_and_rolling_values_use_prior_fx(self):
         end = int(datetime.fromisoformat('2026-12-10T00:00:00+00:00').timestamp())
         market = dict(built_at='2026-12-10T03:00:00+00:00',
