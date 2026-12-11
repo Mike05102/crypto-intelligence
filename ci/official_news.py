@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -16,7 +17,8 @@ from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS,
-                        RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS)
+                        RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS,
+                        require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
 
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
@@ -228,13 +230,30 @@ def market_readings(now, previous):
                 volume={s:q for s,q in turnover.items() if q['time'] >= cutoff})
 
 
+def workflow_fetch(url, ttl):
+    endpoint = urlsplit(url)
+    if endpoint.netloc != 'api.github.com' or not os.getenv('GH_TOKEN'):
+        return get(url, ttl)
+    require_approved(url)
+    # Use the workflow's built-in GitHub credentials only for approved public
+    # GitHub API requests. The independent index contains just public facts.
+    path = endpoint.path + ('?' + endpoint.query if endpoint.query else '')
+    try:
+        result = subprocess.run(['gh', 'api', '--hostname', 'github.com', path], check=True,
+                                capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise URLError('GitHub API request failed') from error
+    return result.stdout, datetime.now(timezone.utc).isoformat()
+
+
 def main():
     import sys
     path = Path(sys.argv[1])
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-    report = refresh(previous, datetime.now(timezone.utc), trigger=os.getenv('GITHUB_EVENT_NAME'),
+    report = refresh(previous, datetime.now(timezone.utc), fetch=workflow_fetch, trigger=os.getenv('GITHUB_EVENT_NAME'),
                      run_id=os.getenv('GITHUB_RUN_ID'))
-    report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc))
+    report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc),
+                                      fetch=workflow_fetch)
     report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}))
     body = json.dumps(report, ensure_ascii=False, separators=(',', ':')) + '\n'
     if len(body.encode()) > 256 * 1024:
