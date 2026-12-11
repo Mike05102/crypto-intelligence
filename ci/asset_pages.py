@@ -4,6 +4,7 @@ import re
 import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
+from ci.briefing import candidate_snapshot
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -26,7 +27,7 @@ def routes(slug=''):
     return {'ja': f'/assets/{slug}', 'en': f'/en/assets/{slug}'}
 
 
-def write_pages(output, origin, public, registry):
+def write_pages(output, origin, public, registry, *, market=None, news=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
     evidence = {}
@@ -39,6 +40,7 @@ def write_pages(output, origin, public, registry):
     for symbol, source in registry.get('supplemental_assets', {}).items():
         names.setdefault(symbol, source['name'])
     records = {}
+    modified = {}
     for symbol, guide in sorted(catalog().items()):
         if symbol not in names or not SYMBOL.fullmatch(symbol):
             continue
@@ -64,6 +66,12 @@ def write_pages(output, origin, public, registry):
             index.append(f'<li><a href="{path}">{escape(title)}</a></li>')
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
+            if market:
+                details, day = candidate_snapshot(market, symbol, language, (news or {}).get(symbol, []))
+                if details:
+                    body = '<section class="asset-evidence">' + details + '</section>' + body
+                if day:
+                    modified[path] = day
             access = evidence.get(symbol, [])
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
@@ -85,7 +93,7 @@ def write_pages(output, origin, public, registry):
                    f'<ul class="market-directory">{"".join(index)}</ul>')
 
     slugs = [symbol.lower() for symbol in records]
-    return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs
+    return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs, modified
 
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body):
@@ -95,8 +103,8 @@ def write_page(output, origin, public, language, paths, title, description, home
     privacy = 'プライバシーポリシー' if language == 'ja' else 'Privacy policy'
     terms = '利用規約・免責' if language == 'ja' else 'Terms and disclaimer'
     noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
-    search_title = (f'{title}とは？ 技術・用途・リスク | Crypto Intelligence' if language == 'ja'
-                    else f'{title}: Technology, Utility and Risks | Crypto Intelligence') if path != routes()[language] else (
+    search_title = (f'{title}の価格・ニュース・通貨解説 | Crypto Intelligence' if language == 'ja'
+                    else f'{title}: Price, News and Asset Guide | Crypto Intelligence') if path != routes()[language] else (
                         '仮想通貨・暗号資産の銘柄一覧・解説 | Crypto Intelligence' if language == 'ja'
                         else 'Cryptocurrency Directory and Asset Guides | Crypto Intelligence')
     schema = json.dumps({'@context': 'https://schema.org', '@type': 'WebPage',

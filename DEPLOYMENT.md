@@ -32,6 +32,10 @@
 
 ## 公開後の所有者操作
 
+無料のCloudflare Web AnalyticsはWeb Analyticsで取得した本番サイトの公開ビーコントークンを、Pagesの本番環境変数 `CI_CF_WEB_ANALYTICS_TOKEN` に設定すると有効になる。設定後は管理画面の受信を確認する。Google Search Consoleの表示回数・CTR・登録理由は、所有権を確認済みのプロパティで確認する。
+
+`/market-brief.json` はJST 08:00・12:00・20:00の投稿素材向けに、観測時刻、日英ラベル、引用元、銘柄別の静的ページ・チャート・通貨紹介へのURLを提供する。より新しい市場観測と量子確認はJSON内の毎時索引を参照できる。
+
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、ビルドがサイト認証用メタタグとルートの `ads.txt` を生成する。アカウントの秘密鍵は不要。未発行時は空欄。
 3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。

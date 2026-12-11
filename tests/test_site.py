@@ -7,6 +7,20 @@ from ci.site import metadata
 
 
 class Metadata(unittest.TestCase):
+    def test_web_analytics_is_opt_in_and_disclosed(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_SITE_ORIGIN': 'https://project.pages.dev', 'CI_PUBLIC_BUILD': '1',
+            'CI_CF_WEB_ANALYTICS_TOKEN': 'a' * 32, 'CI_ADSENSE_PUBLISHER': ''
+        }):
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            metadata(output)
+            page = (output / 'en/index.html').read_text()
+            self.assertIn('https://static.cloudflareinsights.com/beacon.min.js', page)
+            self.assertIn('https://cloudflareinsights.com/cdn-cgi/rum', page)
+            self.assertIn('Cloudflare Web Analytics', (output / 'en/privacy/index.html').read_text())
+            self.assertNotIn('pagead2', page)
+
     def test_static_guides_are_bilingual_and_linked_from_index_and_sitemap(self):
         registry = {'operators': [{'id':'example', 'name':'Example', 'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}],
                     'venue_notices': [{'symbol':'BTC', 'operator_id':'example', 'source_url':'https://example.invalid/spot',

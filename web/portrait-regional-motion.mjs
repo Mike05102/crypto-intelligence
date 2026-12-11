@@ -9,8 +9,9 @@ export function mountCompanionMotion(root, blink) {
   function stop(figure) {
     const motion = active.get(figure);
     if (!motion) return;
-    motion.frame.remove();
+    motion.frame?.remove();
     motion.blink.remove();
+    figure.removeAttribute('data-swap-motion');
     active.delete(figure);
   }
 
@@ -28,6 +29,15 @@ export function mountCompanionMotion(root, blink) {
       const [width,height,[left,top,w,h,travel],eyes] = portraitLayers[symbol];
       if (image.naturalWidth !== width || image.naturalHeight !== height) continue;
       let motion = active.get(figure);
+      if (figure.querySelector('.portrait-swap-frame')) {
+        if (!motion) {
+          const lid = blink(symbol,width,height,eyes);
+          figure.append(lid);
+          figure.dataset.swapMotion = '';
+          active.set(figure,{blink:lid});
+        }
+        continue;
+      }
       if (!motion) {
         const frame = document.createElement('div');
         frame.className = 'portrait-jump-frame';

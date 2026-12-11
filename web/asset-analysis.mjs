@@ -40,6 +40,8 @@ export function mountAssetAnalysis(market, ui) {
   let selection = {symbol:'', section:''};
   let range = 90;
   let generation = 0;
+  const liveReadings = [];
+  document.addEventListener('ci-market-observations', () => liveReadings.forEach(refresh => refresh()));
   const archiveRequests = new Map();
   const usd = amount => '$' + format.format(amount);
   const numeric = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:2});
@@ -389,6 +391,7 @@ export function mountAssetAnalysis(market, ui) {
     selection = next;
     const {symbol, section, rule} = selection;
     const revision = ++generation;
+    liveReadings.length = 0;
     picker.value = symbol;
     for (const [id, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(id === section));
     const {label, rules} = sections[section];
@@ -409,7 +412,7 @@ export function mountAssetAnalysis(market, ui) {
     const evidence = node('section', null, 'signal-card analysis-evidence');
     body.append(node('h2', symbol + ' · ' + t(...label)));
     const jump = link(t(label[0] + 'へ移動', 'Jump to ' + label[1].toLowerCase()), route + section + '/content');
-    const evidenceUI = {...ui, supplyLabels, supplyNotes,
+    const evidenceUI = {...ui, supplyLabels, supplyNotes, trackLiveReading:refresh => liveReadings.push(refresh),
       savedTurnover:(asset, target, baseline) => void turnoverChart(asset, target, revision, baseline)};
     evidence.append(node('h2', symbol + ' · ' + t('シグナル分析', 'Signal analysis')),
       assetSignalDetails(market, evidenceUI, symbol, rules));

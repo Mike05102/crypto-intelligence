@@ -3,6 +3,8 @@ import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
+import {renderGainers} from './market-gainers.mjs';
+import {addCompanion} from './portrait-companions.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
 import {jstDay, nextJstMidnight, todayHeadlines} from './today-news.mjs';
 
@@ -142,6 +144,16 @@ function render(market) {
   const current = quotes.filter(row => row.status === 'fresh' && Date.now() - Date.parse(row.observed_at) <= 900000);
   const recent = Date.now() / 1000 - 86400;
   let liveMarket;
+  const retailGainers = new Set((registry.venue_notices ?? []).filter(notice =>
+    notice.retail_account_source_url && notice.state === 'spot_modes_listed' &&
+    notice.modes?.some(mode => ['dealer','order_book','brokered_dealer'].includes(mode))).map(notice => notice.symbol));
+  function hourlyTickers() {
+    const tickers = {...market.latest_tickers};
+    for (const [symbol, quote] of Object.entries(liveMarket?.table ?? {})) {
+      if (!tickers[symbol] || Date.parse(quote.time) >= Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
+    }
+    return tickers;
+  }
   function updateMarketFreshness() {
     const observedTimes = [...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
       ...Object.values(liveMarket?.table ?? {}).filter(ticker => ticker.value > 0)]
@@ -187,7 +199,10 @@ function render(market) {
   }
   const refreshMarketTable = mountMarketTable({
     node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
-  }, () => liveMarket?.table ?? {});
+  }, hourlyTickers);
+  function refreshGainers() {
+    renderGainers(hourlyTickers(), retailGainers, {node, $, t, link, date, names, makePortrait});
+  }
   function presentVolume(row) {
     const raw = market.rolling_turnover?.[row.symbol];
     const saved = row.volume_latest ?? row.volume.at(-1);
@@ -787,6 +802,8 @@ function render(market) {
       section.append(link(t('最終定刻実行 ', 'Last scheduled run ') + date(scheduled.checked_at),
         'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + scheduled.run_id),
         node('p', t('取得に成功した配信元 ', 'Feeds retrieved ') + (scheduled.retrieved?.join(' / ') || missing), 'caption'));
+      if (Date.now() - Date.parse(scheduled.checked_at) > 2 * 3600000) section.append(node('p',
+        t('直近の毎時定刻起動は未確認です。', 'Recent scheduled hourly runs are unverified.'), 'caption'));
     } else section.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
     if (!symbol && officialIndex.scheduled_history?.length > 1) {
       const details = node('details');
@@ -848,18 +865,21 @@ function render(market) {
       updateMarketFreshness();
       updateReadings?.();
       refreshMarketTable();
+      refreshGainers();
       for (const host of document.querySelectorAll('.quantum-checks')) renderQuantumChecks(host);
       if (!$('directory').hidden) showDirectory();
       renderToday();
       if (!$('news').hidden) renderOfficialIndex();
       if (officialAssetHost?.isConnected) renderAssetNews(officialAssetHost, officialAssetHost.dataset.asset);
       if (officialProfileHost?.isConnected) renderOfficialIndex(officialProfileHost, officialProfileHost.dataset.asset, '', '');
+      document.dispatchEvent(new Event('ci-market-observations'));
     });
   }
   function refreshVisibleNews() {
     if (document.hidden) return;
     if (!$('home').hidden) {
       updateMarketFreshness();
+      refreshGainers();
       renderToday();
     }
     if (!$('home').hidden || !$('directory').hidden || !$('news').hidden || !$('signals').hidden ||
@@ -1049,7 +1069,7 @@ function render(market) {
       GALA: ['gala.webp', null, t('遊技場の設計士とカワウソ', 'Arcade architect and otter')],
       MASK: ['mask.webp', null, t('仮面の配達人とカササギ', 'Masked courier and magpie')],
       MNT: ['mnt.webp', null, t('積層の技師とフェネック', 'Layered-systems engineer and fennec')],
-      PEPE: ['pepe.webp', null, t('絵具の職人とピンクのウーパールーパー', 'Paint artisan and pink axolotl')],
+      PEPE: ['pepe.webp', null, t('絵具の職人とカエル', 'Paint artisan and frog')],
       APE: ['ape.webp', null, t('ギャラリーの学芸員とオマキザル', 'Gallery curator and capuchin')],
       AXS: ['axs.webp', null, t('飛行士と金色のグリフォン', 'Aviator and golden griffin')],
       BAT: ['bat.webp', null, t('グラフィックデザイナーと桃色のコウモリ', 'Graphic designer and peach bat')],
@@ -1064,7 +1084,7 @@ function render(market) {
       ONT: ['ont.webp', null, t('本人認証の地図職人と透き通る蝶', 'Identity cartographer and glasswing butterfly')],
       SAND: ['sand.webp', null, t('粘土の造形師とトビネズミ', 'Clay sculptor and desert jerboa')],
       SEI: ['sei.webp', null, t('潜水調査員と真紅のオニイトマキエイ', 'Diver and crimson manta ray')],
-      SHIB: ['shib.webp', null, t('竹の曲芸師と白い九尾の狐', 'Bamboo acrobat and ivory nine-tailed fox')],
+      SHIB: ['shib.webp', null, t('竹の曲芸師と柴犬', 'Bamboo acrobat and Shiba Inu')],
       TAO: ['tao.webp', null, t('学習装置の技師と銅細工のカモノハシ', 'Learning instrument builder and copper platypus')],
       THETA: ['theta.webp', null, t('映写技師と紫のスズメガ', 'Projectionist and violet hummingbird hawkmoth')],
       TRUMP: ['trump.webp', null, t('祭礼の鐘職人とオオツノヒツジ', 'Ceremonial bellmaker and bighorn sheep')],
@@ -1152,6 +1172,7 @@ function render(market) {
       art.src = new URL('./art/' + sheet, import.meta.url);
     });
     portrait.append(art);
+    addCompanion(portrait, symbol);
     art.src = new URL('./art/' + file, import.meta.url);
     const card = node('div', null, 'asset-portrait-card');
     card.append(portrait);
@@ -1266,6 +1287,11 @@ function render(market) {
       signalsRequested = true;
       const analysisUI = {node, table, link, t, date, format, pct, chartLabels, names, symbols, venues,
         $, missing, periodControl, loadHistory, priceReference:indicativePrice,
+        currentTurnover:(symbol) => {
+          const saved = market.rolling_turnover?.[symbol];
+          const current = liveMarket?.volume?.[symbol];
+          return current?.volume_usd_24h > 0 && (!saved || Date.parse(current.time) >= Date.parse(saved.time)) ? current : saved;
+        },
         topicComparison,
         assetNews: (parent, symbol) => {
           officialAssetHost = node('div');

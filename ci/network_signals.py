@@ -181,7 +181,8 @@ def detect_network(inputs, approved_sources, built_at, observe=None):
                 continue
             checked.add(rule)
             if observe:
-                observe(rule, row['symbol'], observed, measurements(rule, row, observed, values), bool(values), sources)
+                observe(rule, row['symbol'], observed, measurements(rule, row, observed, values), bool(values), sources,
+                        available, row['retrieved_at'])
             if values:
                 events.append(dict(id=rule, symbol=row['symbol'], time=available, values=values,
                                    sources=sources, retrieved_at=row['retrieved_at']))

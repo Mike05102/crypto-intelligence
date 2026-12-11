@@ -60,7 +60,7 @@ try {
         const style = getComputedStyle(heading);
         return [style.color, style.borderInlineStartWidth];
       }));
-    assert.equal(new Set(accents.map(([color]) => color)).size, 3);
+    assert.equal(new Set(accents.map(([color]) => color)).size, 4);
     assert(accents.every(([, marker]) => marker === '2px'));
     assert(!(await page.locator('#market-schedule').isVisible()));
     assert(await page.locator('.ci-shell .world-header').evaluate(header => {
@@ -305,7 +305,7 @@ try {
     const expectedArt = production.filter(symbol => registry.includes(symbol)).sort();
     assert.deepEqual(await portraits.evaluateAll(items => items.map(item => item.dataset.character).sort()), expectedArt);
     await page.locator('#profile-asset').selectOption('BTC');
-    const figure = page.locator('.asset-portrait[data-character="BTC"]');
+    const figure = page.locator('#profile-list .asset-portrait[data-character="BTC"]');
     await figure.scrollIntoViewIfNeeded();
     const blink = figure.locator('svg.portrait-blink');
     const jump = figure.locator('.portrait-jump-frame');
@@ -313,21 +313,22 @@ try {
     await jump.waitFor();
     assert.equal(await page.locator('#profile-list [data-portrait-play]').count(), 0);
     await page.waitForFunction(() => getComputedStyle(document.querySelector(
-      '[data-character="BTC"] .portrait-blink-closed')).visibility === 'visible');
+      '#profile-list [data-character="BTC"] .portrait-blink-closed')).visibility === 'visible');
     await page.emulateMedia({reducedMotion:'reduce'});
     await jump.waitFor({state:'detached'});
     assert.equal(await page.locator('.portrait-blink, .portrait-jump-frame').count(), 0);
     assert(await figure.locator('img').isVisible());
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#profile-asset').selectOption('ZPGPT');
-    const other = page.locator('[data-character="ZPGPT"]');
+    const other = page.locator('#profile-list [data-character="ZPGPT"]');
     await other.waitFor();
     await other.scrollIntoViewIfNeeded();
     await other.locator('.portrait-jump-frame').waitFor();
     assert.equal(await jump.count(), 0);
     await page.locator('#navigation a[href="#home"]').click();
     await page.waitForSelector('#home', {state: 'visible'});
-    assert.equal(await page.locator('.asset-portrait:visible').count(), 0);
+    assert.equal(await page.locator('.asset-portrait:visible').count(),
+      await page.locator('#market-gainers .asset-portrait:visible').count());
     await page.locator('#privacy-page').click();
     await page.waitForURL('**/en/privacy/');
     assert(await page.getByRole('heading', {level:1, name:'Privacy policy'}).isVisible());

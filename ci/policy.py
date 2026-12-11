@@ -36,7 +36,7 @@ PAGES = {
 }
 
 
-def write_policies(output, origin, public):
+def write_policies(output, origin, public, *, analytics=False):
     paths = []
     for slug, translations in PAGES.items():
         for language, (title, sections) in translations.items():
@@ -45,6 +45,10 @@ def write_policies(output, origin, public):
             alternate = f'/en/{slug}/' if language == 'ja' else f'/{slug}/'
             headings = ''.join(f'<section class="motion-panel"><h2>{escape(name)}</h2>'
                                f'<p>{escape(content)}</p></section>' for name, content in sections)
+            if analytics and slug == 'privacy':
+                label, description = (('アクセス解析', 'Cloudflare Web Analyticsで閲覧と表示速度を集計します。計測に広告Cookieは使用しません。') if language == 'ja' else
+                                      ('Site analytics', 'Cloudflare Web Analytics measures visits and page performance without advertising cookies.'))
+                headings += f'<section class="motion-panel"><h2>{label}</h2><p>{description}</p></section>'
             noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
             localized_contact = 'Contact and corrections (public GitHub)' if language == 'en' else '問い合わせ・訂正窓口（公開GitHub）'
             content = f'''<!doctype html>

@@ -84,7 +84,10 @@ export function assetSignalDetails(market, ui, symbol, ids) {
       item.append(node('p', measurement(id, row.values)), node('p', date(row.latest * 1000) + ' · ' +
         t('判定 ', 'Checks ') + format.format(row.checks) + ' · ' +
         t('検出 ', 'Detections ') + format.format(row.matches), 'caption'));
-      if (id === 'CI-S08' && row.sources[0]) item.append(link(t('取扱開始の公式発表', 'Official opening announcement'), row.sources[0]));
+      if (row.retrieved_at) item.append(node('p', t('取得 ', 'Retrieved ') +
+        date(typeof row.retrieved_at === 'number' ? row.retrieved_at * 1000 : row.retrieved_at), 'caption'));
+      if (id === 'CI-S08' && row.sources[0]) item.append(link(t('取扱開始の公式発表', 'Official opening announcement'),
+        row.values.notice_url ?? row.sources[0]));
       item.append(chart);
       signalEvidence(chart, id, row, symbol, market, ui);
       method.append(node('p',
@@ -417,6 +420,16 @@ export function renderSignalMethods(market, ui) {
           })));
       }
       const experiment = signals.recovery_regimes;
+      if (id === 'CI-S06' && signals.joint_recovery?.results.length) {
+        const joint = signals.joint_recovery;
+        details.append(node('h3', t('利用急増と回復の同日検出', 'Usage surge and recovery at the same close')),
+          node('p', t('両方の判定を観測した後に検証を開始。前後両期間に10件以上ある探索集計です。',
+            'Exploratory: starts after both signals were available. Each displayed horizon has at least ten outcomes in each period.'), 'caption'),
+          node('h4', t('前半', 'Earlier period')),
+          sampleTable(joint.results.map(row => row.early), ui, signals.outcome_cost_scenario),
+          node('h4', t('後半', 'Later period')),
+          sampleTable(joint.results.map(row => row.late), ui, signals.outcome_cost_scenario));
+      }
       if (id === 'CI-S06' && experiment) {
         const groups = {
           all: t('回復条件のみ', 'Recovery condition alone'),

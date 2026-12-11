@@ -31,6 +31,7 @@ def coverage(market, symbols, baseline_path=BASELINE):
         activity = max(len((market.get(key, {}).get(symbol) or {}).get('daily', []))
                        for key in ('network_activities', 'chain_activity'))
         supply = (market.get('supplies', {}).get(symbol) or {}).get('recent', [])
+        reported_supply = market.get('latest_tickers', {}).get(symbol, {})
         latest_activity = (market.get('chain_activity', {}).get(symbol) or
                            market.get('network_activities', {}).get(symbol, {})).get('latest', {})
         freshness = {
@@ -40,7 +41,8 @@ def coverage(market, symbols, baseline_path=BASELINE):
             'CI-S03': epoch(latest_activity.get('time')),
             'CI-S04': epoch(valuation.get('time') if symbol in valuations else
                             payment.get('end') if symbol in payments else None),
-            'CI-S05': epoch((market.get('supplies', {}).get(symbol) or {}).get('time')),
+            'CI-S05': max(epoch((market.get('supplies', {}).get(symbol) or {}).get('time')),
+                          epoch(reported_supply.get('time')) if reported_supply.get('reported_circulating') else 0),
             'CI-S06': daily[-1]['end'] if daily else 0,
         }
         hints = {
@@ -49,7 +51,8 @@ def coverage(market, symbols, baseline_path=BASELINE):
             'CI-S02': (symbol in transfers, 0),
             'CI-S03': (activity, activity),
             'CI-S04': (symbol in valuations or symbol in payments, len(valuation.get('history', {}).get(symbol, []))),
-            'CI-S05': (supply or symbol in market.get('vesting_disclosures', {}), len(supply)),
+            'CI-S05': (supply or reported_supply.get('reported_circulating') or
+                       symbol in market.get('vesting_disclosures', {}), len(supply)),
             'CI-S06': (daily, len(daily)),
         }
         assessments = {}

@@ -6,13 +6,15 @@ import {portraitLayers} from '../web/portrait-motion-layers.mjs';
 
 const symbols = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8').trim()
   .split('\n').slice(1).map(line => line.split(',')[0]);
-const representatives = new Set(['BTC','ARB','OMG','ZPGPT']);
+const representatives = new Set(['BTC','ARB','OMG','ZPGPT','SHIB','PEPE']);
+const replacements = new Set(['SHIB','PEPE']);
 const jump = '.portrait-jump-frame';
+const activeJump = '.portrait-jump-frame, [data-swap-motion]';
 const blink = '.portrait-blink';
 
 async function select(page, symbol) {
   await page.locator('#profile-asset').selectOption(symbol);
-  const figure = page.locator('.asset-portrait[data-character="' + symbol + '"]');
+  const figure = page.locator('#profile-list .asset-portrait[data-character="' + symbol + '"]');
   await figure.waitFor();
   await figure.evaluate(element => element.scrollIntoView({block:'center',behavior:'instant'}));
   return figure;
@@ -20,8 +22,9 @@ async function select(page, symbol) {
 
 async function inspect(figure) {
   return figure.evaluate(async element => {
-    const ground = element.querySelector('.portrait-jump-ground');
-    const companion = element.querySelector('.portrait-jump-companion');
+    const swapped = element.querySelector('.portrait-swap-frame');
+    const ground = element.querySelector(swapped ? '.portrait-swap-ground' : '.portrait-jump-ground');
+    const companion = element.querySelector(swapped ? '.portrait-swap-animal' : '.portrait-jump-companion');
     const eyes = element.querySelector('.portrait-blink-closed');
     const image = element.querySelector('img');
     const sprite = new Image();
@@ -39,7 +42,7 @@ async function inspect(figure) {
         getComputedStyle(ground).transform === 'none' &&
         getComputedStyle(ground).visibility === sheet.visibility;
       timeline.jump ||= on && Math.abs(state.f) >= 1.5;
-      timeline.rest ||= !on && Math.abs(state.f) < .05;
+      timeline.rest ||= (swapped || !on) && Math.abs(state.f) < .05;
       timeline.blink ||= getComputedStyle(eyes).visibility === 'visible';
       if (!Object.values(timeline).every(Boolean)) await new Promise(resolve => setTimeout(resolve,35));
     } while (!Object.values(timeline).every(Boolean) && performance.now() < deadline);
@@ -50,9 +53,10 @@ async function inspect(figure) {
 async function record(figure, directory, symbol) {
   const frames = [await figure.screenshot({scale:'css',path:join(directory, symbol + '-0.png')})];
   await figure.evaluate(async element => {
-    const part = element.querySelector('.portrait-jump-companion');
+    const part = element.querySelector('.portrait-jump-companion, .portrait-swap-animal');
     const deadline = performance.now() + 5400;
-    while (getComputedStyle(part).visibility !== 'visible' && performance.now() < deadline) {
+    while (!(getComputedStyle(part).visibility === 'visible' && getComputedStyle(part).transform !== 'none') &&
+           performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve,25));
     }
   });
@@ -81,8 +85,9 @@ export async function verifyPortraits(browser, base, directory, viewport) {
     for (const symbol of symbols) {
       try {
         const figure = await select(page,symbol);
-        await figure.locator(jump).waitFor({timeout:4500});
-        assert.equal(await list.locator(jump).count(),1);
+        if (replacements.has(symbol)) await figure.locator(blink).waitFor({timeout:4500});
+        else await figure.locator(jump).waitFor({timeout:4500});
+        assert.equal(await list.locator(activeJump).count(),1);
         const result = await inspect(figure);
         assert(Object.values(result).every(Boolean),JSON.stringify(result));
         if (viewport.width === 390 && representatives.has(symbol)) await record(figure,directory,symbol);
@@ -94,7 +99,7 @@ export async function verifyPortraits(browser, base, directory, viewport) {
       }
     }
     await page.emulateMedia({reducedMotion:'reduce'});
-    await list.locator(jump).waitFor({state:'detached'});
+    await list.locator(activeJump).waitFor({state:'detached'});
     assert.equal(await list.locator(blink).count(),0);
     for (const symbol of symbols) {
       const figure = await select(page,symbol);
@@ -104,7 +109,7 @@ export async function verifyPortraits(browser, base, directory, viewport) {
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#navigation a[href="#home"]').click();
     await page.locator('#home').waitFor();
-    assert.equal(await list.locator(jump).count(),0);
+    assert.equal(await list.locator(activeJump).count(),0);
     const report = {viewport, expected:symbols.length, passed:verified.length, failures};
     await writeFile(join(directory,'report.json'),JSON.stringify(report,null,2) + '\n');
     console.log(JSON.stringify(report));

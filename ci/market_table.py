@@ -49,6 +49,7 @@ def tickers(body, retrieved, rates):
             circulating = numeric(row['circulating_supply'], price=True)
             if isclose(capitalization, circulating * amount, rel_tol=.02):
                 record['cap_usd'] = capitalization
+                record['reported_circulating'] = circulating
         except (ValueError, KeyError, TypeError):
             pass
         result[symbol] = record

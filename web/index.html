@@ -21,6 +21,11 @@
   <p id="load" role="status"></p>
   <section id="home">
     <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1></div>
+    <section id="market-gainers" aria-labelledby="gainers-title">
+      <header class="market-section-heading"><h2 id="gainers-title" data-ja="24時間騰落率上位" data-en="Top 24-hour movers"></h2></header>
+      <div id="gainers-list"></div>
+      <p id="gainers-note" class="market-meta"></p>
+    </section>
     <div class="market-overview">
       <section class="market-news"><header class="market-section-heading"><h2 data-ja="今日のニュース" data-en="Today’s news"></h2><a href="#news" data-ja="過去のニュース" data-en="News archive"></a></header>
         <p id="today-news-status" class="market-meta"></p><div id="today-news"></div></section>
@@ -71,6 +76,7 @@
     <p class="caption"><time id="updated"></time> · <time id="market-schedule"></time></p>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>
     <details id="data-coverage" class="motion-panel"><summary data-ja="データ取得率と欠測" data-en="Market data coverage and gaps"></summary><div id="data-coverage-body"></div></details>
+    <p><a href="/market-brief.json" data-ja="引用・配信用データ（JSON）" data-en="Market briefing data (JSON)"></a></p>
     <details class="motion-panel"><summary data-ja="個人取扱の根拠" data-en="Individual trading evidence"></summary><div id="operator-coverage"></div><label><span data-ja="銘柄" data-en="Asset"></span> <select id="source-asset"></select></label><div id="source-venue"></div></details>
     <section><h2 data-ja="利用規約・金融情報免責" data-en="Terms and financial disclaimer"></h2><p data-ja="この成果物は暗号資産の市場調査に使用できます。観測値の正確性、完全性、約定可能性は保証されません。運用判断は利用者の責任で行ってください。" data-en="You may use this artifact for crypto market research. Accuracy, completeness, and execution are not guaranteed. Users are responsible for investment decisions."></p></section>
     <section><h2 data-ja="プライバシー・同意" data-en="Privacy and consent"></h2><p data-ja="言語の選択はURLと端末のローカルストレージに保存します。現在、広告・アクセス解析は無効です。" data-en="Language preference is stored in the URL and on this device. Advertising and analytics are currently disabled."></p></section>

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage
 from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
 from ci.market import collect
+from ci.market_table import collect as collect_tickers
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
@@ -70,6 +72,10 @@ def main():
     if persist and (listing_inbox := os.getenv('CI_LISTING_INBOX')):
         listings.save(listings.ARCHIVE, listings.read(Path(listing_inbox)))
     market = collect()
+    rates = market.pop('ecb_rates')
+    ticker_cutoff = datetime.fromisoformat(market['built_at']) - timedelta(hours=1)
+    market['latest_tickers'] = collect_tickers({}, rates, ticker_cutoff.isoformat())
+    market['built_at'] = datetime.now(timezone.utc).isoformat()
     market['news']['official_feeds'] = news_catalog()
     market['refresh'] = read_refresh_receipt()
     registry = append_registry(read_registry(), market['registry'])
@@ -103,7 +109,7 @@ def main():
         write_turnover(turnover, TURNOVER_ARCHIVE)
         save_daily(turnover)
     sol_turnover = append_sol_turnover(read_sol_turnover(), market['sol_turnover'], market['built_at'])
-    market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'), sol_turnover)
+    market['home_market'] = home_panels(market, turnover, rates, sol_turnover)
     previous_turnover = {}
     for row in turnover:
         for symbol, (_, amount, venues) in row['values'].items():
@@ -136,7 +142,7 @@ def main():
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')
     shutil.copytree('web', output, dirs_exist_ok=True)
-    guide_slugs = metadata(output, market['registry'])
+    guide_slugs = metadata(output, market['registry'], market=market)
     revision = os.getenv('CF_PAGES_COMMIT_SHA') or os.getenv('GITHUB_SHA', '')
     if revision and not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise ValueError('Invalid Git revision')

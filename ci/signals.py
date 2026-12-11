@@ -78,7 +78,8 @@ def pool_volume(panel, built_at, observe=None):
         values.update(volume=current['volume'], swaps=current['swaps'], close=current['close'],
                       window_scope=panel['venue'])
         if observe:
-            observe('CI-S01', panel['symbol'], current['end'], values, matches, [panel['source_url']])
+            observe('CI-S01', panel['symbol'], current['end'], values, matches, [panel['source_url']], known,
+                    current.get('retrieved_at'))
         if matches:
             events.append(dict(id='CI-S01', symbol=panel['symbol'], time=known, observed_end=current['end'],
                                entry=(known // DAY + 1) * DAY, values=values, venue=panel['venue'],
@@ -156,6 +157,36 @@ def evaluate(events, histories, *, from_event=0, before_exit=None, rules=RULES, 
     return summary
 
 
+def joint_recovery(events, histories):
+    # The comparison is fixed to usage surges and recovery (same UTC close).
+    # Wait for both signals and require non-overlapping outcomes in both periods.
+    combination = ('CI-S03', 'CI-S06')
+    by_close = {}
+    for event in events:
+        if event['id'] in combination:
+            key = event['symbol'], event.get('observed_end', event['time'])
+            by_close.setdefault(key, {}).setdefault(event['id'], event)
+    candidates = []
+    for (symbol, _), rows in by_close.items():
+        if len(rows) != 2 or len({row.get('price_symbol', symbol) for row in rows.values()}) != 1:
+            continue
+        available = max(row['time'] for row in rows.values())
+        entry = max(row.get('entry', row['time'] + DAY) for row in rows.values())
+        if available < entry:
+            candidates.append(dict(id='joint', symbol=symbol, time=available, entry=entry,
+                                   price_symbol=next(iter(rows.values())).get('price_symbol', symbol)))
+    candidates.sort(key=lambda row: (row['entry'], row['symbol']))
+    early = evaluate(candidates, histories, before_exit=HOLDOUT_START, rules=('joint',),
+                     horizons=(24, 72, 168, 720))['joint']
+    late = evaluate(candidates, histories, from_event=HOLDOUT_START, rules=('joint',),
+                    horizons=(24, 72, 168, 720))['joint']
+    qualifying = [dict(hours=a['hours'], early=a, late=b)
+                  for a,b in zip(early, late) if min(a['count'], b['count']) >= 10]
+    return dict(rules=combination, split=HOLDOUT_START, minimum_per_period=10,
+                same_close=len(candidates), early_24h=early[0]['count'], late_24h=late[0]['count'],
+                results=qualifying)
+
+
 def recovery_regimes(events, histories, *, from_event=0, before_exit=None):
     # Fixed subgroup: the trailing BTC close was above its close seven days earlier.
     # Missing contemporaneous BTC data are kept out of both comparison groups.
@@ -196,13 +227,14 @@ def annotate_btc_regime(events, prices):
 def analyze(market, turnover=()):
     coverage = {rule: {} for rule in RULES}
 
-    def observe(rule, symbol, when, values, matched, sources):
+    def observe(rule, symbol, when, values, matched, sources, available=None, retrieved=None):
         row = coverage[rule].setdefault(symbol, dict(first=when, latest=when, checks=0, matches=0, observations={}))
         row['checks'] += 1
         row['matches'] += bool(matched)
         row['first'] = min(row['first'], when)
         if when >= row['latest']:
-            row.update(latest=when, values=values, matched=bool(matched), sources=sources)
+            row.update(latest=when, values=values, matched=bool(matched), sources=sources,
+                       available_at=available, retrieved_at=retrieved)
         row['observations'][when] = dict(time=when, values=values, matched=bool(matched))
 
     events = []
@@ -211,15 +243,15 @@ def analyze(market, turnover=()):
             continue
         for rule, when, values, matched in daily_observations(series['rows']):
             sources = [series['source_url']]
-            observe(rule, symbol, when, values, matched, sources)
+            observe(rule, symbol, when, values, matched, sources, retrieved=series['retrieved_at'])
             if matched:
                 events.append(dict(id=rule, symbol=symbol, time=when, values=values,
                                    sources=sources, retrieved_at=series['retrieved_at']))
     pool_count = market_count = 0
     if panel := market.get('dex_activity'):
         checked = {}
-        def pool_check(rule, symbol, when, values, matched, sources):
-            checked[when] = (rule, symbol, when, values, matched, sources)
+        def pool_check(rule, symbol, when, values, matched, sources, available, retrieved):
+            checked[when] = (rule, symbol, when, values, matched, sources, available, retrieved)
 
         pool_count, pool_events = pool_volume(panel, market['built_at'], pool_check)
         narrow_checks = checked.copy()
@@ -234,14 +266,14 @@ def analyze(market, turnover=()):
     for symbol, observed, available, values in turnover_observations(turnover):
         values['window_scope'] = 'reference_turnover'
         matched = volume_trigger(values)
-        observe('CI-S01', symbol, observed, values, matched, [SPECTRUM_LIVE])
+        observe('CI-S01', symbol, observed, values, matched, [SPECTRUM_LIVE], available, available)
         if matched:
             events.append(dict(id='CI-S01', symbol=symbol, time=available, observed_end=observed,
                                entry=(available // DAY + 1) * DAY, values=values,
                                sources=[SPECTRUM_LIVE], scope='reference_turnover'))
     for row in market['spreads'].get('observations', []):
         observe('CI-S07', row['symbol'], row['time'], row['values'],
-                row['values']['net_spread'] >= .005, row['sources'])
+                row['values']['net_spread'] >= .005, row['sources'], retrieved=row.get('retrieved_at'))
     events.extend(market['spreads']['events'])
     _, network_events = detect_network(market.get('signal_inputs', {}), market['sources'], market['built_at'], observe)
     events.extend(network_events)
@@ -293,6 +325,7 @@ def analyze(market, turnover=()):
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, outcome_cost_scenario=OUTCOME_COST_SCENARIO,
+                joint_recovery=joint_recovery(events, market['history']),
                 recovery_regimes=recovery, pool_volume_windows=pool_count,
                 multi_pool_volume_windows=market_count,
                 usage_by_network=usage_by_network, coverage=coverage)

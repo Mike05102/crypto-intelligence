@@ -195,6 +195,7 @@ RELEASE_REPOSITORIES = {
     'MONA': 'monacoinproject/monacoin',
     'NEAR': 'near/nearcore',
     'NEO': 'neo-project/neo',
+    'NIGHT': 'midnightntwrk/midnight-node',
     'OAS': 'oasysgames/oasys-validator',
     'ONT': 'ontio/ontology',
     'OP': 'ethereum-optimism/optimism',
@@ -206,6 +207,7 @@ RELEASE_REPOSITORIES = {
     'TAO': 'opentensor/subtensor',
     'THETA': 'thetatoken/theta-protocol-ledger',
     'TON': 'ton-blockchain/ton',
+    'TRB': 'tellor-io/layer',
     'TRX': 'tronprotocol/java-tron',
     'XDC': 'XinFinOrg/XDPoSChain',
     'XCP': 'CounterpartyXCP/counterparty-core',
@@ -344,6 +346,11 @@ SOURCES[TON_BALANCES] = dict(
     scope='Aggregates for a fixed pre-selected sample of large addresses with balance changes on the cohort date.')
 
 SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
+PUBLIC_NEWS_INDEX = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json'
+SOURCES[PUBLIC_NEWS_INDEX] = dict(publisher='Crypto Intelligence', title='Public official-news fact index',
+    terms='https://crypto-intelligence.pages.dev/terms/', license='First-party factual index and outbound sources',
+    attribution='https://crypto-intelligence.pages.dev/#news', reviewed_at='2026-12-11',
+    scope='Dated primary-source publication metadata and quantum verification. Excludes publisher article text.')
 SPECTRUM_LIVE = 'https://coin-spectrum.com/api/v1/live.json'
 SPECTRUM_ADDRESSES = 'https://coin-spectrum.com/api/v1/active-addresses.json'
 GROWTHEPIE = 'https://api.growthepie.com/v1/fundamentals.json'

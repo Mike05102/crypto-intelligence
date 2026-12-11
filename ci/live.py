@@ -152,6 +152,9 @@ def verify(revision):
             if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page or
                     f'href="{counterpart}"' not in page or 'name="description"' not in page):
                 raise ValueError(f'Guide metadata or its language link is missing on {route}')
+            if route in {'/assets/btc/', '/en/assets/btc/'} and (
+                    'class="asset-evidence"' not in page or '<time datetime=' not in page or '#signals/BTC/chart' not in page):
+                raise ValueError(f'BTC observations are missing from initial HTML on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
     sitemaps = {'sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'}
     if not all(f'Sitemap: {ORIGIN}/{name}' in robots for name in sitemaps) or re.search(r'^Disallow:', robots, re.M | re.I):
@@ -162,6 +165,11 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    brief = json.loads(get('/market-brief.json', revision))
+    if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
+            or any(a['values']['change_24h'] < b['values']['change_24h']
+                   for a,b in zip(brief['movers'], brief['movers'][1:]))):
+        raise ValueError('Published market briefing does not match the current snapshot')
     reference = market['reference_archive']
     if reference.get('path') != 'reference-observations.json':
         raise ValueError('Reference archive route missing')

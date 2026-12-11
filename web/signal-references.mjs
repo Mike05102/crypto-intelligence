@@ -20,17 +20,28 @@ export function signalReferences(host, id, row, symbol, market, ui) {
   };
   if (id === 'CI-S01') {
     const archive = market.turnover_archive;
-    const volume = market.rolling_turnover?.[symbol] ?? archive?.previous?.[symbol];
-    if (volume || archive?.by_asset?.[symbol]) {
+    const selectedVolume = () => ui.currentTurnover?.(symbol) ?? archive?.previous?.[symbol];
+    if (selectedVolume() || archive?.by_asset?.[symbol]) {
       heading('参考24時間出来高', 'Reference 24-hour turnover');
-      if (volume) {
+      const live = node('div');
+      reference.append(live);
+      const update = () => {
+        const volume = selectedVolume();
+        if (!volume) return;
         const baseline = volume.volume_median_usd_30d;
         const time = typeof volume.time === 'number' ? volume.time * 1000 : volume.time;
-        reference.append(node('p', usd(volume.volume_usd_24h) + ' · ' + date(time)));
-        if (baseline > 0) reference.append(node('p', t('提供元の30日中央値 ', 'Provider 30-day median ') +
+        const stale = Date.now() - new Date(time).valueOf() > 3600000;
+        live.replaceChildren(node('p', usd(volume.volume_usd_24h) + ' · ' + date(time) +
+          (stale ? t(' · 更新遅れ', ' · Delayed') : '')));
+        if (volume.retrieved_at || volume.retrieved) live.append(node('p', t('取得 ', 'Retrieved ') +
+          date(volume.retrieved_at ?? volume.retrieved * 1000), 'caption'));
+        if (baseline > 0) live.append(node('p', t('提供元の30日中央値 ', 'Provider 30-day median ') +
           usd(baseline) + ' · ' + ratio.format(volume.volume_usd_24h / baseline) + '×'));
-        source(volume.source_url);
-      }
+        const record = market.sources[volume.source_url];
+        if (record) live.append(link(record.publisher + ' · ' + record.license, record.attribution ?? volume.source_url));
+      };
+      update();
+      ui.trackLiveReading?.(update);
       note('24時間集計と提供元の30日中央値は参考値です。正式判定は同時刻帯の20日分と当日の価格変化を使います。',
         'The rolling total and provider’s 30-day median are reference values. Formal detection uses 20 aligned days and the current price change.');
       if (!row) {
@@ -43,7 +54,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       if (archive?.by_asset?.[symbol]) {
         const series = node('div');
         reference.append(series);
-        ui.savedTurnover(symbol, series, volume?.volume_median_usd_30d);
+        ui.savedTurnover(symbol, series, market.rolling_turnover?.[symbol]?.volume_median_usd_30d);
       }
     } else if (!row) {
       const series = market.history[symbol];
@@ -145,6 +156,15 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       if (points.length > 1) plot(title, symbol, points);
       note(...ui.supplyNotes[supply.scope]);
       reference.append(link('CryptoKeyhole · CC BY 4.0', supply.attribution));
+    } else {
+      const reported = market.latest_tickers?.[symbol];
+      if (reported?.reported_circulating > 0) {
+        heading('提供元が公表した流通量', 'Provider-reported circulating supply');
+        reference.append(node('p', num(reported.reported_circulating) + ' ' + symbol + ' · ' + date(reported.time)));
+        note('公表時点の参考です。放出予定の判定には公式の日時と数量が必要です。',
+          'Reference supply at the reported time. A formal unlock check needs an official date and quantity.');
+        source(reported.source_url);
+      }
     }
     if (vesting) {
       heading('財団が公表した供給計画', 'Foundation vesting disclosure');

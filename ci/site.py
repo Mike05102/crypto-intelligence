@@ -5,6 +5,7 @@ import re
 from html import escape
 
 from ci.asset_pages import write_pages
+from ci.briefing import export, linked_news, public_index
 from ci.policy import write_policies
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
@@ -12,25 +13,48 @@ PUBLISHER = re.compile(r'pub-[0-9]{16}')
 CORE_GUIDES = ('btc', 'eth', 'xrp', 'sol', 'ada', 'doge')
 XML_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 AD_SLOT = re.compile(r'[0-9]{10}')
+WEB_ANALYTICS = re.compile(r'[a-f0-9]{32}')
 
 
-def write_sitemaps(output, origin, paths, slugs, entry_paths):
+def analytics_tag(page, token):
+    csp = re.compile(r'(<meta http-equiv="Content-Security-Policy" content=")([^"]+)(">)')
+    def extend(match):
+        policy = match[2]
+        for directive, url in (('script-src', 'https://static.cloudflareinsights.com/beacon.min.js'),
+                               ('connect-src', 'https://cloudflareinsights.com/cdn-cgi/rum')):
+            if directive + ' ' in policy:
+                policy = re.sub(rf'{directive} [^;]+', lambda current: current[0] + ' ' + url, policy)
+            else:
+                policy += f"; {directive} 'self' {url}"
+        return match[1] + policy + match[3]
+    page = csp.sub(extend, page)
+    beacon = json.dumps({'token': token}, separators=(',', ':'))
+    tag = f"""<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{beacon}'></script>"""
+    return page.replace('</head>', tag + '\n</head>')
+
+
+def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
     urls = [origin + path for path in paths]
     core_paths = set(entry_paths)
     core_paths.update(f'{base}{slug}/' for base in ('/assets/', '/en/assets/')
                       for slug in CORE_GUIDES if slug in slugs)
     core = [origin + path for path in paths if path in core_paths]
     for name, members in (('sitemap.xml', urls), ('sitemap-core.xml', core)):
-        entries = ''.join(f'  <url><loc>{escape(url)}</loc></url>\n' for url in members)
+        def entry(url):
+            date = (modified or {}).get(url.removeprefix(origin))
+            lastmod = f'<lastmod>{escape(date)}</lastmod>' if date else ''
+            return f'  <url><loc>{escape(url)}</loc>{lastmod}</url>\n'
+        entries = ''.join(map(entry, members))
         (output / name).write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
             f'<urlset xmlns="{XML_NS}">\n' + entries + '</urlset>\n', encoding='utf-8')
     (output / 'sitemap.txt').write_text('\n'.join(urls) + '\n', encoding='utf-8')
 
 
-def metadata(output, registry=None):
+def metadata(output, registry=None, *, market=None):
     origin = os.getenv('CI_SITE_ORIGIN', '')
     publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')
     slot = os.getenv('CI_ADSENSE_GUIDE_SLOT', '')
+    analytics = os.getenv('CI_CF_WEB_ANALYTICS_TOKEN', '')
     if not origin and not publisher and not slot:
         return []
     if not ORIGIN.fullmatch(origin):
@@ -39,10 +63,17 @@ def metadata(output, registry=None):
         raise ValueError('CI_ADSENSE_PUBLISHER must match the publisher ID from Google')
     if slot and (not publisher or not AD_SLOT.fullmatch(slot)):
         raise ValueError('A guide slot requires a matching publisher and ten-digit slot ID')
+    if analytics and not WEB_ANALYTICS.fullmatch(analytics):
+        raise ValueError('Expected a Cloudflare Web Analytics site token')
     page = (output / 'index.html').read_text(encoding='utf-8')
     public = os.getenv('CI_PUBLIC_BUILD') == '1'
     if public:
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
+    if analytics and public:
+        page = analytics_tag(page, analytics).replace(
+            '現在、広告・アクセス解析は無効です。', 'サイト改善のためCloudflare Web Analyticsで集計します。広告は無効です。'
+        ).replace('Advertising and analytics are currently disabled.',
+                  'Cloudflare Web Analytics measures site usage. Advertising is disabled.')
     if slot:
         page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
     (output / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#11243b"/><path d="M33 19H24a13 13 0 0 0 0 26h9M43 19v26" fill="none" stroke="#65e5df" stroke-width="6" stroke-linecap="round"/></svg>', encoding='utf-8')
@@ -83,10 +114,18 @@ def metadata(output, registry=None):
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
-    asset_paths, slugs = write_pages(output, origin, public, registry) if registry is not None else ([], [])
-    entry_paths = [*files.values(), *write_policies(output, origin, public)]
+    index = public_index() if market else {}
+    asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
+        news=linked_news(market, index) if market else None) if registry is not None else ([], [], {}))
+    if analytics and public:
+        for path in asset_paths:
+            target = output / path.strip('/') / 'index.html'
+            target.write_text(analytics_tag(target.read_text(encoding='utf-8'), analytics), encoding='utf-8')
+    if market:
+        export(output, market, origin, index)
+    entry_paths = [*files.values(), *write_policies(output, origin, public, analytics=bool(analytics and public))]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
-    write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries)
+    write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries, modified)
     # Publisher verification is independent of loading advertising scripts.
     (output / 'ads.txt').write_text(
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',

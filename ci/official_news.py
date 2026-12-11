@@ -234,7 +234,7 @@ def market_readings(now, previous, inbox=None):
         value = quote_conversion(dict(time=when, amount_usd=alt['usd']), rates, None)
         if value and when >= turnover.get('SOL', {}).get('time', ''):
             turnover['SOL'] = dict(time=when, retrieved_at=datetime.fromtimestamp(alt['retrieved'], timezone.utc).isoformat(),
-                                   value=value['amount_jpy'], source_url=SOL_TURNOVER)
+                                   value=value['amount_jpy'], volume_usd_24h=alt['usd'], source_url=SOL_TURNOVER)
     cutoff = (now - timedelta(days=7)).isoformat()
     return dict(feed=audit['feeds']['live']['state'], price={s:q for s,q in prices.items() if q['time'] >= cutoff},
                 volume={s:q for s,q in turnover.items() if q['time'] >= cutoff},
