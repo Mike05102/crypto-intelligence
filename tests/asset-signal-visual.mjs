@@ -40,7 +40,7 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
       await page.locator('#signal-asset').selectOption(symbol);
       await page.waitForFunction(asset => decodeURIComponent(location.hash.split('/')[1]) === asset, symbol);
       await index.locator(`a[href="#signals/${symbol}/${section}/${id}"]`).tap();
-      await page.waitForURL('**/#signals/' + symbol + '/' + section + '/' + id);
+      await page.waitForURL(url => url.hash === '#signals/' + symbol + '/' + section + '/' + id);
       const card = page.locator('#asset-' + id);
       const chart = card.locator('svg.price-plot').first();
       await chart.waitFor();

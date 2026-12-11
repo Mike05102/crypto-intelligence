@@ -182,7 +182,7 @@ try {
       const chain = panel.getByRole('group', {name:'Arbitrum One · 日次の送信アドレス数 · アドレス'});
       await chain.waitFor();
       assert.match(await chain.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
-      await panel.getByRole('link', {name:'Source: growthepie · CC BY 4.0'}).waitFor();
+      await panel.locator('#asset-CI-S03').getByRole('link', {name:'Source: growthepie · CC BY 4.0'}).waitFor();
       const recent = market.chain_activity.ARB.daily.slice(-14);
       if (recent.length === 14 && recent.every((row, i) => Date.parse(row.time) === Date.parse(recent[0].time) + i * 86400000)) {
         const heading = panel.getByRole('heading', {name:'ネットワーク利用の週間比較'});
