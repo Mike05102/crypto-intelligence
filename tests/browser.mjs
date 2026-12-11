@@ -63,7 +63,20 @@ try {
     assert.equal(await tiles.count(), Math.min(10, market.home_market.eligible));
     assert.deepEqual(await tiles.evaluateAll(rows => rows.map(row => row.dataset.symbol)),
       market.home_market.rows.map(row => row.symbol));
-    assert(!(await page.locator('#home').innerText()).includes('$'));
+    assert(!(await page.locator('#home-quotes').innerText()).includes('$'));
+    const accents = await page.locator('#home .market-section-heading h2').evaluateAll(headings =>
+      headings.map(heading => {
+        const style = getComputedStyle(heading);
+        return [style.color, style.borderInlineStartWidth];
+      }));
+    assert.equal(new Set(accents.map(([color]) => color)).size, 3);
+    assert(accents.every(([, marker]) => marker === '2px'));
+    assert(await page.locator('#market-schedule').isVisible());
+    const feeds = market.news.official_feeds;
+    assert(feeds.some(feed => feed.category === 'adoption'));
+    assert(feeds.some(feed => feed.id === 'BTC-BLOG'));
+    assert(feeds.some(feed => feed.id === 'GMO') && feeds.some(feed => feed.id === 'ZAIF'));
+    assert.equal(new Set(feeds.map(feed => feed.source)).size, feeds.length);
     const circles = page.locator('#map button');
     assert((await circles.evaluateAll(rows => rows.every(row => Number(row.style.getPropertyValue('--diameter')) >= 41.6))));
     const others = market.data_coverage.candidates - await circles.count();

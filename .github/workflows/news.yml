@@ -1,7 +1,8 @@
 name: Official news refresh
 on:
   workflow_dispatch:
-  workflow_call:
+  schedule:
+    - cron: '17 * * * *'
 
 permissions:
   contents: write
@@ -24,6 +25,7 @@ jobs:
       - name: Update and verify the independent public news index
         run: |
           set -euo pipefail
+          started=$(date -u +%s)
           branch='refs/heads/news-index'
           target="$RUNNER_TEMP/news-index"
           ref_status=0
@@ -48,3 +50,8 @@ jobs:
             "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/$revision/official-news.json" \
             -o "$RUNNER_TEMP/published-news.json"
           cmp "$target/official-news.json" "$RUNNER_TEMP/published-news.json"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 \
+            "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json?revision=$revision" \
+            -o "$RUNNER_TEMP/public-edge-news.json"
+          cmp "$target/official-news.json" "$RUNNER_TEMP/public-edge-news.json"
+          echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."

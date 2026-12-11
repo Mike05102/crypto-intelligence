@@ -3,14 +3,14 @@ from datetime import datetime, timezone
 
 from ci.network_signals import timestamp
 from ci.reference import quote_conversion
-from ci.sources import ECB_FX, SPECTRUM_LIVE
+from ci.sources import ECB_FX, SOL_TURNOVER, SPECTRUM_LIVE
 
 DAY = 86400
 DAYS = 90
 LIMIT = 10
 
 
-def panels(market, turnover, fx):
+def panels(market, turnover, fx, sol_turnover=()):
     now = timestamp(market['built_at'])
     end = now // DAY * DAY
     start = end - DAYS * DAY
@@ -43,7 +43,21 @@ def panels(market, turnover, fx):
         reference = [dict(end=row['end'] - DAY, value=row['close'])
                      for row in prices.get('rows', ()) if start <= row['end'] - DAY and row['end'] <= end]
         daily = [dict(end=row['start'], value=row['volume']) for row in raw if row['volume'] is not None]
-        series[symbol] = dict(symbol=symbol, price=reference, close_days=len(raw) if history.get('currency') == 'USD' else 0,
+        close_days = len(raw) if history.get('currency') == 'USD' else 0
+        cap = market['market_caps'][symbol]
+        sampled = cap.get('price_basis') == 'utc_boundary_sample'
+        if sampled:
+            observed = [point for point in cap['recent'] if start <= point['end'] - DAY and point['end'] <= end]
+            close_days = len(observed)
+            reference = []
+            for point in observed:
+                day = datetime.fromtimestamp(point['end'] - DAY, timezone.utc).date().isoformat()
+                if rate := fx.get(day):
+                    reference.append(dict(end=point['end'] - DAY,
+                                          value=point['close_usd'] * float(rate['JPY']) / float(rate['USD'])))
+            prices = dict(prices, source_urls=[cap['price_source']], price_retrieved_at=cap['price_retrieved_at'])
+        series[symbol] = dict(symbol=symbol, price=reference, close_days=close_days, sampled_boundary=sampled,
+                              quote_terms=cap.get('quote_terms'),
                               price_source=prices.get('source_urls', [None])[0],
                               price_retrieved_at=prices.get('price_retrieved_at'),
                               fx_retrieved_at=prices.get('rate_retrieved_at'), daily_count=len(daily),
@@ -69,6 +83,22 @@ def panels(market, turnover, fx):
     for symbol, rows in rolling.items():
         if rows:
             series[symbol].update(volume=rows, volume_kind='rolling', volume_source=SPECTRUM_LIVE)
+    if 'SOL' in series and not series['SOL']['volume'] and sol_turnover:
+        rows = []
+        last = None
+        for point in sol_turnover:
+            observed = point['observed']
+            quote = dict(time=datetime.fromtimestamp(observed, timezone.utc).isoformat(), amount_usd=point['usd'])
+            converted = quote_conversion(quote, fx, None)
+            if not converted or not start <= observed <= now:
+                continue
+            last = dict(end=observed, value=converted['amount_jpy'], fx_day=converted['fx_day'])
+            if observed < end:
+                rows.append(last)
+        if last:
+            series['SOL'].update(volume=rows, volume_kind='provider_rolling', volume_source=SOL_TURNOVER,
+                                 volume_retrieved_at=sol_turnover[-1]['retrieved'], volume_latest=last,
+                                 rolling_count=sum(start <= point['observed'] < end for point in sol_turnover))
     # Market-cap controls share the price observation’s UTC calendar day.
     fx_days = {day: float(rate['JPY']) / float(rate['USD']) for day, rate in fx.items()}
     return dict(start=start, end=end, ranking_end=ranking_day, eligible=len(caps), limit=LIMIT,

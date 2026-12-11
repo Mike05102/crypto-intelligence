@@ -9,28 +9,21 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '23 0,6,12,18 * * *'
-    - cron: '23 1-5,7-11,13-17,19-23 * * *'
+    - cron: '43 0,6,12,18 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event.schedule == '23 1-5,7-11,13-17,19-23 * * *' && 'crypto-intelligence-hourly-news-dispatch' || 'crypto-intelligence-main' }}
+  group: crypto-intelligence-main
   cancel-in-progress: false
 
 jobs:
-  official-news:
-    if: github.event_name == 'schedule'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/news.yml
-
   verify:
     if: >-
       github.repository == 'Mike05102/crypto-intelligence' &&
       github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
-      github.event.schedule != '23 1-5,7-11,13-17,19-23 * * *'
+      github.event_name != 'schedule' && inputs.refresh != true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -65,8 +58,10 @@ jobs:
           retention-days: 3
 
   refresh:
-    needs: verify
-    if: github.event_name == 'schedule' || inputs.refresh == true
+    if: >-
+      github.repository == 'Mike05102/crypto-intelligence' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || inputs.refresh == true)
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -90,6 +85,7 @@ jobs:
           python -m ci.forward
           python -m ci.reference_archive
           python -m ci.turnover
+          python -m ci.sol_turnover
           python -m ci.registry_log
           python -m ci.news
       - name: Trigger the connected Pages build
@@ -103,6 +99,7 @@ jobs:
           archives=(data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json
                     data/reference-observations.json data/turnover-observations.json data/registry-observations.json
                     data/official-release-archive.json)
+          if [[ -f data/sol-turnover.json ]]; then archives+=(data/sol-turnover.json); fi
           if [[ -f data/refresh-slot.txt && -f data/refresh-run.json ]] && [[ $(cat data/refresh-slot.txt) == "$marker" ]] && git diff --quiet -- "${archives[@]}" && [[ -z $(git ls-files --others --exclude-standard -- "${archives[@]}") ]]; then
             echo 'A refresh for this six-hour slot already exists.'
             echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

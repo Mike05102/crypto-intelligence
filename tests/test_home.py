@@ -1,10 +1,26 @@
+import json
 import unittest
 from datetime import datetime
+from unittest.mock import patch
 
 from ci.home import DAY, panels
+from ci.sol_turnover import append, collect
 
 
 class HomePanels(unittest.TestCase):
+    def test_sol_quote_rejects_wrapped_and_keeps_first_six_hour_observation(self):
+        now = datetime.fromisoformat('2026-12-11T01:00:00+00:00')
+        end = int(now.timestamp()) - 30
+        asset = dict(id=11733, website_slug='solana', symbol='SOL', last_updated=end,
+                     quotes={'USD': {'volume_24h':12}})
+        body = json.dumps(dict(data={'11733':asset}, metadata={'error':None}))
+        with patch('ci.sol_turnover.get', return_value=(body, now.isoformat())):
+            item = collect(now)
+        self.assertEqual(item['usd'], 12)
+        self.assertEqual(append([item], dict(item, usd=24), now.isoformat()), [item])
+        with patch('ci.sol_turnover.get', return_value=(body.replace('solana', 'wrapped-sol'), now.isoformat())):
+            self.assertIsNone(collect(now))
+
     def test_ranking_requires_documented_spot_and_rolling_values_use_prior_fx(self):
         end = int(datetime.fromisoformat('2026-12-10T00:00:00+00:00').timestamp())
         market = dict(built_at='2026-12-10T03:00:00+00:00',

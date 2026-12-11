@@ -129,6 +129,10 @@ for _metric, _url in KEYHOLE.items():
 
 ECB_FX = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
 FSA_NEWS = 'https://www.fsa.go.jp/fsaNewsListAll_rss2.xml'
+GMO_NEWS = 'https://coin.z.com/jp/news/feed/'
+ZAIF_NEWS = 'https://corp.zaif.jp/info/rss.xml'
+BTC_BULLETINS = 'https://bitcoincore.org/en/rss.xml'
+STRATEGY_FILINGS = 'https://data.sec.gov/submissions/CIK0001050446.json'
 SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign exchange reference rates',
     terms='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html',
     license='ECB public statistics reuse policy', reviewed_at='2026-12-02',
@@ -136,6 +140,22 @@ SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign ex
 SOURCES[FSA_NEWS] = dict(publisher='金融庁 / Japan Financial Services Agency', title='Financial Services Agency news feed',
     terms='https://www.fsa.go.jp/rules/', license='PDL 1.0', reviewed_at='2026-12-02',
     scope='Publication metadata and original bilingual descriptions for crypto-related official notices.')
+for _feed, _publisher, _listing in (
+    (GMO_NEWS, 'GMOコイン / GMO Coin', 'https://coin.z.com/jp/news/'),
+    (ZAIF_NEWS, 'Zaif', 'https://corp.zaif.jp/info'),
+):
+    SOURCES[_feed] = dict(publisher=_publisher, title='Official announcement index', terms=_listing,
+        license='Public RSS publication facts only', reviewed_at='2026-12-11',
+        scope='Official announcement links and factual publication timestamps from the public feed. Published display text is original; no publisher headlines, body text, images, or trading data are copied.',
+        attribution=_listing)
+SOURCES[STRATEGY_FILINGS] = dict(publisher='SEC EDGAR / Strategy Inc', title='Official Strategy Inc filing metadata',
+    terms='https://www.sec.gov/about/developer-resources', license='Public EDGAR filing metadata',
+    reviewed_at='2026-12-11', attribution='https://www.sec.gov/edgar/browse/?CIK=1050446',
+    scope='Issuer, form number, acceptance time and filing link only, with original descriptions; no filing text or images redistributed.')
+SOURCES[BTC_BULLETINS] = dict(publisher='Bitcoin Core', title='Bitcoin Core development and security bulletins',
+    terms='https://github.com/bitcoin-core/bitcoincore.org/blob/master/LICENSE', license='MIT site repository; publication facts only',
+    reviewed_at='2026-12-11', attribution='https://bitcoincore.org/en/',
+    scope='Link, timestamp and public notice identifier. Software release announcements and bulletin text are excluded.')
 
 # Factual publication metadata from official open-source release repositories.
 RELEASE_REPOSITORIES = {
@@ -194,6 +214,8 @@ RELEASE_FEEDS = {
     symbol: f'https://api.github.com/repos/{repo}/releases?per_page=5'
     for symbol, repo in RELEASE_REPOSITORIES.items()
 }
+HOURLY_ONLY_RELEASE_ASSETS = ('ADA', 'AVAX', 'DOT', 'FIL', 'LINK', 'NEAR', 'SUI', 'XLM')
+HOURLY_RELEASE_ASSETS = ('BTC', 'SOL', 'XRP', *HOURLY_ONLY_RELEASE_ASSETS)
 for _symbol, _url in RELEASE_FEEDS.items():
     SOURCES[_url] = dict(publisher=RELEASE_REPOSITORIES[_symbol], title=f'{_symbol} software releases',
         terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',
@@ -238,12 +260,26 @@ SOURCES[GMO_MNT_NOTICE] = dict(
     reviewed_at='2026-12-03', scope='Confirmed spot opening date and notice publication date.')
 
 BTC_ISSUANCE = KEYHOLE_PAGE + '/api/v1/series?metric=ckh.CumulativeIssued&interval=24h&limit=20000'
+BTC_DAILY_VALUE = (KEYHOLE_PAGE + '/api/v1/series?metric=ckh.DailyIssuedSupplyMarketValueUSD'
+                   '&interval=24h&start=1790985600&limit=20000')
+BTC_BOUNDARY_QUOTE_TERMS = 'https://alternative.me/crypto/api/'
+SOL_TURNOVER = 'https://api.alternative.me/v2/ticker/solana/'
 SOURCES[BTC_ISSUANCE] = dict(
     publisher='CryptoKeyhole', title='Bitcoin cumulative actual issuance (UTC daily)',
     terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse', license='CC BY 4.0',
     reviewed_at='2026-12-03', scope='First-party Bitcoin Core-derived issuance, including lost coins.',
     attribution=KEYHOLE_PAGE + '/charts/btc/?metric=ckh.CumulativeIssued',
 )
+SOURCES[BTC_DAILY_VALUE] = dict(
+    publisher='CryptoKeyhole · Data from Alternative.me', title='Bitcoin daily issued-supply market valuation',
+    terms=KEYHOLE_PAGE + '/learn/bitcoin-market-cap/', license='CC BY 4.0; Alternative.me API terms',
+    reviewed_at='2026-12-11', attribution=KEYHOLE_PAGE + '/learn/bitcoin-market-cap/',
+    scope='Final UTC daily valuations and the underlying Alternative.me quote at or within 15 minutes before the closing boundary. Scope includes historic issuance and excludes domestic execution prices, open-day estimates and historical backtests.',
+)
+SOURCES[SOL_TURNOVER] = dict(publisher='Alternative.me', title='Solana reported 24-hour turnover',
+    terms=BTC_BOUNDARY_QUOTE_TERMS, license='Alternative.me API terms allow commercial reuse',
+    reviewed_at='2026-12-11', attribution=BTC_BOUNDARY_QUOTE_TERMS,
+    scope='Native Solana (asset ID 11733) only. Publisher-reported USD-equivalent rolling 24-hour aggregate, sampled and converted to indicative JPY. Coverage differs from the CoinSpectrum spot aggregate.')
 
 ARB_UNLOCK_SOURCE = ('https://github.com/ArbitrumFoundation/docs/blob/'
                      '4f551317361e0880aab2cac1724da5834444f81c/docs/token-circulating-supply.md')

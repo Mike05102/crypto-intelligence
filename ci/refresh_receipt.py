@@ -28,6 +28,11 @@ def read():
 def write(slot):
     record = dict(slot=slot, trigger=os.environ['GITHUB_EVENT_NAME'], run_id=os.environ['GITHUB_RUN_ID'],
                   recorded_at=datetime.now(timezone.utc).isoformat())
+    if record['trigger'] == 'workflow_dispatch' and RECEIPT.exists():
+        previous = json.loads(RECEIPT.read_text(encoding='utf-8'))
+        scheduled = previous if previous.get('trigger') == 'schedule' else previous.get('last_scheduled')
+        if scheduled:
+            record['last_scheduled'] = scheduled
     target = RECEIPT.with_suffix('.tmp')
     target.write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
     target.replace(RECEIPT)

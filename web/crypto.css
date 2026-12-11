@@ -203,6 +203,11 @@
 .market-news { grid-area:news; padding:1rem 0 .9rem; min-width:0; }
 .market-section-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.4rem 1rem; }
 .market-section-heading h2 { font-size:clamp(1.16rem,2.3vw,1.45rem); font-weight:650; letter-spacing:-.025em; }
+.market-heading h1 { color:#e3c897; }
+.market-section-heading h2 { color:var(--heading-accent); border-inline-start:2px solid currentColor; padding-inline-start:.625rem; line-height:1.25; }
+.market-news { --heading-accent:#e3c897; }
+.market-map { --heading-accent:#8bd1c8; }
+#home-quotes { --heading-accent:#a8c7ec; }
 .market-section-heading a, #map-other { display:inline-flex; align-items:center; min-height:44px; }
 .market-meta { color:var(--muted); font-size:.84rem; line-height:1.5; margin:.33rem 0; overflow-wrap:anywhere; }
 #today-news-status small { display:block; font-size:inherit; }

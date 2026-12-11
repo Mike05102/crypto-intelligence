@@ -313,7 +313,10 @@ export function mountAssetAnalysis(market, ui) {
       const title = cap.estimated ? t('推計時価評価の推移', 'Estimated market valuation over time') :
         t('提供元の時価評価の推移', 'Provider market valuation over time');
       chartBlock(host, title, 'USD', [{rows:points, color:colors[1]}], points[0].end, points.at(-1).end, {value:usd});
-      if (cap.estimated) host.append(node('p', t('同じUTC日足の発行量とUSD終値を掛けた推計です。',
+      if (cap.quote_terms) host.append(node('p', t('同じUTC日の発行量と日末15分以内の参考価格を掛けた推計です。',
+        'Estimate uses the same UTC day’s issued supply and a reference quote sampled within 15 minutes of the close.'), 'caption'),
+        link('Data from Alternative.me', cap.quote_terms));
+      else if (cap.estimated) host.append(node('p', t('同じUTC日足の発行量とUSD終値を掛けた推計です。',
         'Estimate uses issued supply multiplied by the USD close on the same UTC daily boundary.'), 'caption'),
         link(t('USD日足の出典', 'USD daily close source'), market.sources[cap.price_source]?.attribution ?? cap.price_source));
     }

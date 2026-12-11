@@ -142,6 +142,14 @@ function render(market) {
   function updateMarketFreshness() {
     $('updated').dateTime = market.built_at;
     $('updated').textContent = t('ビルド ', 'Built ') + date(market.built_at);
+    const refresh = market.refresh?.last_scheduled ?? market.refresh;
+    const scheduled = $('market-schedule');
+    scheduled.hidden = false;
+    if (refresh?.trigger === 'schedule') {
+      scheduled.dateTime = refresh.recorded_at;
+      scheduled.textContent = t('市場定期更新 ', 'Scheduled market refresh ') + date(refresh.recorded_at) +
+        (Date.now() - Date.parse(refresh.recorded_at) > 7 * 3600000 ? t(' · 遅延', ' · delayed') : '');
+    } else scheduled.textContent = t('市場定期更新の記録なし', 'No scheduled market refresh on record');
     if (latestObservation) {
       $('observed').dateTime = new Date(latestObservation).toISOString();
       const stale = Date.now() - latestObservation > 900000;
@@ -153,7 +161,10 @@ function render(market) {
     } else $('observed').textContent = t('価格観測を取得できません', 'No price observations available');
   }
   updateMarketFreshness();
-  const usdHistories = Object.entries(history).filter(([, series]) => series.currency === 'USD' && series.rows.length);
+  const btcCap = market.market_caps?.BTC;
+  const sampledBtc = btcCap?.price_basis === 'utc_boundary_sample';
+  const mapHistory = sampledBtc ? {...history, BTC:{currency:'USD', rows:btcCap.recent.map(row => ({end:row.end, close:row.close_usd}))}} : history;
+  const usdHistories = Object.entries(mapHistory).filter(([, series]) => series.currency === 'USD' && series.rows.length);
   const latestDays = usdHistories.map(([, series]) => series.rows.at(-1).end);
   const latest = latestDays.length ? Math.max(...latestDays) : null;
   const changesByDay = new Map();
@@ -187,7 +198,8 @@ function render(market) {
   const chartLink = symbol => link(t('価格・出来高の分析', 'Price and volume analysis'),
     '#signals/' + encodeURIComponent(symbol) + '/chart');
   for (const row of primary) {
-    const estimate = market.market_caps[row.symbol].estimated;
+    const valuation = market.market_caps[row.symbol];
+    const estimate = valuation.estimated;
     const button = node('button');
     button.type = 'button';
     button.dataset.symbol = row.symbol;
@@ -203,8 +215,9 @@ function render(market) {
         node('p', t('同日時価評価 ', 'Same-day valuation ') +
           (estimate ? t('推計 ', 'estimated ') : '') + (fx ? jpy(row.cap * fx) : t('参考円換算の為替なし', 'FX unavailable for JPY conversion'))),
         link(estimate ? t('発行量の出典', 'Issuance source') : t('評価の出典', 'Valuation source'),
-          market.market_caps[row.symbol].attribution),
+          valuation.issuance_source ?? valuation.attribution),
         ' · ', chartLink(row.symbol));
+      if (valuation.quote_terms) selection.append(' · ', link('Data from Alternative.me', valuation.quote_terms));
       selection.hidden = false;
     });
     map.append(button);
@@ -219,8 +232,14 @@ function render(market) {
       t('円換算に必要な同日データなし', 'No same-day FX or valuations'));
   const unvalued = ['BTC','ETH','BNB','XRP','SOL','DOGE','ADA'].filter(symbol => names.has(symbol) &&
     !capRows.some(row => row.symbol === symbol));
-  if (unvalued.length) $('map-coverage').append(node('small', t('主要銘柄の同日データ欠測 ', 'Major assets missing same-day data ') +
-    unvalued.join('、')));
+  if (unvalued.length) {
+    $('map-coverage').append(node('small', t('主要銘柄の同日データ欠測 ', 'Major assets missing same-day data ') + unvalued.join('、')));
+    const btc = market.market_caps.BTC?.recent.at(-1);
+    if (unvalued.includes('BTC') && btc) {
+      $('map-coverage').append(node('small', t('BTCの価格と発行量が揃う最終日 ',
+        'Last BTC day with both price and issuance ') + new Date((btc.end - DAY) * 1000).toISOString().slice(0,10) + ' UTC'));
+    }
+  }
   for (const [label,count,tone] of [
     [t('上昇', 'Up'), ranked.filter(row => row.change > 0).length, 'up'],
     [t('下落', 'Down'), ranked.filter(row => row.change < 0).length, 'down'],
@@ -230,7 +249,7 @@ function render(market) {
     group.append(node('span', label), node('strong', ranked.length ? format.format(count) : missing));
     $('summary').append(group);
   }
-  renderHomeQuotes(market.home_market, {node,link,t,format,jpy,names,sources:market.sources,
+  renderHomeQuotes(market.home_market, {node,link,t,date,format,jpy,names,sources:market.sources,
     quoteAudit:market.quote_audit?.by_asset,chartLabels,
     day:seconds => new Date(seconds * 1000).toISOString().slice(0,10),$});
   const fullHistory = new Map();
@@ -342,7 +361,8 @@ function render(market) {
       ...(symbol === 'FET' ? [node('small', t('Ethereum上の対象残高を基準', 'Based on measured Ethereum balances'))] : []),
       node('small', date(record.time)),
       link(t('CryptoKeyhole 出典', 'CryptoKeyhole source'), record.attribution));
-    if (record.estimated) box.append(link(t('終値の出典', 'Closing price source'), record.price_source));
+    if (record.quote_terms) box.append(link('Data from Alternative.me', record.quote_terms));
+    else if (record.estimated) box.append(link(t('終値の出典', 'Closing price source'), record.price_source));
     return box;
   }
   function operatorLinks(operators) {
@@ -643,16 +663,9 @@ function render(market) {
   let officialIndexFailed = false;
   let officialIndexAttemptedAt = 0;
   let officialAssetHost;
-  const officialSources = [
-    ['FSA', 'https://www.fsa.go.jp', '', 'regulation', 'FSA'],
-    ['SEC', 'https://www.sec.gov', '', 'regulation', 'SEC'],
-    ['CFTC', 'https://www.cftc.gov', '', 'regulation', 'CFTC'],
-    ['FED', 'https://www.federalreserve.gov', '', 'regulation', 'FED'],
-    ['EF', 'https://blog.ethereum.org', 'ETH', 'protocol', 'Ethereum Foundation · CC BY 4.0'],
-    ['BTC', 'https://github.com', 'BTC', 'protocol', 'Bitcoin Core'],
-    ['SOL', 'https://github.com', 'SOL', 'protocol', 'Agave'],
-    ['XRP', 'https://github.com', 'XRP', 'protocol', 'XRPLF'],
-  ];
+  let officialProfileHost;
+  const officialSources = news.official_feeds ?? [];
+  const monitored = new Set(officialSources.map(feed => feed.asset).filter(Boolean));
   function officialKey(url) {
     const key = new URL(url);
     key.hash = '';
@@ -662,13 +675,14 @@ function render(market) {
     if (key.host === 'blog.ethereum.org') key.pathname = key.pathname.replace(/^\/en\//, '/');
     return key.href;
   }
-  function collectOfficialItems(sourceName, origin, asset) {
-    const source = officialIndex?.sources?.[sourceName];
+  function collectOfficialItems(feed) {
+    const source = officialIndex?.sources?.[feed.id];
     return (source?.items ?? []).flatMap(row => {
       let address;
       try { address = new URL(row.url); } catch { return []; }
-      if (address.origin !== origin) return [];
-      return [{...row, url:address.href, symbol:asset, headline:!english && row.title_ja ? row.title_ja : row.title}];
+      if (address.origin !== 'https://' + feed.host) return [];
+      return [{...row, url:address.href, symbol:feed.asset, symbols:(row.symbols ?? []).filter(symbol => names.has(symbol)),
+        category:row.category ?? feed.category, publisher:t(...feed.name), headline:!english && row.title_ja ? row.title_ja : row.title}];
     });
   }
   function renderToday() {
@@ -676,8 +690,8 @@ function render(market) {
     const now = Date.now();
     const clock = new Intl.DateTimeFormat(locale, {hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tokyo'});
     const entries = new Map();
-    for (const [name,origin,symbol] of officialSources) {
-      for (const item of collectOfficialItems(name, origin, symbol)) entries.set(officialKey(item.url), item);
+    for (const feed of officialSources) {
+      for (const item of collectOfficialItems(feed)) entries.set(officialKey(item.url), item);
     }
     for (const item of news.items) {
       if (!item.url || !item.title) continue;
@@ -693,7 +707,7 @@ function render(market) {
     line.textContent = jstDay(now) + ' JST · ' + items.length + t('件', ' items');
     if (officialIndex) {
       const checked = Date.parse(officialIndex.checked_at);
-      const success = Object.values(officialIndex.sources).filter(source => source.status === 'observed').length;
+      const success = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
       line.append(' · ', t('最終取得処理 ', 'Last feed check '), date(officialIndex.checked_at), ' · ',
         t('成功 ', 'Retrieved '), success + '/' + officialSources.length);
       if (officialIndexFailed || now - checked > 2 * 3600000 || success < officialSources.length) {
@@ -714,7 +728,7 @@ function render(market) {
       const row = node('article', null, 'today-story');
       const heading = node('h3');
       heading.append(headline);
-      row.append(node('div', who || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
+      row.append(node('div', who || item.publisher || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
       row.append(node('p', item.retrieved_at ? t('取得 ', 'Retrieved ') + date(item.retrieved_at) :
         item.reviewed_at ? t('資料確認日 ', 'Source reviewed ') + item.reviewed_at :
           t('取得時刻未収録', 'Retrieval time unavailable'), 'market-meta'));
@@ -726,7 +740,8 @@ function render(market) {
   function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
     category = $('news-category').value, cutoff = $('news-date').value) {
     host.replaceChildren();
-    const feeds = officialSources.filter(([, , asset, type]) => (!symbol || asset === symbol) && (!category || type === category));
+    const feeds = officialSources.filter(feed => (!symbol || !feed.asset || feed.asset === symbol) &&
+      (!category || feed.category === category || !feed.asset));
     if (!feeds.length) return;
     const section = node('section', null, 'signal-card');
     section.append(node('h2', t('公式発表の新着リンク', 'Latest official releases')));
@@ -737,7 +752,10 @@ function render(market) {
     }
     const seen = new Set(news.items.filter(item => item.url).map(item => officialKey(item.url)));
     const stale = Date.now() - Date.parse(officialIndex.checked_at) > 3 * 3600000;
-    section.append(node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
+    const succeeded = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
+    section.append(node('p', t('銘柄別に監視 ', 'Assets monitored ') + monitored.size + ' · ' +
+      t('取得成功 ', 'Sources retrieved ') + succeeded + '/' + officialSources.length, 'caption'),
+      node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
       (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
     const scheduled = officialIndex.last_scheduled;
     if (scheduled?.trigger === 'schedule' && /^\d{1,20}$/.test(scheduled.run_id)) {
@@ -745,22 +763,39 @@ function render(market) {
         'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + scheduled.run_id),
         node('p', t('取得に成功した配信元 ', 'Feeds retrieved ') + (scheduled.retrieved?.join(' / ') || missing), 'caption'));
     } else section.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
-    for (const [name, origin, asset, , label] of feeds) {
-      const source = officialIndex.sources?.[name];
-      if (!source) continue;
-      section.append(node('h3', label + ' · ' + (source.status === 'observed'
-        ? t('取得成功', 'Retrieved') : t('取得失敗・保存済み', 'Fetch failed · saved results'))),
-        node('p', t('最終取得成功 ', 'Last successful retrieval ') + date(source.last_success), 'caption'));
+    if (!symbol && officialIndex.scheduled_history?.length > 1) {
+      const details = node('details');
+      details.append(node('summary', t('定刻実行履歴', 'Scheduled run history')));
+      const runs = node('ul');
+      for (const run of officialIndex.scheduled_history.slice(-12).reverse()) {
+        if (!/^\d{1,20}$/.test(run.run_id)) continue;
+        const item = node('li');
+        item.append(link(date(run.checked_at), 'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + run.run_id),
+          ' · ', t('取得成功 ', 'Retrieved ') + (run.retrieved?.length ?? 0) +
+          (run.source_count ? '/' + run.source_count : ''));
+        runs.append(item);
+      }
+      details.append(runs);
+      section.append(details);
+    }
+    for (const feed of feeds) {
+      const source = officialIndex.sources?.[feed.id];
       const list = node('ul');
-      for (const item of collectOfficialItems(name, origin, asset).slice(0,30)) {
+      for (const item of collectOfficialItems(feed)) {
         const key = officialKey(item.url);
-        if (seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
+        if ((symbol && !concernsAsset(item, symbol)) || (category && item.category !== category) ||
+            seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
         seen.add(key);
         const row = node('li');
         row.append(link(item.headline, item.url), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at) +
           ' · ' + t('取得 ', 'Retrieved ') + date(item.retrieved_at)));
         list.append(row);
       }
+      if ((symbol || category) && !list.childElementCount && (!symbol || symbol !== feed.asset)) continue;
+      const heading = node('h3');
+      heading.append(link(t(...feed.name), feed.terms), ' · ', source?.status === 'observed'
+        ? t('取得成功', 'Retrieved') : source ? t('取得失敗・保存済み', 'Fetch failed · saved results') : t('取得未確認', 'Unverified'));
+      section.append(heading, node('p', t('最終取得成功 ', 'Last successful retrieval ') + date(source?.last_success), 'caption'));
       if (list.childElementCount) section.append(list);
     }
     host.append(section);
@@ -770,7 +805,8 @@ function render(market) {
     officialIndexAttemptedAt = Date.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
-    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json',
+    const slot = Math.floor(officialIndexAttemptedAt / 300000);
+    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json?slot=' + slot,
       {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
       if (!response.ok) throw Error('News index unavailable');
       return response.json();
@@ -784,7 +820,8 @@ function render(market) {
       officialIndexRequest = null;
       renderToday();
       if (!$('news').hidden) renderOfficialIndex();
-      if (officialAssetHost?.isConnected) renderOfficialIndex(officialAssetHost, officialAssetHost.dataset.asset, 'protocol', '');
+      if (officialAssetHost?.isConnected) renderOfficialIndex(officialAssetHost, officialAssetHost.dataset.asset, '', '');
+      if (officialProfileHost?.isConnected) renderOfficialIndex(officialProfileHost, officialProfileHost.dataset.asset, '', '');
     });
   }
   function refreshVisibleNews() {
@@ -793,7 +830,8 @@ function render(market) {
       updateMarketFreshness();
       renderToday();
     }
-    if (!$('home').hidden || !$('news').hidden || (!$('signals').hidden && officialAssetHost?.isConnected)) {
+    if (!$('home').hidden || !$('news').hidden || (!$('signals').hidden && officialAssetHost?.isConnected) ||
+        (!$('profiles').hidden && officialProfileHost?.isConnected)) {
       loadOfficialIndex();
     }
   }
@@ -1128,7 +1166,9 @@ function render(market) {
       const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
       const region = $('profile-news');
       const state = news.release_state?.[selected];
-      const empty = state === 'observed'
+      const empty = state === 'hourly'
+        ? t('最新の取得結果は公式発表欄をご覧ください。', 'See the official releases below for the latest items.')
+        : state === 'observed'
         ? t('取得したリリース一覧に公開済みの項目はありません。', 'The retrieved release list contains no published items.')
         : state === 'unavailable'
           ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
@@ -1136,6 +1176,11 @@ function render(market) {
       renderNews(region, related, empty);
       region.hidden = !selected;
       if (selected) {
+        officialProfileHost = node('div');
+        officialProfileHost.dataset.asset = selected;
+        region.append(officialProfileHost);
+        renderOfficialIndex(officialProfileHost, selected, '', '');
+        loadOfficialIndex();
         const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
         const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
         evidence.append(operatorLinks(namesOnFile));
@@ -1189,11 +1234,11 @@ function render(market) {
           parent.append(stories);
           renderNews(stories, news.items.filter(entry => concernsAsset(entry, symbol)),
             t('この銘柄のニュースは未収録です。', 'No news is indexed for this asset.'));
-          if (officialSources.some(([, , asset]) => asset === symbol)) {
+          if (officialSources.length) {
             officialAssetHost = node('div');
             officialAssetHost.dataset.asset = symbol;
             parent.append(officialAssetHost);
-            renderOfficialIndex(officialAssetHost, symbol, 'protocol', '');
+            renderOfficialIndex(officialAssetHost, symbol, '', '');
             loadOfficialIndex();
           }
         }};

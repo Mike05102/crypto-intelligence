@@ -9,12 +9,14 @@ from pathlib import Path
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci.market import collect
 from ci.home import panels as home_panels
+from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
 from ci.sources import SPECTRUM_LIVE, TON_NATIVE_IDENTITY
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
 from ci.site import metadata
+from ci.sol_turnover import append as append_sol_turnover, read as read_sol_turnover
 from ci.turnover import append as append_turnover, coverage as turnover_coverage, read as read_turnover, write as write_turnover
 
 
@@ -60,6 +62,8 @@ def write_histories(output, history):
 
 def main():
     market = collect()
+    market['news']['official_feeds'] = news_catalog()
+    market['refresh'] = read_refresh_receipt()
     registry = append_registry(read_registry(), market['registry'])
     market['news']['items'].extend(registry_notes(registry))
     market['news']['items'].sort(key=lambda item: item['published_at'] or '', reverse=True)
@@ -84,7 +88,8 @@ def main():
     market['data_coverage'] = dict(candidates=len(symbols), retail=len(retail), observations={
         name: dict(candidates=len(available & symbols), retail=len(available & retail)) for name, available in counts.items()})
     turnover = append_turnover(read_turnover(), market['rolling_turnover'], market['built_at'])
-    market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'))
+    sol_turnover = append_sol_turnover(read_sol_turnover(), market['sol_turnover'], market['built_at'])
+    market['home_market'] = home_panels(market, turnover, market.pop('ecb_rates'), sol_turnover)
     previous_turnover = {}
     for row in turnover:
         for symbol, (_, amount, venues) in row['values'].items():
@@ -117,7 +122,7 @@ def main():
         raise ValueError('Invalid Git revision')
     (output / 'snapshot.json').write_text(json.dumps(dict(revision=revision or None,
         built_at=market['built_at'], sources=list(market['sources']), guide_slugs=guide_slugs,
-        refresh=read_refresh_receipt())) + '\n', encoding='utf-8')
+        refresh=market['refresh'])) + '\n', encoding='utf-8')
     temporary = output / 'market.tmp'
     temporary.write_text(payload, encoding='utf-8')
     temporary.replace(output / 'market.json')

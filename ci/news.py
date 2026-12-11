@@ -16,7 +16,7 @@ from ci.operators import (BACKSEAT_HOURS, BACKSEAT_MODES, BINANCE_JP_BOOK_PAUSE,
                           BTCBOX_LIMITS, BITTRADE_END, BITTRADE_ENDING, BITTRADE_MODE_END, BITTRADE_SPOT, COINCHECK_END,
                           COINCHECK_ENDING, COINCHECK_SPOT_END, GAIA_PAUSE, LASER_ASSETS, LASER_LAUNCH,
                           MERCOIN_BROKERAGE_END, MERCOIN_END, MERCOIN_ENDING)
-from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, RELEASE_FEEDS, RELEASE_REPOSITORIES,
+from ci.sources import (COINCHECK_NAC, FSA_NEWS, GMO_MNT_NOTICE, HOURLY_ONLY_RELEASE_ASSETS, RELEASE_FEEDS, RELEASE_REPOSITORIES,
                         SBLOX_LISTING, SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 RELEASE_ARCHIVE = Path('data/official-release-archive.json')
@@ -377,7 +377,8 @@ def collect_releases(symbols):
         except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError):
             return symbol, 'unavailable', []
 
-    candidates = sorted(RELEASE_FEEDS.keys() & symbols)
+    # The eight newly promoted sources are collected by the hourly index.
+    candidates = sorted((RELEASE_FEEDS.keys() & symbols) - set(HOURLY_ONLY_RELEASE_ASSETS))
     slot = int(datetime.now(timezone.utc).timestamp() // 21600)
     offset = slot % (len(candidates) or 1)
     candidates = candidates[offset:] + candidates[:offset]
@@ -426,7 +427,7 @@ def collect(symbols):
         state = 'observed'
     except (ValueError, TypeError, URLError, TimeoutError, ElementTree.ParseError):
         state, retrieved, entries = 'unavailable', None, []
-    release_state = {}
+    release_state = dict.fromkeys(symbols.intersection(HOURLY_ONLY_RELEASE_ASSETS), 'hourly')
     for symbol, status, items in collect_releases(symbols):
         release_state[symbol] = status
         entries.extend(items)

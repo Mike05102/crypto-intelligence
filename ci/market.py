@@ -44,7 +44,7 @@ def registry(body):
 def get(url, ttl=0):
     require_approved(url)
     return download(url, ttl=ttl, timeout=12, max_attempts=2,
-                    extra_headers={'User-Agent': 'Crypto-Intelligence/1.0 research'})
+                    extra_headers={'User-Agent': 'Crypto-Intelligence/1.0 research https://github.com/Mike05102/crypto-intelligence/issues'})
 
 
 def numeric(value, *, price=False):
@@ -143,6 +143,7 @@ def collect():
                               VENUE_NOTICES, current_spot_notice, retail_evidence)
     from ci.payment_peers import collect as collect_payment_peers, valuation_inputs
     from ci.reference import collect as collect_reference
+    from ci.sol_turnover import collect as collect_sol_turnover
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings
     from ci.large_transfers import collect as collect_large_transfers
@@ -201,6 +202,7 @@ def collect():
     listing_inputs = collect_listings(symbols, history)
     holder_activity = measure_ton_balances() if 'GRAM' in symbols else None
     indicative, turnover, quote_audit = collect_spectrum(symbols, datetime.now(timezone.utc))
+    sol_turnover = collect_sol_turnover(datetime.now(timezone.utc)) if 'SOL' in symbols else None
     reference, indicative_jpy, ecb_rates = collect_reference(history, now.date(), indicative)
     for symbol, checks in quote_audit['by_asset'].items():
         checks['jpy'] = ('observed' if symbol in indicative_jpy else
@@ -213,7 +215,8 @@ def collect():
                               migrations=[dict(previous=old, current=new, official_url=url, checked_at='2026-12-02')
                                           for old, new, url in MIGRATIONS if {old, new} <= symbols]),
                 venues={}, quotes=[], history=history, indicative_usd=indicative, indicative_jpy=indicative_jpy,
-                reference_jpy=reference, ecb_rates=ecb_rates, rolling_turnover=turnover, quote_audit=quote_audit, news=collect_news(symbols),
+                reference_jpy=reference, ecb_rates=ecb_rates, rolling_turnover=turnover, sol_turnover=sol_turnover,
+                quote_audit=quote_audit, news=collect_news(symbols),
                 network_activity=networks.get('ETH'), network_activities=networks, chain_activity=chain_activity,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,
