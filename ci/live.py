@@ -109,6 +109,10 @@ def verify(revision):
             raise ValueError(f'Language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
+        title = '24時間上昇率 TOP3' if language == 'ja' else 'Top 3 24-hour gainers'
+        if not re.search(r'<h2 id="gainers-title"[^>]*>' + title + r'</h2>', page) or not (
+                0 <= page.find('id="market-gainers"') < page.find('class="market-overview"')):
+            raise ValueError(f'The home gainers section is missing or misplaced on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
@@ -167,6 +171,7 @@ def verify(revision):
         raise ValueError('Production snapshot and market data disagree')
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
+            or any(row['values']['change_24h'] <= 0 for row in brief['movers'])
             or any(a['values']['change_24h'] < b['values']['change_24h']
                    for a,b in zip(brief['movers'], brief['movers'][1:]))):
         raise ValueError('Published market briefing does not match the current snapshot')

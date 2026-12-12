@@ -312,7 +312,7 @@ export function renderSignalMethods(market, ui) {
       if (!events.length) details.append(node('p', t('観測済み。検出0件。', 'Observed. No detections.')));
       if (events.length) details.append(node('h3', t('検出記録', 'Detections')), table([
         t('銘柄', 'Asset'), t('発生時刻', 'Observed'), t('観測値', 'Values'), outcomeLabel,
-      ], events.slice(0, 12).map(event => {
+      ], (id === 'CI-S08' ? events : events.slice(0, 12)).map(event => {
         if (id === 'CI-S08') {
           const details = node('span', null, 'operator-links');
           const values = event.values;

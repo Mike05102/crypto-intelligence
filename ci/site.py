@@ -99,6 +99,7 @@ def metadata(output, registry=None, *, market=None):
             content = content.replace('Crypto Intelligence | 国内暗号資産の市場分析',
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
+            content = re.sub(r'(id="gainers-(?:title|note)"[^>]*data-en="([^"]+)">)[^<]+', r'\1\2', content)
         title = ('仮想通貨・暗号資産の価格・市場分析 | Crypto Intelligence' if language == 'ja'
                  else 'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence')
         description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの仮想通貨・暗号資産の価格、出来高、市場動向、ニュース、分析と公式出典を確認。'

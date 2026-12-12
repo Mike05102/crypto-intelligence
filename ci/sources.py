@@ -275,6 +275,15 @@ for _url, _assets in ((BINANCE_JP_LISTING, 'TRB, GIGGLE and MEME'), (BINANCE_JP_
         terms=_url, license='Editorial citation of publicly confirmed facts', reviewed_at='2026-12-12',
         scope='Spot opening date and publication time only. No exchange market data or article text.')
 
+SBI_DMM_SPOT = 'https://www.sbivc.co.jp/newsview/xf-vj47pwq'
+SBI_TON_SUI_SPOT = 'https://www.sbivc.co.jp/newsview/2avqyrpszh'
+SBI_CC_BERA_SPOT = 'https://www.sbivc.co.jp/newsview/5xy0v1h_i'
+for _url, _assets in ((SBI_DMM_SPOT, '14 spot assets after the DMM Bitcoin transfer'),
+                      (SBI_TON_SUI_SPOT, 'TON and SUI'), (SBI_CC_BERA_SPOT, 'Canton Coin and BERA')):
+    SOURCES[_url] = dict(publisher='SBI VC Trade', title=f'Spot opening: {_assets}', terms=_url,
+        license='Editorial citation of publicly confirmed facts', reviewed_at='2026-12-12',
+        scope='Official publication date, assets and spot opening only. No exchange market data or article text.')
+
 GMO_MNT_NOTICE = 'https://coin.z.com/jp/news/2026/11/16771/'
 SOURCES[GMO_MNT_NOTICE] = dict(
     publisher='GMO Coin', title='MNT spot listing confirmation',

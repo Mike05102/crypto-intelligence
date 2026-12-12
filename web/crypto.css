@@ -281,12 +281,16 @@
 #market-table table { width:100%; table-layout:fixed; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 #market-gainers { margin-block:1rem; --heading-accent:#c2aacd; }
 #gainers-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
-#gainers-list > a { min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); align-content:start;
+#gainers-list > * { min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); align-content:start;
   gap:.25rem .35rem; border:1px solid #344552; padding:.55rem; border-radius:.45rem; text-decoration:none; color:inherit; }
+#gainers-list .gainer-missing { border-style:dashed; min-height:4.5rem; }
 .gainer-rank,.gainer-name,#gainers-list time { color:var(--muted); }
+.gainer-rank { font-weight:750; }
+.gainer-rank[data-place="1"] { color:#f4ce74; }
+.gainer-rank[data-place="2"] { color:#d1dbe7; }
+.gainer-rank[data-place="3"] { color:#edaf8c; }
 .gainer-change { text-align:end; font-variant-numeric:tabular-nums; }
-.gainer-change[data-direction="up"] { color:var(--green); }
-.gainer-change[data-direction="down"] { color:#f091a7; }
+#gainers-list a .gainer-change { color:var(--green); }
 .gainer-ticker,.gainer-name,#gainers-list time,#gainers-list .asset-portrait-card { grid-column:1/-1; }
 .gainer-name,#gainers-list time { font-size:.8rem; overflow-wrap:anywhere; }
 #gainers-list .asset-portrait-card { float:none; width:min(100%,9rem); margin:0 auto; }

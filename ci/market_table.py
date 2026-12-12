@@ -39,6 +39,8 @@ def tickers(body, retrieved, rates):
         except (ValueError, KeyError, TypeError, OSError, OverflowError):
             continue
         record = dict(time=observed.isoformat(), retrieved_at=retrieved, source_url=MARKET_TICKERS, amount_usd=amount)
+        if isinstance(row.get('name'), str):
+            record['name'] = row['name']
         if yen := quote_conversion(record, rates, None):
             record['value'] = yen['amount_jpy']
         change = usd.get('percentage_change_24h')

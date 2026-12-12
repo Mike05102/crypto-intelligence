@@ -20,6 +20,7 @@ try {
     await page.goto(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
     await page.waitForSelector('#market-table tbody tr');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+    assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes h2').waitFor();
@@ -124,8 +125,8 @@ try {
     await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
     await page.locator('#news-asset').selectOption('SAND');
     await page.locator('#news-list article').getByRole('link', {name:'公式資料・出典（外部）'}).first().waitFor();
-    assert.equal(await page.locator('#news-list article').count(), 2);
-    assert((await page.locator('#news-list article').allTextContents()).every(text => text.includes('12月10日')));
+    assert((await page.locator('#news-list article').allTextContents()).filter(text => text.includes('12月10日')).length >= 2);
+    await page.locator('#news-list article').filter({hasText:'DMM Bitcoinからの資産移管'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
     const panel = page.locator('#asset-analysis-panel');
     await page.locator('#signal-asset').selectOption('BTC');
@@ -218,6 +219,12 @@ try {
     const rules = page.locator('.signal-rule-button');
     await rules.first().waitFor();
     assert.equal(await rules.count(), 8);
+    const balanceRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'大口残高の7日間変化'})});
+    await balanceRank.getByRole('link', {name:'GRAM', exact:true}).waitFor();
+    assert.match(await balanceRank.innerText(), /比較先なし/);
+    const valuationRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'利用実績に対する評価額ランキング'})});
+    const ordered = (await valuationRank.locator('.signal-number').allTextContents()).map(value => Number(value.replace('×','')));
+    assert(ordered.length >= 6 && ordered.every((value, i) => i === 0 || ordered[i - 1] <= value));
     const selected = page.locator('.signal-rule-selected');
     await selected.getByRole('heading', {name:/GRAM\/USDT/}).waitFor();
     assert(await selected.locator('svg rect').count() >= 21);
@@ -343,6 +350,53 @@ try {
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
       'https://crypto-intelligence.pages.dev/en/assets/btc/');
     if (viewport.width === 390) {
+      const symbols = ['LTC', 'LSK', 'XLM'];
+      const feed = 'https://api.alternative.me/v2/ticker/?limit=0';
+      const observed = Math.floor(Date.now() / 1000) - 60;
+      const time = new Date(observed * 1000).toISOString();
+      const slugs = {LTC:'litecoin', LSK:'lisk', XLM:'stellar'};
+      const quoteRows = Object.fromEntries(symbols.map((symbol, i) => [symbol,
+        {source_url:feed, change_24h:(3 - i) / 100, time, retrieved_at:time, name:symbol}]));
+      const expired = new Date((observed - 7200) * 1000).toISOString();
+      const staleRows = Object.fromEntries(symbols.map(symbol => [symbol,
+        {...quoteRows[symbol], time:expired, retrieved_at:expired}]));
+      const direct = Object.fromEntries(symbols.map((symbol, i) => [i + 1, {
+        id:i + 1, symbol, website_slug:slugs[symbol], last_updated:observed,
+        quotes:{USD:{price:1, percent_change_24h:3 - i, percentage_change_24h:3 - i}}, name:symbol,
+      }]));
+      let state = 'schedule';
+      await page.route('**/market.json', route => route.fulfill({json:{...market,
+        ticker_slugs:slugs, refresh:{...market.refresh, trigger:state},
+        latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
+      }}));
+      await page.route('**/official-news.json?slot=*', route => route.abort());
+      await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
+        headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
+      }) : route.abort());
+      const base = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
+      for (const [fixture, path] of [['schedule','/'], ['workflow_dispatch','/en/'], ['direct','/'], ['missing','/']]) {
+        state = fixture;
+        await page.goto(new URL(path + (path === '/' ? '?lang=ja' : ''), base).href);
+        await page.getByRole('heading', {name:path === '/' ? '24時間上昇率 TOP3' : 'Top 3 24-hour gainers'}).waitFor();
+        const cards = page.locator('#gainers-list > a[data-asset]');
+        if (state === 'missing') {
+          await page.locator('#gainers-note').getByText(/直近1時間に表示できる/).waitFor();
+          assert.equal(await cards.count(), 0);
+        } else {
+          await cards.nth(2).waitFor();
+          assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.asset)), symbols);
+          await page.waitForFunction(() => [...document.querySelectorAll('#gainers-list img')]
+            .filter(image => image.closest('.asset-portrait')).every(image => image.complete && image.naturalWidth > 0));
+          assert.equal(await page.locator('#gainers-list .asset-portrait').count(), 3);
+          assert.match(await cards.first().getAttribute('href'), /#signals\/LTC\/chart$/);
+          assert.match(await cards.first().innerText(), /\+3%/);
+        }
+        assert.equal(await page.locator('#gainers-list > *').count(), 3);
+        assert(await page.locator('#gainers-list').evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3));
+      }
+      await page.unroute('**/market.json');
+      await page.unroute('**/official-news.json?slot=*');
+      await page.unroute('https://api.alternative.me/**');
       let releaseMarket;
       const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
       await page.route('**/market.json', async route => {
@@ -350,7 +404,6 @@ try {
         await route.continue();
       });
       try {
-        const base = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
         await page.goto(new URL('/en/#signals/XRP/news', base).href, {waitUntil:'domcontentloaded'});
         await page.locator('#analysis-market > summary').click();
         await page.locator('#signal-methods > summary').click();

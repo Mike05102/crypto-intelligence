@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json https://api.alternative.me/v2/ticker/; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="国内暗号資産の現物市場、公式データ出典、観測シグナルの検証。">
 <title>Crypto Intelligence | 国内暗号資産の市場分析</title>
 <link rel="stylesheet" href="world.css">
@@ -22,9 +22,10 @@
   <section id="home">
     <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1></div>
     <section id="market-gainers" aria-labelledby="gainers-title">
-      <header class="market-section-heading"><h2 id="gainers-title" data-ja="24時間騰落率上位" data-en="Top 24-hour movers"></h2></header>
+      <header class="market-section-heading"><h2 id="gainers-title" data-ja="24時間上昇率 TOP3" data-en="Top 3 24-hour gainers">24時間上昇率 TOP3</h2></header>
       <div id="gainers-list"></div>
-      <p id="gainers-note" class="market-meta"></p>
+      <p id="gainers-note" class="market-meta" role="status" data-ja="最新の24時間騰落率を確認中です。" data-en="Checking the latest 24-hour returns.">最新の24時間騰落率を確認中です。</p>
+      <p class="market-meta"><a href="https://alternative.me/crypto/api/">Data from Alternative.me</a></p>
     </section>
     <div class="market-overview">
       <section class="market-news"><header class="market-section-heading"><h2 data-ja="今日のニュース" data-en="Today’s news"></h2><a href="#news" data-ja="過去のニュース" data-en="News archive"></a></header>

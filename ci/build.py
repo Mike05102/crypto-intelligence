@@ -14,7 +14,7 @@ from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage
 from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
 from ci.market import collect
-from ci.market_table import collect as collect_tickers
+from ci.market_table import SLUGS, collect as collect_tickers
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
@@ -41,9 +41,15 @@ def write_event_archive(output, signals, built_at):
     for event in events:
         by_rule[event['id']].append(event)
     recent_day = max((event['time'] for event in events if event['id'] == 'CI-S06'), default=0) - 7 * 86400
-    latest = [event for rule, entries in by_rule.items()
-              for event in (entries[-12:] if rule != 'CI-S06' else
-                            [e for i, e in enumerate(entries) if i >= len(entries) - 12 or e['time'] >= recent_day])]
+    latest = []
+    for rule, entries in by_rule.items():
+        indices = set(range(max(0, len(entries) - 12), len(entries)))
+        if rule == 'CI-S06':
+            indices.update(i for i, event in enumerate(entries) if event['time'] >= recent_day)
+        if rule == 'CI-S08':
+            # New venue announcements must not crowd out the only event for an older asset.
+            indices.update({event['symbol']: i for i, event in enumerate(entries)}.values())
+        latest.extend(entries[i] for i in sorted(indices))
     signals.update(events=sorted(latest, key=lambda event: (event['time'], event['symbol'], event['id'])),
                    event_path='signal-events.json', total_events=len(events))
 
@@ -84,6 +90,7 @@ def main():
     market['registry']['observed_editions'] = len(registry)
     reference_observations = read_reference_archive()
     symbols = set(market['quote_audit']['by_asset'])
+    market['ticker_slugs'] = {symbol: SLUGS[symbol] for symbol in sorted(symbols & SLUGS.keys())}
     previous = last_saved(reference_observations, market['indicative_usd'], symbols, market['built_at'])
     market['reference_archive'] = dict(coverage(reference_observations), path='reference-observations.json', previous=previous)
     # GRAM is the same TON-native instrument under the project’s newer name.

@@ -3,7 +3,7 @@ import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
-import {renderGainers} from './market-gainers.mjs';
+import {directMarketTickers, GAINERS_SOURCE, rankGainers, renderGainers} from './market-gainers.mjs';
 import {addCompanion} from './portrait-companions.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
 import {jstDay, nextJstMidnight, todayHeadlines} from './today-news.mjs';
@@ -200,8 +200,48 @@ function render(market) {
   const refreshMarketTable = mountMarketTable({
     node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
   }, hourlyTickers);
+  let directTickers = {};
+  let directRequest = false;
+  let directAttemptedAt = -Infinity;
+  let gainerMotion;
+  let stopGainerMotion;
   function refreshGainers() {
-    renderGainers(hourlyTickers(), retailGainers, {node, $, t, link, date, names, makePortrait});
+    const tickers = hourlyTickers();
+    for (const [symbol, quote] of Object.entries(directTickers)) {
+      if (!tickers[symbol] || Date.parse(quote.time) >= Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
+    }
+    const now = Date.now();
+    const ranked = rankGainers(tickers, retailGainers, now);
+    if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {
+      directRequest = true;
+      directAttemptedAt = now;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      fetch(GAINERS_SOURCE, {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
+        if (!response.ok) throw Error('Ticker feed unavailable');
+        return response.json();
+      }).then(payload => {
+        const current = directMarketTickers(payload, market.ticker_slugs ?? {});
+        for (const [symbol, quote] of Object.entries(current)) {
+          if (!directTickers[symbol] || Date.parse(quote.time) >= Date.parse(directTickers[symbol].time)) directTickers[symbol] = quote;
+        }
+      }).catch(() => {}).finally(() => {
+        clearTimeout(timeout);
+        directRequest = false;
+        refreshGainers();
+      });
+    }
+    if (renderGainers(ranked, directRequest && ranked.length < 3, {node, $, t, link, date, names, makePortrait})) {
+      stopGainerMotion?.();
+      stopGainerMotion = null;
+      if (ranked.length) {
+        gainerMotion ??= import('./portrait-motion.mjs').catch(() => null);
+        gainerMotion.then(motion => {
+          const list = $('gainers-list');
+          if (motion && !stopGainerMotion && list.querySelector('.asset-portrait')) stopGainerMotion = motion.mountPortraitMotion(list);
+        });
+      }
+    }
   }
   function presentVolume(row) {
     const raw = market.rolling_turnover?.[row.symbol];
@@ -1152,13 +1192,13 @@ function render(market) {
       'SHX': ['shx.webp', null, t('決済の配達員とカンムリバト', 'Payments courier and crowned pigeon')],
       ZIL: ['zil.webp', null, t('結晶研究者とエリマキトカゲ', 'Crystal researcher and frilled lizard')],
     };
-  function makePortrait(symbol) {
+  function makePortrait(symbol, loading = 'lazy') {
     if (!Object.hasOwn(portraits, symbol)) return null;
     const [file, panel, caption] = portraits[symbol];
     const portrait = node('figure', null, 'asset-portrait');
     const art = node('img');
     art.alt = caption;
-    art.loading = 'lazy';
+    art.loading = loading;
     art.decoding = 'async';
     const individual = panel === null;
     art.width = 512;
@@ -1345,6 +1385,7 @@ function render(market) {
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');
+renderGainers([], true, {node, $, t, link, date});
 fetch(new URL('market.json', import.meta.url)).then(response => {
   if (!response.ok) throw Error(response.status);
   return response.json();
@@ -1353,4 +1394,5 @@ fetch(new URL('market.json', import.meta.url)).then(response => {
   $('load').textContent = '';
 }).catch(() => {
   $('load').textContent = t('観測データを読み込めませんでした。', 'Observations could not be loaded.');
+  $('gainers-note').textContent = t('市場データの取得に失敗しました。', 'Market data could not be loaded.');
 });

@@ -42,6 +42,8 @@ def href(url, label):
 def timestamp(value, language):
     if not value:
         return '—'
+    if isinstance(value, str) and len(value) == 10:
+        return f'<time datetime="{escape(value, quote=True)}">{escape(value)}</time>'
     moment = instant(value)
     zone = JST if language == 'ja' else timezone.utc
     return (f'<time datetime="{moment.isoformat()}">'
@@ -172,9 +174,11 @@ def candidate_snapshot(market, symbol, language, news):
 def export(output, market, origin, index):
     now = instant(market['built_at'])
     names = name_map(market['registry'])
-    available = {row['symbol'] for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')}
+    available = {row['symbol'] for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')
+                 and row['state'] == 'spot_modes_listed'
+                 and set(row.get('modes', [])) & {'dealer', 'order_book', 'brokered_dealer'}}
     ranked = [(symbol, row) for symbol,row in market['latest_tickers'].items()
-              if symbol in available and row.get('change_24h') is not None and
+              if symbol in available and row.get('change_24h', 0) > 0 and
               now - timedelta(hours=1) <= instant(row['time']) <= instant(row['retrieved_at']) <= now]
     ranked.sort(key=lambda item: (-item[1]['change_24h'],item[0]))
 
@@ -187,7 +191,8 @@ def export(output, market, origin, index):
                              'en':f'{symbol} {title[1]}{amount}. Observed {observed:%b %d %H:%M} UTC.'},
                     values=values, observed_at=observed.isoformat(), source=source,
                     url=origin + f'/assets/{symbol.lower()}/', url_en=origin + f'/en/assets/{symbol.lower()}/',
-                    chart=origin + analysis_url(symbol, 'ja', rule), portrait=origin + '/#profiles/' + quote(symbol))
+                    chart=origin + analysis_url(symbol, 'ja', rule), chart_en=origin + analysis_url(symbol, 'en', rule),
+                    portrait=origin + '/#profiles/' + quote(symbol))
 
     moves = [entry(symbol, ('USD建て24時間変化', '24-hour move in USD'),
                    {'change_24h':row['change_24h'],'retrieved_at':row['retrieved_at']}, row['time'], MARKET_TICKERS)
@@ -210,6 +215,5 @@ def export(output, market, origin, index):
                exploratory_recovery=market['signals']['joint_recovery'])
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
-    doc['movers_kind'] = 'gainers' if len(moves) == 3 and all(
-        row['values']['change_24h'] > 0 for row in moves) else 'moves'
+    doc['movers_kind'] = 'gainers' if moves else 'unavailable'
     (output / 'market-brief.json').write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n', encoding='utf-8')

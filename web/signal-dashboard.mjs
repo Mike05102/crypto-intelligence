@@ -58,10 +58,10 @@ export function mountSignalDashboard(host, market, ui) {
     const show = all ? entries : entries.slice(0, 5);
     const size = Math.max(...show.map(item => Math.abs(item.value)), baseline, 1e-9);
     const list = node('ol', null, signedBars ? 'signal-rank signal-rank-signed' : 'signal-rank');
-    for (const {label, value, text, note} of show) {
+    for (const {label, value, text, note, href} of show) {
       const row = node('li');
       const caption = node('div', null, 'signal-rank-name');
-      caption.append(node('strong', label), node('small', note));
+      caption.append(href ? link(label, href) : node('strong', label), node('small', note));
       const track = node('span', null, 'signal-track');
       track.setAttribute('aria-hidden', 'true');
       const fill = node('span', null, value < 0 ? 'signal-fill negative' : 'signal-fill');
@@ -79,6 +79,29 @@ export function mountSignalDashboard(host, market, ui) {
     else target.append(unavailable());
   }
 
+  const assetMethod = (asset, rule) => '#signals/' + encodeURIComponent(asset) + '/' +
+    (rule === 'CI-S01' ? 'chart' : 'fundamentals') + '/' + rule;
+  function comparableRanking(target, id, metric, display, {ascending = false, ...bars} = {}) {
+    const entries = Object.entries(available(id)).filter(([, row]) => fresh(row.latest) && Number.isFinite(metric(row.values)));
+    const groups = new Map();
+    for (const entry of entries) {
+      const row = entry[1];
+      const key = (row.values.scope ?? id) + ':' + (row.observed_end ?? row.latest);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    }
+    for (const group of groups.values()) {
+      group.sort(([a, x], [b, y]) => (ascending ? 1 : -1) * (metric(x.values) - metric(y.values)) || a.localeCompare(b));
+      const row = group[0][1];
+      target.append(node('p', stamp(row.observed_end ?? row.latest) + ' · ' + group.length + t(' 銘柄', ' assets') +
+        (group.length === 1 ? t('（比較先なし）', ' (no comparable peer)') : ''), 'caption'));
+      rankBars(target, group.map(([symbol, row]) => ({label:symbol, value:metric(row.values),
+        text:display(metric(row.values)), note:row.matched ? t('検出', 'Detected') : t('条件未達', 'Below rule'),
+        href:assetMethod(symbol, id)})), bars);
+    }
+    if (!groups.size) target.append(unavailable());
+  }
+
   const volumeCard = card(t('出来高急増ランキング', 'Volume surge ranking'));
   const volumeRows = Object.entries(available('CI-S01')).filter(([, row]) => fresh(row.latest))
     .sort(([, a], [, b]) => b.values.volume_ratio - a.values.volume_ratio);
@@ -86,16 +109,18 @@ export function mountSignalDashboard(host, market, ui) {
     'Compared with the median of 20 comparable preceding observations. Detection requires at least 2× volume and a close change within ±3%.'), 'caption'));
   rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
     text:multiplier.format(row.values.volume_ratio) + '×', note:(row.matched ? t('検出', 'Detected') : t('条件未達', 'Below rule')) +
-      ' · ' + stamp(row.latest)})), {baseline:2});
+      ' · ' + stamp(row.latest), href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
   if (turnover.length) {
-    const baselines = turnover.filter(([, row]) => row.volume_median_usd_30d > 0)
+    const latestReference = Math.max(...turnover.map(([, row]) => Date.parse(row.time)));
+    const baselines = turnover.filter(([, row]) => row.volume_median_usd_30d > 0 && Date.parse(row.time) === latestReference)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h / row.volume_median_usd_30d,
-        note:'$' + formatNumber(row.volume_usd_24h) + ' / $' + formatNumber(row.volume_median_usd_30d)}))
-      .sort((a, b) => b.value - a.value);
+        href:assetMethod(symbol, 'CI-S01'), note:'$' + formatNumber(row.volume_usd_24h) + ' / $' + formatNumber(row.volume_median_usd_30d)}))
+      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
     if (baselines.length) {
       volumeCard.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
         node('p', t('参考比較 ', 'Reference comparison for ') + baselines.length + t(' 銘柄。提供元の複数市場集計（USD）。S01の検出と成績は20観測方式で集計します。',
-          ' assets. Publisher’s multi-market totals (USD). S01 detections and outcomes use the 20-observation rule.'), 'caption'));
+          ' assets. Publisher’s multi-market totals (USD). S01 detections and outcomes use the 20-observation rule.') +
+          ' · ' + date(latestReference), 'caption'));
       rankBars(volumeCard, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
       volumeCard.append(link('CoinSpectrum · CC BY 4.0', market.sources[turnover[0][1].source_url].attribution));
     }
@@ -108,6 +133,17 @@ export function mountSignalDashboard(host, market, ui) {
     volumeCard.append(current);
   }
   grid.append(volumeCard);
+
+  const holderCard = card(t('大口残高の7日間変化', 'Seven-day large-holder balance changes'));
+  holderCard.append(node('p', t('同じ大口アドレス群の残高を7日前と比較します。資産移動や保管も残高に反映されます。',
+    'Compares balances for the same large-address cohort over seven days. Transfers and custody can affect balances.'), 'caption'));
+  comparableRanking(holderCard, 'CI-S02', v => v.increase, signed, {signedBars:true});
+
+  const valuationCard = card(t('利用実績に対する評価額ランキング', 'Valuation relative to activity'));
+  valuationCard.append(node('p', t('同日・同種の銘柄を比較。活動アドレス当たりの評価額を比較群の中央値で割り、低い順に表示します。',
+    'Ranks comparable assets on the same day by valuation per active address divided by the peer median, lowest first.'), 'caption'));
+  comparableRanking(valuationCard, 'CI-S04', v => v.multiple / v.peer_median,
+    value => multiplier.format(value) + '×', {ascending:true, baseline:1, all:true});
 
   function plot(target, title, unit, rows, options = {}) {
     if (!rows.length) { target.append(unavailable()); return; }
@@ -138,7 +174,7 @@ export function mountSignalDashboard(host, market, ui) {
   const recovery = lastEvents('CI-S06')[0];
   recoveryCard.append(node('p', intent['CI-S06'], 'caption'));
   recoveryPlot(recoveryCard, recovery);
-  grid.append(recoveryCard);
+  grid.append(recoveryCard, holderCard, valuationCard);
 
   const returns = card(t('過去の分析結果', 'Historical results'));
   returns.append(node('p', t('全検証対象の、検出後24時間の平均騰落率。標本数と対象期間は分析ごとに異なります。',

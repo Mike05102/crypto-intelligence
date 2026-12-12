@@ -1,44 +1,74 @@
 const ONE_HOUR = 3600000;
-const PROVIDER = 'https://api.alternative.me/v2/ticker/?limit=0';
+export const GAINERS_SOURCE = 'https://api.alternative.me/v2/ticker/?limit=0';
+
+export function directMarketTickers(payload, slugs, now = Date.now()) {
+  if (payload?.metadata?.error !== null || !payload.data || Array.isArray(payload.data) ||
+      typeof payload.data !== 'object') return {};
+  const counts = new Map();
+  for (const row of Object.values(payload.data)) {
+    if (typeof row?.symbol === 'string') counts.set(row.symbol, (counts.get(row.symbol) ?? 0) + 1);
+  }
+  const result = {};
+  for (const [id, row] of Object.entries(payload.data)) {
+    const symbol = row?.symbol;
+    if (!Object.hasOwn(slugs, symbol) || counts.get(symbol) !== 1 || row.website_slug !== slugs[symbol] ||
+        !Number.isSafeInteger(row.id) || String(row.id) !== id || !Number.isSafeInteger(row.last_updated)) continue;
+    const observed = row.last_updated * 1000;
+    const usd = row.quotes?.USD;
+    const change = usd?.percentage_change_24h;
+    if (observed < now - ONE_HOUR || observed > now || !Number.isFinite(usd?.price) || usd.price <= 0 ||
+        !Number.isFinite(change) || change < -100 || change !== usd.percent_change_24h) continue;
+    result[symbol] = {time:new Date(observed).toISOString(), retrieved_at:new Date(now).toISOString(),
+      source_url:GAINERS_SOURCE, change_24h:change / 100, name:typeof row.name === 'string' ? row.name : symbol};
+  }
+  return result;
+}
 
 export function rankGainers(tickers, eligible, now = Date.now()) {
   return Object.entries(tickers).filter(([symbol, quote]) => {
     const observed = Date.parse(quote.time);
     const retrieved = Date.parse(quote.retrieved_at);
-    return eligible.has(symbol) && quote.source_url === PROVIDER &&
-      Number.isFinite(quote.change_24h) && quote.change_24h >= -1 &&
+    return eligible.has(symbol) && quote.source_url === GAINERS_SOURCE &&
+      Number.isFinite(quote.change_24h) && quote.change_24h > 0 &&
       now - ONE_HOUR <= observed && observed <= retrieved && retrieved <= now;
   }).sort(([a,x],[b,y]) => y.change_24h - x.change_24h || (a < b ? -1 : 1)).slice(0,3);
 }
 
-export function renderGainers(tickers, eligible, {node, $, t, link, date, names, makePortrait}) {
-  const ranked = rankGainers(tickers, eligible);
+export function renderGainers(ranked, loading, {node, $, t, link, date, names, makePortrait}) {
   const list = $('gainers-list');
-  const positive = ranked.length === 3 && ranked.every(([, quote]) => quote.change_24h > 0);
-  $('gainers-title').textContent = positive ? t('24時間上昇率 TOP3', 'Top 3 24-hour gainers') :
-    t('24時間騰落率上位', 'Top 24-hour movers');
-  $('gainers-note').textContent = ranked.length ?
-    t('国内現物の取扱確認済み · USD建て24時間騰落率 · 取得時刻 JST',
-      'Documented domestic spot access · 24-hour change in USD · Retrieval time JST') :
-    t('過去1時間に取得した適格な24時間騰落率はありません。', 'No eligible 24-hour returns received in the past hour.');
-  if (list.dataset.signature === JSON.stringify(ranked)) return;
+  const note = $('gainers-note');
+  const status = loading ? t('最新の24時間騰落率を確認中です。', 'Checking the latest 24-hour returns.') : ranked.length ?
+    t(`国内現物・USD建て · 直近1時間の適格な上昇 ${ranked.length} / 3枠 · 観測時刻 JST`,
+      `Domestic spot access · USD returns · ${ranked.length} of 3 slots · Observation time JST`) :
+    t('直近1時間に表示できる上昇銘柄はありません。', 'No eligible gainers with observations in the past hour.');
+  if (note.textContent !== status) note.textContent = status;
+  if (list.dataset.signature === JSON.stringify(ranked)) return false;
   list.dataset.signature = JSON.stringify(ranked);
   const percent = new Intl.NumberFormat(document.documentElement.lang,
     {style:'percent',signDisplay:'exceptZero',maximumFractionDigits:2});
-  list.replaceChildren(...ranked.map(([symbol, quote], i) => {
+  list.replaceChildren(...Array.from({length:3}, (_, i) => {
+    const rank = node('span', '#' + (i + 1), 'gainer-rank');
+    rank.dataset.place = String(i + 1);
+    if (!ranked[i]) {
+      const placeholder = node('div', null, 'gainer-missing');
+      placeholder.append(rank, node('span', '—', 'gainer-change'),
+        node('span', t('適格データ待ち', 'Awaiting data'), 'gainer-name'));
+      return placeholder;
+    }
+    const [symbol, quote] = ranked[i];
     const card = link('', '#signals/' + encodeURIComponent(symbol) + '/chart');
     card.dataset.asset = symbol;
     card.dataset.change = quote.change_24h;
-    const rank = node('span', '#' + (i + 1), 'gainer-rank');
     const move = node('strong', percent.format(quote.change_24h), 'gainer-change');
-    move.dataset.direction = quote.change_24h > 0 ? 'up' : quote.change_24h < 0 ? 'down' : 'flat';
-    const clock = node('time', date(quote.retrieved_at));
-    clock.dateTime = quote.retrieved_at;
-    clock.title = t('観測 ', 'Observed ') + date(quote.time);
-    const portrait = makePortrait(symbol);
-    card.append(rank, move, node('strong', symbol, 'gainer-ticker'), node('span', names.get(symbol) ?? symbol, 'gainer-name'));
+    const clock = node('time', date(quote.time));
+    clock.dateTime = quote.time;
+    clock.title = t('取得 ', 'Retrieved ') + date(quote.retrieved_at);
+    const portrait = makePortrait(symbol, 'eager');
+    card.append(rank, move, node('strong', symbol, 'gainer-ticker'),
+      node('span', t(names.get(symbol) ?? symbol, quote.name ?? names.get(symbol) ?? symbol), 'gainer-name'));
     if (portrait) card.append(portrait);
     card.append(clock);
     return card;
   }));
+  return true;
 }

@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ci.sources import (BINANCE_JP_LISTING, BINANCE_JP_TAO, BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
+from ci.sources import (BINANCE_JP_LISTING, BINANCE_JP_TAO, BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBI_CC_BERA_SPOT, SBI_DMM_SPOT, SBI_TON_SUI_SPOT, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 DAY = 86400
@@ -24,6 +24,13 @@ BINANCE_OPENINGS = (
     (('GIGGLE','MEME','TRB'), '2026-06-26', BINANCE_JP_LISTING, '2026-06-23T08:00:00+00:00', '2026-12-11T22:37:49+00:00'),
     (('TAO',), '2026-01-09', BINANCE_JP_TAO, '2026-01-06T08:00:00+00:00', '2026-12-11T22:38:39+00:00'),
 )
+SBI_OPENINGS = (
+    (('ALGO','APE','AXS','BAT','CHZ','ENJ','ETC','FCR','MKR','MONA','NIDT','OMG','SAND','TRX'),
+     '2025-02-26', SBI_DMM_SPOT, None),
+    (('TON','SUI'), '2026-03-11', SBI_TON_SUI_SPOT, 'dealer'),
+    (('CC','BERA'), '2026-03-25', SBI_CC_BERA_SPOT, 'dealer'),
+)
+SBI_REVIEWED_AT = '2026-12-12T00:26:02+00:00'
 
 
 def listing_news(symbols):
@@ -42,6 +49,21 @@ def listing_news(symbols):
                         'The opening date anchors a comparison using licensed daily closes.'],
                    next=['最新の取扱条件と、前後の価格系列に欠測がないかを確認する。',
                          'Check current venue terms and price observations on either side of the opening.'])
+    for affected, day, url, mode in SBI_OPENINGS:
+        assets = sorted(symbols.intersection(affected))
+        if not assets:
+            continue
+        ja, en = '・'.join(assets), ', '.join(assets)
+        change = (['DMM Bitcoinからの資産移管に伴い、SBI VCトレードでこれらの銘柄の現物取扱いが始まった。',
+                   'SBI VC Trade introduced spot access to these assets as part of the DMM Bitcoin asset transfer.'] if mode is None else
+                  ['SBI VCトレードの販売所で現物の取扱いが始まった。', 'SBI VC Trade opened access on its spot dealer service.'])
+        yield dict(symbol=assets[0], symbols=assets, url=url, event_date=day, state='published',
+                   category='listing', published_at=day, retrieved_at=SBI_REVIEWED_AT,
+                   title=[f'SBI VCトレードが{ja}の現物取扱いを開始', f'SBI VC Trade opens spot access for {en}'],
+                   change=change, why=['国内の購入先が増えた時点として、許諾済み日足で市場の変化を追える。',
+                                       'The opening adds a domestic buying venue and a date for comparing licensed price observations.'],
+                   next=['現在の取扱方式と、分析欄にある前後の日足の有無を確認する。',
+                         'Check current trading modes and whether the analysis has daily prices around the opening.'])
 
 
 def announcement(title, item, feed):
@@ -96,6 +118,8 @@ def collect(symbols, histories, official=()):
            '2026-12-03T03:30:00+00:00') for symbol in ('TRX', 'GRAM', 'ATOM', 'XDC')),
         *((symbol, day, source, 'Binance Japan', published, 'order_book', retrieved)
           for affected, day, source, published, retrieved in BINANCE_OPENINGS for symbol in affected),
+        *((symbol, day, source, 'SBI VC Trade', day, mode, SBI_REVIEWED_AT)
+          for affected, day, source, mode in SBI_OPENINGS for symbol in affected),
     ]
     reviewed = {(symbol, day, operator) for symbol, day, _, operator, *_ in notices}
     for item in official:
