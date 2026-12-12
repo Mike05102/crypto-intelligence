@@ -7,6 +7,7 @@ from ci.network_signals import DAY, timestamp, usage_ratios
 from ci.sources import GROWTHEPIE
 
 CHAINS = {
+    'ethereum': ('ETH', 'Ethereum', '2015-07-30'),
     'arbitrum': ('ARB', 'Arbitrum One', '2023-03-24'),
     'optimism': ('OP', 'OP Mainnet', '2022-06-01'),
     'mantle': ('MNT', 'Mantle', '2023-07-18'),

@@ -185,6 +185,7 @@ RELEASE_REPOSITORIES = {
     'FLR': 'flare-foundation/go-flare',
     'GRT': 'graphprotocol/graph-node',
     'HBAR': 'hiero-ledger/hiero-consensus-node',
+    'MANA': 'decentraland/unity-explorer',
     'IMX': 'immutable/ts-immutable-sdk',
     'IOST': 'iost-official/go-iost',
     'IOTX': 'iotexproject/iotex-core',

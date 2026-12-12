@@ -11,6 +11,7 @@ HORIZONS = (1, 6, 24, 72, 168, 720)
 RECOVERY_FEE = .005
 OUTCOME_COST_SCENARIO = .005
 DAY = 86400
+CURRENT_DAYS = 7
 HOLDOUT_START = int(datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp())
 RULES = {
     'CI-S01': ('出来高急増', 'Volume surge', '直前20日中央値の2倍以上、当日終値変動の絶対値3%以下', 'At least 2× prior 20-day median volume, with close change within ±3%'),
@@ -132,29 +133,31 @@ def evaluate(events, histories, *, from_event=0, before_exit=None, rules=RULES, 
         results = []
         candidates = [event for event in events if event['id'] == rule and event['time'] >= from_event]
         for hours in horizons:
-            gross, relative, adverse = [], [], []
+            outcomes = []
             last_exit = {}
             for event in candidates:
                 symbol = event['symbol']
                 result = observed_return(event, hours, prices, last_exit.get(symbol, 0), before_exit)
                 if result is None:
                     continue
-                gross.append(result['change'])
-                adverse.append(result['max_adverse'])
-                if result['btc_difference'] is not None:
-                    relative.append(result['btc_difference'])
+                outcomes.append(result)
                 last_exit[symbol] = result['end']
-            count = len(gross)
-            wins = sum(value > 0 for value in gross)
-            average = mean(gross) if count else None
-            results.append(dict(hours=hours, count=count, up_probability=wins/count if count else None,
-                                mean=average, median=median(gross) if count else None,
-                                max_adverse=min(adverse) if count else None, wilson_95=wilson(wins,count),
-                                btc_mean_difference=mean(relative) if relative else None, btc_count=len(relative),
-                                net=None, net_scenario=average - OUTCOME_COST_SCENARIO if count else None,
-                                independent=None, prospective=None))
+            results.append(dict(hours=hours, **outcome_summary(outcomes), net=None, independent=None, prospective=None))
         summary[rule] = results
     return summary
+
+
+def outcome_summary(outcomes):
+    gross = [result['change'] for result in outcomes]
+    relative = [result['btc_difference'] for result in outcomes if result['btc_difference'] is not None]
+    count = len(gross)
+    wins = sum(value > 0 for value in gross)
+    average = mean(gross) if count else None
+    return dict(count=count, up_probability=wins/count if count else None,
+                mean=average, median=median(gross) if count else None,
+                max_adverse=min(result['max_adverse'] for result in outcomes) if count else None,
+                wilson_95=wilson(wins,count), btc_mean_difference=mean(relative) if relative else None,
+                btc_count=len(relative), net_scenario=average - OUTCOME_COST_SCENARIO if count else None)
 
 
 def joint_recovery(events, histories):
@@ -225,7 +228,10 @@ def annotate_btc_regime(events, prices):
 
 
 def analyze(market, turnover=()):
+    from ci.spike_research import PATTERN_RULES, research
+
     coverage = {rule: {} for rule in RULES}
+    checks = {}
 
     def observe(rule, symbol, when, values, matched, sources, available=None, retrieved=None):
         row = coverage[rule].setdefault(symbol, dict(first=when, latest=when, checks=0, matches=0, observations={}))
@@ -236,6 +242,13 @@ def analyze(market, turnover=()):
             row.update(latest=when, values=values, matched=bool(matched), sources=sources,
                        available_at=available, retrieved_at=retrieved)
         row['observations'][when] = dict(time=when, values=values, matched=bool(matched))
+        if rule in PATTERN_RULES:
+            # Midnight closes belong to the UTC session that just finished.
+            by_rule = checks.setdefault((symbol, (when - 1) // DAY), {})
+            clock = max(when, available or when)
+            existing = by_rule.get(rule)
+            if not existing or (when, clock) < existing[:2]:
+                by_rule[rule] = (when, clock, bool(matched))
 
     events = []
     for symbol, series in market['history'].items():
@@ -325,6 +338,7 @@ def analyze(market, turnover=()):
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, outcome_cost_scenario=OUTCOME_COST_SCENARIO,
+                spike_research=research(checks, prices, market.get('price_series_aliases', {}), timestamp(market['built_at'])),
                 joint_recovery=joint_recovery(events, market['history']),
                 recovery_regimes=recovery, pool_volume_windows=pool_count,
                 multi_pool_volume_windows=market_count,

@@ -53,6 +53,10 @@ export function assetSignalStatus(row, id, t, market, symbol) {
   if (id === 'CI-S02' && market.holder_cohorts?.[symbol]?.status === 'historical') {
     return t('分析済み・過去の公開残高', 'Evaluated · historical published balances');
   }
+  const elapsed = Date.now() - row.latest * 1000;
+  if (elapsed > (market.signals.current_window_days ?? 7) * 86400000) {
+    return t('過去の正式判定 · 最新観測なし', 'Historical assessment · no recent check');
+  }
   if (row.matched) return t('分析済み・条件に該当', 'Evaluated · threshold met');
   if (id === 'CI-S01' || id === 'CI-S03') return t('分析済み・急増なし', 'Evaluated · no surge');
   return t('分析済み・条件未達', 'Evaluated · below threshold');

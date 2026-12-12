@@ -22,6 +22,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
     assert(await page.locator('#research-links a[href="/assets/xrp/#quantum"]').isVisible());
+    assert(await page.locator('#spike-study a[href="/spike-research.json"]').isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes h2').waitFor();
@@ -224,6 +225,10 @@ try {
     const rules = page.locator('.signal-rule-button');
     await rules.first().waitFor();
     assert.equal(await rules.count(), 8);
+    const study = page.locator('#spike-analysis');
+    assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
+    await study.getByLabel('評価期間').selectOption('24');
+    assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
     const balanceRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'大口残高の7日間変化'})});
     await balanceRank.getByRole('link', {name:'GRAM', exact:true}).waitFor();
     assert.match(await balanceRank.innerText(), /比較先なし/);

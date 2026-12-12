@@ -60,6 +60,7 @@ def align(series, caps):
 
     panel = [snapshot(day) for day in sorted(days)]
     latest = max(panel, key=lambda row: (row['paired'], row['day']))
+    recent = next((row for row in reversed(panel) if row['paired']), latest)
     coverage = {
         symbol: dict(address_days=sum(series.get(symbol, {}).get(day) is not None for day in days),
                      cap_days=len(cap_days.get(symbol, {})),
@@ -69,7 +70,7 @@ def align(series, caps):
     }
     qualifying = [day for day in panel if sum(bool(row['addresses'] and row['cap_usd'] and not row['estimated'])
                                             for row in day['rows']) >= 6]
-    return dict(latest, coverage=coverage, first_day=panel[0]['day'], last_day=panel[-1]['day'],
+    return dict(latest, latest_aligned=recent, coverage=coverage, first_day=panel[0]['day'], last_day=panel[-1]['day'],
                 bin_counts={count: sum(day['paired'] == count for day in panel) for count in range(len(CHAINS) + 1)},
                 qualifying_days=len(qualifying), latest_qualifying=qualifying[-1] if qualifying else None)
 

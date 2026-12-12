@@ -116,6 +116,8 @@ def verify(revision):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
         if 'id="research-links"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' not in page:
             raise ValueError(f'Market research and ranking links are missing on {route}')
+        if 'id="spike-study"' not in page or 'href="/spike-research.json"' not in page:
+            raise ValueError(f'Spike study is missing from initial HTML on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
@@ -219,6 +221,22 @@ def verify(revision):
             or set(signal_coverage['assets']) != set(market['quote_audit']['by_asset'])
             or signal_coverage['totals']['possible'] != len(signal_coverage['assets']) * len(market['signals']['rules'])):
         raise ValueError('Published analysis coverage is inconsistent')
+    totals = signal_coverage['totals']
+    for total, current, historical in (('inputs','current_inputs','historical_only_inputs'),
+                                       ('judged','current_judged','historical_only_judged')):
+        if totals[total] != totals[current] + totals[historical]:
+            raise ValueError('Current and historical coverage do not reconcile')
+    study = json.loads(get('/spike-research.json', revision))
+    recovery = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S06'])
+    if (study != market['signals']['spike_research'] or brief['spike_study']['threshold'] != study['spike_return']
+            or brief['spike_study']['split'] != study['split']
+            or brief['spike_study']['example'] != next(row for row in recovery['horizons'] if row['hours'] == 168)):
+        raise ValueError('Published spike study is out of sync')
+    for rule in market['signals']['rules']:
+        for status in forward['statuses'][rule].values():
+            if (status['registered'] != status['waiting'] + status['missing_prices'] + status['measured']
+                    or not 0 <= status['evaluated'] <= status['measured']):
+                raise ValueError('Prospective horizon outcomes do not reconcile')
     print('Signal coverage:', signal_coverage['totals'])
     print(f'Sitemaps: XML {len(urls)} URLs / {len(sitemap_body)} B, '
           f'core {len(core_urls)} URLs / {len(core_body)} B, text {len(lines)} URLs / {len(text)} B')

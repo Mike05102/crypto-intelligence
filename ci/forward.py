@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ci.signals import RULES, evaluate, recovery_regimes
+from ci.signals import RULES, close_prices, evaluate, observed_return, recovery_regimes
 
 DAY = 86400
 RETENTION_DAYS = 90
@@ -40,7 +40,8 @@ def merge(records, events, captured_at):
     return sorted(retained.values(), key=lambda row: (row['captured_at'], row['id'], row['symbol'], row['time']))
 
 
-def summarize(records, histories):
+def summarize(records, histories, cutoff=None):
+    cutoff = cutoff if cutoff is not None else int(datetime.now(timezone.utc).timestamp())
     entries = [dict(row, entry=(row['captured_at'] // DAY + 1) * DAY) for row in records]
     entries.sort(key=lambda row: row['entry'])
     groups = {}
@@ -50,16 +51,30 @@ def summarize(records, histories):
     for (symbol, rule), rows in groups.items():
         names = {row.get('price_symbol', symbol) for row in rows} | {'BTC'}
         prices = {name: histories[name] for name in names & histories.keys()}
-        results = evaluate(rows, prices, rules=(rule,))[rule]
+        results = evaluate(rows, prices, rules=(rule,), before_exit=cutoff + 1)[rule]
         by_asset.setdefault(symbol, {})[rule] = dict(
             registered=len(rows), latest_capture=max(row['captured_at'] for row in rows),
             settled=[result for result in results if result['count']])
+    results = evaluate(entries, histories, before_exit=cutoff + 1)
+    prices = close_prices(histories)
+    statuses = {}
+    for rule, evaluated in results.items():
+        candidates = [row for row in entries if row['id'] == rule]
+        statuses[rule] = {}
+        for row in evaluated:
+            hours = row['hours']
+            if hours not in (24, 72, 168, 720):
+                continue
+            waiting = sum(entry['entry'] + hours * 3600 > cutoff for entry in candidates)
+            measurable = sum(observed_return(entry, hours, prices, before_exit=cutoff + 1) is not None for entry in candidates)
+            statuses[rule][hours] = dict(registered=len(candidates), waiting=waiting,
+                missing_prices=len(candidates) - waiting - measurable, measured=measurable, evaluated=row['count'])
     return dict(retention_days=RETENTION_DAYS,
                 counts={rule: sum(row['id'] == rule for row in entries) for rule in RULES},
                 first_capture=min((row['captured_at'] for row in entries), default=None),
                 latest_capture=max((row['captured_at'] for row in entries), default=None),
                 by_asset=by_asset,
-                results=evaluate(entries, histories),
+                results=results, statuses=statuses,
                 recovery_regimes=recovery_regimes(entries, histories))
 
 

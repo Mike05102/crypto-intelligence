@@ -5,7 +5,7 @@ import re
 from html import escape
 
 from ci.asset_pages import write_pages
-from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, linked_news, public_index
+from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, timestamp
 from ci.policy import write_policies
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
@@ -50,6 +50,48 @@ def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
     (output / 'sitemap.txt').write_text('\n'.join(urls) + '\n', encoding='utf-8')
 
 
+def research_preview(brief, language):
+    ja = language == 'ja'
+    labels = [('出来高の30日中央値比', 'Turnover vs. 30-day median', 'reference_turnover', 'ratio'),
+              ('固定大口群の7日変化', 'Seven-day change in fixed-holder balances', 'CI-S02', 'increase'),
+              ('利用当たりの評価額', 'Valuation relative to activity', 'CI-S04', 'multiple')]
+    rows = []
+    for jp, en, group, metric in labels:
+        groups = brief['rankings'][group]
+        if not groups:
+            continue
+        reference = group == 'reference_turnover'
+        entry = groups[0] if reference else groups[0]['items'][0]
+        count = brief['rankings']['reference_turnover_assets'] if reference else groups[0]['comparable_assets']
+        values = entry['values']
+        value = (f'{values[metric]:+.2%}' if group == 'CI-S02' else
+                 f'{values[metric] / values["peer_median"]:.2f}×' if group == 'CI-S04' else f'{values[metric]:.2f}×')
+        chart = entry['chart'] if ja else entry['chart_en']
+        credit = entry['attribution']
+        rows.append(f'<li>{escape(jp if ja else en)} · {href(chart, entry["symbol"])} {value} · '
+                    f'{count} {"銘柄" if ja else "assets"} · {timestamp(entry["observed_at"], language)} · '
+                    f'{href(credit.get("attribution", entry["source"]), credit.get("publisher", "Source"))}</li>')
+    study = brief['spike_study']
+    horizon = study['example']
+    title = '急騰前の特徴を過去データで検証' if ja else 'Historical study of signals before sharp gains'
+    method = ('終値ベースで+10%以上を急騰と定義。固定条件から次のUTC終値に入り、同じ銘柄で評価期間が重ならないよう集計しました。'
+              if ja else 'A sharp gain is a close-to-close return of at least 10%. The study enters at the next UTC close and excludes overlapping windows for the same asset.')
+    summary = []
+    for period, name in [('early', '分割前' if ja else 'Before the split'), ('late', '分割後' if ja else 'After the split')]:
+        counts = []
+        for key in ('matched', 'comparison'):
+            group = horizon[period][key]
+            counts.append(f'{group["spikes"]} / {group["count"]}' if group['count'] else '—')
+        summary.append(f'<li>{name} · {"回復条件あり／なし" if ja else "Recovery matched / comparison"} '
+                       f'{counts[0]} · {counts[1]}</li>')
+    since = timestamp(study['split'], language)
+    rankings = '<ul>' + ''.join(rows) + '</ul>' if rows else ''
+    return (rankings + f'<section id="spike-study"><h3>{title}</h3><p>{method}</p>'
+            f'<p>{"7日後の回復条件と急騰件数／標本数。分割日" if ja else "Seven-day sharp gains / observations for the recovery rule. Split"} {since}</p>'
+            f'<ul>{"".join(summary)}</ul><p><a href="/spike-research.json">'
+            f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a></p></section>')
+
+
 def metadata(output, registry=None, *, market=None):
     origin = os.getenv('CI_SITE_ORIGIN', '')
     publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')
@@ -79,6 +121,7 @@ def metadata(output, registry=None, *, market=None):
     (output / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#11243b"/><path d="M33 19H24a13 13 0 0 0 0 26h9M43 19v26" fill="none" stroke="#65e5df" stroke-width="6" stroke-linecap="round"/></svg>', encoding='utf-8')
     files = {'ja': '/', 'en': '/en/'}
     index = public_index() if market else {}
+    brief = export(output, market, origin, index) if market else None
     asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
         news=linked_news(market, index) if market else None) if registry is not None else ([], [], {}))
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
@@ -122,7 +165,8 @@ def metadata(output, registry=None, *, market=None):
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and sources' if english else '注目の分析と出典'
-            content = content.replace('<!-- research-links -->', f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul></section>')
+            content = content.replace('<!-- research-links -->',
+                f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul>{research_preview(brief, language)}</section>')
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
@@ -130,8 +174,6 @@ def metadata(output, registry=None, *, market=None):
         for path in asset_paths:
             target = output / path.strip('/') / 'index.html'
             target.write_text(analytics_tag(target.read_text(encoding='utf-8'), analytics), encoding='utf-8')
-    if market:
-        export(output, market, origin, index)
     entry_paths = [*files.values(), *write_policies(output, origin, public, analytics=bool(analytics and public))]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
     write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries, modified)

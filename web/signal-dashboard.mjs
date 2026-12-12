@@ -1,7 +1,7 @@
 import {DAY, pricePlot} from './price-chart.mjs';
 
 export function mountSignalDashboard(host, market, ui) {
-  const {node, table, link, t, date, format, pct, chartLabels, names, venues} = ui;
+  const {node, table, link, t, date, format, pct, chartLabels, names, venues, symbols, currentTurnover} = ui;
   const {signals, history} = market;
   const rules = Object.keys(signals.rules);
   const available = id => signals.coverage[id] ?? {};
@@ -44,9 +44,12 @@ export function mountSignalDashboard(host, market, ui) {
   const unavailable = () => node('p', t('検証できる観測値がまだ揃っていません。', 'Comparable observations are still pending.'), 'signal-empty');
   const grid = node('div', null, 'signal-overview');
   const metrics = node('div', null, 'signal-metrics');
+  const counts = signals.coverage_totals;
   for (const [label, value] of [
     [t('実データで判定', 'Rules with data'), signals.evaluated.length + ' / ' + rules.length],
     [t('24時間出来高の観測', '24h turnover coverage'), formatNumber(turnover.length) + t(' 銘柄', ' assets')],
+    ...(counts ? [[t('直近7日の正式判定', 'Formal checks within seven days'), formatNumber(counts.current_judged)],
+      [t('過去のみの正式判定', 'Historical-only assessments'), formatNumber(counts.historical_only_judged)]] : []),
   ]) {
     const item = node('div', null, 'signal-metric');
     item.append(node('span', label), node('strong', value));
@@ -110,28 +113,43 @@ export function mountSignalDashboard(host, market, ui) {
   rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
     text:multiplier.format(row.values.volume_ratio) + '×', note:(row.matched ? t('検出', 'Detected') : t('条件未達', 'Below rule')) +
       ' · ' + stamp(row.latest), href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
-  if (turnover.length) {
-    const latestReference = Math.max(...turnover.map(([, row]) => Date.parse(row.time)));
-    const baselines = turnover.filter(([, row]) => row.volume_median_usd_30d > 0 && Date.parse(row.time) === latestReference)
+  const liveVolume = node('div');
+  volumeCard.append(liveVolume);
+  function updateVolume() {
+    const readings = currentTurnover ? symbols.flatMap(symbol => {
+      const row = currentTurnover(symbol);
+      return row ? [[symbol, row]] : [];
+    }) : turnover;
+    const latestReference = Math.max(...readings.filter(([,row]) => row.volume_median_usd_30d > 0)
+      .map(([, row]) => Date.parse(row.time)));
+    const baselines = readings.filter(([, row]) => row.volume_median_usd_30d > 0 && Date.parse(row.time) === latestReference)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h / row.volume_median_usd_30d,
         href:assetMethod(symbol, 'CI-S01'), note:'$' + formatNumber(row.volume_usd_24h) + ' / $' + formatNumber(row.volume_median_usd_30d)}))
       .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+    const wasOpen = liveVolume.querySelector('details')?.open ?? false;
+    liveVolume.replaceChildren();
     if (baselines.length) {
-      volumeCard.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
+      liveVolume.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
         node('p', t('参考比較 ', 'Reference comparison for ') + baselines.length + t(' 銘柄。提供元の複数市場集計（USD）。S01の検出と成績は20観測方式で集計します。',
           ' assets. Publisher’s multi-market totals (USD). S01 detections and outcomes use the 20-observation rule.') +
-          ' · ' + date(latestReference), 'caption'));
-      rankBars(volumeCard, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
-      volumeCard.append(link('CoinSpectrum · CC BY 4.0', market.sources[turnover[0][1].source_url].attribution));
+          ' · ' + date(latestReference) + (Date.now() - latestReference > 3600000 ? t(' · 更新遅れ', ' · Delayed') : ''), 'caption'));
+      rankBars(liveVolume, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
+      const source = readings.find(([, row]) => Date.parse(row.time) === latestReference)?.[1].source_url;
+      if (market.sources[source]) liveVolume.append(link('CoinSpectrum · CC BY 4.0', market.sources[source].attribution));
     }
+    if (!readings.length) return;
     const current = node('details', null, 'signal-secondary');
+    current.open = wasOpen;
     current.append(node('summary', t('24時間の現物出来高ランキング', '24h spot turnover ranking')),
       node('p', t('複数市場の合計参考値（USD）。同銘柄の過去値との比較は上段に表示します。',
         'Indicative USD totals from multiple spot venues. The ranking above compares each asset with its own history.'), 'caption'));
-    rankBars(current, turnover.map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h,
+    rankBars(current, [...readings].sort(([,a],[,b]) => b.volume_usd_24h - a.volume_usd_24h)
+      .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h,
       text:'$' + formatNumber(row.volume_usd_24h), note:date(row.time)})));
-    volumeCard.append(current);
+    liveVolume.append(current);
   }
+  updateVolume();
+  document.addEventListener('ci-market-observations', updateVolume);
   grid.append(volumeCard);
 
   const holderCard = card(t('大口残高の7日間変化', 'Seven-day large-holder balance changes'));
@@ -144,6 +162,20 @@ export function mountSignalDashboard(host, market, ui) {
     'Ranks comparable assets on the same day by valuation per active address divided by the peer median, lowest first.'), 'caption'));
   comparableRanking(valuationCard, 'CI-S04', v => v.multiple / v.peer_median,
     value => multiplier.format(value) + '×', {ascending:true, baseline:1, all:true});
+  const latestPayment = market.payment_peers?.latest_aligned;
+  if (latestPayment?.paired) {
+    const payment = latestPayment.rows.filter(row => row.addresses && row.cap_usd)
+      .map(row => ({...row, ratio:row.cap_usd / row.addresses})).sort((a,b) => a.ratio - b.ratio);
+    const panel = node('details', null, 'signal-secondary');
+    const timely = fresh(Date.parse(latestPayment.end) / 1000);
+    panel.append(node('summary', timely ? t('送金系PoWの最新同日参考比較', 'Latest same-day reference for payment PoW') :
+      t('送金系PoWの過去の同日参考比較', 'Historical same-day reference for payment PoW')),
+      node('p', date(latestPayment.end) + ' · ' + payment.length + t(' 銘柄。発行量推計を含み、正式な割安度判定とは別の集計です。',
+        ' assets. May include issued-supply estimates and is separate from the formal valuation rule.'), 'caption'),
+      table([t('銘柄','Asset'), t('活動アドレス','Active addresses'), t('評価／アドレス','USD per address')],
+        payment.map(row => [row.symbol, formatNumber(row.addresses), (row.estimated ? '≈ ' : '') + '$' + formatNumber(row.ratio)])));
+    valuationCard.append(panel);
+  }
 
   function plot(target, title, unit, rows, options = {}) {
     if (!rows.length) { target.append(unavailable()); return; }
@@ -434,4 +466,72 @@ export function mountSignalDashboard(host, market, ui) {
     }
   }
   selectRule('CI-S01');
+
+  const study = signals.spike_research;
+  if (study) {
+    const research = card(t('急騰前の特徴 · 過去データ検証', 'Signals before sharp gains · historical study'));
+    research.id = 'spike-analysis';
+    const pattern = node('select');
+    const horizon = node('select');
+    const results = node('div');
+    study.patterns.forEach((row, index) => {
+      const option = node('option', row.rules.map(id => word(id, 0)).join(' + '));
+      option.value = index;
+      pattern.append(option);
+      if (row.rules.length === 1 && row.rules[0] === 'CI-S06') pattern.value = index;
+    });
+    for (const hours of [24,72,168,720]) {
+      const option = node('option', hours === 24 ? '24h' : hours / 24 + 'd');
+      option.value = hours;
+      horizon.append(option);
+    }
+    horizon.value = 168;
+    const controls = node('div', null, 'world-controls');
+    const patternLabel = node('label', t('検証条件 ', 'Conditions '));
+    const horizonLabel = node('label', t('評価期間 ', 'Outcome horizon '));
+    patternLabel.append(pattern);
+    horizonLabel.append(horizon);
+    controls.append(patternLabel, horizonLabel);
+    research.append(node('p', t('次のUTC終値から終値ベースで+10%以上を急騰と定義。比較群は、同じ条件を評価できたが成立しなかった観測です。',
+      'A sharp gain is at least +10% from the next UTC close to the exit close. The comparison group could be evaluated under the same conditions but did not match.'), 'caption'),
+      node('p', t('分割日時 ', 'Time split ') + stamp(study.split) + ' · ' +
+        t('同じ価格系列では期間を重複させず、条件揃い後の終値から追跡。費用は往復0.5%を仮定します。',
+          'Non-overlapping windows per price series start after the inputs were available. Net returns assume a 0.5% round trip.'), 'caption'), controls, results);
+    function showStudy() {
+      const selected = study.patterns[Number(pattern.value)].horizons.find(row => row.hours === Number(horizon.value));
+      const rows = [[t('分割前','Earlier'),selected.early], [t('分割後','Later'),selected.late]].flatMap(([period,group]) =>
+        [[t('該当','Matched'),group.matched], [t('比較','Comparison'),group.comparison]].map(([label,row]) => ({period,label,row})));
+      results.replaceChildren(node('p', selected.minimum_met ?
+        t('両期間の各群で10標本以上。集計は記述統計で、対象銘柄・市場環境の差が残ります。',
+          'All groups in both periods have at least ten observations. This is descriptive and remains subject to differences in assets and market conditions.') :
+        t('標本不足。両期間の各群で10標本が揃うまでは探索結果です。',
+          'Insufficient samples. The results remain exploratory until each group in both periods has ten observations.'), 'caption'));
+      rankBars(results, rows.filter(({row}) => row.count).map(({period,label,row}) => ({label:period + ' · ' + label,
+        value:row.spike_probability, text:pct(row.spike_probability),
+        note:t('急騰 ', 'Sharp gains ') + row.spikes + '/' + row.count})), {baseline:1});
+      results.append(table([t('期間と条件','Period and group'), 'N', t('急騰率（95%区間）','Sharp gain rate (95% interval)'),
+        t('平均','Mean'), t('中央値','Median'), t('上昇割合','Share up'), t('対BTC平均差','Mean versus BTC'),
+        t('費用後平均','Mean after costs')], rows.map(({period,label,row}) => [period + ' · ' + label,
+          row.count, row.count ? pct(row.spike_probability) + ' (' + row.spike_wilson_95.map(pct).join('–') + ')' : '—',
+          signed(row.mean), signed(row.median), row.count ? pct(row.up_probability) : '—',
+          row.btc_count ? (row.btc_mean_difference * 100).toFixed(2) + ' pp (n=' + row.btc_count + ')' : '—', signed(row.net_scenario)])));
+    }
+    pattern.addEventListener('change', showStudy);
+    horizon.addEventListener('change', showStudy);
+    showStudy();
+    research.append(link(t('検証データ（JSON）','Study data (JSON)'), '/spike-research.json'));
+    if (signals.forward?.statuses) {
+      const tracking = node('details', null, 'signal-secondary');
+      tracking.append(node('summary', t('前向き検証の進捗', 'Prospective evaluation progress')),
+        node('p', t('事前登録を24時間後の価格で確認。評価済みは銘柄内で期間を重ねない集計です。',
+          'Registrations are tracked to their 24-hour price outcomes. Evaluated windows do not overlap within each asset.'), 'caption'),
+        table([t('条件','Rule'), t('登録','Registered'), t('期間待ち','Waiting'), t('価格欠損','Missing prices'), t('評価済み','Evaluated')],
+          rules.map(id => {
+            const row = signals.forward.statuses[id][24];
+            return [word(id, 0), row.registered, row.waiting, row.missing_prices, row.evaluated];
+          })));
+      research.append(tracking);
+    }
+    host.append(research);
+  }
 }

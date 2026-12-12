@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ci.network_signals import timestamp
-from ci.signals import DAY
+from ci.signals import CURRENT_DAYS, DAY
 
 BASELINE = Path('data/signal-coverage-baseline.json')
 STATES = {'inputs': 'input', 'judged': 'checks', 'historical': 'historical', 'prospective': 'prospective'}
@@ -16,6 +16,8 @@ def epoch(value):
 
 def coverage(market, symbols, baseline_path=BASELINE):
     signals = market['signals']
+    cutoff = timestamp(market['built_at'])
+    recent = cutoff - CURRENT_DAYS * DAY
     turnover = market['turnover_archive']
     valuation = market.get('token_valuation') or {}
     payment = market.get('payment_peers') or {}
@@ -73,9 +75,14 @@ def coverage(market, symbols, baseline_path=BASELINE):
                 series = sum(abs(point['end'] - opening) <= 7 * DAY for point in daily)
                 series = max(series, len(values.get('price_window', [])))
             forward = signals['forward']['by_asset'].get(symbol, {}).get(rule, {})
-            assessments[rule] = dict(input=bool(row or partial or series), checks=row.get('checks', 0),
+            last_check = row.get('latest', 0)
+            last_input = max(freshness.get(rule, 0), last_check)
+            has_input = bool(row or partial or series)
+            assessments[rule] = dict(input=has_input, checks=row.get('checks', 0),
                                      series=max(series, len(observations)) if rule != 'CI-S08' else series,
-                                     latest_input=max(freshness.get(rule, 0), row.get('latest', 0)) or None,
+                                     latest_input=last_input or None, latest_check=last_check or None,
+                                     current_input=has_input and recent <= last_input <= cutoff,
+                                     current_judged=recent <= last_check <= cutoff,
                                      historical={str(point['hours']): point['count'] for point in row.get('settled', [])},
                                      prospective={str(point['hours']): point['count'] for point in forward.get('settled', [])})
             if rule == 'CI-S01' and (symbol in turnover['by_asset'] or symbol in market['rolling_turnover']):
@@ -88,8 +95,14 @@ def coverage(market, symbols, baseline_path=BASELINE):
                           prospective=sum(bool(item[rule]['prospective']) for item in assets.values()))
                for rule in signals['rules']}
     baseline = json.loads(baseline_path.read_text(encoding='utf-8')) if baseline_path.exists() else {}
+    for rule, row in summary.items():
+        row['current_inputs'] = sum(item[rule]['current_input'] for item in assets.values())
+        row['current_judged'] = sum(item[rule]['current_judged'] for item in assets.values())
+        row['historical_only_judged'] = row['judged'] - row['current_judged']
+        row['historical_only_inputs'] = row['inputs'] - row['current_inputs']
     totals = dict(possible=len(assets) * len(signals['rules']),
-                  **{name:sum(row[name] for row in summary.values()) for name in STATES})
+                  **{name:sum(row[name] for row in summary.values()) for name in (*STATES, 'current_inputs', 'current_judged',
+                     'historical_only_inputs', 'historical_only_judged')})
     pending = {rule: [symbol for symbol, rows in assets.items() if rows[rule]['input'] and not rows[rule]['checks']]
                for rule in signals['rules']}
     changes = {}
@@ -99,5 +112,6 @@ def coverage(market, symbols, baseline_path=BASELINE):
             before = set(prior[field])
             after = {symbol for symbol, rows in assets.items() if rows[rule][key]}
             changes[rule][field] = dict(added=sorted(after - before), missing=sorted(before - after))
-    return dict(built_at=market['built_at'], candidates=len(assets), totals=totals, summary=summary, assets=assets,
+    return dict(built_at=market['built_at'], current_window_days=CURRENT_DAYS,
+                candidates=len(assets), totals=totals, summary=summary, assets=assets,
                 unjudged_with_input=pending, baseline_revision=baseline.get('revision'), changes=changes)

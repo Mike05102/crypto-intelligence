@@ -244,16 +244,25 @@ def export(output, market, origin, index):
                             if row['matched'] and instant(row['latest']) >= now - timedelta(seconds=3 * DAY))
         records[rule] = [entry(symbol, market['signals']['rules'][rule][:2], row['values'],
                                when, row['sources'][0], rule) for when,symbol,row in candidates[-3:][::-1]]
-    turnover = sorted((row['volume_usd_24h']/row['volume_median_usd_30d'],symbol,row)
-                      for symbol,row in market['rolling_turnover'].items()
-                      if row.get('volume_median_usd_30d') and instant(row['time']) >= now - timedelta(hours=1))
+    turnover = [(row['volume_usd_24h']/row['volume_median_usd_30d'],symbol,row)
+                for symbol,row in market['rolling_turnover'].items()
+                if row.get('volume_median_usd_30d') and instant(row['time']) >= now - timedelta(hours=1)]
+    latest_turnover = max((instant(row['time']) for _,_,row in turnover), default=None)
+    turnover = sorted((item for item in turnover if instant(item[2]['time']) == latest_turnover),
+                      key=lambda item:(-item[0], item[1]))
     records['rolling_turnover'] = [entry(symbol, ('出来高の公表30日中央値比', 'Turnover vs provider 30-day median'),
                                          {'ratio':ratio, 'volume_usd_24h':row['volume_usd_24h'],
                                           'baseline_usd':row['volume_median_usd_30d'], 'baseline_days':30},
-                                         row['time'],row['source_url'],'CI-S01') for ratio,symbol,row in turnover[-3:][::-1]]
+                                         row['time'],row['source_url'],'CI-S01') for ratio,symbol,row in turnover[:3]]
     for item in records['rolling_turnover']:
         item.update(evaluation='reference', expires_at=(instant(item['observed_at']) + timedelta(hours=1)).isoformat())
-    rankings = {'reference_turnover': records['rolling_turnover']}
+    rankings = {'reference_turnover': records['rolling_turnover'], 'reference_turnover_assets':len(turnover)}
+    if latest := (market.get('payment_peers') or {}).get('latest_aligned'):
+        rankings['payment_reference'] = dict(observed_at=latest['end'], comparable_assets=latest['paired'],
+            scope='payment_pow_reference', source=market['payment_peers']['source_url'],
+            status='historical' if instant(latest['end']) < now - timedelta(days=7) else 'recent',
+            items=sorted((row | {'value_per_address':row['cap_usd']/row['addresses']} for row in latest['rows']
+                          if row['cap_usd'] and row['addresses']), key=lambda row:row['value_per_address']))
     for rule, field, asc in (('CI-S01','volume_ratio',False),('CI-S02','increase',False),('CI-S04','multiple',True)):
         comparable = {}
         for symbol, row in market['signals']['coverage'][rule].items():
@@ -288,10 +297,16 @@ def export(output, market, origin, index):
                 items.append(item)
             groups.append(dict(scope=scope, observed_at=instant(when).isoformat(), comparable_assets=len(rows), items=items))
         rankings[rule] = groups
+    research = market['signals']['spike_research']
+    recovery = next(pattern for pattern in research['patterns'] if tuple(pattern['rules']) == ('CI-S06',))
+    example = next(row for row in recovery['horizons'] if row['hours'] == 168)
     doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['08:00','12:00','20:00'],
                latest_hourly_index=PUBLIC_NEWS_INDEX, movers=moves, signals=records, quantum=index.get('quantum'),
-               rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'])
+               rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
+               spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',
+                   threshold=research['spike_return'], split=research['split'], rule='CI-S06', example=example))
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
     doc['movers_kind'] = 'gainers' if moves else 'unavailable'
     (output / 'market-brief.json').write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    return doc

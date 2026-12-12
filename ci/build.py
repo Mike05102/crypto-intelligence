@@ -129,7 +129,8 @@ def main():
     durable.update({row['observed'] // SLOT: row for row in saved_rows()})
     market['signal_inputs'] = timed_inputs.merge(market['signal_inputs'], persist=persist)
     market['signals'] = analyze(market, [durable[key] for key in sorted(durable)])
-    market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
+    market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'],
+        int(datetime.fromisoformat(market['built_at']).timestamp()))
     for history in market['history'].values():
         history.pop('outcome_rows', None)
     market.pop('signal_inputs', None)
@@ -138,7 +139,11 @@ def main():
     market['signals']['coverage_path'] = 'signal-coverage.json'
     coverage_report = signal_coverage(market, symbols)
     market['signals']['reference_assets'] = coverage_report['unjudged_with_input']
+    market['signals']['current_window_days'] = coverage_report['current_window_days']
+    market['signals']['coverage_totals'] = coverage_report['totals']
     (output / market['signals']['coverage_path']).write_text(json.dumps(coverage_report,
+        separators=(',', ':'), allow_nan=False), encoding='utf-8')
+    (output / 'spike-research.json').write_text(json.dumps(market['signals']['spike_research'],
         separators=(',', ':'), allow_nan=False), encoding='utf-8')
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_turnover(turnover, output / market['turnover_archive']['path'])
