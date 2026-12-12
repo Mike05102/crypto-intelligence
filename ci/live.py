@@ -116,7 +116,8 @@ def verify(revision):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
         if 'id="research-links"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' not in page:
             raise ValueError(f'Market research and ranking links are missing on {route}')
-        if 'id="spike-study"' not in page or 'href="/spike-research.json"' not in page:
+        if ('id="spike-study"' not in page or 'href="/spike-research.json"' not in page
+                or 'href="/market-brief.json"' not in page):
             raise ValueError(f'Spike study is missing from initial HTML on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):
@@ -176,6 +177,7 @@ def verify(revision):
         raise ValueError('Production snapshot and market data disagree')
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
+            or brief.get('hourly_post_material') != {'url':brief['latest_hourly_index'], 'field':'post_material'}
             or any(row['values']['change_24h'] <= 0 for row in brief['movers'])
             or any(a['values']['change_24h'] < b['values']['change_24h']
                    for a,b in zip(brief['movers'], brief['movers'][1:]))):
@@ -235,6 +237,8 @@ def verify(revision):
             or brief['spike_study']['usage_example'] != next(row for row in usage['horizons'] if row['hours'] == 168)
             or brief['spike_study']['example'] != next(row for row in recovery['horizons'] if row['hours'] == 168)):
         raise ValueError('Published spike study is out of sync')
+    if any(not brief['spike_study']['risk_editorial'].get(language) for language in ('ja', 'en')):
+        raise ValueError('Published spike briefing lacks a downside comparison')
     for rule in market['signals']['rules']:
         for status in forward['statuses'][rule].values():
             if (status['registered'] != status['waiting'] + status['missing_prices'] + status['measured']

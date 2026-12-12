@@ -1,10 +1,11 @@
 import re
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.error import URLError
 
+from ci.briefing import hourly_post_material
 from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, item_key, refresh, strategy_filings
-from ci.sources import SEC_NEWS, STRATEGY_FILINGS
+from ci.sources import MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -29,6 +30,23 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_hourly_post_material_excludes_stale_and_unverified_prices(self):
+        now = datetime(2026, 12, 12, 3, 0, tzinfo=timezone.utc)
+        quote = dict(time=(now - timedelta(minutes=10)).isoformat(), retrieved_at=now.isoformat(),
+                     source_url=MARKET_TICKERS, change_24h=-.02)
+        table = dict(BTC=quote, ETH=quote | {'time':(now - timedelta(hours=1)).isoformat()},
+                     XRP=quote | {'retrieved_at':(now + timedelta(minutes=1)).isoformat()},
+                     SOL=quote | {'source_url':'https://example.invalid/'})
+        material = hourly_post_material(table, now, 'https://crypto-intelligence.pages.dev')
+        self.assertEqual(material['time_slots_jst'], ('06:00', '12:00', '21:00'))
+        self.assertEqual(material['fallback']['field'], 'spike_study')
+        item, = material['items']
+        self.assertEqual(item['symbol'], 'BTC')
+        self.assertEqual(item['expires_at'], '2026-12-12T03:50:00+00:00')
+        self.assertIn('11:50 JST', item['summary']['ja'])
+        self.assertIn('-2.00%', item['summary']['en'])
+        self.assertIn('/en/assets/btc/?utm_source=x&', item['share_urls']['x']['en'])
+
     def test_stale_sources_retain_first_receipt_and_visible_failure(self):
         when = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
 

@@ -10,6 +10,9 @@ from ci.signals import DAY
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 
 JST = timezone(timedelta(hours=9))
+POST_TIMES = ('06:00', '12:00', '21:00')
+POST_CHANNELS = ('x', 'reddit', 'note', 'substack')
+POST_ASSETS = ('BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX', 'LINK', 'BNB', 'DOT')
 SECTIONS = {'CI-S01': 'chart', 'CI-S02': 'fundamentals', 'CI-S03': 'fundamentals',
             'CI-S04': 'fundamentals', 'CI-S05': 'fundamentals', 'CI-S06': 'chart',
             'CI-S07': 'chart', 'CI-S08': 'news'}
@@ -105,6 +108,37 @@ def analysis_url(symbol, language, rule=None):
 
 def signed(value):
     return f'{value:+.2%}'
+
+
+def share_urls(urls, content, anchor=''):
+    return {channel: {language: address + '?' + urlencode(dict(utm_source=channel,
+            utm_medium='social' if channel in ('x', 'reddit') else 'referral',
+            utm_campaign='market_brief', utm_content=content)) + anchor
+            for language, address in urls.items()} for channel in POST_CHANNELS}
+
+
+def hourly_post_material(table, now, origin):
+    """Independent hourly material using the same verified ticker ingestion as the market list."""
+    items = []
+    for symbol in POST_ASSETS:
+        row = table.get(symbol, {})
+        if 'change_24h' not in row or row.get('source_url') != MARKET_TICKERS:
+            continue
+        observed = instant(row['time'])
+        expires = observed + timedelta(hours=1)
+        if not observed <= instant(row['retrieved_at']) <= now < expires:
+            continue
+        urls = {'ja':origin + f'/assets/{symbol.lower()}/', 'en':origin + f'/en/assets/{symbol.lower()}/'}
+        change = signed(row['change_24h'])
+        items.append(dict(symbol=symbol, change_24h=row['change_24h'], observed_at=observed.isoformat(),
+            retrieved_at=row['retrieved_at'], expires_at=expires.isoformat(), source=MARKET_TICKERS,
+            summary={'ja':f'{symbol}のUSD建て24時間変動率は{change}。{observed.astimezone(JST):%m/%d %H:%M} JST観測。出典 Alternative.me',
+                     'en':f'{symbol} moved {change} in USD over 24 hours. Observed {observed.astimezone(timezone.utc):%b %d %H:%M} UTC. Source Alternative.me'},
+            share_urls=share_urls(urls, symbol.lower()),
+            chart={language:origin + analysis_url(symbol, language) for language in urls}))
+    return dict(time_slots_jst=POST_TIMES, generated_at=now.isoformat(), items=items,
+                fallback=dict(data_url=origin + '/market-brief.json', field='spike_study',
+                              study=origin + '/spike-research.json'))
 
 
 def quantum_row(market, symbol):
@@ -220,16 +254,12 @@ def export(output, market, origin, index):
                   f' · {values["ratio"]:.2f}×' if 'ratio' in values and rule == 'CI-S01' else '')
         urls = {'ja':origin + f'/assets/{symbol.lower()}/', 'en':origin + f'/en/assets/{symbol.lower()}/'}
         anchor = '#turnover' if 'baseline_days' in values else '#' + rule if rule else ''
-        sharing = {channel: {language: address + '?' + urlencode(dict(utm_source=channel,
-                    utm_medium='social' if channel in ('x','reddit') else 'referral',
-                    utm_campaign='market_brief',utm_content=symbol.lower())) + anchor for language,address in urls.items()}
-                   for channel in ('x', 'reddit', 'note', 'substack')}
         attribution = market['sources'].get(source, {})
         return dict(symbol=symbol, name_ja=names.get(symbol,symbol), title={'ja':title[0],'en':title[1]},
                     summary={'ja':f'{symbol}の{title[0]}{amount}。{observed.astimezone(JST):%m/%d %H:%M} JST観測。',
                              'en':f'{symbol} {title[1]}{amount}. Observed {observed:%b %d %H:%M} UTC.'},
                     values=values, observed_at=observed.isoformat(), source=source,
-                    url=urls['ja'], url_en=urls['en'], share_urls=sharing,
+                    url=urls['ja'], url_en=urls['en'], share_urls=share_urls(urls, symbol.lower(), anchor),
                     attribution={key:attribution[key] for key in ('publisher','license','terms','attribution') if key in attribution},
                     chart=origin + analysis_url(symbol, 'ja', rule), chart_en=origin + analysis_url(symbol, 'en', rule),
                     portrait=origin + '/#profiles/' + quote(symbol))
@@ -308,13 +338,24 @@ def export(output, market, origin, index):
     early, late = [[sample(period, group) for group in ('matched','comparison')] for period in ('early','late')]
     editorial = dict(ja=f'利用急増後7日で終値が10%以上上昇した件数は、分割前に該当群{early[0]}、比較群{early[1]}、分割後に該当群{late[0]}、比較群{late[1]}。',
                      en=f'At least 10% gains over seven days after a usage surge: before the split, {early[0]} matched vs {early[1]} comparison; after the split, {late[0]} vs {late[1]}.')
-    doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['06:00','12:00','21:00'],
-               latest_hourly_index=PUBLIC_NEWS_INDEX, movers=moves, signals=records, quantum=index.get('quantum'),
+    down = [[f'{group["tails"][20]["down"]["hits"]}/{group["count"]}'
+             for group in (usage_example[period]['matched'],usage_example[period]['comparison'])]
+            for period in ('early','late')]
+    risk_editorial = dict(ja=f'利用急増後7日で終値が20%以上下落した件数は、分割前に該当群{down[0][0]}、比較群{down[0][1]}、分割後に該当群{down[1][0]}、比較群{down[1][1]}。',
+                          en=f'At least 20% losses over seven days after a usage surge: before the split, {down[0][0]} matched vs {down[0][1]} comparison; after the split, {down[1][0]} vs {down[1][1]}.')
+    contrasts = [usage_example[period]['contrasts'][20]['down'] for period in ('early','late')]
+    if all(contrast and contrast['difference_adjusted_interval'][0] <= 0 <= contrast['difference_adjusted_interval'][1]
+           for contrast in contrasts):
+        risk_editorial['ja'] += ' 多重比較補正後の割合差の区間は両期間ともゼロを含みます。'
+        risk_editorial['en'] += ' Both multiplicity-adjusted intervals for the rate difference include zero.'
+    doc = dict(version=1, built_at=market['built_at'], time_slots_jst=POST_TIMES,
+               latest_hourly_index=PUBLIC_NEWS_INDEX, hourly_post_material=dict(url=PUBLIC_NEWS_INDEX, field='post_material'),
+               movers=moves, signals=records, quantum=index.get('quantum'),
                rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
                spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',
                    threshold=research['spike_return'], split=research['split'], rule='CI-S06', example=example,
                    usage_example=usage_example, reference_benchmark=research['reference_benchmark'],
-                   editorial=editorial, use_when_market_expired=True))
+                   editorial=editorial, risk_editorial=risk_editorial, use_when_market_expired=True))
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
     doc['movers_kind'] = 'gainers' if moves else 'unavailable'

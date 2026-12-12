@@ -34,7 +34,7 @@
 
 無料のCloudflare Web AnalyticsはWeb Analyticsで取得した本番サイトの公開ビーコントークンを、Pagesの本番環境変数 `CI_CF_WEB_ANALYTICS_TOKEN` に設定すると有効になる。設定後は管理画面の受信を確認する。Google Search Consoleの表示回数・CTR・登録理由は、所有権を確認済みのプロパティで確認する。
 
-`/market-brief.json` はJST 06:00・12:00・21:00の投稿素材向けに、観測時刻、日英ラベル、引用元、銘柄別の静的ページ・チャート・通貨紹介へのURLを提供する。より新しい市場観測と量子確認はJSON内の毎時索引を参照できる。相場の有効期限後は `spike_study.editorial` から分割時点、件数、出典を添えた日英の過去検証を引用できる。
+`/market-brief.json` の `hourly_post_material` は、JST 06:00・12:00・21:00の投稿素材となる独立更新先とフィールド `post_material` を示す。主要10銘柄の適格なUSD建て24時間変動率を、日英の短文、観測時刻、出典、UTM、チャートのURLとともに収録する。投稿時点が `expires_at` 以降の場合は `fallback` の `spike_study` を参照する。上昇例と下落例の件数、比較群、分割時点、出典を取得できる。
 
 `rankings` は参考出来高倍率と正式判定を別に提供する。観測日時、`expires_at`、`condition`、`attribution` を投稿に残す。`share_urls` はX、Reddit、note、Substack用の日英UTMリンク。銘柄解説の該当箇所に着地し、集客元の区別に使える。引用には出典ごとの許諾が適用され、キャラクター原画への共有用リンクも提供する。外部SNSの投稿は所有者側で実施する。
 
@@ -92,7 +92,7 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-毎時17分に `verify.yml` が `news.yml` を呼び出す。既存の公式索引、量子耐性の日次確認、同じ取得から得た出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。市場更新を翌時の時点で確認できない場合だけ復旧を起動し、更新済み枠は重複収集しない。公開した実行ID、定刻起動と復旧の区別、取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+毎時17分と47分に `verify.yml` が `news.yml` を呼び出す。独立索引が過去45分以内に公開済みの場合は再取得を省略する。公式索引、量子耐性の日次確認、投稿素材、同じ取得から得た出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。市場更新を翌時の時点で確認できない場合だけ復旧を起動し、更新済み枠は重複収集しない。公開した実行ID、定刻起動と復旧の区別、取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
 
 ### 2026-12-10 公開設定の確認
 

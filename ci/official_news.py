@@ -11,6 +11,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 
+from ci.briefing import hourly_post_material
 from ci.market import get
 from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
@@ -269,6 +270,8 @@ def main():
                                       fetch=workflow_fetch)
     report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}),
                                        path.with_name('turnover-observations.json'))
+    report['post_material'] = hourly_post_material(report['market']['table'], datetime.now(timezone.utc),
+                                                   'https://crypto-intelligence.pages.dev')
     official = listings.save(path.with_name('official-listings.json'), (
         item['listing'] for source in report['sources'].values() for item in source['items'] if 'listing' in item))
     print('Confirmed spot listing notices archived:', len(official))

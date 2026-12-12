@@ -41,6 +41,14 @@ jobs:
           case "$ref_status" in
             0)
               git fetch --depth=1 origin "$branch"
+              if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+                checked=$(git show FETCH_HEAD:official-news.json | jq -r '.post_material.generated_at // empty') || checked=''
+                last=$(date -u -d "$checked" +%s 2>/dev/null) || last=0
+                if [[ -n "$checked" ]] && (( last <= started && started - last < 2700 )); then
+                  echo 'A market and news index was published less than 45 minutes ago.'
+                  exit 0
+                fi
+              fi
               git worktree add --detach "$target" FETCH_HEAD
               ;;
             2)

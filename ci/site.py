@@ -88,6 +88,7 @@ def research_preview(brief, language):
     rankings = '<ul>' + ''.join(rows) + '</ul>' if rows else ''
     return (rankings + f'<section id="spike-study"><h3>{title}</h3><p>{method}</p>'
             f'<p>{escape(study["editorial"][language])} · {timestamp(brief["built_at"], language)}</p>'
+            f'<p>{escape(study["risk_editorial"][language])}</p>'
             f'<p>{"7日後の回復条件と急騰件数／標本数。分割日" if ja else "Seven-day sharp gains / observations for the recovery rule. Split"} {since}</p>'
             f'<ul>{"".join(summary)}</ul><p><a href="/spike-research.json">'
             f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a></p></section>')
@@ -164,6 +165,7 @@ def metadata(output, registry=None, *, market=None):
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
+            links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and sources' if english else '注目の分析と出典'
             content = content.replace('<!-- research-links -->',
