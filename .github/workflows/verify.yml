@@ -173,9 +173,14 @@ jobs:
           done
           if [[ -f data/official-listings.json ]]; then archives+=(data/official-listings.json); fi
           if [[ -f data/refresh-slot.txt && -f data/refresh-run.json ]] && [[ $(cat data/refresh-slot.txt) == "$marker" ]] && git diff --quiet -- "${archives[@]}" && [[ -z $(git ls-files --others --exclude-standard -- "${archives[@]}") ]]; then
-            echo 'A refresh for this six-hour slot already exists.'
-            echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-            exit 0
+            head=$(git rev-parse HEAD)
+            published=$(curl --fail --silent --show-error --max-time 8 \
+              "https://crypto-intelligence.pages.dev/snapshot.json?revision=$head" | jq -r '.revision // empty') || published=''
+            if [[ "$published" == "$head" ]]; then
+              echo 'A refresh for this six-hour slot and revision is already public.'
+              echo "revision=$head" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           printf '%s\n' "$marker" > data/refresh-slot.txt
           python -m ci.refresh_receipt "$marker"
