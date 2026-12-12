@@ -189,7 +189,8 @@ def collect():
     activity_inputs.extend(row for row in chain_inputs if networks[row['symbol']]['scope'] == row['scope'])
     btc_holders = collect_btc_holders(now) if 'BTC' in symbols else None
     btc_samples = btc_holders['samples'] if btc_holders else []
-    outcome_window = ((timestamp(btc_samples[0]['observed_at']), timestamp(btc_samples[-1]['observed_at']) + 31 * 86400)
+    outcome_window = ((timestamp(btc_samples[0]['observed_at']) - 30 * 86400,
+                       timestamp(btc_samples[-1]['observed_at']) + 91 * 86400)
                       if btc_samples else None)
     history = {**collect_history(now, outcome_window=outcome_window), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now, supplies=supplies):

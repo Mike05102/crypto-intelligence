@@ -65,6 +65,18 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         source(series.source_url);
       }
     }
+    const sol = symbol === 'SOL' ? market.sol_turnover_reference : null;
+    if (sol?.rows.length) {
+      const latest = sol.rows.at(-1);
+      heading('SOLの別配信24時間出来高', 'Separately reported SOL 24-hour turnover');
+      reference.append(node('p', usd(latest.usd) + ' · ' + date(latest.observed * 1000) +
+        (Date.now() - latest.observed * 1000 > 1800000 ? t(' · 更新遅れ', ' · Delayed') : '')));
+      plot(t('SOLの保存済み出来高観測', 'Archived SOL turnover observations'), 'USD',
+        sol.rows.map(point => ({end:point.observed, value:point.usd})), {bars:true, barInterval:6*3600});
+      note('Alternative.meの公表USD相当値。CoinSpectrumの複数市場集計とは対象が異なり、正式な急増判定には使いません。',
+        'Alternative.me’s reported USD equivalent covers a different market universe and does not enter the formal volume surge rule.');
+      source(sol.source_url);
+    }
   }
   if (id === 'CI-S02') {
     const cohort = market.holder_cohorts?.[symbol];
@@ -92,7 +104,8 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       source(transfers.source_url);
     } else if (row) note('この銘柄の大口移転内訳は未収録です。', 'No separate transfer breakdown is available for this asset.');
   }
-  if (id === 'CI-S03' && (row?.observations?.filter(point => point.values.scope === row.values.scope).length ?? 0) < 2) {
+  if (id === 'CI-S03' && (market.chain_activity?.[symbol]?.daily?.length ||
+      (row?.observations?.filter(point => point.values.scope === row.values.scope).length ?? 0) < 2)) {
     const activity = market.chain_activity?.[symbol] ?? market.network_activities?.[symbol];
     const daily = activity?.daily ?? [];
     if (daily.length) {

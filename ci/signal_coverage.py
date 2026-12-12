@@ -21,6 +21,7 @@ def coverage(market, symbols, baseline_path=BASELINE):
     turnover = market['turnover_archive']
     valuation = market.get('token_valuation') or {}
     payment = market.get('payment_peers') or {}
+    sol_rows = market.get('sol_turnover_reference', {}).get('rows', [])
     valuations = {row['symbol'] for row in valuation.get('rows', []) if row.get('addresses') and row.get('cap_usd')}
     payments = {row['symbol'] for row in payment.get('rows', []) if row.get('addresses') and row.get('cap_usd')}
     transfers = {symbol for window in (market.get('large_transfers') or {}).get('windows', {}).values()
@@ -38,7 +39,8 @@ def coverage(market, symbols, baseline_path=BASELINE):
                            market.get('network_activities', {}).get(symbol, {})).get('latest', {})
         freshness = {
             'CI-S01': max(turnover.get('last_by_asset', {}).get(symbol, 0),
-                          epoch(market['rolling_turnover'].get(symbol, {}).get('time'))),
+                          epoch(market['rolling_turnover'].get(symbol, {}).get('time')),
+                          sol_rows[-1]['observed'] if symbol == 'SOL' and sol_rows else 0),
             'CI-S02': epoch((market.get('large_transfers') or {}).get('latest_by_asset', {}).get(symbol)),
             'CI-S03': epoch(latest_activity.get('time')),
             'CI-S04': epoch(valuation.get('time') if symbol in valuations else
@@ -49,7 +51,7 @@ def coverage(market, symbols, baseline_path=BASELINE):
         }
         hints = {
             'CI-S01': (symbol in market['rolling_turnover'] or raw_volume,
-                       turnover['by_asset'].get(symbol, 0) or raw_volume),
+                       max(turnover['by_asset'].get(symbol, 0), raw_volume, len(sol_rows) if symbol == 'SOL' else 0)),
             'CI-S02': (symbol in transfers, 0),
             'CI-S03': (activity, activity),
             'CI-S04': (symbol in valuations or symbol in payments, len(valuation.get('history', {}).get(symbol, []))),

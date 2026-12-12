@@ -175,6 +175,7 @@ RELEASE_REPOSITORIES = {
     'BOBA': 'bobanetwork/boba',
     'BSV': 'bitcoin-sv/bitcoin-sv',
     'BTC': 'bitcoin/bitcoin',
+    'CHZ': 'chiliz-chain/v2',
     'DOGE': 'dogecoin/dogecoin',
     'DOT': 'paritytech/polkadot-sdk',
     'ETC': 'etclabscore/core-geth',

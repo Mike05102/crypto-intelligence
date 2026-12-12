@@ -92,11 +92,10 @@ def pool_volume(panel, built_at, observe=None):
 
 
 # GCFI gcfi/patterns.py, Wilson score interval.
-def wilson(success, count):
+def wilson(success, count, z=1.959963984540054):
     if not count:
         return None
     p = success / count
-    z = 1.959963984540054
     denom = 1 + z*z/count
     center = (p + z*z/(2*count))/denom
     spread = z*sqrt(p*(1-p)/count + z*z/(4*count*count))/denom
@@ -338,7 +337,8 @@ def analyze(market, turnover=()):
                                         count=outcome['count'], mean=outcome['mean'])
     return dict(rules=RULES, evaluated=evaluated, events=events, performance=performance,
                 windows=windows, outcome_cost_scenario=OUTCOME_COST_SCENARIO,
-                spike_research=research(checks, prices, market.get('price_series_aliases', {}), timestamp(market['built_at'])),
+                spike_research=research(checks, prices, market.get('price_series_aliases', {}),
+                    timestamp(market['built_at']), supplies=market.get('supplies', {})),
                 joint_recovery=joint_recovery(events, market['history']),
                 recovery_regimes=recovery, pool_volume_windows=pool_count,
                 multi_pool_volume_windows=market_count,

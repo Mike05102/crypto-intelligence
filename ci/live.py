@@ -228,8 +228,11 @@ def verify(revision):
             raise ValueError('Current and historical coverage do not reconcile')
     study = json.loads(get('/spike-research.json', revision))
     recovery = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S06'])
+    usage = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S03'])
     if (study != market['signals']['spike_research'] or brief['spike_study']['threshold'] != study['spike_return']
             or brief['spike_study']['split'] != study['split']
+            or brief['spike_study']['reference_benchmark'] != study['reference_benchmark']
+            or brief['spike_study']['usage_example'] != next(row for row in usage['horizons'] if row['hours'] == 168)
             or brief['spike_study']['example'] != next(row for row in recovery['horizons'] if row['hours'] == 168)):
         raise ValueError('Published spike study is out of sync')
     for rule in market['signals']['rules']:

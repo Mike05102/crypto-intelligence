@@ -18,7 +18,7 @@ from ci.market_table import SLUGS, collect as collect_tickers
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
-from ci.sources import SPECTRUM_LIVE, TON_NATIVE_IDENTITY
+from ci.sources import SOL_TURNOVER, SPECTRUM_LIVE, TON_NATIVE_IDENTITY
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
@@ -116,6 +116,11 @@ def main():
         write_turnover(turnover, TURNOVER_ARCHIVE)
         save_daily(turnover)
     sol_turnover = append_sol_turnover(read_sol_turnover(), market['sol_turnover'], market['built_at'])
+    sol_reference = {row['observed']: row for row in sol_turnover}
+    if current_sol := market['sol_turnover']:
+        sol_reference[current_sol['observed']] = current_sol
+    market['sol_turnover_reference'] = dict(source_url=SOL_TURNOVER,
+        rows=[sol_reference[observed] for observed in sorted(sol_reference)])
     market['home_market'] = home_panels(market, turnover, rates, sol_turnover)
     previous_turnover = {}
     for row in turnover:
@@ -129,6 +134,8 @@ def main():
     durable.update({row['observed'] // SLOT: row for row in saved_rows()})
     market['signal_inputs'] = timed_inputs.merge(market['signal_inputs'], persist=persist)
     market['signals'] = analyze(market, [durable[key] for key in sorted(durable)])
+    for series in market.get('supplies', {}).values():
+        series.pop('study_days', None)
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'],
         int(datetime.fromisoformat(market['built_at']).timestamp()))
     for history in market['history'].values():

@@ -1,0 +1,31 @@
+{
+  "revision": "83624a46ce99c8768573959ce563561f7c49f7fd",
+  "cutoff": 1797041615,
+  "split": 1782864000,
+  "rule": "CI-S03",
+  "hours": 168,
+  "threshold": 10,
+  "source": "https://crypto-intelligence.pages.dev/spike-research.json",
+  "periods": {
+    "early": {
+      "matched": {
+        "hits": 14,
+        "count": 82
+      },
+      "comparison": {
+        "hits": 175,
+        "count": 1365
+      }
+    },
+    "late": {
+      "matched": {
+        "hits": 8,
+        "count": 41
+      },
+      "comparison": {
+        "hits": 54,
+        "count": 418
+      }
+    }
+  }
+}

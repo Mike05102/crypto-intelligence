@@ -229,6 +229,11 @@ try {
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
     await study.getByLabel('評価期間').selectOption('24');
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
+    await study.getByLabel('方向').selectOption('down');
+    await study.getByLabel('値幅').selectOption('50');
+    assert.equal(await study.locator('table').nth(1).locator('tbody tr').count(), 2);
+    await study.getByLabel('評価期間').selectOption('2160');
+    await study.getByText(/全損・価格のない廃止銘柄は評価不能/).waitFor();
     const balanceRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'大口残高の7日間変化'})});
     await balanceRank.getByRole('link', {name:'GRAM', exact:true}).waitFor();
     assert.match(await balanceRank.innerText(), /比較先なし/);

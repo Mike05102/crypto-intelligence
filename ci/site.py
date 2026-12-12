@@ -73,9 +73,9 @@ def research_preview(brief, language):
                     f'{href(credit.get("attribution", entry["source"]), credit.get("publisher", "Source"))}</li>')
     study = brief['spike_study']
     horizon = study['example']
-    title = '急騰前の特徴を過去データで検証' if ja else 'Historical study of signals before sharp gains'
-    method = ('終値ベースで+10%以上を急騰と定義。固定条件から次のUTC終値に入り、同じ銘柄で評価期間が重ならないよう集計しました。'
-              if ja else 'A sharp gain is a close-to-close return of at least 10%. The study enters at the next UTC close and excludes overlapping windows for the same asset.')
+    title = '急騰前の特徴と急落リスクを過去データで検証' if ja else 'Historical study of signals before sharp gains and losses'
+    method = ('次のUTC終値を起点に、24時間から90日までの上昇・下落を比較。同じ価格系列で評価期間を重ねず、差と比率には多重比較を補正した区間を付けています。'
+              if ja else 'From the next UTC close, gains and losses are compared over 24 hours to 90 days. Windows do not overlap per price series. Differences and ratios include multiplicity-adjusted intervals.')
     summary = []
     for period, name in [('early', '分割前' if ja else 'Before the split'), ('late', '分割後' if ja else 'After the split')]:
         counts = []
@@ -87,6 +87,7 @@ def research_preview(brief, language):
     since = timestamp(study['split'], language)
     rankings = '<ul>' + ''.join(rows) + '</ul>' if rows else ''
     return (rankings + f'<section id="spike-study"><h3>{title}</h3><p>{method}</p>'
+            f'<p>{escape(study["editorial"][language])} · {timestamp(brief["built_at"], language)}</p>'
             f'<p>{"7日後の回復条件と急騰件数／標本数。分割日" if ja else "Seven-day sharp gains / observations for the recovery rule. Split"} {since}</p>'
             f'<ul>{"".join(summary)}</ul><p><a href="/spike-research.json">'
             f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a></p></section>')
@@ -146,11 +147,11 @@ def metadata(output, registry=None, *, market=None):
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(id="gainers-(?:title|note)"[^>]*data-en="([^"]+)">)[^<]+', r'\1\2', content)
-        title = ('仮想通貨・暗号資産の価格・市場分析 | Crypto Intelligence' if language == 'ja'
-                 else 'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence')
-        description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの仮想通貨・暗号資産の価格、出来高、市場動向、ニュース、分析と公式出典を確認。'
+        title = ('仮想通貨の価格・市場分析と急騰急落の検証 | Crypto Intelligence' if language == 'ja'
+                 else 'Japan Crypto Market: Prices, Sharp Gains and Losses | Crypto Intelligence')
+        description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの価格、出来高、公式ニュース。急騰前の特徴と急落リスクを、観測日・比較群・標本数つきで検証。'
                        if language == 'ja' else
-                       'Research Bitcoin, Ethereum, XRP and other crypto assets in Japan: prices, volume, market trends, news, analysis and official sources.')
+                       'Track prices, volume and official news for Japan-listed crypto assets. Compare historical signals before sharp gains and losses with dates and sample counts.')
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
         for key, value in (('og:title', title), ('og:description', description), ('og:url', url),

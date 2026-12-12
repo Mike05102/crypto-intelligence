@@ -205,6 +205,8 @@ def collect(now, symbols, valuation_symbols=()):
                                 source_url=record['source_url'], attribution=record['attribution'],
                                 retrieved_at=record['retrieved_at'],
                                 recent=[dict(end=day, close=amount) for day, amount in rows])
+        if scope in {'eth_total','issued_pow','token_ex_burn'}:
+            supplies[symbol]['study_days'] = record['rows']
     ether = supplies.get('ETH')
     ether_supply = {key: ether[key] for key in ('symbol', 'time', 'source_url', 'attribution', 'retrieved_at')} if ether else None
     if ether_supply:

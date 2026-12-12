@@ -300,11 +300,21 @@ def export(output, market, origin, index):
     research = market['signals']['spike_research']
     recovery = next(pattern for pattern in research['patterns'] if tuple(pattern['rules']) == ('CI-S06',))
     example = next(row for row in recovery['horizons'] if row['hours'] == 168)
-    doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['08:00','12:00','20:00'],
+    usage = next(pattern for pattern in research['patterns'] if tuple(pattern['rules']) == ('CI-S03',))
+    usage_example = next(row for row in usage['horizons'] if row['hours'] == 168)
+    def sample(period, group):
+        row = usage_example[period][group]
+        return f'{row["spikes"]}/{row["count"]}'
+    early, late = [[sample(period, group) for group in ('matched','comparison')] for period in ('early','late')]
+    editorial = dict(ja=f'利用急増後7日で終値が10%以上上昇した件数は、分割前に該当群{early[0]}、比較群{early[1]}、分割後に該当群{late[0]}、比較群{late[1]}。',
+                     en=f'At least 10% gains over seven days after a usage surge: before the split, {early[0]} matched vs {early[1]} comparison; after the split, {late[0]} vs {late[1]}.')
+    doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['06:00','12:00','21:00'],
                latest_hourly_index=PUBLIC_NEWS_INDEX, movers=moves, signals=records, quantum=index.get('quantum'),
                rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
                spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',
-                   threshold=research['spike_return'], split=research['split'], rule='CI-S06', example=example))
+                   threshold=research['spike_return'], split=research['split'], rule='CI-S06', example=example,
+                   usage_example=usage_example, reference_benchmark=research['reference_benchmark'],
+                   editorial=editorial, use_when_market_expired=True))
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
     doc['movers_kind'] = 'gainers' if moves else 'unavailable'

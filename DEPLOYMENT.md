@@ -34,7 +34,7 @@
 
 無料のCloudflare Web AnalyticsはWeb Analyticsで取得した本番サイトの公開ビーコントークンを、Pagesの本番環境変数 `CI_CF_WEB_ANALYTICS_TOKEN` に設定すると有効になる。設定後は管理画面の受信を確認する。Google Search Consoleの表示回数・CTR・登録理由は、所有権を確認済みのプロパティで確認する。
 
-`/market-brief.json` はJST 08:00・12:00・20:00の投稿素材向けに、観測時刻、日英ラベル、引用元、銘柄別の静的ページ・チャート・通貨紹介へのURLを提供する。より新しい市場観測と量子確認はJSON内の毎時索引を参照できる。
+`/market-brief.json` はJST 06:00・12:00・21:00の投稿素材向けに、観測時刻、日英ラベル、引用元、銘柄別の静的ページ・チャート・通貨紹介へのURLを提供する。より新しい市場観測と量子確認はJSON内の毎時索引を参照できる。相場の有効期限後は `spike_study.editorial` から分割時点、件数、出典を添えた日英の過去検証を引用できる。
 
 `rankings` は参考出来高倍率と正式判定を別に提供する。観測日時、`expires_at`、`condition`、`attribution` を投稿に残す。`share_urls` はX、Reddit、note、Substack用の日英UTMリンク。銘柄解説の該当箇所に着地し、集客元の区別に使える。引用には出典ごとの許諾が適用され、キャラクター原画への共有用リンクも提供する。外部SNSの投稿は所有者側で実施する。
 

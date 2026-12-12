@@ -1,7 +1,7 @@
 import unittest
 
 from ci.signals import DAY, HOLDOUT_START
-from ci.spike_research import compare, research
+from ci.spike_research import compare, group_summary, research
 
 
 class SpikeResearchTests(unittest.TestCase):
@@ -28,3 +28,12 @@ class SpikeResearchTests(unittest.TestCase):
         late = joint['horizons'][0]['late']
         self.assertAlmostEqual(late['matched']['mean'], 100/112 - 1)
         self.assertEqual(late['matched']['spikes'], 0)
+
+    def test_symmetric_tails_and_total_loss_limitation(self):
+        sample = [dict(change=value, max_adverse=min(value,0), btc_difference=None) for value in (.2,-.5,1.0,0.)]
+        tails = group_summary(sample, (10,20,50,100))['tails']
+        self.assertEqual(tails[20]['up']['hits'], 2)
+        self.assertEqual(tails[50]['down']['hits'], 1)
+        self.assertEqual(tails[100]['up']['hits'], 1)
+        self.assertIsNone(tails[100]['down']['rate'])
+        self.assertGreater(tails[50]['down']['adjusted_interval'][1], tails[50]['down']['wilson_95'][1])

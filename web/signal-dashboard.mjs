@@ -469,55 +469,90 @@ export function mountSignalDashboard(host, market, ui) {
 
   const study = signals.spike_research;
   if (study) {
-    const research = card(t('急騰前の特徴 · 過去データ検証', 'Signals before sharp gains · historical study'));
+    const research = card(t('急騰前の特徴と急落リスク', 'Signals before sharp gains and losses'));
     research.id = 'spike-analysis';
     const pattern = node('select');
     const horizon = node('select');
+    const threshold = node('select');
+    const direction = node('select');
     const results = node('div');
+    const qualifier = {price_weakness:t('価格低迷','Price weakness'), stable_supply:t('供給安定','Stable supply')};
     study.patterns.forEach((row, index) => {
-      const option = node('option', row.rules.map(id => word(id, 0)).join(' + '));
+      const option = node('option', row.rules.map(id => qualifier[id] ?? word(id, 0)).join(' + '));
       option.value = index;
       pattern.append(option);
       if (row.rules.length === 1 && row.rules[0] === 'CI-S06') pattern.value = index;
     });
-    for (const hours of [24,72,168,720]) {
+    for (const hours of Object.keys(study.thresholds).map(Number)) {
       const option = node('option', hours === 24 ? '24h' : hours / 24 + 'd');
       option.value = hours;
       horizon.append(option);
     }
+    for (const [value,label] of [['up',t('上昇','Gain')], ['down',t('下落','Loss')]]) {
+      const option = node('option', label);
+      option.value = value;
+      direction.append(option);
+    }
     horizon.value = 168;
     const controls = node('div', null, 'world-controls');
-    const patternLabel = node('label', t('検証条件 ', 'Conditions '));
-    const horizonLabel = node('label', t('評価期間 ', 'Outcome horizon '));
-    patternLabel.append(pattern);
-    horizonLabel.append(horizon);
-    controls.append(patternLabel, horizonLabel);
-    research.append(node('p', t('次のUTC終値から終値ベースで+10%以上を急騰と定義。比較群は、同じ条件を評価できたが成立しなかった観測です。',
-      'A sharp gain is at least +10% from the next UTC close to the exit close. The comparison group could be evaluated under the same conditions but did not match.'), 'caption'),
+    for (const [label,field] of [[t('検証条件','Conditions'),pattern], [t('評価期間','Outcome horizon'),horizon],
+      [t('方向','Direction'),direction], [t('値幅','Threshold'),threshold]]) {
+      const control = node('label', label + ' ');
+      control.append(field);
+      controls.append(control);
+    }
+    research.append(node('p', t('次のUTC終値から終了日の終値までを比較。比較群は同じデータが揃い、条件が成立しなかった観測です。',
+      'Returns run from the next UTC close to the closing price at the horizon. Comparison observations had all required inputs and did not match.'), 'caption'),
       node('p', t('分割日時 ', 'Time split ') + stamp(study.split) + ' · ' +
         t('同じ価格系列では期間を重複させず、条件揃い後の終値から追跡。費用は往復0.5%を仮定します。',
-          'Non-overlapping windows per price series start after the inputs were available. Net returns assume a 0.5% round trip.'), 'caption'), controls, results);
+          'Non-overlapping windows per price series start after the inputs were available. Net returns assume a 0.5% round trip.'), 'caption'),
+      node('p', t('価格低迷は前日終値が直前30日高値を15%以上下回る状態。供給安定は確定日足が8日揃い、供給の7日変化が±1%以内です。',
+        'Price weakness means the prior close was at least 15% below the 30-day high. Stable supply requires eight consecutive final readings and a seven-day change within ±1%.'), 'caption'), controls, results);
+    function setThresholds() {
+      const selected = threshold.value;
+      threshold.replaceChildren(...study.thresholds[horizon.value].map(value => {
+        const option = node('option', value + '%');
+        option.value = value;
+        return option;
+      }));
+      if (study.thresholds[horizon.value].includes(Number(selected))) threshold.value = selected;
+    }
     function showStudy() {
       const selected = study.patterns[Number(pattern.value)].horizons.find(row => row.hours === Number(horizon.value));
-      const rows = [[t('分割前','Earlier'),selected.early], [t('分割後','Later'),selected.late]].flatMap(([period,group]) =>
-        [[t('該当','Matched'),group.matched], [t('比較','Comparison'),group.comparison]].map(([label,row]) => ({period,label,row})));
+      const periods = [[t('分割前','Earlier'),selected.early], [t('分割後','Later'),selected.late]];
+      const rows = periods.flatMap(([period,group]) => [[t('該当','Matched'),group.matched],
+        [t('比較','Comparison'),group.comparison]].map(([label,row]) => ({period,label,row,tail:row.tails[threshold.value][direction.value]})));
       results.replaceChildren(node('p', selected.minimum_met ?
         t('両期間の各群で10標本以上。集計は記述統計で、対象銘柄・市場環境の差が残ります。',
           'All groups in both periods have at least ten observations. This is descriptive and remains subject to differences in assets and market conditions.') :
         t('標本不足。両期間の各群で10標本が揃うまでは探索結果です。',
           'Insufficient samples. The results remain exploratory until each group in both periods has ten observations.'), 'caption'));
-      rankBars(results, rows.filter(({row}) => row.count).map(({period,label,row}) => ({label:period + ' · ' + label,
-        value:row.spike_probability, text:pct(row.spike_probability),
-        note:t('急騰 ', 'Sharp gains ') + row.spikes + '/' + row.count})), {baseline:1});
-      results.append(table([t('期間と条件','Period and group'), 'N', t('急騰率（95%区間）','Sharp gain rate (95% interval)'),
+      if (!rows[0].tail.estimable) results.append(node('p', t('正の終値がある観測を使用するため、全損・価格のない廃止銘柄は評価不能です。',
+        'Total loss and delistings without prices cannot be measured from this positive-close sample.'), 'caption'));
+      else rankBars(results, rows.filter(({tail}) => tail.rate != null).map(({period,label,row,tail}) => ({label:period + ' · ' + label,
+        value:tail.rate, text:pct(tail.rate), note:tail.hits + '/' + row.count})), {baseline:1});
+      results.append(table([t('期間と条件','Period and group'), 'N', t('該当率（95%区間）','Rate (95% interval)'),
         t('平均','Mean'), t('中央値','Median'), t('上昇割合','Share up'), t('対BTC平均差','Mean versus BTC'),
-        t('費用後平均','Mean after costs')], rows.map(({period,label,row}) => [period + ' · ' + label,
-          row.count, row.count ? pct(row.spike_probability) + ' (' + row.spike_wilson_95.map(pct).join('–') + ')' : '—',
+        t('費用後平均','Mean after costs')], rows.map(({period,label,row,tail}) => [period + ' · ' + label,
+          row.count, tail.rate == null ? '—' : pct(tail.rate) + ' (' + tail.wilson_95.map(pct).join('–') + ')',
           signed(row.mean), signed(row.median), row.count ? pct(row.up_probability) : '—',
           row.btc_count ? (row.btc_mean_difference * 100).toFixed(2) + ' pp (n=' + row.btc_count + ')' : '—', signed(row.net_scenario)])));
+      const points = value => (value * 100).toFixed(2) + ' pp';
+      const ratio = value => value == null ? '—' : value.toFixed(2) + '×';
+      const interval = (range, display) => range.map(display).join(' – ');
+      results.append(node('p', t('該当群と比較群の差・比率。括弧は多重比較を補正した95%区間です。相関の記述です。',
+        'Difference and ratio for matched versus comparison groups. Parentheses show multiplicity-adjusted 95% intervals. Results describe associations.'), 'caption'),
+        table([t('期間','Period'), t('絶対割合差','Absolute rate difference'), t('比率','Rate ratio')], periods.map(([period,group]) => {
+          const result = group.contrasts[threshold.value][direction.value];
+          return result ? [period, points(result.rate_difference) + ' (' + interval(result.difference_adjusted_interval, points) + ')',
+            ratio(result.risk_ratio) + ' (' + interval(result.ratio_adjusted_interval, ratio) + ')'] : [period, '—', '—'];
+        })));
     }
     pattern.addEventListener('change', showStudy);
-    horizon.addEventListener('change', showStudy);
+    horizon.addEventListener('change', () => { setThresholds(); showStudy(); });
+    direction.addEventListener('change', showStudy);
+    threshold.addEventListener('change', showStudy);
+    setThresholds();
     showStudy();
     research.append(link(t('検証データ（JSON）','Study data (JSON)'), '/spike-research.json'));
     if (signals.forward?.statuses) {
