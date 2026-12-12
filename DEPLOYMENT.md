@@ -32,13 +32,15 @@
 
 ## 公開後の所有者操作
 
-無料のCloudflare Web AnalyticsはWeb Analyticsで取得した本番サイトの公開ビーコントークンを、Pagesの本番環境変数 `CI_CF_WEB_ANALYTICS_TOKEN` に設定すると有効になる。設定後は管理画面の受信を確認する。Google Search Consoleの表示回数・CTR・登録理由は、所有権を確認済みのプロパティで確認する。
+無料のCloudflare Web Analyticsは「Web Analytics → Add a site」で `crypto-intelligence.pages.dev` を追加し、「Manage site」のスニペットから公開ビーコンの `token` の値だけを取得する。「Workers & Pages → crypto-intelligence → Settings → Variables and Secrets」のProductionに `CI_CF_WEB_ANALYTICS_TOKEN` として設定し、次の本番ビルド後に受信を確認する。検索の表示回数・クリック・登録状況を共有する場合は、Google Search Consoleで当該プロパティを選び、「設定 → ユーザーと権限 → ユーザーを追加」から閲覧アカウントに制限付き権限を付与する。iPhoneで項目が見えない場合はSafariでデスクトップ用Webサイトを表示する。 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) · [Search Consoleの権限](https://support.google.com/webmasters/answer/7687615)
 
 `/market-brief.json` の `hourly_post_material` は、JST 06:00・12:00・21:00の投稿素材となる独立更新先とフィールド `post_material` を示す。主要10銘柄の適格なUSD建て24時間変動率を、日英の短文、観測時刻、出典、UTM、チャートのURLとともに収録する。投稿時点が `expires_at` 以降の場合は `fallback` の `spike_study` を参照する。上昇例と下落例の件数、比較群、分割時点、出典を取得できる。
 
 `rankings` は参考出来高倍率と正式判定を別に提供する。観測日時、`expires_at`、`condition`、`attribution` を投稿に残す。`share_urls` はX、Reddit、note、Substack用の日英UTMリンク。銘柄解説の該当箇所に着地し、集客元の区別に使える。引用には出典ごとの許諾が適用され、キャラクター原画への共有用リンクも提供する。外部SNSの投稿は所有者側で実施する。
 
 朝昼夜の投稿素材タスクは `/market-brief.json` の `hourly_top3` から軽量な `market-posts.json` を読む。投稿済み `observation_id` と `expires_at` を照合し、未使用かつ有効な個別銘柄を選ぶ。該当がなければ `fallback` の日英研究を使う。`post` は日英X本文、`graph.svg` は公表騰落率から算出した2時点の指数比較図。`turnover` と `official_news` は入手できた適格な観測のみ返す。SNSへの送信は含まない。
+
+`image.url` は3枠の横並びPNG。`expires_at`、`observation_ids`、`sha256` は素材と同じ観測を使っていることの照合に使用する。`image` が空または期限切れの場合は個別の適格データまたは研究素材を使用する。公開ブランチに保持するPNGは最大8件、1枚96 KiB以下。`post` の価格と出来高の観測時刻は個別に記載し、公式発表が確認できた銘柄には `news_post` の日英追記を添える。
 
 IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLをIndexNowへ通知する。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
 

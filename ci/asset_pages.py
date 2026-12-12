@@ -4,10 +4,11 @@ import re
 import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, instant, rank_gainers,
                          signed, spot_symbols, timestamp)
 from ci.sources import MARKET_TICKERS
+from ci.share_art import paste_portrait
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -42,9 +43,7 @@ def social_previews(output, market, registry, records):
         if symbol not in records or not original.is_file():
             continue
         image = Image.new('RGB', (1200, 630), '#101b29')
-        with Image.open(original) as portrait:
-            art = ImageOps.contain(portrait.convert('RGBA'), (560, 590))
-        image.paste(art, (25 + (560-art.width)//2, (630-art.height)//2), art)
+        paste_portrait(image, original, (25, 20, 560, 590))
         draw = ImageDraw.Draw(image)
         for y, size, label, color in (
             (91, 38, 'Crypto Intelligence', '#d3e7fa'),

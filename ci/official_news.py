@@ -17,6 +17,7 @@ from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
 from ci.outreach import top3_posts
+from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
@@ -280,6 +281,7 @@ def publish_posts(path, report):
         items.sort(key=lambda item:item['published_at'], reverse=True)
     post = top3_posts(report['market'], spot_symbols(notices), names, news, datetime.now(timezone.utc), origin,
                       (report.get('run') or {}).get('run_id'))
+    post['image'] = save_top3_image(path.parent / POST_ART_DIR, post)
     payload = json.dumps(post, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
     if len(payload.encode()) > 32 * 1024:
         raise ValueError('Market posts exceed the size budget')

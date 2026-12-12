@@ -1,11 +1,16 @@
 import re
 import unittest
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.error import URLError
 
+from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, item_key, refresh, strategy_filings
 from ci.outreach import top3_posts
+from ci.share_art import POST_ART_LIMIT, save_top3_image
 from ci.sources import MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
@@ -47,6 +52,15 @@ class OfficialNews(unittest.TestCase):
         self.assertIn('107.00', first['graph']['svg'])
         self.assertIsNone(first['turnover'])
         self.assertIsNone(first['official_news'])
+        with TemporaryDirectory() as folder:
+            meta = save_top3_image(Path(folder), result)
+            picture = Path(folder, Path(meta['path']).name)
+            self.assertEqual(sha256(picture.read_bytes()).hexdigest(), meta['sha256'])
+            self.assertLessEqual(meta['bytes'], POST_ART_LIMIT)
+            self.assertEqual(meta['expires_at'], first['expires_at'])
+            self.assertEqual(meta['observation_ids'], [row['observation_id'] for row in result['items']])
+            with Image.open(picture) as image:
+                self.assertEqual((image.format, image.size), ('PNG', (1200, 630)))
         later = top3_posts(dict(table=table, volume={}), {'ELF'}, {}, {}, when + timedelta(hours=1), origin)
         self.assertEqual(later['items'], [])
         self.assertEqual(later['fallback']['field'], 'spike_study')

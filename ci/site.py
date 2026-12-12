@@ -166,6 +166,7 @@ def metadata(output, registry=None, *, market=None):
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
             links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))
+            links.append((brief['hourly_top3'], 'Hourly TOP3 news and images (JSON)' if english else '毎時TOP3・ニュース・投稿画像（JSON）'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and sources' if english else '注目の分析と出典'
             content = content.replace('<!-- research-links -->',

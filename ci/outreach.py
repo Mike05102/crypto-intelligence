@@ -47,17 +47,28 @@ def top3_posts(market, eligible, names, news, now, origin, run=None):
                              if now - timedelta(days=7) <= instant(row['published_at']) <= now), None)
         header = {'ja':f'{symbol} {signed(change)}｜24時間上昇率 {rank}位（USD）',
                   'en':f'{symbol} {signed(change)} | 24h USD gain #{rank}'}
-        name = {lang:(f' · {value}' if value != symbol else '') for lang,value in title.items()}
-        note = {'ja':f'出来高 {turnover["ratio"]:.2f}倍（CoinSpectrum・30日中央値比）。',
-                'en':f'Turnover {turnover["ratio"]:.2f}× the CoinSpectrum 30-day median.'} if turnover else {'ja':'','en':''}
-        post = {'ja':f'{header["ja"]}\n{timestamp}{name["ja"]}。値動きは続く？ {note["ja"]}\n出典 Alternative.me\n{sharing["x"]["ja"]}',
-                'en':f'{header["en"]}\n{timestamp}{name["en"]}. Will the move hold? {note["en"]}\nSource Alternative.me\n{sharing["x"]["en"]}'}
+        note = {'ja':'','en':''}
+        if turnover:
+            volume_time = instant(turnover['observed_at']).astimezone(JST).strftime('%m/%d %H:%M JST')
+            ratio = turnover['ratio']
+            note = {'ja':f'\n出来高 {ratio:.2f}倍（30日中央値比） · {volume_time} CoinSpectrum',
+                    'en':f'\nTurnover {ratio:.2f}× 30d median · {volume_time} CoinSpectrum'}
+        post = {'ja':f'{header["ja"]}\n価格 {timestamp} Alternative.me。値動きは続く？{note["ja"]}\n{sharing["x"]["ja"]}',
+                'en':f'{header["en"]}\nPrice {timestamp} Alternative.me. Will the move hold?{note["en"]}\n{sharing["x"]["en"]}'}
+        news_post = None
+        if announcement:
+            published = instant(announcement['published_at']).astimezone(JST).strftime('%m/%d %H:%M JST')
+            news_url = announcement['url']
+            news_post = {
+                'ja':f'{symbol}の公式発表 · {published}\n{announcement["title"]["ja"][:64]}\n{news_url}\n{sharing["x"]["ja"]}',
+                'en':f'{symbol} official announcement · {published}\n{announcement["title"]["en"][:110]}\n{news_url}\n{sharing["x"]["en"]}',
+            }
         portrait = f'/art/{slug}.webp'
         items.append(dict(symbol=symbol, name=title, rank=rank, change_24h=change,
             observation_id=f'alternative-me/{symbol}/{int(observed.timestamp())}', observed_at=observed.isoformat(),
             retrieved_at=quote['retrieved_at'], expires_at=(observed + timedelta(hours=1)).isoformat(),
             source=MARKET_TICKERS, attribution=SOURCES[MARKET_TICKERS]['terms'], turnover=turnover,
-            official_news=announcement, post=post, share_urls=sharing,
+            official_news=announcement, post=post, news_post=news_post, share_urls=sharing,
             portrait=origin + portrait if Path('web', portrait.lstrip('/')).is_file() else None,
             graph=dict(media_type='image/svg+xml', svg=move_graph(symbol, change, observed)),
             analysis={language:origin + analysis_url(symbol, language) for language in urls}))
