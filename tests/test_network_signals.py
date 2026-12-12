@@ -97,6 +97,25 @@ class NetworkSignals(unittest.TestCase):
         with self.assertRaises(ValueError):
             listing(record, observed)
 
+    def test_btc_custody_cohort_requires_consecutive_final_days(self):
+        import json
+        from ci import holder_balances
+        from ci.network_signals import DAY
+
+        points = [dict(t=holder_balances.FIRST_DAY + i * DAY, v=100000 + i * 500,
+                       finality='final') for i in range(8)]
+        data = dict(interval='24h', reduction={'method':'exact'},
+                    metric=dict(id=holder_balances.METRIC, unit='BTC', method={
+                        'id':f'ckh-btc-entity-flows-v2:{holder_balances.METRIC}',
+                        'timestampConvention':'utc_period_start_exclusive_end'}),
+                    components=[dict(id=f'{holder_balances.METRIC}.7', name='Bitfinex', points=points)])
+        retrieved = '2026-12-12T00:00:00Z'
+        sample, = holder_balances.parse(json.dumps(data), retrieved)
+        self.assertEqual(sample['scope'], holder_balances.COHORT)
+        self.assertEqual(sample['previous_balance'], 100000)
+        points[3]['finality'] = 'partial'
+        self.assertEqual(holder_balances.parse(json.dumps(data), retrieved), [])
+
     def test_documented_unlock_uses_only_the_published_allocation(self):
         from ci.network_signals import measurements, timestamp
         from ci.sources import SOURCES

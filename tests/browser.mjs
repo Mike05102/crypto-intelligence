@@ -21,6 +21,7 @@ try {
     await page.waitForSelector('#market-table tbody tr');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
+    assert(await page.locator('#research-links a[href="/assets/xrp/#quantum"]').isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes h2').waitFor();
@@ -134,6 +135,10 @@ try {
     await resetPeriod.click();
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
+    assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S01"]').innerText(), /参考分析済み|分析済み/);
+    if (market.holder_cohorts?.BTC?.status === 'historical') {
+      assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S02"]').innerText(), /過去の公開残高/);
+    }
     assert(await panel.locator('svg path').count() >= 5);
     if (market.price_series_aliases?.GRAM) {
       await page.locator('#signal-asset').selectOption('GRAM');
@@ -259,7 +264,7 @@ try {
     await page.locator('#signal-asset').selectOption('ZPGPT');
     await panel.getByRole('heading', {name:'ZPGPT · チャート分析'}).waitFor();
     const spread = panel.locator('#asset-CI-S07');
-    assert.match(await spread.locator('.asset-signal-status').innerText(), /未判定/);
+    assert.match(await spread.locator('.asset-signal-status').innerText(), /集計保留/);
     assert.equal(await spread.locator('svg').count(), 0);
     const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
     if (await dexRule.getAttribute('open') === null) await dexRule.locator(':scope > summary').click();
@@ -343,7 +348,8 @@ try {
     await page.waitForURL(url => url.pathname === '/privacy/');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
-    await page.getByRole('heading', {name:'ビットコイン (BTC)', exact:true}).waitFor();
+    await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
+    await page.getByRole('heading', {name:'引用・共有'}).waitFor();
     await page.locator('a[lang="en"]').click();
     await page.waitForURL('**/en/assets/btc/');
     await page.getByText(/A 2008 paper/).waitFor();

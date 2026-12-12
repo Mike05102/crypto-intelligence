@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from html import escape
 from urllib.error import URLError
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from ci.market import get
 from ci.signals import DAY
@@ -22,6 +22,16 @@ MEASURES = {
     'CI-S06': (('close','USD'), ('trigger','USD')),
     'CI-S07': (('net_spread','%'), ('quantity','asset')),
     'CI-S08': (('observed_change','%'),),
+}
+DISCOVERY = (('BTC', 'turnover'), ('ETH', 'CI-S03'), ('XRP', 'quantum'), ('SOL', 'turnover'),
+             ('ARB', 'CI-S05'), ('APE', 'CI-S04'), ('GRAM', 'CI-S02'))
+TOPICS = {
+    'turnover': ('出来高倍率', 'Spot turnover'),
+    'quantum': ('量子耐性', 'Quantum readiness'),
+    'CI-S02': ('大口残高', 'Large-holder balances'),
+    'CI-S03': ('ネットワーク利用', 'Network activity'),
+    'CI-S04': ('利用当たりの評価額', 'Valuation relative to activity'),
+    'CI-S05': ('トークンの権利確定', 'Token unlocks'),
 }
 
 
@@ -97,6 +107,19 @@ def signed(value):
     return f'{value:+.2%}'
 
 
+def quantum_row(market, symbol):
+    return next((row for theme in market['news'].get('topics', []) if theme['id'] == 'post-quantum'
+                 for row in theme['rows'] if row['symbol'] == symbol), None)
+
+
+def discovery_topic(market, symbol, topic):
+    if topic == 'turnover':
+        return market.get('rolling_turnover', {}).get(symbol, {}).get('volume_median_usd_30d', 0) > 0
+    if topic == 'quantum':
+        return bool(quantum_row(market, symbol))
+    return symbol in market['signals']['coverage'].get(topic, {})
+
+
 def candidate_snapshot(market, symbol, language, news):
     ja = language == 'ja'
     i = 0 if ja else 1
@@ -126,7 +149,9 @@ def candidate_snapshot(market, symbol, language, news):
         label = ('参考24時間出来高 ' if ja else 'Reference 24-hour turnover ') + f'${volume["volume_usd_24h"]:,.0f}'
         if baseline := volume.get('volume_median_usd_30d'):
             label += (' · 提供元30日中央値比 ' if ja else ' · Ratio to provider 30-day median ') + f'{volume["volume_usd_24h"]/baseline:.2f}×'
-        section += f'<p>{escape(label)} · {timestamp(volume["time"], language)} · {href(volume["source_url"], "CoinSpectrum")}</p>'
+        section += (f'<p id="turnover">{escape(label)} · {timestamp(volume["time"], language)} · '
+                    f'{href(volume["source_url"], "CoinSpectrum · CC BY 4.0")} · '
+                    f'{href(analysis_url(symbol, language, "CI-S01"), "出来高グラフ" if ja else "Turnover charts")}</p>')
     if ticker.get('reported_circulating'):
         changed.append(instant(ticker['time']))
         label = ('提供元の参考流通量 ' if ja else 'Provider-reported circulating supply ') + f'{ticker["reported_circulating"]:,.7g} {symbol}'
@@ -150,13 +175,20 @@ def candidate_snapshot(market, symbol, language, news):
         performance = [' · '.join((str(item['hours']) + 'h', 'n=' + str(item['count']), signed(item['mean'])))
                        for item in row.get('settled', []) if item['hours'] in (24,72,168,720)]
         citation = row['values'].get('notice_url') or next(iter(row['sources']), '')
-        rows.append('<li>' + href(analysis_url(symbol, language, rule), label) + ' · ' + result + ' · ' +
+        rows.append(f'<li id="{rule}">' + href(analysis_url(symbol, language, rule), label) + ' · ' + result + ' · ' +
                     escape(' / '.join(values)) + '<br>' + timestamp(row['latest'], language) + ' · ' +
                     href(citation, '出典' if ja else 'Source') +
+                    '<br>' + escape(market['signals']['rules'][rule][2 + i]) +
                     ('<br>' + ('過去の平均騰落率 ' if ja else 'Historical mean return ') +
                      escape(' / '.join(performance)) if performance else '') + '</li>')
     if rows:
         section += ('<h2>銘柄別シグナル</h2>' if ja else '<h2>Asset signals</h2>') + '<ul>' + ''.join(rows) + '</ul>'
+    if quantum := quantum_row(market, symbol):
+        theme = next(item for item in market['news']['topics'] if item['id'] == 'post-quantum')
+        section += (f'<h2 id="quantum">{escape(theme["title"][i])}</h2><p>{escape(quantum["stage"][i])} · '
+                    f'{timestamp(theme["reviewed_on"], language)} · '
+                    f'{href(quantum["url"], "公式資料" if ja else "Official source")} · '
+                    f'{href(analysis_url(symbol, language).replace("/chart", "/fundamentals"), "銘柄別ファンダメンタルズ" if ja else "Asset fundamentals")}</p>')
     if news:
         rows = []
         for row in news[:3]:
@@ -186,11 +218,19 @@ def export(output, market, origin, index):
         observed = instant(at)
         amount = (' · ' + signed(values['change_24h']) if 'change_24h' in values else
                   f' · {values["ratio"]:.2f}×' if 'ratio' in values and rule == 'CI-S01' else '')
+        urls = {'ja':origin + f'/assets/{symbol.lower()}/', 'en':origin + f'/en/assets/{symbol.lower()}/'}
+        anchor = '#turnover' if 'baseline_days' in values else '#' + rule if rule else ''
+        sharing = {channel: {language: address + '?' + urlencode(dict(utm_source=channel,
+                    utm_medium='social' if channel in ('x','reddit') else 'referral',
+                    utm_campaign='market_brief',utm_content=symbol.lower())) + anchor for language,address in urls.items()}
+                   for channel in ('x', 'reddit', 'note', 'substack')}
+        attribution = market['sources'].get(source, {})
         return dict(symbol=symbol, name_ja=names.get(symbol,symbol), title={'ja':title[0],'en':title[1]},
                     summary={'ja':f'{symbol}の{title[0]}{amount}。{observed.astimezone(JST):%m/%d %H:%M} JST観測。',
                              'en':f'{symbol} {title[1]}{amount}. Observed {observed:%b %d %H:%M} UTC.'},
                     values=values, observed_at=observed.isoformat(), source=source,
-                    url=origin + f'/assets/{symbol.lower()}/', url_en=origin + f'/en/assets/{symbol.lower()}/',
+                    url=urls['ja'], url_en=urls['en'], share_urls=sharing,
+                    attribution={key:attribution[key] for key in ('publisher','license','terms','attribution') if key in attribution},
                     chart=origin + analysis_url(symbol, 'ja', rule), chart_en=origin + analysis_url(symbol, 'en', rule),
                     portrait=origin + '/#profiles/' + quote(symbol))
 
@@ -208,11 +248,49 @@ def export(output, market, origin, index):
                       for symbol,row in market['rolling_turnover'].items()
                       if row.get('volume_median_usd_30d') and instant(row['time']) >= now - timedelta(hours=1))
     records['rolling_turnover'] = [entry(symbol, ('出来高の公表30日中央値比', 'Turnover vs provider 30-day median'),
-                                         {'ratio': ratio,'volume_usd_24h':row['volume_usd_24h']},
+                                         {'ratio':ratio, 'volume_usd_24h':row['volume_usd_24h'],
+                                          'baseline_usd':row['volume_median_usd_30d'], 'baseline_days':30},
                                          row['time'],row['source_url'],'CI-S01') for ratio,symbol,row in turnover[-3:][::-1]]
+    for item in records['rolling_turnover']:
+        item.update(evaluation='reference', expires_at=(instant(item['observed_at']) + timedelta(hours=1)).isoformat())
+    rankings = {'reference_turnover': records['rolling_turnover']}
+    for rule, field, asc in (('CI-S01','volume_ratio',False),('CI-S02','increase',False),('CI-S04','multiple',True)):
+        comparable = {}
+        for symbol, row in market['signals']['coverage'][rule].items():
+            if instant(row['latest']) < now - timedelta(days=7):
+                continue
+            values = row['values']
+            if rule == 'CI-S01' and values.get('window_scope') != 'reference_turnover':
+                continue  # Other volume windows refer to a different market.
+            key = values.get('scope') or rule, row['latest']
+            comparable.setdefault(key, []).append((symbol, row))
+        groups = []
+        for (scope, when), rows in sorted(comparable.items(), key=lambda item: item[0][1], reverse=True):
+            def rank_value(item):
+                values = item[1]['values']
+                ratio = values[field] / values['peer_median'] if rule == 'CI-S04' else values[field]
+                return (ratio if asc else -ratio), item[0]
+            items = []
+            for symbol, row in sorted(rows, key=rank_value)[:5]:
+                values = row['values']
+                item = entry(symbol, market['signals']['rules'][rule][:2], values, when, row['sources'][0], rule)
+                item.update(evaluation='formal', detected=row['matched'], condition=dict(zip(('ja','en'), market['signals']['rules'][rule][2:])),
+                            expires_at=(instant(when) + timedelta(days=7)).isoformat())
+                if rule == 'CI-S04':
+                    amount = values['multiple'] / values['peer_median']
+                    detail = (f'同種中央値の {amount:.2f} 倍', f'{amount:.2f}× the peer median')
+                elif rule == 'CI-S02':
+                    detail = (f'固定群の7日残高変化 {signed(values[field])}', f'Fixed-cohort 7-day balance change {signed(values[field])}')
+                else:
+                    detail = (f'直前20観測の中央値の {values[field]:.2f} 倍', f'{values[field]:.2f}× the median of the preceding 20 observations')
+                for language, label in zip(('ja','en'), detail):
+                    item['summary'][language] += ' ' + label
+                items.append(item)
+            groups.append(dict(scope=scope, observed_at=instant(when).isoformat(), comparable_assets=len(rows), items=items))
+        rankings[rule] = groups
     doc = dict(version=1, built_at=market['built_at'], time_slots_jst=['08:00','12:00','20:00'],
                latest_hourly_index=PUBLIC_NEWS_INDEX, movers=moves, signals=records, quantum=index.get('quantum'),
-               exploratory_recovery=market['signals']['joint_recovery'])
+               rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'])
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
     doc['movers_kind'] = 'gainers' if moves else 'unavailable'

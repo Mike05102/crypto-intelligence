@@ -28,7 +28,10 @@ def large_holders(row, observed):
     current = amount(row['current_balance'])
     increase = current / previous - 1
     if increase >= .02:
-        return dict(previous_balance=previous, current_balance=current, increase=increase)
+        result = dict(previous_balance=previous, current_balance=current, increase=increase)
+        if scope := row.get('scope'):
+            result['scope'] = scope
+        return result
 
 
 def usage_ratios(row, observed):
@@ -153,7 +156,10 @@ def measurements(rule, row, observed, values):
     if rule == 'CI-S02':
         previous = amount(row['previous_balance'], positive=True)
         current = amount(row['current_balance'])
-        return dict(previous_balance=previous, current_balance=current, increase=current / previous - 1)
+        result = dict(previous_balance=previous, current_balance=current, increase=current / previous - 1)
+        if scope := row.get('scope'):
+            result['scope'] = scope
+        return result
     if rule == 'CI-S04':
         ratio = amount(row['capitalization']) / amount(row['usage'])
         peer_median = median(amount(item['capitalization']) / amount(item['usage']) for item in row['peers'])

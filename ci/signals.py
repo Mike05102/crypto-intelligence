@@ -103,7 +103,7 @@ def wilson(success, count):
 
 
 def close_prices(histories):
-    return {symbol: {row['end']: row['close'] for row in history['rows']}
+    return {symbol: {row['end']: row['close'] for row in (*history.get('outcome_rows', ()), *history['rows'])}
             for symbol, history in histories.items() if history}
 
 

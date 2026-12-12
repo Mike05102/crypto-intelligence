@@ -36,6 +36,8 @@
 
 `/market-brief.json` はJST 08:00・12:00・20:00の投稿素材向けに、観測時刻、日英ラベル、引用元、銘柄別の静的ページ・チャート・通貨紹介へのURLを提供する。より新しい市場観測と量子確認はJSON内の毎時索引を参照できる。
 
+`rankings` は参考出来高倍率と正式判定を別に提供する。観測日時、`expires_at`、`condition`、`attribution` を投稿に残す。`share_urls` はX、Reddit、note、Substack用の日英UTMリンク。銘柄解説の該当箇所に着地し、集客元の区別に使える。引用には出典ごとの許諾が適用され、キャラクター原画への共有用リンクも提供する。外部SNSの投稿は所有者側で実施する。
+
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、ビルドがサイト認証用メタタグとルートの `ads.txt` を生成する。アカウントの秘密鍵は不要。未発行時は空欄。
 3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。

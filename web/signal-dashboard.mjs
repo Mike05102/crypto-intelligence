@@ -16,7 +16,7 @@ export function mountSignalDashboard(host, market, ui) {
   const stamp = value => value ? date(value * 1000) : '—';
   const amounts = {
     'CI-S01': (v) => [formatNumber(v.volume_ratio) + '×', '2× · ±3%', signed(v.close_change)],
-    'CI-S02': (v) => [formatNumber(v.current_balance) + ' GRAM', '7d · +2%', signed(v.increase)],
+    'CI-S02': (v) => [formatNumber(v.current_balance), '7d · +2%', signed(v.increase)],
     'CI-S03': (v) => [formatNumber(v.active_addresses) + '× / ' + formatNumber(v.transactions) + '×', '1.5× / 1.5×', signed(Math.min(v.active_addresses, v.transactions) - 1)],
     'CI-S04': (v) => ['$' + formatNumber(v.multiple), '$' + formatNumber(v.peer_median * .5), signed(v.multiple / v.peer_median - 1)],
     'CI-S05': (v) => [formatNumber(v.scheduled), '7d · 1%', signed(v.ratio)],
@@ -211,6 +211,12 @@ export function mountSignalDashboard(host, market, ui) {
         end:Date.parse(row.observed_at) / 1000, value:row.current_balance,
       }));
       plot(target, t('固定大口アドレス群の残高推移', 'Fixed large-address cohort balances'), 'GRAM', rows);
+      const btc = market.holder_cohorts?.BTC;
+      if (btc?.samples.length) {
+        plot(target, t('BTC · Bitfinex公開アドレス群の過去残高', 'BTC · historical Bitfinex disclosed-address balances'), 'BTC',
+          btc.samples.map(row => ({end:Date.parse(row.observed_at) / 1000, value:row.current_balance})));
+        target.append(link('CryptoKeyhole · CC BY 4.0', market.sources[btc.source_url].attribution));
+      }
       target.append(node('p', t('残高には保管や移動も含まれ得るため、増加が買いを示すとは限りません。',
         'Balances can reflect custody and transfers. An increase does not establish a purchase.'), 'caption'));
     }

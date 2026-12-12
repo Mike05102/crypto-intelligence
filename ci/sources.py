@@ -278,8 +278,11 @@ for _url, _assets in ((BINANCE_JP_LISTING, 'TRB, GIGGLE and MEME'), (BINANCE_JP_
 SBI_DMM_SPOT = 'https://www.sbivc.co.jp/newsview/xf-vj47pwq'
 SBI_TON_SUI_SPOT = 'https://www.sbivc.co.jp/newsview/2avqyrpszh'
 SBI_CC_BERA_SPOT = 'https://www.sbivc.co.jp/newsview/5xy0v1h_i'
+SBI_APT_HBAR_ZPG_SPOT = 'https://www.sbivc.co.jp/newsview/bcp-t_8pw'
+SBI_NEAR_SPOT = 'https://www.sbivc.co.jp/newsview/gz01389ddguj'
 for _url, _assets in ((SBI_DMM_SPOT, '14 spot assets after the DMM Bitcoin transfer'),
-                      (SBI_TON_SUI_SPOT, 'TON and SUI'), (SBI_CC_BERA_SPOT, 'Canton Coin and BERA')):
+                      (SBI_TON_SUI_SPOT, 'TON and SUI'), (SBI_CC_BERA_SPOT, 'Canton Coin and BERA'),
+                      (SBI_APT_HBAR_ZPG_SPOT, 'APT, HBAR and ZPG'), (SBI_NEAR_SPOT, 'NEAR')):
     SOURCES[_url] = dict(publisher='SBI VC Trade', title=f'Spot opening: {_assets}', terms=_url,
         license='Editorial citation of publicly confirmed facts', reviewed_at='2026-12-12',
         scope='Official publication date, assets and spot opening only. No exchange market data or article text.')
@@ -361,6 +364,13 @@ SOURCES[TON_BALANCES] = dict(
     terms=TON_DEX_TERMS, license='MIT license listed for AWS Public Blockchain Data',
     reviewed_at='2026-12-03',
     scope='Aggregates for a fixed pre-selected sample of large addresses with balance changes on the cohort date.')
+
+BTC_PUBLISHED_BALANCES = KEYHOLE_PAGE + '/api/v1/series?metric=ckh.ProofOfReservesBTC&interval=24h&limit=20000'
+SOURCES[BTC_PUBLISHED_BALANCES] = dict(
+    publisher='CryptoKeyhole', title='BTC balances of disclosed Bitfinex addresses',
+    terms=KEYHOLE_PAGE + '/methodology/#license-and-reuse', license='CC BY 4.0', reviewed_at='2026-12-12',
+    scope='Final USD-independent BTC balances for the Bitfinex 2022 public reserve address set only, after its disclosure. Excludes the exchange total, cash flow, liabilities, inferred balances and other venues.',
+    attribution=KEYHOLE_PAGE + '/charts/btc/?metric=ckh.ProofOfReservesBTC')
 
 SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
 PUBLIC_NEWS_INDEX = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json'

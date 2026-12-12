@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ci.sources import (BINANCE_JP_LISTING, BINANCE_JP_TAO, BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBI_CC_BERA_SPOT, SBI_DMM_SPOT, SBI_TON_SUI_SPOT, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
+from ci.sources import (BINANCE_JP_LISTING, BINANCE_JP_TAO, BITFLYER_SEPT_LISTING, COINCHECK_LISTINGS, GMO_MNT_NOTICE, GMO_NEWS, SBI_APT_HBAR_ZPG_SPOT, SBI_CC_BERA_SPOT, SBI_DMM_SPOT, SBI_NEAR_SPOT, SBI_TON_SUI_SPOT, SBLOX_LISTING, TON_NATIVE_IDENTITY, ZAIF_NEWS,
                         SNPT_LISTED_AT, SNPT_LISTING_REVIEWED_AT, ZAIF_SNPT_LISTING)
 
 DAY = 86400
@@ -26,11 +26,14 @@ BINANCE_OPENINGS = (
 )
 SBI_OPENINGS = (
     (('ALGO','APE','AXS','BAT','CHZ','ENJ','ETC','FCR','MKR','MONA','NIDT','OMG','SAND','TRX'),
-     '2025-02-26', SBI_DMM_SPOT, None),
-    (('TON','SUI'), '2026-03-11', SBI_TON_SUI_SPOT, 'dealer'),
-    (('CC','BERA'), '2026-03-25', SBI_CC_BERA_SPOT, 'dealer'),
+     '2025-02-26', '2025-02-26', SBI_DMM_SPOT, None),
+    (('TON','SUI'), '2026-03-11', '2026-03-11', SBI_TON_SUI_SPOT, 'dealer'),
+    (('CC','BERA'), '2026-03-25', '2026-03-25', SBI_CC_BERA_SPOT, 'dealer'),
+    (('APT','HBAR','ZPG'), '2024-05-15', '2024-05-13', SBI_APT_HBAR_ZPG_SPOT, 'dealer'),
+    (('NEAR',), '2024-10-02', '2024-10-02', SBI_NEAR_SPOT, 'dealer'),
 )
 SBI_REVIEWED_AT = '2026-12-12T00:26:02+00:00'
+SBI_EARLIER_OPENINGS_REVIEWED_AT = '2026-12-12T01:30:55+00:00'
 
 
 def listing_news(symbols):
@@ -49,7 +52,7 @@ def listing_news(symbols):
                         'The opening date anchors a comparison using licensed daily closes.'],
                    next=['最新の取扱条件と、前後の価格系列に欠測がないかを確認する。',
                          'Check current venue terms and price observations on either side of the opening.'])
-    for affected, day, url, mode in SBI_OPENINGS:
+    for affected, day, published, url, mode in SBI_OPENINGS:
         assets = sorted(symbols.intersection(affected))
         if not assets:
             continue
@@ -57,8 +60,9 @@ def listing_news(symbols):
         change = (['DMM Bitcoinからの資産移管に伴い、SBI VCトレードでこれらの銘柄の現物取扱いが始まった。',
                    'SBI VC Trade introduced spot access to these assets as part of the DMM Bitcoin asset transfer.'] if mode is None else
                   ['SBI VCトレードの販売所で現物の取扱いが始まった。', 'SBI VC Trade opened access on its spot dealer service.'])
+        retrieved = SBI_EARLIER_OPENINGS_REVIEWED_AT if day < '2025-01-01' else SBI_REVIEWED_AT
         yield dict(symbol=assets[0], symbols=assets, url=url, event_date=day, state='published',
-                   category='listing', published_at=day, retrieved_at=SBI_REVIEWED_AT,
+                   category='listing', published_at=published, retrieved_at=retrieved,
                    title=[f'SBI VCトレードが{ja}の現物取扱いを開始', f'SBI VC Trade opens spot access for {en}'],
                    change=change, why=['国内の購入先が増えた時点として、許諾済み日足で市場の変化を追える。',
                                        'The opening adds a domestic buying venue and a date for comparing licensed price observations.'],
@@ -118,8 +122,9 @@ def collect(symbols, histories, official=()):
            '2026-12-03T03:30:00+00:00') for symbol in ('TRX', 'GRAM', 'ATOM', 'XDC')),
         *((symbol, day, source, 'Binance Japan', published, 'order_book', retrieved)
           for affected, day, source, published, retrieved in BINANCE_OPENINGS for symbol in affected),
-        *((symbol, day, source, 'SBI VC Trade', day, mode, SBI_REVIEWED_AT)
-          for affected, day, source, mode in SBI_OPENINGS for symbol in affected),
+        *((symbol, day, source, 'SBI VC Trade', published, mode,
+           SBI_EARLIER_OPENINGS_REVIEWED_AT if day < '2025-01-01' else SBI_REVIEWED_AT)
+          for affected, day, published, source, mode in SBI_OPENINGS for symbol in affected),
     ]
     reviewed = {(symbol, day, operator) for symbol, day, _, operator, *_ in notices}
     for item in official:
@@ -155,6 +160,8 @@ def collect(symbols, histories, official=()):
                    source_urls=[source[0] if actual_notice else source])
         if actual_notice:
             row.update(notice_url=actual_notice, published_at=publication_day)
+        elif publication_day:
+            row.update(notice_url=source, published_at=publication_day)
         price_symbol = symbol
         if source == BITFLYER_SEPT_LISTING and symbol == 'GRAM':
             price_symbol = 'TON'
@@ -162,10 +169,14 @@ def collect(symbols, histories, official=()):
         if source == SBLOX_LISTING and symbol == 'NIGHT':
             row['instrument'] = 'cNIGHT (Cardano)'
         elif (series := histories.get(price_symbol)) and series['currency'] == 'USD':
-            closes = {item['end']: item['close'] for item in series['rows']}
+            early = series.get('outcome_rows', [])
+            closes = {item['end']: item['close'] for item in (*early, *series['rows'])}
             if before in closes and after in closes:
                 row['daily_prices'] = dict(before=before, after=after,
                                            before_close=closes[before], after_close=closes[after])
+                if early and before < series['rows'][0]['end']:
+                    row['daily_prices']['price_window'] = [dict(end=point['end'], close=point['close'])
+                        for point in (*early, *series['rows']) if abs(point['end'] - start) <= 7 * DAY]
                 row['source_urls'].append(series['source_url'])
                 row['retrieved_at'] = max(row['retrieved_at'], series['retrieved_at'])
         if price_symbol != symbol:

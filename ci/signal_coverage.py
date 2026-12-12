@@ -71,6 +71,7 @@ def coverage(market, symbols, baseline_path=BASELINE):
                 if opening is None:
                     opening = datetime.fromisoformat(values['listing_day']).replace(tzinfo=timezone.utc).timestamp() - 9 * 3600
                 series = sum(abs(point['end'] - opening) <= 7 * DAY for point in daily)
+                series = max(series, len(values.get('price_window', [])))
             forward = signals['forward']['by_asset'].get(symbol, {}).get(rule, {})
             assessments[rule] = dict(input=bool(row or partial or series), checks=row.get('checks', 0),
                                      series=max(series, len(observations)) if rule != 'CI-S08' else series,

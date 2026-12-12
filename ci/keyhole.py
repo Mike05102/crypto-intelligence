@@ -5,12 +5,16 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 
 from ci.market import get, numeric
+from ci.listings import SBI_OPENINGS
 from ci.network_signals import timestamp, usage_ratios
 from ci.sources import (KEYHOLE, KEYHOLE_CAPS, KEYHOLE_FEES, KEYHOLE_NATIVE_BTC, KEYHOLE_NETWORK,
                         KEYHOLE_NETWORKS, KEYHOLE_PRICE_SYMBOLS, KEYHOLE_SUPPLY, KEYHOLE_TOKENS, SOURCES)
 from ci.token_releases import ARB_PUBLICATION
 
 DAY = 86400
+LISTING_WINDOWS = {symbol.lower() + '.PriceUSD': (timestamp(day + 'T00:00:00Z') - 8 * DAY,
+                                                 timestamp(day + 'T00:00:00Z') + 34 * DAY)
+                   for assets, day, *_ in SBI_OPENINGS if day < '2025-01-01' for symbol in assets}
 # Use a full UTC day after the current asset began trading. Some source
 # histories explicitly include a converted legacy token before that date.
 PRICE_START = {
@@ -88,6 +92,11 @@ def parse(body, metric, cutoff):
         recent = dict(points[-730:])
         recent.update((end, value) for end, value in points if day <= end <= day + 31 * DAY)
         return dict(sorted(recent.items()))
+    if metric in LISTING_WINDOWS:
+        start, end = LISTING_WINDOWS[metric]
+        recent = dict(points[-730:])
+        recent.update((day, value) for day,value in points if start <= day <= end)
+        return dict(sorted(recent.items()))
     return dict(points[-730:])
 
 
@@ -121,11 +130,14 @@ def collect(now, symbols, valuation_symbols=()):
     for symbol in eligible:
         data = feeds[symbol.lower() + '.PriceUSD']
         if data:
+            rows = [dict(start=end-DAY, end=end, close=value, volume=None) for end,value in data['rows'].items()]
+            separate = symbol.lower() + '.PriceUSD' in LISTING_WINDOWS
             history[symbol] = dict(currency='USD', venue=None, source_url=data['source_url'],
                                    retrieved_at=data['retrieved_at'], attribution=data['attribution'],
                                    publisher='CryptoKeyhole', license='CC BY 4.0',
-                                   rows=[dict(start=end-DAY, end=end, close=value, volume=None)
-                                         for end, value in data['rows'].items()])
+                                   rows=rows[-730:] if separate else rows)
+            if separate:
+                history[symbol]['outcome_rows'] = rows[:-730]
     inputs = []
     networks = {}
     for symbol, (address_metric, transaction_metric) in network_pairs.items():

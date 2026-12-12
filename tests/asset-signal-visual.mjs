@@ -57,7 +57,7 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
           assert((await card.locator('output').first().innerText()).includes(source.values.release_days.at(-1)));
         }
       } else if (id === 'CI-S01') {
-        assert.match(await card.innerText(), /未判定.*|未検出/);
+        assert.match(await card.innerText(), /分析データ不足|集計保留|条件未達|急増なし|参考分析済み|対象外|更新失敗/);
         await card.getByText('参考24時間出来高', {exact:true}).waitFor();
         assert.match(await card.innerText(), /提供元の30日中央値|日不足/);
       }

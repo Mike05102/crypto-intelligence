@@ -1348,6 +1348,7 @@ function render(market) {
           $('asset-analysis-panel').append(node('p', t('銘柄分析を読み込めませんでした。', 'Unable to load asset analysis.')));
         });
       const dashboard = $('analysis-market');
+      if (url.searchParams.get('view') === 'rankings') dashboard.open = true;
       function loadDashboard() {
         if (!dashboard.open) return;
         dashboard.removeEventListener('toggle', loadDashboard);

@@ -67,6 +67,15 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     }
   }
   if (id === 'CI-S02') {
+    const cohort = market.holder_cohorts?.[symbol];
+    if (cohort?.samples.length) {
+      heading('Bitfinexが2022年に公表したBTCアドレス群', 'Bitfinex BTC addresses disclosed in 2022');
+      note('同じ公開アドレス群の残高を追跡します。取引所全体の残高、負債、顧客の購入や内部移動はこの記録では判別できません。',
+        'Tracks the same disclosed addresses. It cannot identify total exchange balances, liabilities, customer purchases or internal movements.');
+      if (cohort.status === 'historical') note('無料公開系列で確認できる過去の観測です。現在の残高と順位は更新されていません。',
+        'Historical observations from the public series. Current balances and ranking are unavailable.');
+      source(cohort.source_url);
+    }
     const transfers = market.large_transfers;
     const windows = Object.values(transfers?.windows ?? {}).filter(window => window.assets[symbol]);
     if (windows.length) {

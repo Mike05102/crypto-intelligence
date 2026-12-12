@@ -170,7 +170,8 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
                 .map(point => ({...point,label:label('取扱開始後の比較終値', 'Comparison close after opening')}))}, listingChart);
           else listingChart.append(node('p', label('取扱開始前後の日足は未収録です。', 'Daily closes around this opening are unavailable.'), 'caption'));
         };
-        if (history.rows[0].end <= listing - 7 * DAY || !ui.loadHistory) chart(history.rows);
+        if (values.price_window?.length) chart(values.price_window);
+        else if (history.rows[0].end <= listing - 7 * DAY || !ui.loadHistory) chart(history.rows);
         else void ui.loadHistory(symbol).then(chart, () => chart(history.rows));
       } else host.append(node('p', label('取扱開始前後の日足は未収録です。', 'Daily closes around this opening are unavailable.'), 'caption'));
       explanation = label('取扱開始は業者ごとに異なります。時刻が公表された場合はその時刻を使用します。',

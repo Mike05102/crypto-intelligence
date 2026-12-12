@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
@@ -113,6 +114,8 @@ def verify(revision):
         if not re.search(r'<h2 id="gainers-title"[^>]*>' + title + r'</h2>', page) or not (
                 0 <= page.find('id="market-gainers"') < page.find('class="market-overview"')):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
+        if 'id="research-links"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' not in page:
+            raise ValueError(f'Market research and ranking links are missing on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
@@ -175,6 +178,21 @@ def verify(revision):
             or any(a['values']['change_24h'] < b['values']['change_24h']
                    for a,b in zip(brief['movers'], brief['movers'][1:]))):
         raise ValueError('Published market briefing does not match the current snapshot')
+    for base in ('/assets/', '/en/assets/'):
+        route = base + 'xrp/'
+        share_path = route + '?utm_source=x&utm_medium=social&utm_campaign=market_brief&utm_content=xrp'
+        for agent in (GOOGLEBOT, BINGBOT):
+            landing = get(share_path, user_agent=agent).decode('utf-8')
+            if (f'<link rel="canonical" href="{ORIGIN}{route}">' not in landing or 'id="quantum"' not in landing
+                    or f'<meta property="og:image" content="{ORIGIN}/art/xrp.webp">' not in landing
+                    or 'noindex,nofollow' in landing):
+                raise ValueError(f'Shared content or crawler metadata is missing on {route}')
+    for item in brief['rankings']['reference_turnover']:
+        source = market['rolling_turnover'][item['symbol']]
+        if (item['values']['baseline_usd'] != source['volume_median_usd_30d'] or
+                item['values']['volume_usd_24h'] != source['volume_usd_24h'] or
+                urlsplit(item['share_urls']['x']['en']).path != urlsplit(item['url_en']).path):
+            raise ValueError('Shared turnover differs from the published market observation')
     reference = market['reference_archive']
     if reference.get('path') != 'reference-observations.json':
         raise ValueError('Reference archive route missing')

@@ -147,6 +147,7 @@ def collect():
     from ci.spectrum import collect as collect_spectrum
     from ci.listings import collect as collect_listings, read as read_listings
     from ci.large_transfers import collect as collect_large_transfers
+    from ci.holder_balances import collect as collect_btc_holders
     from ci.token_valuation import COHORT, collect as collect_token_valuation
     from ci import token_releases
     from ci.ton_balances import measure as measure_ton_balances
@@ -186,7 +187,11 @@ def collect():
                                           for row in observation['daily'][-30:]]
             networks[symbol] = record
     activity_inputs.extend(row for row in chain_inputs if networks[row['symbol']]['scope'] == row['scope'])
-    history = {**collect_history(now), **indices}
+    btc_holders = collect_btc_holders(now) if 'BTC' in symbols else None
+    btc_samples = btc_holders['samples'] if btc_holders else []
+    outcome_window = ((timestamp(btc_samples[0]['observed_at']), timestamp(btc_samples[-1]['observed_at']) + 31 * 86400)
+                      if btc_samples else None)
+    history = {**collect_history(now, outcome_window=outcome_window), **indices}
     if btc_cap := collect_btc_cap(history.get('BTC'), now, supplies=supplies):
         caps['BTC'] = btc_cap
     payment_peers = collect_payment_peers(now, caps)
@@ -220,7 +225,10 @@ def collect():
                 network_activity=networks.get('ETH'), network_activities=networks, chain_activity=chain_activity,
                 capitalization=caps.get("ETH"), market_caps={symbol: cap for symbol, cap in caps.items() if symbol in symbols},
                 payment_peers=payment_peers, token_valuation=token_valuation,
-                ether_supply=ether_supply, supplies=supplies, holder_activity=holder_activity, dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity, signal_inputs={'CI-S02': holder_activity['samples'] if holder_activity else [],
+                ether_supply=ether_supply, supplies=supplies, holder_activity=holder_activity,
+                holder_cohorts={'BTC': btc_holders} if btc_holders else {},
+                dex_activity=read_dex_panel() if 'GRAM' in symbols else None, token_activity=token_activity,
+                signal_inputs={'CI-S02': [*(holder_activity['samples'] if holder_activity else []), *btc_samples],
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
                     'CI-S05': token_releases.collect(symbols, '2026-12-03T03:15:00+00:00')},
                 vesting_disclosures=token_releases.disclosures(symbols),

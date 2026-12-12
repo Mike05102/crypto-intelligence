@@ -5,7 +5,7 @@ import re
 from html import escape
 
 from ci.asset_pages import write_pages
-from ci.briefing import export, linked_news, public_index
+from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, linked_news, public_index
 from ci.policy import write_policies
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
@@ -78,6 +78,9 @@ def metadata(output, registry=None, *, market=None):
         page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
     (output / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#11243b"/><path d="M33 19H24a13 13 0 0 0 0 26h9M43 19v26" fill="none" stroke="#65e5df" stroke-width="6" stroke-linecap="round"/></svg>', encoding='utf-8')
     files = {'ja': '/', 'en': '/en/'}
+    index = public_index() if market else {}
+    asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
+        news=linked_news(market, index) if market else None) if registry is not None else ([], [], {}))
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
     alternates += f'<link rel="alternate" hreflang="x-default" href="{origin}/">\n'
@@ -112,12 +115,17 @@ def metadata(output, registry=None, *, market=None):
                            ('og:locale', 'ja_JP' if language == 'ja' else 'en_US')):
             tags += f'<meta property="{key}" content="{escape(value, quote=True)}">\n'
         tags += '<meta name="twitter:card" content="summary">\n<link rel="icon" type="image/svg+xml" href="/favicon.svg">\n'
+        if market:
+            english = language == 'en'
+            links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
+                     for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
+            links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
+            entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
+            heading = 'Market research and sources' if english else '注目の分析と出典'
+            content = content.replace('<!-- research-links -->', f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul></section>')
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
-    index = public_index() if market else {}
-    asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
-        news=linked_news(market, index) if market else None) if registry is not None else ([], [], {}))
     if analytics and public:
         for path in asset_paths:
             target = output / path.strip('/') / 'index.html'

@@ -130,11 +130,15 @@ def main():
     market['signal_inputs'] = timed_inputs.merge(market['signal_inputs'], persist=persist)
     market['signals'] = analyze(market, [durable[key] for key in sorted(durable)])
     market['signals']['forward'] = summarize_forward(read_forward_ledger(), market['history'])
+    for history in market['history'].values():
+        history.pop('outcome_rows', None)
     market.pop('signal_inputs', None)
     output = Path('dist')
     output.mkdir(exist_ok=True)
     market['signals']['coverage_path'] = 'signal-coverage.json'
-    (output / market['signals']['coverage_path']).write_text(json.dumps(signal_coverage(market, symbols),
+    coverage_report = signal_coverage(market, symbols)
+    market['signals']['reference_assets'] = coverage_report['unjudged_with_input']
+    (output / market['signals']['coverage_path']).write_text(json.dumps(coverage_report,
         separators=(',', ':'), allow_nan=False), encoding='utf-8')
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_turnover(turnover, output / market['turnover_archive']['path'])

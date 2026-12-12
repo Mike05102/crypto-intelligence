@@ -7,7 +7,7 @@ from urllib.error import URLError
 from ci.sources import MAKETO
 
 
-def parse_maketo(body, now):
+def parse_maketo(body, now, *, window=None):
     from ci.market import numeric
 
     rows = []
@@ -22,17 +22,21 @@ def parse_maketo(body, now):
             rows.append(dict(start=start, end=start + 86400, close=close, volume=None))
     if not rows or any(b['end'] <= a['end'] for a, b in zip(rows, rows[1:])):
         raise ValueError('Empty or unordered market series')
-    return rows[-730:]
+    recent = rows[-730:]
+    if window is None:
+        return recent
+    start, end = window
+    return [row for row in rows[:-730] if start <= row['end'] <= end] + recent
 
 
-def collect_history(now):
+def collect_history(now, *, outcome_window=None):
     from ci.market import get
 
     try:
         body, retrieved = get(MAKETO, 21600)
-        rows = parse_maketo(body, now)
+        rows = parse_maketo(body, now, window=outcome_window)
     except (ValueError, KeyError, TypeError, URLError, TimeoutError):
         return {}
     return dict(BTC=dict(currency='USD', venue=None, source_url=MAKETO,
                          attribution='https://maketo.com/bitcoin/historical-returns', license='CC BY 4.0',
-                         fetched_at=retrieved, retrieved_at=retrieved, rows=rows))
+                         fetched_at=retrieved, retrieved_at=retrieved, rows=rows[-730:], outcome_rows=rows[:-730]))

@@ -1,7 +1,7 @@
 import {coverageReason} from './market-data.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
 import {indicators, trailingReturns} from './technical-indicators.mjs';
-import {assetSignalDetails, assetSignalStatus} from './signal-methods.mjs';
+import {assetSignalDetails, assetSignalReading, assetSignalStatus} from './signal-methods.mjs';
 
 const sections = {
   chart: {label:['チャート分析', 'Chart analysis'], rules:['CI-S01', 'CI-S06', 'CI-S07']},
@@ -405,7 +405,12 @@ export function mountAssetAnalysis(market, ui) {
       const row = market.signals.coverage?.[id]?.[symbol];
       const item = link(t(...market.signals.rules[id].slice(0,2)), route + page + '/' + id);
       item.dataset.rule = id;
-      item.append(node('small', assetSignalStatus(row, id, t)));
+      item.append(node('small', assetSignalStatus(row, id, t, market, symbol)));
+      const reading = node('small', '', 'asset-signal-reading');
+      const refresh = () => { reading.textContent = assetSignalReading(row, id, market, symbol, ui); };
+      refresh();
+      item.append(reading);
+      if (!row && id === 'CI-S01') liveReadings.push(refresh);
       if (id === rule) item.setAttribute('aria-current', 'location');
       overview.append(item);
     }

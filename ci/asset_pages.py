@@ -4,7 +4,7 @@ import re
 import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
-from ci.briefing import candidate_snapshot
+from ci.briefing import DISCOVERY, TOPICS, candidate_snapshot, discovery_topic
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -52,6 +52,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
         records[symbol] = guide
 
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
+        lang_index = 0 if language == 'ja' else 1
         base = '/' if language == 'ja' else '/en/'
         directory = routes()[language]
         analysis_label = '銘柄分析を開く' if language == 'ja' else 'Open asset analysis'
@@ -64,14 +65,29 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
             slug = symbol.lower() + '/'
             path = routes(slug)[language]
             index.append(f'<li><a href="{path}">{escape(title)}</a></li>')
+            heading = title
+            search = None
+            description = guide[language][0]
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
             if market:
                 details, day = candidate_snapshot(market, symbol, language, (news or {}).get(symbol, []))
                 if details:
                     body = '<section class="asset-evidence">' + details + '</section>' + body
+                    body += ('<section id="cite"><h2>引用・共有</h2><p>引用には銘柄ページ、観測時刻、元データの出典を添えてください。'
+                             'データ・グラフの再利用は出典ごとの許諾条件をご確認ください。</p>' if language == 'ja' else
+                             '<section id="cite"><h2>Cite and share</h2><p>Include this asset URL, observation time and the original source. Follow the source’s terms when reusing charts or data.</p>')
+                    body += ('<p><a href="/market-brief.json">' + ('投稿・引用用の市場データ（JSON）' if language == 'ja' else
+                             'Market data for citation and posts (JSON)') + '</a></p></section>')
                 if day:
                     modified[path] = day
+                topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
+                if topics:
+                    subject = TOPICS[topics[0]][lang_index]
+                    heading = f'{title}の{subject}' if language == 'ja' else f'{title}: {subject}'
+                    search = heading + ('・銘柄分析 | Crypto Intelligence' if language == 'ja' else ' and Asset Analysis | Crypto Intelligence')
+                    description = (f'{title}の{subject}を、観測日時、確認方法、出典とともに掲載。価格、関連ニュース、国内取扱情報も確認できます。'
+                                   if language == 'ja' else f'{subject} for {title}, with observation dates, methods and sources. See price data, related news and documented spot access in Japan.')
             access = evidence.get(symbol, [])
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
@@ -85,7 +101,9 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'
                      f'<p><a href="{directory}">{index_title}</a></p>')
-            write_page(output, origin, public, language, routes(slug), title, guide[language][0], home_label, body)
+            image = f'/art/{symbol.lower()}.webp'
+            write_page(output, origin, public, language, routes(slug), heading, description, home_label, body,
+                       search=search, image=image if (output / image.lstrip('/')).is_file() else None)
         description = ('国内登録銘柄の日英解説。歴史、技術、用途、供給の仕組み、リスクと公式資料を掲載。'
                        if language == 'ja' else
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
@@ -96,17 +114,20 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
     return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs, modified
 
 
-def write_page(output, origin, public, language, paths, title, description, home_label, body):
+def write_page(output, origin, public, language, paths, title, description, home_label, body, *, search=None, image=None):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
     privacy = 'プライバシーポリシー' if language == 'ja' else 'Privacy policy'
     terms = '利用規約・免責' if language == 'ja' else 'Terms and disclaimer'
     noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
-    search_title = (f'{title}の価格・ニュース・通貨解説 | Crypto Intelligence' if language == 'ja'
+    search_title = search or ((f'{title}の価格・ニュース・通貨解説 | Crypto Intelligence' if language == 'ja'
                     else f'{title}: Price, News and Asset Guide | Crypto Intelligence') if path != routes()[language] else (
                         '仮想通貨・暗号資産の銘柄一覧・解説 | Crypto Intelligence' if language == 'ja'
-                        else 'Cryptocurrency Directory and Asset Guides | Crypto Intelligence')
+                        else 'Cryptocurrency Directory and Asset Guides | Crypto Intelligence'))
+    preview = (f'<meta property="og:image" content="{origin}{image}">\n'
+               f'<meta name="twitter:image" content="{origin}{image}">\n'
+               f'<meta property="og:image:alt" content="{escape(title, quote=True)}">' if image else '')
     schema = json.dumps({'@context': 'https://schema.org', '@type': 'WebPage',
                          'name': search_title, 'description': description, 'url': origin + path,
                          'inLanguage': language}, ensure_ascii=True).replace('<', '\\u003c')
@@ -125,7 +146,11 @@ def write_page(output, origin, public, language, paths, title, description, home
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Crypto Intelligence">
 <meta property="og:url" content="{origin}{path}">
+<meta property="og:locale" content="{'ja_JP' if language == 'ja' else 'en_US'}">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{escape(search_title, quote=True)}">
+<meta name="twitter:description" content="{escape(description, quote=True)}">
+{preview}
 <script type="application/ld+json">{schema}</script>
 <link rel="canonical" href="{origin}{path}">
 <link rel="alternate" hreflang="ja" href="{origin}{paths['ja']}">

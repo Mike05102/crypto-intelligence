@@ -32,12 +32,52 @@ function sampleTable(rows, {t, table, pct, node, format}, cost) {
     }));
 }
 
-export function assetSignalStatus(row, id, t) {
-  if (!row) return t('未判定', 'Not evaluated');
+export function assetSignalStatus(row, id, t, market, symbol) {
+  if (!row) {
+    if (id === 'CI-S07') return t('集計保留', 'Evaluation on hold');
+    const failed = (id === 'CI-S01' && ['transport_error', 'rate_limited', 'invalid_response'].includes(market.quote_audit?.feeds?.live?.state)) ||
+      (id === 'CI-S02' && market.holder_cohorts?.[symbol]?.status === 'fetch_failed');
+    if (market.signals.reference_assets?.[id]?.includes(symbol)) {
+      return failed ? t('参考分析済み・最新更新失敗', 'Reference data analyzed · latest update failed') :
+        t('参考分析済み・履歴蓄積中', 'Reference data analyzed · building history');
+    }
+    if (failed) return t('最新データの更新失敗', 'Latest data update failed');
+    if (id === 'CI-S04' && market.token_valuation && market.payment_peers &&
+        ![...market.token_valuation.rows, ...market.payment_peers.rows].some(peer => peer.symbol === symbol)) {
+      return t('現在の比較群の対象外', 'Outside the current peer groups');
+    }
+    return t('分析データ不足', 'Insufficient analysis data');
+  }
   if (id === 'CI-S05') return t('公表時点の供給判定', 'Assessment at disclosure');
   if (id === 'CI-S08') return t('取扱開始を確認', 'Opening verified');
-  return row.matched ? t('最新観測で検出', 'Detected in latest observation') :
-    t('最新観測では未検出', 'No detection in latest observation');
+  if (id === 'CI-S02' && market.holder_cohorts?.[symbol]?.status === 'historical') {
+    return t('分析済み・過去の公開残高', 'Evaluated · historical published balances');
+  }
+  if (row.matched) return t('分析済み・条件に該当', 'Evaluated · threshold met');
+  if (id === 'CI-S01' || id === 'CI-S03') return t('分析済み・急増なし', 'Evaluated · no surge');
+  return t('分析済み・条件未達', 'Evaluated · below threshold');
+}
+
+export function assetSignalReading(row, id, market, symbol, {t, date, format, pct, currentTurnover}) {
+  const value = row?.values;
+  const ratio = number => format.format(number) + '×';
+  const readings = value ? {
+    'CI-S01': () => [ratio(value.volume_ratio), '2× · ±3%'],
+    'CI-S02': () => [pct(value.increase), '+2% / 7d'],
+    'CI-S03': () => [ratio(Math.min(value.active_addresses, value.transactions)), '1.5× / 1.5×'],
+    'CI-S04': () => [ratio(value.multiple / value.peer_median), '≤ 0.5×'],
+    'CI-S05': () => [pct(value.ratio), '1% / 7d'],
+    'CI-S06': () => ['$' + format.format(value.close), '$' + format.format(value.trigger)],
+    'CI-S07': () => [pct(value.net_spread), '0.5%'],
+    'CI-S08': () => [value.listing_day ?? '', ''],
+  }[id]?.() : null;
+  if (readings) {
+    return [...readings.filter(Boolean), date(row.latest * 1000)].join(' · ');
+  }
+  const turnover = id === 'CI-S01' && (currentTurnover?.(symbol) ?? market.rolling_turnover?.[symbol]);
+  if (turnover?.volume_median_usd_30d > 0) return t('参考30日比 ', 'Reference 30-day ratio ') +
+    ratio(turnover.volume_usd_24h / turnover.volume_median_usd_30d) + ' · ' + date(turnover.time);
+  return '';
 }
 
 export function assetSignalDetails(market, ui, symbol, ids) {
@@ -68,7 +108,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
     if (!ids.includes(id)) continue;
     const row = signals.coverage?.[id]?.[symbol];
-    const status = assetSignalStatus(row, id, t);
+    const status = assetSignalStatus(row, id, t, market, symbol);
     const item = node('section', null, 'asset-signal-result');
     item.dataset.rule = id;
     item.id = 'asset-' + id;
