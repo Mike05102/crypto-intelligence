@@ -44,6 +44,8 @@
 
 IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLをIndexNowへ通知する。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
 
+AI検索の取得調査では、検索用のOAI-SearchBot、PerplexityBot、Googlebot、Bingbotと、回答時の取得に使われるChatGPT-User・Perplexity-Userを確認する。robots.txtの公開指定と、Cloudflare側の管理ルール・チャレンジ、実際のAI回答の引用先を個別に確認する。公開ページの応答試験には検索用UAを使い、真正ボットの判定はCloudflareのAI Crawl Controlやイベント記録で確認する。学習用エージェントの設定やサイト全体の保護はこの確認で変更しない。 [OpenAIのクローラー](https://platform.openai.com/docs/bots) · [GoogleのAI検索](https://developers.google.com/search/docs/appearance/ai-features) · [Perplexityのクローラー](https://docs.perplexity.ai/docs/resources/perplexity-crawlers) · [Cloudflare AI Crawl Control](https://developers.cloudflare.com/ai-crawl-control/)
+
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、ビルドがサイト認証用メタタグとルートの `ads.txt` を生成する。アカウントの秘密鍵は不要。未発行時は空欄。
 3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。

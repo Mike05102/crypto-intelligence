@@ -233,8 +233,10 @@ def candidate_snapshot(market, symbol, language, news):
     if quantum := quantum_row(market, symbol):
         theme = next(item for item in market['news']['topics'] if item['id'] == 'post-quantum')
         section += (f'<h2 id="quantum">{escape(theme["title"][i])}</h2><p>{escape(quantum["stage"][i])} · '
+                    f'{escape(quantum["target"][i])} · '
                     f'{timestamp(theme["reviewed_on"], language)} · '
                     f'{href(quantum["url"], "公式資料" if ja else "Official source")} · '
+                    f'{href(("/" if ja else "/en/") + "#quantum-comparison", "チェーン別比較" if ja else "Compare networks")} · '
                     f'{href(analysis_url(symbol, language).replace("/chart", "/fundamentals"), "銘柄別ファンダメンタルズ" if ja else "Asset fundamentals")}</p>')
     if news:
         rows = []
@@ -361,7 +363,8 @@ def export(output, market, origin, index):
                movers=moves, signals=records, quantum=index.get('quantum'),
                rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
                spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',
-                   threshold=research['spike_return'], split=research['split'], rule='CI-S06', example=example,
+                   threshold=research['spike_return'], split=research['split'], cutoff=research['cutoff'],
+                   replication=research['replication'], rule='CI-S06', example=example,
                    usage_example=usage_example, reference_benchmark=research['reference_benchmark'],
                    editorial=editorial, risk_editorial=risk_editorial, use_when_market_expired=True))
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()

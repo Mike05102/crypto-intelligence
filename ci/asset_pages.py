@@ -114,7 +114,9 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                              'データ・グラフの再利用は出典ごとの許諾条件をご確認ください。</p>' if language == 'ja' else
                              '<section id="cite"><h2>Cite and share</h2><p>Include this asset URL, observation time and the original source. Follow the source’s terms when reusing charts or data.</p>')
                     body += ('<p><a href="/market-brief.json">' + ('投稿・引用用の市場データとグラフ（JSON）' if language == 'ja' else
-                             'Market data and charts for citation and posts (JSON)') + '</a></p></section>')
+                             'Market data and charts for citation and posts (JSON)') + '</a> · '
+                             f'<a href="{base}terms/#research-policy">'
+                             + ('出典・編集方針' if language == 'ja' else 'Sources and editorial policy') + '</a></p></section>')
                 if day:
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
@@ -127,12 +129,16 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
             access = evidence.get(symbol, [])
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
-                hint = ('下記は現物取扱と個人口座条件の照合済み業者です。' if language == 'ja' else
-                        'The operators below have documented spot availability and individual account terms.')
+                count = len({notice['operator_id'] for notice in access})
+                hint = (f'現物取扱と個人口座条件を公式資料で確認できたのは{count}業者です。注文の可否は業者の案内でご確認ください。'
+                        if language == 'ja' else f'Official spot handling and individual account terms are documented for {count} operators. Confirm current order availability with the operator.')
                 links = {(operators[notice['operator_id']], notice['source_url']) for notice in access}
                 listed = ''.join(f'<li><a href="{escape(url, quote=True)}">{escape(operator)}</a></li>'
                                  for operator, url in sorted(links))
-                body += f'<section><h2>{h2}</h2><p>{hint}</p><ul>{listed}</ul></section>'
+                body += f'<section id="spot-access"><h2>{h2}</h2><p>{hint}</p><ul>{listed}</ul></section>'
+            elif market:
+                body += ('<section id="spot-access"><h2>国内の個人取扱資料</h2><p>現物取扱と個人口座条件を併せて確認できた資料は未収録です。</p></section>'
+                         if language == 'ja' else '<section id="spot-access"><h2>Individual access in Japan</h2><p>No documentation for both spot handling and individual account access has been collected for this asset.</p></section>')
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'
@@ -178,9 +184,19 @@ def write_page(output, origin, public, language, paths, title, description, home
     preview = (f'<meta property="og:image" content="{origin}{image}">\n'
                f'<meta name="twitter:image" content="{origin}{image}">\n'
                f'<meta property="og:image:alt" content="{escape(title, quote=True)}">' if image else '')
-    schema = json.dumps({'@context': 'https://schema.org', '@type': 'WebPage',
-                         'name': search_title, 'description': description, 'url': origin + path,
-                         'inLanguage': language}, ensure_ascii=True).replace('<', '\\u003c')
+    directory = routes()[language]
+    crumbs = [(home_label, base)]
+    if path != directory:
+        crumbs.append((LABELS[language][0], directory))
+    crumbs.append((title, path))
+    crumb_id = origin + path + '#breadcrumb'
+    page = {'@type':'WebPage', 'name':search_title, 'description':description, 'url':origin + path,
+            'inLanguage':language, 'isPartOf':{'@id':origin + '/#website'}, 'breadcrumb':{'@id':crumb_id}}
+    breadcrumb = {'@type':'BreadcrumbList', '@id':crumb_id, 'itemListElement':[
+        {'@type':'ListItem', 'position':number, 'name':name, 'item':origin + item}
+        for number,(name,item) in enumerate(crumbs, 1)]}
+    schema = json.dumps({'@context':'https://schema.org','@graph':[page,breadcrumb]},
+                        ensure_ascii=True).replace('<', '\\u003c')
     social = escape(social_description or description, quote=True)
     share_script = '<script type="module" src="/asset-share.mjs"></script>' if actions else ''
     content = f'''<!doctype html>

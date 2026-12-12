@@ -21,6 +21,28 @@ ADJUSTED_Z = NormalDist().inv_cdf(1 - .05 / (2 * FAMILY_INTERVALS))
 REFERENCE = Path('data/spike-study-benchmark.json')
 
 
+def replication_summary(patterns):
+    eligible = compared = replicated = 0
+    for pattern in patterns:
+        for horizon in pattern['horizons']:
+            if not horizon['minimum_met']:
+                continue
+            eligible += 1
+            early = horizon['early']['contrasts']
+            late = horizon['late']['contrasts']
+            for threshold, directions in early.items():
+                for direction, case in directions.items():
+                    holdout = late[threshold][direction]
+                    if case is None or holdout is None:
+                        continue
+                    compared += 1
+                    before = case['difference_adjusted_interval']
+                    after = holdout['difference_adjusted_interval']
+                    if min(before[0], after[0]) > 0 or max(before[1], after[1]) < 0:
+                        replicated += 1
+    return dict(eligible_pattern_windows=eligible, compared_tails=compared, replicated_tails=replicated)
+
+
 def group_summary(samples, thresholds):
     result = outcome_summary(samples)
     hits = sum(sample['change'] >= SPIKE for sample in samples)
@@ -130,4 +152,5 @@ def research(checks, prices, aliases, cutoff, supplies=None):
                 qualifiers={'price_weakness': PRICE_WEAKNESS, 'stable_supply': SUPPLY_CHANGE},
                 multiple_comparisons=dict(method='bonferroni_wilson', family_intervals=FAMILY_INTERVALS, alpha=.05),
                 minimum_per_group_per_period=MINIMUM, cost_scenario=OUTCOME_COST_SCENARIO, patterns=patterns,
+                replication=replication_summary(patterns),
                 reference_benchmark=reference)

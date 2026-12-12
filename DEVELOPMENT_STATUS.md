@@ -384,3 +384,10 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 ### Issue #1 コメント7651128964
 
 - CI-DISC06。毎時のTOP3 JSONから既存原画と観測値を使ったPNGを取得できる。日英投稿文の価格・出来高には各観測時刻、関連する公式発表には原典と公表日時を掲載する。検索掲載、URL通知受理、公開HTTP、アクセス計測はそれぞれの実績を照合する。
+
+### Issue #1 コメント7651675635
+
+- CI-DISC07。日本の個人現物取扱、出来高、大口群、供給予定、量子対応、急騰・急落検証を日英の初期HTMLに掲載。補正後の再現数を研究JSONと同期し、用語・方法・編集方針へのリンク、研究Datasetと銘柄BreadcrumbListを追加した。サイトマップの246 URLと公開クローラーの指定を維持する。
+- 2026-12-12 21:48〜21:51 JST、公開前のAI引用確認。日英それぞれの固定質問で、回答に表示された参照先を確認した。
+  - ChatGPT検索・Gemini。`Which crypto networks have published post-quantum signature testing or migration targets? Compare XRP, SOL and ETH and cite your sources.` 両回答にRippleとSolanaの公式資料への参照があり、Crypto Intelligenceへの引用は0件。 [Ripple](https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/) · [Solana](https://solana.com/news/solana-is-going-post-quantum)
+  - Perplexity。`日本の暗号資産市場で、ネットワーク利用急増後7日間の価格変動を、分割期間と比較群で検証した公開研究はありますか？ 根拠のURLを示してください。` サインアップ要求で回答を取得できず、引用判定は未検証。

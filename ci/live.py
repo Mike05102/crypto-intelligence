@@ -104,8 +104,10 @@ def verify(revision):
     publisher = re.fullmatch(r'google\.com, (pub-[0-9]{16}), DIRECT, f08c47fec0942fa0\n', ads)
     if not (ads == '# No authorized sellers configured.\n' or publisher):
         raise ValueError('Invalid ads.txt')
+    entry_pages = {}
     for route, language in (('/', 'ja'), ('/en/', 'en')):
         page = get(route, revision).decode('utf-8')
+        entry_pages[language] = page
         if f'<html lang="{language}">' not in page or f'<link rel="canonical" href="{ORIGIN}{route}">' not in page:
             raise ValueError(f'Language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
@@ -119,6 +121,13 @@ def verify(revision):
         if ('id="spike-study"' not in page or 'href="/spike-research.json"' not in page
                 or 'href="/market-brief.json"' not in page):
             raise ValueError(f'Spike study is missing from initial HTML on {route}')
+        if not all(f'id="{anchor}"' in page for anchor in ('retail-answer','turnover-answer',
+                   'holder-answer','supply-answer','quantum-comparison','spike-replication')):
+            raise ValueError(f'Citable answers are missing from {route}')
+        graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])['@graph']
+        dataset = next(item for item in graph if item['@type'] == 'Dataset')
+        if dataset['distribution']['contentUrl'] != ORIGIN + '/spike-research.json' or dataset['url'] != ORIGIN + route + '#spike-study':
+            raise ValueError(f'Structured dataset does not match the cited study on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
@@ -236,10 +245,14 @@ def verify(revision):
     usage = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S03'])
     if (study != market['signals']['spike_research'] or brief['spike_study']['threshold'] != study['spike_return']
             or brief['spike_study']['split'] != study['split']
+            or brief['spike_study']['replication'] != study['replication']
             or brief['spike_study']['reference_benchmark'] != study['reference_benchmark']
             or brief['spike_study']['usage_example'] != next(row for row in usage['horizons'] if row['hours'] == 168)
             or brief['spike_study']['example'] != next(row for row in recovery['horizons'] if row['hours'] == 168)):
         raise ValueError('Published spike study is out of sync')
+    replicated = study['replication']['replicated_tails']
+    if any(f'id="spike-replication" data-effect-count="{replicated}"' not in page for page in entry_pages.values()):
+        raise ValueError('Citable answers do not match the study’s replication summary')
     if any(not brief['spike_study']['risk_editorial'].get(language) for language in ('ja', 'en')):
         raise ValueError('Published spike briefing lacks a downside comparison')
     for rule in market['signals']['rules']:

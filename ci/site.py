@@ -4,6 +4,7 @@ import os
 import re
 from html import escape
 
+from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_pages
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, timestamp
 from ci.policy import write_policies
@@ -52,27 +53,21 @@ def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
 
 def research_preview(brief, language):
     ja = language == 'ja'
-    labels = [('出来高の30日中央値比', 'Turnover vs. 30-day median', 'reference_turnover', 'ratio'),
-              ('固定大口群の7日変化', 'Seven-day change in fixed-holder balances', 'CI-S02', 'increase'),
-              ('利用当たりの評価額', 'Valuation relative to activity', 'CI-S04', 'multiple')]
-    rows = []
-    for jp, en, group, metric in labels:
-        groups = brief['rankings'][group]
-        if not groups:
-            continue
-        reference = group == 'reference_turnover'
-        entry = groups[0] if reference else groups[0]['items'][0]
-        count = brief['rankings']['reference_turnover_assets'] if reference else groups[0]['comparable_assets']
+    valuation = ''
+    if groups := brief['rankings']['CI-S04']:
+        entry = groups[0]['items'][0]
+        count = groups[0]['comparable_assets']
         values = entry['values']
-        value = (f'{values[metric]:+.2%}' if group == 'CI-S02' else
-                 f'{values[metric] / values["peer_median"]:.2f}×' if group == 'CI-S04' else f'{values[metric]:.2f}×')
+        value = f'{values["multiple"] / values["peer_median"]:.2f}×'
         chart = entry['chart'] if ja else entry['chart_en']
         credit = entry['attribution']
-        rows.append(f'<li>{escape(jp if ja else en)} · {href(chart, entry["symbol"])} {value} · '
-                    f'{count} {"銘柄" if ja else "assets"} · {timestamp(entry["observed_at"], language)} · '
-                    f'{href(credit.get("attribution", entry["source"]), credit.get("publisher", "Source"))}</li>')
+        valuation = (f'<p>{"利用当たり評価額の同種中央値比" if ja else "Valuation per unit of activity vs. peer median"} · '
+                     f'{href(chart, entry["symbol"])} {value} · {count} {"銘柄" if ja else "assets"} · '
+                     f'{timestamp(entry["observed_at"], language)} · '
+                     f'{href(credit.get("attribution", entry["source"]), credit.get("publisher", "Source"))}</p>')
     study = brief['spike_study']
     horizon = study['example']
+    replication = study['replication']
     title = '急騰前の特徴と急落リスクを過去データで検証' if ja else 'Historical study of signals before sharp gains and losses'
     method = ('次のUTC終値を起点に、24時間から90日までの上昇・下落を比較。同じ価格系列で評価期間を重ねず、差と比率には多重比較を補正した区間を付けています。'
               if ja else 'From the next UTC close, gains and losses are compared over 24 hours to 90 days. Windows do not overlap per price series. Differences and ratios include multiplicity-adjusted intervals.')
@@ -85,13 +80,39 @@ def research_preview(brief, language):
         summary.append(f'<li>{name} · {"回復条件あり／なし" if ja else "Recovery matched / comparison"} '
                        f'{counts[0]} · {counts[1]}</li>')
     since = timestamp(study['split'], language)
-    rankings = '<ul>' + ''.join(rows) + '</ul>' if rows else ''
-    return (rankings + f'<section id="spike-study"><h3>{title}</h3><p>{method}</p>'
+    eligible = replication['eligible_pattern_windows']
+    compared = replication['compared_tails']
+    effect = replication['replicated_tails']
+    verdict = (f'両期間で標本数の基準を満たした{eligible}組について、上昇・下落の{compared}比較を検証しました。多重比較補正後に両期間で同じ方向の差が確認できたのは{effect}件です。'
+               if ja else f'Across {eligible} rule-window pairs that met the sample floor in both periods, we tested {compared} gain and loss comparisons. After adjustment for multiple testing, {effect} had a confirmed difference in the same direction in both periods.')
+    return (valuation + f'<section id="spike-study"><h3>{title}</h3><p>{method}</p>'
+            f'<p id="spike-replication" data-effect-count="{effect}">{escape(verdict)} '
+            f'{"集計基準時刻" if ja else "Analysis cutoff"} {timestamp(study["cutoff"], language)}</p>'
             f'<p>{escape(study["editorial"][language])} · {timestamp(brief["built_at"], language)}</p>'
             f'<p>{escape(study["risk_editorial"][language])}</p>'
             f'<p>{"7日後の回復条件と急騰件数／標本数。分割日" if ja else "Seven-day sharp gains / observations for the recovery rule. Split"} {since}</p>'
             f'<ul>{"".join(summary)}</ul><p><a href="/spike-research.json">'
-            f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a></p></section>')
+            f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a> · '
+            f'{href(("/" if ja else "/en/") + "terms/#research-policy", "出典と編集方針" if ja else "Sources and editorial policy")}</p></section>')
+
+
+def home_schema(origin, path, language, title, description, brief):
+    website = origin + '/#website'
+    url = origin + path
+    page = {'@type':'WebPage', '@id':url + '#webpage', 'url':url, 'name':title,
+            'description':description, 'inLanguage':language, 'isPartOf':{'@id':website}}
+    graph = [{'@type':'WebSite', '@id':website, 'url':origin + '/', 'name':'Crypto Intelligence',
+              'inLanguage':['ja','en']}, page]
+    if brief:
+        study = brief['spike_study']
+        dataset = study['url'] + '#dataset'
+        page['hasPart'] = {'@id':dataset}
+        graph.append({'@type':'Dataset', '@id':dataset, 'url':url + '#spike-study',
+                      'name':'暗号資産の急騰・急落条件の過去検証' if language == 'ja' else 'Historical crypto signal study of sharp gains and losses',
+                      'description':study['editorial'][language],
+                      'creator':{'@type':'Organization','name':'Crypto Intelligence','url':origin + '/'},
+                      'distribution':{'@type':'DataDownload','encodingFormat':'application/json','contentUrl':study['url']}})
+    return json.dumps({'@context':'https://schema.org','@graph':graph}, ensure_ascii=True).replace('<', '\\u003c')
 
 
 def metadata(output, registry=None, *, market=None):
@@ -132,10 +153,7 @@ def metadata(output, registry=None, *, market=None):
     verification = f'<meta name="google-adsense-account" content="ca-{publisher}">\n' if publisher else ''
     for language, path in files.items():
         url = origin + path
-        schema = json.dumps(dict(name='Crypto Intelligence', url=url, inLanguage=language,
-                                   **{'@context': 'https://schema.org', '@type': 'WebSite'}))
         tags = f'<link rel="canonical" href="{url}">\n{alternates}{verification}'
-        tags += f'<script type="application/ld+json">{schema}</script>\n'
         content = page.replace('<html lang="ja">', f'<html lang="{language}">')
         if language == 'en':
             # Local resources are resolved from the English route without relying on base tags.
@@ -153,6 +171,7 @@ def metadata(output, registry=None, *, market=None):
         description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの価格、出来高、公式ニュース。急騰前の特徴と急落リスクを、観測日・比較群・標本数つきで検証。'
                        if language == 'ja' else
                        'Track prices, volume and official news for Japan-listed crypto assets. Compare historical signals before sharp gains and losses with dates and sample counts.')
+        tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
         for key, value in (('og:title', title), ('og:description', description), ('og:url', url),
@@ -170,7 +189,8 @@ def metadata(output, registry=None, *, market=None):
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and sources' if english else '注目の分析と出典'
             content = content.replace('<!-- research-links -->',
-                f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul>{research_preview(brief, language)}</section>')
+                f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul>{research_preview(brief, language)}'
+                f'{market_answers(market, brief, language)}{quantum_comparison(market, language)}</section>')
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')

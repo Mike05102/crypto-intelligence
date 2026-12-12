@@ -41,6 +41,8 @@ class Metadata(unittest.TestCase):
             self.assertIn('Official disclosures for individual access in Japan', english)
             self.assertIn('hreflang="ja" href="https://project.pages.dev/assets/btc/"', english)
             self.assertIn('<link rel="canonical" href="https://project.pages.dev/en/assets/btc/">', english)
+            self.assertIn('"@type": "BreadcrumbList"', english)
+            self.assertIn('id="research-policy"', (output / 'en/terms/index.html').read_text())
             self.assertNotIn('noindex', english)
             self.assertIn('href="/en/assets/btc/"', (output / 'en/assets/index.html').read_text())
             self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())

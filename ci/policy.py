@@ -2,6 +2,7 @@
 from html import escape
 
 CONTACT = 'https://github.com/Mike05102/crypto-intelligence/issues'
+SOURCE_LEDGER = 'https://github.com/Mike05102/crypto-intelligence/blob/main/SOURCES.md'
 PAGES = {
     'privacy': {
         'ja': ('プライバシーポリシー', (
@@ -36,6 +37,23 @@ PAGES = {
 }
 
 
+def research_policy(language, base):
+    ja = language == 'ja'
+    heading = 'データ出典・編集・訂正方針' if ja else 'Data sources, editorial methods and corrections'
+    methods = ('価格・出来高・オンチェーン指標は、出典ごとの利用許諾を確認できた系列を収録します。参考円価格の換算値、現物市場で観測した価格、同種の利用指標は、指標名と観測時点を添えて掲載します。金額や日時が揃わない項目は欠測として扱います。'
+               if ja else 'Price, turnover and on-chain series are included when reuse terms have been checked. Indicative JPY conversions, observed spot prices and comparable usage metrics retain their units and observation times. Missing values and dates remain missing.')
+    schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは毎時、量子関連の一次情報は日次で確認します。各出典の公表時刻や取得障害により欠測や遅延が生じます。過去検証は時系列分割と評価窓の重複除外を行い、前向き検証は別集計です。'
+                if ja else 'Market observations and signal results use six-hour refresh slots. Official news is checked hourly and primary sources on quantum readiness are checked daily. Publisher schedules and retrieval failures can produce gaps. Historical studies split observations by time and exclude overlapping windows. Prospective results are reported separately.')
+    corrections = ('Crypto Intelligenceの公開リポジトリはMike05102が管理しています。訂正依頼には対象ページ、観測時刻と一次出典を添えてください。公開リポジトリの履歴から修正を確認できます。'
+                   if ja else 'Mike05102 maintains the public Crypto Intelligence repository. Include the relevant page, observation time and primary source when reporting a correction. Changes can be checked in the public repository history.')
+    labels = ('提供元・利用許諾の台帳', '判定の定義と過去検証', '観測と判定の充足率') if ja else (
+              'Source and reuse terms ledger', 'Definitions and historical study', 'Observation and signal coverage')
+    paths = (SOURCE_LEDGER, base + '#spike-study', '/signal-coverage.json')
+    links = ''.join(f'<li><a href="{escape(path, quote=True)}">{escape(label)}</a></li>' for path,label in zip(paths,labels))
+    return (f'<section class="motion-panel" id="research-policy"><h2>{heading}</h2>'
+            f'<p>{escape(methods)}</p><p>{escape(schedule)}</p><ul>{links}</ul><p>{escape(corrections)}</p></section>')
+
+
 def write_policies(output, origin, public, *, analytics=False):
     paths = []
     for slug, translations in PAGES.items():
@@ -49,6 +67,8 @@ def write_policies(output, origin, public, *, analytics=False):
                 label, description = (('アクセス解析', 'Cloudflare Web Analyticsで閲覧と表示速度を集計します。計測に広告Cookieは使用しません。') if language == 'ja' else
                                       ('Site analytics', 'Cloudflare Web Analytics measures visits and page performance without advertising cookies.'))
                 headings += f'<section class="motion-panel"><h2>{label}</h2><p>{description}</p></section>'
+            if slug == 'terms':
+                headings += research_policy(language, base)
             noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
             localized_contact = 'Contact and corrections (public GitHub)' if language == 'en' else '問い合わせ・訂正窓口（公開GitHub）'
             content = f'''<!doctype html>
