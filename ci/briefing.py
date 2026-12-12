@@ -110,6 +110,19 @@ def signed(value):
     return f'{value:+.2%}'
 
 
+def spot_symbols(notices):
+    return {row['symbol'] for row in notices if row.get('retail_account_source_url')
+            and row['state'] == 'spot_modes_listed'
+            and set(row.get('modes', [])) & {'dealer', 'order_book', 'brokered_dealer'}}
+
+
+def rank_gainers(table, eligible, now):
+    ranked = [(symbol, row) for symbol, row in table.items() if symbol in eligible
+              and row.get('source_url') == MARKET_TICKERS and row.get('change_24h', 0) > 0
+              and now - timedelta(hours=1) < instant(row['time']) <= instant(row['retrieved_at']) <= now]
+    return sorted(ranked, key=lambda item: (-item[1]['change_24h'], item[0]))[:3]
+
+
 def share_urls(urls, content, anchor=''):
     return {channel: {language: address + '?' + urlencode(dict(utm_source=channel,
             utm_medium='social' if channel in ('x', 'reddit') else 'referral',
@@ -240,13 +253,7 @@ def candidate_snapshot(market, symbol, language, news):
 def export(output, market, origin, index):
     now = instant(market['built_at'])
     names = name_map(market['registry'])
-    available = {row['symbol'] for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')
-                 and row['state'] == 'spot_modes_listed'
-                 and set(row.get('modes', [])) & {'dealer', 'order_book', 'brokered_dealer'}}
-    ranked = [(symbol, row) for symbol,row in market['latest_tickers'].items()
-              if symbol in available and row.get('change_24h', 0) > 0 and
-              now - timedelta(hours=1) <= instant(row['time']) <= instant(row['retrieved_at']) <= now]
-    ranked.sort(key=lambda item: (-item[1]['change_24h'],item[0]))
+    ranked = rank_gainers(market['latest_tickers'], spot_symbols(market['registry']['venue_notices']), now)
 
     def entry(symbol, title, values, at, source, rule=None):
         observed = instant(at)
@@ -350,6 +357,7 @@ def export(output, market, origin, index):
         risk_editorial['en'] += ' Both multiplicity-adjusted intervals for the rate difference include zero.'
     doc = dict(version=1, built_at=market['built_at'], time_slots_jst=POST_TIMES,
                latest_hourly_index=PUBLIC_NEWS_INDEX, hourly_post_material=dict(url=PUBLIC_NEWS_INDEX, field='post_material'),
+               hourly_top3=PUBLIC_NEWS_INDEX.removesuffix('official-news.json') + 'market-posts.json',
                movers=moves, signals=records, quantum=index.get('quantum'),
                rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
                spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',

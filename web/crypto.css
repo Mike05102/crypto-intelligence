@@ -315,3 +315,7 @@
   #market-table table { font-size:.86rem; }
   #market-table th, #market-table td { padding:.36rem .14rem; }
 }
+.asset-share { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:0 0 1.15rem; }
+.asset-share a, .asset-share button { display:inline-flex; align-items:center; min-height:44px; padding:.35rem .65rem; }
+.asset-share button[hidden] { display:none; }
+.asset-share input { max-width:100%; width:17rem; }

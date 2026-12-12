@@ -178,6 +178,7 @@ def verify(revision):
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
             or brief.get('hourly_post_material') != {'url':brief['latest_hourly_index'], 'field':'post_material'}
+            or brief.get('hourly_top3') != brief['latest_hourly_index'].removesuffix('official-news.json') + 'market-posts.json'
             or any(row['values']['change_24h'] <= 0 for row in brief['movers'])
             or any(a['values']['change_24h'] < b['values']['change_24h']
                    for a,b in zip(brief['movers'], brief['movers'][1:]))):
@@ -188,7 +189,9 @@ def verify(revision):
         for agent in (GOOGLEBOT, BINGBOT):
             landing = get(share_path, user_agent=agent).decode('utf-8')
             if (f'<link rel="canonical" href="{ORIGIN}{route}">' not in landing or 'id="quantum"' not in landing
-                    or f'<meta property="og:image" content="{ORIGIN}/art/xrp.webp">' not in landing
+                    or not any(f'<meta property="og:image" content="{ORIGIN}/art/{prefix}xrp.webp">' in landing
+                               for prefix in ('','share/'))
+                    or 'src="/asset-share.mjs"' not in landing or 'id="asset-copy"' not in landing
                     or 'noindex,nofollow' in landing):
                 raise ValueError(f'Shared content or crawler metadata is missing on {route}')
     for item in brief['rankings']['reference_turnover']:

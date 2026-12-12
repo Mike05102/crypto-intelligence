@@ -10,15 +10,17 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
+from zipfile import BadZipFile
 
-from ci.briefing import hourly_post_material
-from ci.market import get
+from ci.briefing import hourly_post_material, name_map, spot_symbols
+from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
+from ci.outreach import top3_posts
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS,
+from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS,
                         RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS,
                         require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
@@ -258,6 +260,35 @@ def workflow_fetch(url, ttl):
     return result.stdout, datetime.now(timezone.utc).isoformat()
 
 
+def publish_posts(path, report):
+    origin = 'https://crypto-intelligence.pages.dev'
+    now = datetime.now(timezone.utc)
+    try:
+        source, _ = get(FSA, 3600)
+        _, operators = registry(source)
+        _, supplemental, notices, _ = documented_spot(operators, now)
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError, StopIteration, BadZipFile):
+        operators, supplemental, notices = [], {}, []
+    names = name_map(dict(operators=operators, supplemental_assets=supplemental))
+    news = {}
+    for feed in catalog():
+        for row in report['sources'][feed['id']]['items']:
+            for symbol in {feed['asset']} - {''} | set(row.get('symbols', [])):
+                news.setdefault(symbol, []).append(dict(url=row['url'], published_at=row['published_at'],
+                    title={'ja':row.get('title_ja') or row['title'], 'en':row['title']}))
+    for items in news.values():
+        items.sort(key=lambda item:item['published_at'], reverse=True)
+    post = top3_posts(report['market'], spot_symbols(notices), names, news, datetime.now(timezone.utc), origin,
+                      (report.get('run') or {}).get('run_id'))
+    payload = json.dumps(post, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
+    if len(payload.encode()) > 32 * 1024:
+        raise ValueError('Market posts exceed the size budget')
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(payload, encoding='utf-8')
+    temporary.replace(path)
+    print('Shareable 24h gainers:', [row['symbol'] for row in post['items']])
+
+
 def main():
     import sys
     path = Path(sys.argv[1])
@@ -272,6 +303,7 @@ def main():
                                        path.with_name('turnover-observations.json'))
     report['post_material'] = hourly_post_material(report['market']['table'], datetime.now(timezone.utc),
                                                    'https://crypto-intelligence.pages.dev')
+    publish_posts(path.with_name('market-posts.json'), report)
     official = listings.save(path.with_name('official-listings.json'), (
         item['listing'] for source in report['sources'].values() for item in source['items'] if 'listing' in item))
     print('Confirmed spot listing notices archived:', len(official))

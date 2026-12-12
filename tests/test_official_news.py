@@ -5,6 +5,7 @@ from urllib.error import URLError
 
 from ci.briefing import hourly_post_material
 from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, item_key, refresh, strategy_filings
+from ci.outreach import top3_posts
 from ci.sources import MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
@@ -30,6 +31,26 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_post_rank_is_retail_wide_and_expired_values_drop_out(self):
+        when = datetime(2026, 12, 12, 3, 0, tzinfo=timezone.utc)
+        quote = dict(time=(when - timedelta(minutes=15)).isoformat(), retrieved_at=when.isoformat(),
+                     source_url=MARKET_TICKERS, change_24h=.07, name='aelf')
+        table = dict(ELF=quote, BTC=quote | {'change_24h':.04}, SOL=quote | {'change_24h':.02},
+                     XRP=quote | {'change_24h':.10, 'time':(when - timedelta(hours=2)).isoformat()},
+                     TEST=quote | {'change_24h':.30})
+        origin = 'https://crypto-intelligence.pages.dev'
+        result = top3_posts(dict(table=table, volume={}), {'ELF','BTC','SOL','XRP'}, {'ELF':'aelf'}, {}, when, origin)
+        self.assertEqual([(r['rank'],r['symbol']) for r in result['items']], [(1,'ELF'),(2,'BTC'),(3,'SOL')])
+        first = result['items'][0]
+        self.assertIn('/assets/elf/?utm_source=x&', first['post']['ja'])
+        self.assertIn('ELF +7.00%', first['post']['en'])
+        self.assertIn('107.00', first['graph']['svg'])
+        self.assertIsNone(first['turnover'])
+        self.assertIsNone(first['official_news'])
+        later = top3_posts(dict(table=table, volume={}), {'ELF'}, {}, {}, when + timedelta(hours=1), origin)
+        self.assertEqual(later['items'], [])
+        self.assertEqual(later['fallback']['field'], 'spike_study')
+
     def test_hourly_post_material_excludes_stale_and_unverified_prices(self):
         now = datetime(2026, 12, 12, 3, 0, tzinfo=timezone.utc)
         quote = dict(time=(now - timedelta(minutes=10)).isoformat(), retrieved_at=now.isoformat(),

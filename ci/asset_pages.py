@@ -4,7 +4,10 @@ import re
 import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
-from ci.briefing import DISCOVERY, TOPICS, candidate_snapshot, discovery_topic
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, instant, rank_gainers,
+                         signed, spot_symbols, timestamp)
+from ci.sources import MARKET_TICKERS
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -25,6 +28,39 @@ def catalog():
 
 def routes(slug=''):
     return {'ja': f'/assets/{slug}', 'en': f'/en/assets/{slug}'}
+
+
+def social_previews(output, market, registry, records):
+    if not market:
+        return {}
+    eligible = spot_symbols(registry.get('venue_notices', []))
+    ranked = rank_gainers(market['latest_tickers'], eligible, instant(market['built_at']))
+    result = {}
+    for rank, (symbol, ticker) in enumerate(ranked, 1):
+        slug = symbol.lower()
+        original = output / 'art' / f'{slug}.webp'
+        if symbol not in records or not original.is_file():
+            continue
+        image = Image.new('RGB', (1200, 630), '#101b29')
+        with Image.open(original) as portrait:
+            art = ImageOps.contain(portrait.convert('RGBA'), (560, 590))
+        image.paste(art, (25 + (560-art.width)//2, (630-art.height)//2), art)
+        draw = ImageDraw.Draw(image)
+        for y, size, label, color in (
+            (91, 38, 'Crypto Intelligence', '#d3e7fa'),
+            (170, 65, f'{symbol}  |  #{rank}', '#eff7ff'),
+            (263, 90, signed(ticker['change_24h']), '#62dfb6'),
+            (385, 30, '24-hour USD change', '#eff7ff'),
+            (451, 25, instant(ticker['time']).astimezone(JST).strftime('%Y-%m-%d %H:%M JST'), '#d3e7fa'),
+            (494, 25, 'Source: Alternative.me', '#d3e7fa'),
+        ):
+            draw.text((610, y), label, font=ImageFont.load_default(size=size), fill=color)
+        path = f'/art/share/{slug}.webp'
+        target = output / path.lstrip('/')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        image.save(target, quality=84)
+        result[symbol] = path
+    return result
 
 
 def write_pages(output, origin, public, registry, *, market=None, news=None):
@@ -51,6 +87,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
             raise ValueError(f'Incomplete guide for {symbol}')
         records[symbol] = guide
 
+    previews = social_previews(output, market, registry, records)
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
         lang_index = 0 if language == 'ja' else 1
         base = '/' if language == 'ja' else '/en/'
@@ -77,8 +114,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                     body += ('<section id="cite"><h2>引用・共有</h2><p>引用には銘柄ページ、観測時刻、元データの出典を添えてください。'
                              'データ・グラフの再利用は出典ごとの許諾条件をご確認ください。</p>' if language == 'ja' else
                              '<section id="cite"><h2>Cite and share</h2><p>Include this asset URL, observation time and the original source. Follow the source’s terms when reusing charts or data.</p>')
-                    body += ('<p><a href="/market-brief.json">' + ('投稿・引用用の市場データ（JSON）' if language == 'ja' else
-                             'Market data for citation and posts (JSON)') + '</a></p></section>')
+                    body += ('<p><a href="/market-brief.json">' + ('投稿・引用用の市場データとグラフ（JSON）' if language == 'ja' else
+                             'Market data and charts for citation and posts (JSON)') + '</a></p></section>')
                 if day:
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
@@ -101,9 +138,22 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'
                      f'<p><a href="{directory}">{index_title}</a></p>')
-            image = f'/art/{symbol.lower()}.webp'
+            image = previews.get(symbol, f'/art/{symbol.lower()}.webp')
+            actions = (f'<nav class="asset-share" aria-label="{"銘柄の共有と分析" if language == "ja" else "Asset sharing and analysis"}">'
+                       f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a>'
+                       f'<button id="asset-share" type="button" hidden>{"共有" if language == "ja" else "Share"}</button>'
+                       f'<button id="asset-copy" type="button" hidden>{"リンクをコピー" if language == "ja" else "Copy link"}</button>'
+                       '<span id="asset-shared" role="status"></span></nav>')
+            social_description = description
+            ticker = (market or {}).get('latest_tickers', {}).get(symbol, {})
+            if 'change_24h' in ticker and ticker['source_url'] == MARKET_TICKERS:
+                when = re.sub('<[^>]+>', '', timestamp(ticker['time'], language))
+                change = signed(ticker['change_24h'])
+                social_description = (f'{title} USD建て24時間変動率 {change} · {when}観測 · Alternative.me' if language == 'ja' else
+                                      f'{title} 24h USD move {change} · observed {when} · Alternative.me')
             write_page(output, origin, public, language, routes(slug), heading, description, home_label, body,
-                       search=search, image=image if (output / image.lstrip('/')).is_file() else None)
+                       search=search, image=image if (output / image.lstrip('/')).is_file() else None,
+                       actions=actions, social_description=social_description)
         description = ('国内登録銘柄の日英解説。歴史、技術、用途、供給の仕組み、リスクと公式資料を掲載。'
                        if language == 'ja' else
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
@@ -114,7 +164,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
     return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs, modified
 
 
-def write_page(output, origin, public, language, paths, title, description, home_label, body, *, search=None, image=None):
+def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
+               search=None, image=None, actions='', social_description=None):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -131,6 +182,8 @@ def write_page(output, origin, public, language, paths, title, description, home
     schema = json.dumps({'@context': 'https://schema.org', '@type': 'WebPage',
                          'name': search_title, 'description': description, 'url': origin + path,
                          'inLanguage': language}, ensure_ascii=True).replace('<', '\\u003c')
+    social = escape(social_description or description, quote=True)
+    share_script = '<script type="module" src="/asset-share.mjs"></script>' if actions else ''
     content = f'''<!doctype html>
 <html lang="{language}">
 <head>
@@ -142,14 +195,14 @@ def write_page(output, origin, public, language, paths, title, description, home
 <title>{escape(search_title)}</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:title" content="{escape(search_title, quote=True)}">
-<meta property="og:description" content="{escape(description, quote=True)}">
+<meta property="og:description" content="{social}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Crypto Intelligence">
 <meta property="og:url" content="{origin}{path}">
 <meta property="og:locale" content="{'ja_JP' if language == 'ja' else 'en_US'}">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="{'summary_large_image' if image and image.startswith('/art/share/') else 'summary'}">
 <meta name="twitter:title" content="{escape(search_title, quote=True)}">
-<meta name="twitter:description" content="{escape(description, quote=True)}">
+<meta name="twitter:description" content="{social}">
 {preview}
 <script type="application/ld+json">{schema}</script>
 <link rel="canonical" href="{origin}{path}">
@@ -159,11 +212,12 @@ def write_page(output, origin, public, language, paths, title, description, home
 <link rel="stylesheet" href="/world.css">
 <link rel="stylesheet" href="/terminal.css">
 <link rel="stylesheet" href="/crypto.css">
+{share_script}
 </head>
 <body>
 <header class="world-header"><a href="{base}?lang={language}">{home_label}</a>
 <a lang="{alternate}" href="{paths[alternate]}">{'English' if alternate == 'en' else '日本語'}</a></header>
-<main class="world-main world-article"><h1>{escape(title)}</h1>{body}</main>
+<main class="world-main world-article"><h1>{escape(title)}</h1>{actions}{body}</main>
 <footer class="world-footer"><a href="{base}privacy/">{privacy}</a><a href="{base}terms/">{terms}</a></footer>
 </body></html>
 '''

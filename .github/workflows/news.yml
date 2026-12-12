@@ -58,7 +58,7 @@ jobs:
             *) exit "$ref_status" ;;
           esac
           python -m ci.official_news "$target/official-news.json"
-          git -C "$target" add official-news.json turnover-observations.json official-listings.json
+          git -C "$target" add official-news.json turnover-observations.json official-listings.json market-posts.json
           git -C "$target" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '[CF-Pages-Skip] Refresh official news index'
           git -C "$target" push origin "HEAD:$branch"
           revision=$(git -C "$target" rev-parse HEAD)
@@ -70,6 +70,10 @@ jobs:
             "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json?revision=$revision" \
             -o "$RUNNER_TEMP/public-edge-news.json"
           cmp "$target/official-news.json" "$RUNNER_TEMP/public-edge-news.json"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 \
+            "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/$revision/market-posts.json" \
+            -o "$RUNNER_TEMP/published-posts.json"
+          cmp "$target/market-posts.json" "$RUNNER_TEMP/published-posts.json"
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
       - name: Recover a missed six-hour market slot
         if: github.event_name == 'schedule'

@@ -131,6 +131,20 @@ def daily(symbol, now):
         return symbol, None
 
 
+def documented_spot(operators, now):
+    from ci.operators import SUPPLEMENTAL_ASSETS, VENUE_NOTICES, current_spot_notice, retail_evidence
+
+    reported_assets = {operator['id']: set(operator['assets']) for operator in operators}
+    registered = set().union(*reported_assets.values())
+    supplemental = {symbol: evidence for symbol, evidence in SUPPLEMENTAL_ASSETS.items()
+                    if symbol not in registered and evidence['operator_id'] in reported_assets}
+    symbols = registered | supplemental.keys()
+    notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
+               if notice['symbol'] in symbols and (notice['operator_id'] != FLYER_ID
+                   or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
+    return registered, supplemental, notices, retail_evidence(notices, reported_assets)
+
+
 def collect():
     from ci.books import candidate_markets
     from ci.btc_cap import collect as collect_btc_cap
@@ -139,8 +153,7 @@ def collect():
     from ci.keyhole import collect as collect_keyhole
     from ci.network_signals import timestamp
     from ci.news import collect as collect_news
-    from ci.operators import (HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL, SUPPLEMENTAL_ASSETS,
-                              VENUE_NOTICES, current_spot_notice, retail_evidence)
+    from ci.operators import HISTORICAL_NOTICES, MEMBER_DIRECTORY, MIGRATIONS, OFFICIAL
     from ci.payment_peers import collect as collect_payment_peers, valuation_inputs
     from ci.reference import collect as collect_reference
     from ci.sol_turnover import collect as collect_sol_turnover
@@ -167,16 +180,9 @@ def collect():
             operator['historical_notice'] = notice
             operator['link_source'] = notice['source_url']
     onchain = collect_stale_blocks()
-    registered = {symbol for operator in operators for symbol in operator['assets']}
-    reported_assets = {operator['id']: set(operator['assets']) for operator in operators}
-    supplemental = {symbol: evidence for symbol, evidence in SUPPLEMENTAL_ASSETS.items()
-                    if symbol not in registered and evidence['operator_id'] in reported_assets}
-    symbols = registered | supplemental.keys()
     now = datetime.now(timezone.utc)
-    venue_notices = [current_spot_notice(notice, now) for notice in VENUE_NOTICES
-                     if notice['symbol'] in symbols and (notice['operator_id'] != '2011101068824'
-                         or notice['symbol'] in reported_assets.get(notice['operator_id'], set()))]
-    retail = retail_evidence(venue_notices, reported_assets)
+    registered, supplemental, venue_notices, retail = documented_spot(operators, now)
+    symbols = registered | supplemental.keys()
     indices, activity_inputs, networks, caps, ether_supply, token_activity, supplies = collect_keyhole(now, symbols, COHORT)
     chain_activity, chain_inputs = collect_chain_activity(now, symbols)
     # Respect distinct definitions for ERC-20 transfers and native chain senders.

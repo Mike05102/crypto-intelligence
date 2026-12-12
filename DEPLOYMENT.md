@@ -38,6 +38,10 @@
 
 `rankings` は参考出来高倍率と正式判定を別に提供する。観測日時、`expires_at`、`condition`、`attribution` を投稿に残す。`share_urls` はX、Reddit、note、Substack用の日英UTMリンク。銘柄解説の該当箇所に着地し、集客元の区別に使える。引用には出典ごとの許諾が適用され、キャラクター原画への共有用リンクも提供する。外部SNSの投稿は所有者側で実施する。
 
+朝昼夜の投稿素材タスクは `/market-brief.json` の `hourly_top3` から軽量な `market-posts.json` を読む。投稿済み `observation_id` と `expires_at` を照合し、未使用かつ有効な個別銘柄を選ぶ。該当がなければ `fallback` の日英研究を使う。`post` は日英X本文、`graph.svg` は公表騰落率から算出した2時点の指数比較図。`turnover` と `official_news` は入手できた適格な観測のみ返す。SNSへの送信は含まない。
+
+IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLをIndexNowへ通知する。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
+
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、ビルドがサイト認証用メタタグとルートの `ads.txt` を生成する。アカウントの秘密鍵は不要。未発行時は空欄。
 3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。
