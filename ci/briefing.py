@@ -7,7 +7,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from ci.market import get
 from ci.signals import DAY
-from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
+from ci.sources import ALTERNATE_NEWS_INDEX, MARKET_TICKERS, PUBLIC_NEWS_INDEX
 
 JST = timezone(timedelta(hours=9))
 POST_TIMES = ('06:00', '12:00', '21:00')
@@ -64,14 +64,21 @@ def timestamp(value, language):
 
 
 def public_index():
-    try:
-        body, _ = get(PUBLIC_NEWS_INDEX, 300)
-        data = json.loads(body)
-        if data['version'] == 1 and isinstance(data['sources'], dict):
-            return data
-    except (KeyError, ValueError, TypeError, URLError, TimeoutError):
-        pass
-    return {}
+    latest = {}
+    latest_time = datetime.min.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    for url in (PUBLIC_NEWS_INDEX, ALTERNATE_NEWS_INDEX):
+        try:
+            body, _ = get(url, 300)
+            data = json.loads(body)
+            checked = instant(data['checked_at'])
+            if data['version'] == 1 and isinstance(data['sources'], dict) and latest_time < checked <= now:
+                latest, latest_time = data, checked
+                if now - checked < timedelta(minutes=50):
+                    break
+        except (KeyError, ValueError, TypeError, URLError, TimeoutError):
+            continue
+    return latest
 
 
 def linked_news(market, index):
@@ -362,6 +369,7 @@ def export(output, market, origin, index):
     doc = dict(version=1, built_at=market['built_at'], time_slots_jst=POST_TIMES,
                latest_hourly_index=PUBLIC_NEWS_INDEX, hourly_post_material=dict(url=PUBLIC_NEWS_INDEX, field='post_material'),
                hourly_top3=PUBLIC_NEWS_INDEX.removesuffix('official-news.json') + 'market-posts.json',
+               alternate_hourly_top3=ALTERNATE_NEWS_INDEX.removesuffix('official-news.json') + 'market-posts.json',
                movers=moves, signals=records, quantum=index.get('quantum'),
                rankings=rankings, exploratory_recovery=market['signals']['joint_recovery'],
                spike_study=dict(url=origin + '/spike-research.json', ja=origin + '/#spike-study', en=origin + '/en/#spike-study',
