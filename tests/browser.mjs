@@ -389,7 +389,9 @@ try {
         latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
       }}));
       const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
+      const alternateNewsIndex = newsIndex.replace('/refs/heads/', '/');
       await page.route(newsIndex, route => route.abort());
+      await page.route(alternateNewsIndex, route => route.abort());
       await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
         headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
       }) : route.abort());
@@ -416,7 +418,19 @@ try {
       }
       await page.unroute('**/market.json');
       await page.unroute(newsIndex);
+      await page.unroute(alternateNewsIndex);
       await page.unroute('https://api.alternative.me/**');
+      const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},
+        last_scheduled:{trigger:'schedule', run_id, checked_at, retrieved:['FSA']}});
+      await page.route(newsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
+        json:fixtureIndex(expired, '1432')}));
+      await page.route(alternateNewsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
+        json:fixtureIndex(time, '1433')}));
+      await page.goto(new URL('/en/#news', base).href);
+      await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1433"]').waitFor();
+      assert.equal(await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1432"]').count(), 0);
+      await page.unroute(newsIndex);
+      await page.unroute(alternateNewsIndex);
       let releaseMarket;
       const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
       await page.route('**/market.json', async route => {

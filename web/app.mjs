@@ -833,6 +833,8 @@ function render(market) {
       (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
     if (officialIndex.run?.requested_by === 'scheduled_market_recovery') section.append(node('p',
       t('市場の定刻起動からニュースの遅延を補完しました。', 'The scheduled market job recovered a delayed news refresh.'), 'caption'));
+    if (officialIndex.run?.requested_by === 'freshness_watchdog') section.append(node('p',
+      t('鮮度監視からニュースの遅延を補完しました。', 'The freshness monitor recovered a delayed news refresh.'), 'caption'));
     if (!symbol) {
       const published = Math.max(0, ...feeds.flatMap(feed => collectOfficialItems(feed))
         .map(item => Date.parse(item.published_at)).filter(Number.isFinite));
@@ -888,23 +890,39 @@ function render(market) {
   function loadOfficialIndex() {
     if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
     officialIndexAttemptedAt = Date.now();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json',
-      {signal:controller.signal, cache:'no-cache', credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
-      if (!response.ok) throw Error('News index unavailable');
-      return response.json();
-    }).then(data => {
+    const raw = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/';
+    async function readIndex(path) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(raw + path + '/official-news.json',
+          {signal:controller.signal, cache:'no-cache', credentials:'omit', referrerPolicy:'no-referrer'});
+        if (!response.ok) return null;
+        const data = await response.json();
+        const checked = Date.parse(data?.checked_at);
+        return data?.version === 1 && data.sources && typeof data.sources === 'object' &&
+          Number.isFinite(checked) && checked <= Date.now() ? data : null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    officialIndexRequest = (async () => {
+      const primary = await readIndex('refs/heads/news-index');
+      const received = Date.parse(primary?.checked_at);
+      if (primary && Date.now() - received < 50 * 60 * 1000) return primary;
+      const alternate = await readIndex('news-index');
+      return alternate && (!primary || Date.parse(alternate.checked_at) > received) ? alternate : primary;
+    })().then(data => {
+      if (!data) throw Error('News index unavailable');
       const checkedAt = Date.parse(data.checked_at);
-      if (data.version !== 1 || !Number.isFinite(checkedAt)) throw Error('Unknown news index');
-      if (!data.sources || typeof data.sources !== 'object') throw Error('Missing news sources');
       if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) return;
       officialIndex = data;
       officialIndexReceivedAt = Date.now();
       if (data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
       officialIndexFailed = false;
     }).catch(() => { officialIndexFailed = true; }).finally(() => {
-      clearTimeout(timeout);
       officialIndexRequest = null;
       updateMarketFreshness();
       updateReadings?.();

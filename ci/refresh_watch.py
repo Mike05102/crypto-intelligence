@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 REPO = 'Mike05102/crypto-intelligence'
 SITE = 'https://crypto-intelligence.pages.dev'
-INDEX = f'https://raw.githubusercontent.com/{REPO}/refs/heads/news-index'
+RAW = f'https://raw.githubusercontent.com/{REPO}'
 NEWS_MAX_AGE = timedelta(minutes=50)
 RETRY_DELAY = timedelta(minutes=25)
 
@@ -78,8 +78,15 @@ def get_json(url, limit):
 
 
 def observe(now):
-    news = get_json(INDEX + '/official-news.json', 256 * 1024)
-    posts = get_json(INDEX + '/market-posts.json', 32 * 1024)
+    news = get_json(RAW + '/refs/heads/news-index/official-news.json', 256 * 1024)
+    posts = get_json(RAW + '/refs/heads/news-index/market-posts.json', 32 * 1024)
+    if news_due(news, posts, now) or posts.get('run') != (news.get('run') or {}).get('run_id'):
+        alternate = get_json(RAW + '/news-index/official-news.json', 256 * 1024)
+        alternate_time = timestamp(alternate.get('checked_at'))
+        current_time = timestamp(news.get('checked_at'))
+        if alternate_time and alternate_time <= now and (not current_time or alternate_time >= current_time):
+            news = alternate
+            posts = get_json(RAW + '/news-index/market-posts.json', 32 * 1024)
     public_market = get_json(SITE + '/snapshot.json', 64 * 1024)
     return dict(checked_at=news.get('checked_at'), scheduled=news.get('last_scheduled', {}).get('checked_at'),
                 retrieved_sources=len(news.get('run', {}).get('retrieved', [])),
