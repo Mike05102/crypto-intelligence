@@ -21,7 +21,9 @@ try {
     await page.waitForSelector('#market-table tbody tr');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
-    assert(await page.locator('#research-links a[href="/assets/xrp/#quantum"]').isVisible());
+    assert(await page.locator('#research-links > ul a[href="/assets/xrp/#quantum"]').isVisible());
+    assert(await page.locator('#quantum-comparison a[href="/assets/xrp/#quantum"]').isVisible());
+    assert(await page.locator('#quantum-comparison a[href="/terms/#research-policy"]').isVisible());
     assert(await page.locator('#spike-study a[href="/spike-research.json"]').isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
