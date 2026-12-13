@@ -6,7 +6,7 @@ from unittest.mock import patch
 from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
-from ci.site import metadata
+from ci.site import metadata, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
@@ -70,6 +70,23 @@ class Metadata(unittest.TestCase):
                     self.assertIn(f'href="{row["url"]}"', comparison)
                 self.assertIn('href="https://ethereum.org/roadmap/security/quantum-resistance/"', comparison)
                 self.assertIn('<time datetime="2026-12-05">', comparison)
+
+    def test_quantum_topic_has_language_alternates_and_citable_rows(self):
+        market = {'news': {'topics': [QUANTUM]}}
+        domain = 'https://project.pages.dev'
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            paths = write_quantum_pages(output, domain, True, market)
+            self.assertEqual(paths, ['/quantum-readiness/', '/en/quantum-readiness/'])
+            for path, alternate in zip(paths, reversed(paths)):
+                page = (output / path.strip('/') / 'index.html').read_text()
+                self.assertIn(f'rel="canonical" href="{domain}{path}"', page)
+                self.assertIn(f'href="{domain}{alternate}"', page)
+                self.assertIn('<table class="quantum-table">', page)
+                self.assertNotIn('noindex', page)
+                for row in QUANTUM['rows']:
+                    self.assertIn(f'id="{row["symbol"].lower()}"', page)
+                    self.assertIn(f'href="{row["url"]}"', page)
 
     def test_english_route_does_not_remove_noindex_or_load_ads(self):
         with tempfile.TemporaryDirectory() as directory:

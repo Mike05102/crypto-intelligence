@@ -76,7 +76,7 @@ def market_answers(market, brief, language):
             '</h3>' + ''.join(parts) + '</section>')
 
 
-def quantum_comparison(market, language):
+def quantum_comparison(market, language, *, as_table=False):
     ja = language == 'ja'
     index = 0 if ja else 1
     base = '/' if ja else '/en/'
@@ -88,16 +88,33 @@ def quantum_comparison(market, language):
     checked = '出典確認' if ja else 'Sources checked'
     rows = []
     for row in topic['rows']:
-        guide = href(f'{base}assets/{row["symbol"].lower()}/#quantum', row['symbol'])
+        symbol = row['symbol']
+        guide = href(f'{base}assets/{symbol.lower()}/#quantum', symbol)
         source = href(row['url'], '公式資料' if ja else 'Official source')
         if row.get('roadmap_url'):
             source += ' · ' + href(row['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
-        rows.append(f'<li>{guide} · {escape(row["stage"][index])} {escape(row["target"][index])} · '
-                    f'{checked} {timestamp(row.get("reviewed_on", topic["reviewed_on"]), language)} · {source}</li>')
+        stage = escape(row['stage'][index])
+        target = escape(row['target'][index])
+        reviewed = timestamp(row.get('reviewed_on', topic['reviewed_on']), language)
+        if as_table:
+            rows.append(f'<tr id="{escape(symbol.lower(), quote=True)}"><th scope="row">{guide}</th>'
+                        f'<td>{stage}</td><td>{target}</td><td>{reviewed}<br>{source}</td></tr>')
+        else:
+            rows.append(f'<li>{guide} · {stage} {target} · {checked} {reviewed} · {source}</li>')
+    content = '<ul>' + ''.join(rows) + '</ul>'
+    level = 3
+    if as_table:
+        level = 2
+        columns = (('ネットワーク', '確認できた段階', '目標と鍵移行', '出典と確認日') if ja
+                   else ('Network', 'Documented stage', 'Targets and key migration', 'Source and date checked'))
+        header = ''.join(f'<th scope="col">{label}</th>' for label in columns)
+        content = (f'<div class="world-scroll" role="region" aria-labelledby="quantum-comparison-title" tabindex="0">'
+                   f'<table class="quantum-table"><thead><tr>{header}</tr></thead>'
+                   f'<tbody>{"".join(rows)}</tbody></table></div>')
     context = topic['context']
     methods = href(base + 'terms/#research-policy', '編集・検証方針' if ja else 'Editorial and verification methods')
     corrections = href(RESEARCH_CORRECTIONS, '訂正を報告（公開）' if ja else 'Report a correction (public)')
-    return (f'<section id="quantum-comparison"><h3>{heading}</h3><p>{review} · '
-            f'{timestamp(topic["reviewed_on"], language)}.</p><ul>{"".join(rows)}</ul>'
+    return (f'<section id="quantum-comparison"><h{level} id="quantum-comparison-title">{heading}</h{level}><p>{review} · '
+            f'{timestamp(topic["reviewed_on"], language)}.</p>{content}'
             f'<p>{escape(context["text"][index])} {href(context["url"], context["label"])}</p>'
             f'<p>{methods} · {corrections}</p></section>')

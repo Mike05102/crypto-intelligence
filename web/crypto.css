@@ -6,6 +6,9 @@
 .terminal-nav a { white-space:nowrap; }
 
 .asset-guide { display:flow-root; margin-block:1rem; }
+.world-scroll .quantum-table { min-width: 36rem; }
+.world-scroll .quantum-table :is(th, td) { white-space: normal; vertical-align: top; }
+.world-scroll .quantum-table :is(th, td):first-child { white-space: nowrap; }
 .asset-guide p { margin-block:.6rem; }
 .asset-portrait-card { float:inline-start; width:clamp(7rem, 20vw, 12rem); margin:.7rem 1rem .7rem 0; }
 .asset-portrait { aspect-ratio:1 / 2; margin:0; overflow:hidden; border:1px solid var(--line); border-radius:1rem; background:#10172d; }

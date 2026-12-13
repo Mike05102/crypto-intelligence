@@ -170,7 +170,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
 
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
-               search=None, image=None, actions='', social_description=None):
+               search=None, image=None, actions='', social_description=None, guide_breadcrumb=True):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -186,7 +186,7 @@ def write_page(output, origin, public, language, paths, title, description, home
                f'<meta property="og:image:alt" content="{escape(title, quote=True)}">' if image else '')
     directory = routes()[language]
     crumbs = [(home_label, base)]
-    if path != directory:
+    if guide_breadcrumb and path != directory:
         crumbs.append((LABELS[language][0], directory))
     crumbs.append((title, path))
     crumb_id = origin + path + '#breadcrumb'

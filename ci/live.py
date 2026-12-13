@@ -10,8 +10,9 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
+from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
-from ci.site import CORE_GUIDES
+from ci.site import CORE_GUIDES, QUANTUM_PAGES
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -124,6 +125,8 @@ def verify(revision):
         if not all(f'id="{anchor}"' in page for anchor in ('retail-answer','turnover-answer',
                    'holder-answer','supply-answer','quantum-comparison','spike-replication')):
             raise ValueError(f'Citable answers are missing from {route}')
+        if f'href="{QUANTUM_PAGES[language]}"' not in page:
+            raise ValueError(f'The topic page is not linked from {route}')
         graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])['@graph']
         dataset = next(item for item in graph if item['@type'] == 'Dataset')
         if dataset['distribution']['contentUrl'] != ORIGIN + '/spike-research.json' or dataset['url'] != ORIGIN + route + '#spike-study':
@@ -152,10 +155,11 @@ def verify(revision):
         raise ValueError('Unexpected static guide coverage')
     base_paths = {'/assets/', '/en/assets/'}
     guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}
-    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths
+    quantum_routes = set(QUANTUM_PAGES.values())
+    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
-    core_routes = {'/', '/en/'} | policies | base_paths | {
+    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | {
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
@@ -168,6 +172,13 @@ def verify(revision):
             raise ValueError(f'Unexpected noindex on {route}')
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
+        if route in quantum_routes:
+            other = 'ja' if language == 'en' else 'en'
+            if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{QUANTUM_PAGES[other]}"' not in page
+                    or '<table class="quantum-table">' not in page
+                    or any(f'id="{row["symbol"].lower()}"' not in page or f'href="{row["url"]}"' not in page
+                           for row in QUANTUM['rows'])):
+                raise ValueError(f'The quantum-readiness comparison is incomplete on {route}')
         if route in guide_paths:
             counterpart = route[3:] if language == 'en' else '/en' + route
             other = 'ja' if language == 'en' else 'en'
