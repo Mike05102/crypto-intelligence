@@ -24,15 +24,15 @@ async function screens(viewport, homeOnly = false) {
     if (homeOnly) return;
     await page.goto(base + '#signals/XRP/chart');
     await page.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
-    await page.locator('#asset-analysis-panel').screenshot({path:join(directory, 'asset-chart.png')});
+    await page.screenshot({path:join(directory, 'asset-chart.png')});
     await page.locator('#analysis-sections button').nth(1).tap();
     await page.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
-    await page.locator('#asset-analysis-panel').screenshot({path:join(directory, 'asset-fundamentals.png')});
+    await page.screenshot({path:join(directory, 'asset-fundamentals.png')});
     await page.locator('#analysis-sections button').nth(2).tap();
     await page.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
     await page.getByRole('heading', {name:/2027年の優先事項/}).locator('..')
       .screenshot({path:join(directory, 'asset-news.png')});
-    await page.locator('#analysis-market > summary').tap();
+    await page.locator('#analysis-views a[href="#signals/market"]').tap();
     await page.locator('.signal-rule-button').first().waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals.png')});
     const chart = page.locator('.signal-rule-selected');
@@ -41,11 +41,7 @@ async function screens(viewport, homeOnly = false) {
       await chart.screenshot({path:join(directory, id + '.png')});
     }
     await page.locator('#language').tap();
-    await page.getByRole('heading', {name:/makes XRPL quantum readiness a 2027 priority/}).waitFor();
-    const market = page.locator('#analysis-market');
-    const summary = market.getByText('Market rankings and historical outcomes', {exact:true});
-    await summary.waitFor();
-    if (!(await market.evaluate(details => details.open))) await summary.tap();
+    await page.getByRole('heading', {name:'Market analysis',exact:true}).waitFor();
     await page.locator('.signal-rule-button').first().waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals-en.png')});
   } finally {

@@ -1,11 +1,11 @@
 import {coverageReason} from './market-data.mjs';
 import {DAY, pricePlot} from './price-chart.mjs';
 import {indicators, trailingReturns} from './technical-indicators.mjs';
-import {assetSignalDetails, assetSignalReading, assetSignalStatus} from './signal-methods.mjs';
+import {assetSignalDetails, assetSignalReading, assetSignalStatus, signalLabels} from './signal-methods.mjs';
 
 const sections = {
   chart: {label:['チャート分析', 'Chart analysis'], rules:['CI-S01', 'CI-S06', 'CI-S07']},
-  fundamentals: {label:['ファンダメンタルズ', 'Fundamentals'], rules:['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05']},
+  fundamentals: {label:['ファンダメンタルズ', 'Fundamentals'], short:'基礎分析', rules:['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05']},
   news: {label:['最新ニュース', 'Latest news'], rules:['CI-S08']},
 };
 const colors = ['var(--green)', '#65c9e5', '#f7c575', '#c2a2f7'];
@@ -338,7 +338,7 @@ export function mountAssetAnalysis(market, ui) {
           'Senders are deduplicated each UTC day. A person can use more than one address.') :
           t('ネイティブチェーン上の取引と活動アドレスです。チェーンごとの定義は各出典で確認できます。',
             'Covers native chain transactions and active addresses. Each source gives the chain-specific definition.');
-      host.append(node('p', definition, 'caption'), node('p', t('取得日時 ', 'Retrieved ') + date(activity.retrieved_at), 'caption'));
+      host.append(node('p', definition, 'caption'));
       for (const source of activity.source_urls) {
         const record = market.sources[source];
         if (record) host.append(link(activity.chain ? 'Source: growthepie · CC BY 4.0' : record.title, record.attribution ?? source), ' ');
@@ -375,8 +375,9 @@ export function mountAssetAnalysis(market, ui) {
     else render();
   }
   const buttons = {};
-  for (const [id, {label}] of Object.entries(sections)) {
-    const button = node('button', t(...label));
+  for (const [id, {label, short}] of Object.entries(sections)) {
+    const button = node('button', t(short ?? label[0], label[1]));
+    if (short) button.setAttribute('aria-label', t(...label));
     button.type = 'button';
     button.onclick = () => navigate(picker.value, id);
     buttons[id] = button;
@@ -384,8 +385,8 @@ export function mountAssetAnalysis(market, ui) {
   }
   picker.addEventListener('change', () => navigate(picker.value, selection.section));
 
-  function render() {
-    if ($('signals').hidden) return;
+  function render(event) {
+    if ($('signals').hidden || $('asset-view').hidden) return;
     const next = renderingState();
     if (!symbols.includes(next.symbol)) next.symbol = symbols.includes('BTC') ? 'BTC' : symbols[0];
     selection = next;
@@ -395,7 +396,7 @@ export function mountAssetAnalysis(market, ui) {
     picker.value = symbol;
     for (const [id, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(id === section));
     const {label, rules} = sections[section];
-    const body = node('section', null, 'signal-card');
+    const body = node('section', null, 'asset-analysis-content');
     body.tabIndex = -1;
     const overview = node('nav', null, 'asset-signal-overview');
     overview.setAttribute('aria-label', t('8種類の分析', 'Eight analysis signals'));
@@ -403,31 +404,40 @@ export function mountAssetAnalysis(market, ui) {
     for (const id of Object.keys(market.signals.rules)) {
       const page = Object.keys(sections).find(key => sections[key].rules.includes(id));
       const row = market.signals.coverage?.[id]?.[symbol];
-      const item = link(t(...market.signals.rules[id].slice(0,2)), route + page + '/' + id);
+      const title = t(...signalLabels[id].slice(0,2));
+      const status = assetSignalStatus(row, id, t, market, symbol);
+      const item = link(title, route + page + '/' + id);
       item.dataset.rule = id;
-      item.append(node('small', assetSignalStatus(row, id, t, market, symbol)));
       const reading = node('small', '', 'asset-signal-reading');
-      const refresh = () => { reading.textContent = assetSignalReading(row, id, market, symbol, ui); };
+      const refresh = () => {
+        const value = assetSignalReading(row, id, market, symbol, ui);
+        reading.textContent = value || status;
+        item.setAttribute('aria-label', [title, value, status].filter(Boolean).join(' · '));
+      };
       refresh();
       item.append(reading);
       if (!row && id === 'CI-S01') liveReadings.push(refresh);
       if (id === rule) item.setAttribute('aria-current', 'location');
       overview.append(item);
     }
-    const evidence = node('section', null, 'signal-card analysis-evidence');
+    const evidence = node('div', null, 'analysis-evidence');
     body.append(node('h2', symbol + ' · ' + t(...label)));
-    const jump = link(t(label[0] + 'へ移動', 'Jump to ' + label[1].toLowerCase()), route + section + '/content');
     const evidenceUI = {...ui, supplyLabels, supplyNotes, trackLiveReading:refresh => liveReadings.push(refresh),
       savedTurnover:(asset, target, baseline) => void turnoverChart(asset, target, revision, baseline)};
-    evidence.append(node('h2', symbol + ' · ' + t('シグナル分析', 'Signal analysis')),
-      assetSignalDetails(market, evidenceUI, symbol, rules));
-    if (market.signals.coverage_path) evidence.append(link(t('全候補の分析カバレッジ（JSON）', 'Analysis coverage for all candidates (JSON)'),
-      new URL(market.signals.coverage_path, import.meta.url)));
-    panel.replaceChildren(overview, ...(section === 'news' ? [body, evidence] : [jump, evidence, body]));
+    const selected = rules.includes(rule);
+    const ordered = selected ? [rule, ...rules.filter(id => id !== rule)] : rules;
+    evidence.append(assetSignalDetails(market, evidenceUI, symbol, ordered));
+    if (market.signals.coverage_path) {
+      const coverage = node('details', null, 'signal-evidence-method');
+      coverage.append(node('summary', t('全銘柄の分析データ', 'All-assets analysis data')),
+        link(t('分析カバレッジ（JSON）', 'Analysis coverage (JSON)'), new URL(market.signals.coverage_path, import.meta.url)));
+      evidence.append(coverage);
+    }
+    panel.replaceChildren(overview, ...(selected || section === 'fundamentals' ? [evidence, body] : [body, evidence]));
     if (section === 'chart') charts(symbol, body, revision);
     if (section === 'fundamentals') fundamentals(symbol, body);
     if (section === 'news') assetNews(body, symbol);
-    const target = rules.includes(rule) ? $('asset-' + rule) : rule === 'content' ? body : null;
+    const target = event && selected ? $('asset-' + rule) : rule === 'content' ? body : null;
     if (target) {
       target.focus({preventScroll:true});
       target.scrollIntoView({block:'start'});

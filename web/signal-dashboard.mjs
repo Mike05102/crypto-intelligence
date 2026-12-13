@@ -1,4 +1,5 @@
 import {DAY, pricePlot} from './price-chart.mjs';
+import {signalLabels} from './signal-methods.mjs';
 
 export function mountSignalDashboard(host, market, ui) {
   const {node, table, link, t, date, format, pct, chartLabels, names, venues, symbols, currentTurnover} = ui;
@@ -9,7 +10,7 @@ export function mountSignalDashboard(host, market, ui) {
   const built = Date.parse(market.built_at) / 1000;
   const lastEvents = id => signals.events.filter(event => event.id === id).reverse();
   const fresh = time => time >= built - 7 * DAY;
-  const word = (id, index) => t(signals.rules[id][index], signals.rules[id][index + 1]);
+  const word = (id, index) => t(signalLabels[id][index], signalLabels[id][index + 1]);
   const formatNumber = value => Number.isFinite(value) ? format.format(value) : '—';
   const multiplier = new Intl.NumberFormat(undefined, {maximumFractionDigits:2});
   const signed = value => value > 0 ? '+' + pct(value) : Number.isFinite(value) ? pct(value) : '—';
@@ -23,16 +24,6 @@ export function mountSignalDashboard(host, market, ui) {
     'CI-S06': (v) => ['$' + formatNumber(v.close), '$' + formatNumber(v.trigger), signed(v.drawdown)],
     'CI-S07': (v) => [formatNumber(v.quantity), '0.5%', signed(v.net_spread)],
     'CI-S08': (v) => [v.operator ?? '—', t('公式の取扱開始日', 'Official opening date'), signed(v.observed_change)],
-  };
-  const intent = {
-    'CI-S01': t('普段より取引が急に増えた銘柄を探します。', 'Finds assets trading much more than usual.'),
-    'CI-S02': t('同じ大口アドレス群の残高に変化があったかを見ます。', 'Tracks changes in balances across the same large addresses.'),
-    'CI-S03': t('送受信アドレスと取引・移転の両方が増えた銘柄を探します。', 'Looks for a rise in both addresses and transactions or token transfers.'),
-    'CI-S04': t('同種の銘柄と比べ、利用に対する評価額が低い銘柄を探します。', 'Finds lower valuations relative to measured use within comparable projects.'),
-    'CI-S05': t('公式資料にある、大きな供給増加の予定を確認します。', 'Tracks large scheduled supply increases from official disclosures.'),
-    'CI-S06': t('大きく下げた後に直近の終値高値を抜けた銘柄を探します。', 'Finds assets that break above recent closing highs after a large decline.'),
-    'CI-S07': t('同時刻、同数量の売買を手数料込みで比較します。', 'Compares same-time spot trades at matching size after fees.'),
-    'CI-S08': t('国内業者の現物取扱開始前後で価格がどう動いたかを見ます。', 'Looks at price changes around domestic spot openings.'),
   };
   const turnover = Object.entries(market.rolling_turnover ?? {})
     .sort(([, a], [, b]) => b.volume_usd_24h - a.volume_usd_24h);
@@ -64,7 +55,8 @@ export function mountSignalDashboard(host, market, ui) {
     for (const {label, value, text, note, href} of show) {
       const row = node('li');
       const caption = node('div', null, 'signal-rank-name');
-      caption.append(href ? link(label, href) : node('strong', label), node('small', note));
+      caption.append(href ? link(label, href) : node('strong', label));
+      if (note) caption.append(node('small', note));
       const track = node('span', null, 'signal-track');
       track.setAttribute('aria-hidden', 'true');
       const fill = node('span', null, value < 0 ? 'signal-fill negative' : 'signal-fill');
@@ -95,8 +87,7 @@ export function mountSignalDashboard(host, market, ui) {
     }
     for (const group of groups.values()) {
       group.sort(([a, x], [b, y]) => (ascending ? 1 : -1) * (metric(x.values) - metric(y.values)) || a.localeCompare(b));
-      const row = group[0][1];
-      target.append(node('p', stamp(row.observed_end ?? row.latest) + ' · ' + group.length + t(' 銘柄', ' assets') +
+      target.append(node('p', group.length + t(' 銘柄', ' assets') +
         (group.length === 1 ? t('（比較先なし）', ' (no comparable peer)') : ''), 'caption'));
       rankBars(target, group.map(([symbol, row]) => ({label:symbol, value:metric(row.values),
         text:display(metric(row.values)), note:row.matched ? t('検出', 'Detected') : t('条件未達', 'Below rule'),
@@ -108,11 +99,10 @@ export function mountSignalDashboard(host, market, ui) {
   const volumeCard = card(t('出来高急増ランキング', 'Volume surge ranking'));
   const volumeRows = Object.entries(available('CI-S01')).filter(([, row]) => fresh(row.latest))
     .sort(([, a], [, b]) => b.values.volume_ratio - a.values.volume_ratio);
-  volumeCard.append(node('p', t('直前20回の同条件の出来高中央値との比較。2倍以上かつ終値変動が±3%以内で検出します。',
-    'Compared with the median of 20 comparable preceding observations. Detection requires at least 2× volume and a close change within ±3%.'), 'caption'));
+  volumeCard.append(node('p', t('直前20回の中央値に対する出来高の倍率。', 'Volume as a multiple of the prior 20-observation median.'), 'caption'));
   rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
-    text:multiplier.format(row.values.volume_ratio) + '×', note:(row.matched ? t('検出', 'Detected') : t('条件未達', 'Below rule')) +
-      ' · ' + stamp(row.latest), href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
+    text:multiplier.format(row.values.volume_ratio) + '×', note:row.matched ? t('検出', 'Detected') : t('該当なし', 'No match'),
+    href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
   const liveVolume = node('div');
   volumeCard.append(liveVolume);
   function updateVolume() {
@@ -130,9 +120,8 @@ export function mountSignalDashboard(host, market, ui) {
     liveVolume.replaceChildren();
     if (baselines.length) {
       liveVolume.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
-        node('p', t('参考比較 ', 'Reference comparison for ') + baselines.length + t(' 銘柄。提供元の複数市場集計（USD）。S01の検出と成績は20観測方式で集計します。',
-          ' assets. Publisher’s multi-market totals (USD). S01 detections and outcomes use the 20-observation rule.') +
-          ' · ' + date(latestReference) + (Date.now() - latestReference > 3600000 ? t(' · 更新遅れ', ' · Delayed') : ''), 'caption'));
+        node('p', t('提供元の複数市場集計（USD）', 'Publisher’s multi-market totals (USD)') +
+          (Date.now() - latestReference > 3600000 ? t(' · 更新遅れ', ' · Delayed') : ''), 'caption'));
       rankBars(liveVolume, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
       const source = readings.find(([, row]) => Date.parse(row.time) === latestReference)?.[1].source_url;
       if (market.sources[source]) liveVolume.append(link('CoinSpectrum · CC BY 4.0', market.sources[source].attribution));
@@ -145,7 +134,7 @@ export function mountSignalDashboard(host, market, ui) {
         'Indicative USD totals from multiple spot venues. The ranking above compares each asset with its own history.'), 'caption'));
     rankBars(current, [...readings].sort(([,a],[,b]) => b.volume_usd_24h - a.volume_usd_24h)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h,
-      text:'$' + formatNumber(row.volume_usd_24h), note:date(row.time)})));
+      text:'$' + formatNumber(row.volume_usd_24h)})));
     liveVolume.append(current);
   }
   updateVolume();
@@ -204,7 +193,6 @@ export function mountSignalDashboard(host, market, ui) {
 
   const recoveryCard = card(t('回復初動シグナル', 'Recovery signals'));
   const recovery = lastEvents('CI-S06')[0];
-  recoveryCard.append(node('p', intent['CI-S06'], 'caption'));
   recoveryPlot(recoveryCard, recovery);
   grid.append(recoveryCard, holderCard, valuationCard);
 
@@ -283,7 +271,6 @@ export function mountSignalDashboard(host, market, ui) {
       target.append(node('h3', heading), tabs, content,
         node('p', t('公開元が分類した移転の取引数を種別ごとに集計。取引所の総入出金や大口保有残高とは集計範囲が異なります。',
           'Counts transactions by the publisher’s transfer categories. Coverage differs from total exchange flows and from the large-holder balance sample.'), 'caption'),
-        node('p', t('最新観測 ', 'Latest observation ') + stamp(Date.parse(tape.last_observed_at) / 1000), 'caption'),
         link('CryptoKeyhole · CC BY 4.0', market.sources[tape.source_url].attribution));
     }
     if (id === 'CI-S03') {
@@ -344,7 +331,7 @@ export function mountSignalDashboard(host, market, ui) {
         ' · $0–' + formatNumber(maxY)), space,
         node('span', t('活動アドレス数 ', 'Active addresses ') + '0–' + formatNumber(maxX), 'signal-unit'), legend, reading);
       show(points.find(row => row.detected) ?? points[0]);
-      target.append(figure, node('p', date(valuation.time) + ' · ' + t('緑は条件該当。銘柄をタップして点と実測値を確認。',
+      target.append(figure, node('p', t('緑は条件該当。銘柄をタップして点と実測値を確認。',
         'Green marks a match. Tap an asset to highlight its point and measurements.'), 'caption'), historyChart);
     }
     if (id === 'CI-S05') {
@@ -409,9 +396,7 @@ export function mountSignalDashboard(host, market, ui) {
       button.type = 'button';
       button.dataset.rule = id;
       button.addEventListener('click', () => selectRule(id, true));
-      const description = node('div', null, 'signal-rule-description');
-      description.append(button, node('small', intent[id]));
-      return [description, signals.evaluated.includes(id) ? formatNumber(Object.keys(available(id)).length) : t('未評価', 'Pending'),
+      return [button, signals.evaluated.includes(id) ? formatNumber(Object.keys(available(id)).length) : t('データ不足', 'Insufficient data'),
         sample(id)?.count ? signed(sample(id).mean) : '—'];
     }));
   detail.append(compare);
@@ -425,7 +410,7 @@ export function mountSignalDashboard(host, market, ui) {
     const events = lastEvents(id);
     const heading = node('h3', word(id, 0));
     heading.tabIndex = -1;
-    selected.replaceChildren(heading, node('p', intent[id]), node('p', currentState(id), 'signal-keyline'));
+    selected.replaceChildren(heading, node('p', word(id, 2), 'signal-intent'), node('p', currentState(id), 'signal-keyline'));
     selectedChart(selected, id);
     if (events.length) {
       const hits = node('ol', null, 'signal-detections');

@@ -57,7 +57,7 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
           assert((await card.locator('output').first().innerText()).includes(source.values.release_days.at(-1)));
         }
       } else if (id === 'CI-S01') {
-        assert.match(await card.innerText(), /分析データ不足|集計保留|条件未達|急増なし|参考分析済み|対象外|更新失敗/);
+        assert.match(await card.innerText(), /データ不足|判定済み・該当なし|参考値のみ|対象外|更新失敗/);
         await card.getByText('参考24時間出来高', {exact:true}).waitFor();
         assert.match(await card.innerText(), /提供元の30日中央値|日不足/);
       }
@@ -70,7 +70,12 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
     const spread = page.locator('#asset-CI-S07');
     await spread.waitFor();
     assert.match(await spread.innerText(), /同期板は未収録/);
+    assert.equal(await spread.locator('.signal-figures').count(), 0);
     assert.equal(await spread.locator('svg').count(), 0);
+    await page.locator('#language').tap();
+    await spread.getByText('Insufficient data', {exact:true}).waitFor();
+    await spread.getByText('Price impact unverified', {exact:true}).waitFor();
+    assert.equal(await page.locator('#observed:visible').count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

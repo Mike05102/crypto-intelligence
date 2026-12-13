@@ -9,6 +9,11 @@ import {mergeAssetNews} from './asset-news.mjs';
 import {jstDay, nextJstMidnight, todayHeadlines} from './today-news.mjs';
 
 const url = new URL(location.href);
+if (url.searchParams.get('view') === 'rankings' && /^#signals(?:\/[^/]+\/chart)?$/.test(url.hash)) {
+  url.searchParams.delete('view');
+  url.hash = 'signals/market';
+  window.history.replaceState(window.history.state, '', url);
+}
 let savedLanguage;
 try { savedLanguage = localStorage.getItem('ci-language'); } catch {}
 const requestedLanguage = url.searchParams.get('lang');
@@ -144,6 +149,8 @@ function render(market) {
   const current = quotes.filter(row => row.status === 'fresh' && Date.now() - Date.parse(row.observed_at) <= 900000);
   const recent = Date.now() / 1000 - 86400;
   let liveMarket;
+  let officialIndex;
+  let officialIndexFailed = false;
   const retailGainers = new Set((registry.venue_notices ?? []).filter(notice =>
     notice.retail_account_source_url && notice.state === 'spot_modes_listed' &&
     notice.modes?.some(mode => ['dealer','order_book','brokered_dealer'].includes(mode))).map(notice => notice.symbol));
@@ -154,29 +161,37 @@ function render(market) {
     }
     return tickers;
   }
+  const freshnessClock = new Intl.DateTimeFormat(locale, {
+    year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:'Asia/Tokyo',
+  });
   function updateMarketFreshness() {
-    const observedTimes = [...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
-      ...Object.values(liveMarket?.table ?? {}).filter(ticker => ticker.value > 0)]
-      .map(row => Date.parse(row.time)).filter(Number.isFinite);
-    const latestObservation = observedTimes.length ? Math.max(...observedTimes) : null;
-    $('updated').dateTime = market.built_at;
-    $('updated').textContent = t('ビルド ', 'Built ') + date(market.built_at);
-    const refresh = market.refresh?.last_scheduled ?? market.refresh;
-    const scheduled = $('market-schedule');
-    scheduled.hidden = false;
-    if (refresh?.trigger === 'schedule') {
-      scheduled.dateTime = refresh.recorded_at;
-      scheduled.textContent = t('市場定期更新 ', 'Scheduled market refresh ') + date(refresh.recorded_at) +
-        (Date.now() - Date.parse(refresh.recorded_at) > 7 * 3600000 ? t(' · 遅延', ' · delayed') : '');
-    } else scheduled.textContent = t('市場定期更新の記録なし', 'No scheduled market refresh on record');
-    if (latestObservation) {
-      $('observed').dateTime = new Date(latestObservation).toISOString();
-      const stale = Date.now() - latestObservation > 900000;
-      $('observed').textContent = t('価格観測 ', 'Price observed ') + date(latestObservation) +
-        (stale ? t(' · 更新遅れ', ' · Delayed') : '');
-    } else $('observed').textContent = t('価格観測を取得できません', 'No price observations available');
+    const now = Date.now();
+    const newest = values => Math.max(0, ...values.map(value => Date.parse(value)).filter(time => time <= now));
+    const price = newest([...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
+      ...Object.values(hourlyTickers()).filter(ticker => ticker.value > 0), ...Object.values(directTickers)].map(row => row.time));
+    const feeds = Object.values(officialIndex?.sources ?? {});
+    const news = newest(feeds.map(feed => feed.last_success));
+    const analysis = newest([market.refresh?.recorded_at]);
+    const latest = Math.max(price, news, analysis);
+    const stamp = $('observed');
+    stamp.hidden = !latest;
+    if (latest) {
+      stamp.dateTime = new Date(latest).toISOString();
+      stamp.textContent = t('最終更新 ', 'Last update ') + freshnessClock.format(latest) + ' JST';
+      stamp.title = t('価格観測・ニュース取得・分析更新のうち最も新しい実績',
+        'Latest of a price observation, a successful news retrieval, or an analysis refresh');
+    }
+    const alerts = [];
+    if (!price || now - price > 3600000) alerts.push(price ? t('価格更新が遅れています', 'Price updates delayed') : t('価格の更新時刻は未確認', 'Price update time unverified'));
+    if (officialIndexFailed || (officialIndex && (!news || now - news > 2 * 3600000 || feeds.some(feed => feed.status !== 'observed')))) {
+      alerts.push(t('一部のニュース取得に遅れがあります', 'Some news feeds are delayed'));
+    }
+    if (!analysis || now - analysis > 7 * 3600000) alerts.push(analysis ?
+      t('分析更新が遅れています', 'Analysis update delayed') : t('分析の更新時刻は未確認', 'Analysis update time unverified'));
+    const alert = $('market-refresh-alert');
+    alert.hidden = !alerts.length;
+    alert.textContent = alerts.join(' · ');
   }
-  updateMarketFreshness();
   function yenAt(value, time) {
     const day = new Date(time).toISOString().slice(0,10);
     const rates = market.home_market?.fx ?? {};
@@ -228,6 +243,7 @@ function render(market) {
       }).catch(() => {}).finally(() => {
         clearTimeout(timeout);
         directRequest = false;
+        updateMarketFreshness();
         refreshGainers();
       });
     }
@@ -263,13 +279,15 @@ function render(market) {
     }
     const limit = quote.source_url?.endsWith('/live.json') ? 3600000 :
       quote.source_url?.endsWith('/assets.json') || metric === 'volume' ? 7 * 3600000 : 36 * 3600000;
-    group.append(node('strong', quote.unit && quote.unit !== 'JPY' ? format.format(quote.value) + ' ' + quote.unit : jpy(quote.value)),
-      node('small', t('観測 ', 'Observed ') + date(quote.time) + (Date.now() - Date.parse(quote.time) > limit ?
-        t(' · 更新遅れ', ' · Delayed') : ''), 'market-meta'),
-      node('small', t('取得 ', 'Retrieved ') + date(quote.retrieved_at), 'market-meta'));
+    group.append(node('strong', quote.unit && quote.unit !== 'JPY' ? format.format(quote.value) + ' ' + quote.unit : jpy(quote.value)));
+    if (Date.now() - Date.parse(quote.time) > limit) group.append(node('small', t('更新遅れ', 'Delayed'), 'market-meta'));
+    const timing = node('details', null, 'reading-source');
+    timing.append(node('summary', t('時点・出典', 'Timing and source')),
+      node('p', t('観測 ', 'Observed ') + date(quote.time), 'market-meta'));
     const source = market.sources[quote.source_url];
-    if (source) group.append(link(source.publisher + (source.license === 'CC BY 4.0' ? ' · CC BY 4.0' : ''),
+    if (source) timing.append(link(source.publisher + (source.license === 'CC BY 4.0' ? ' · CC BY 4.0' : ''),
       source.attribution ?? quote.source_url));
+    group.append(timing);
     return group;
   }
   const updateReadings = renderHomeQuotes(market.home_market, {node,link,t,date,format,jpy,names,sources:market.sources,
@@ -543,7 +561,6 @@ function render(market) {
     }
     void compare();
   }
-  $('asset-comparison').addEventListener('toggle', () => {if ($('asset-comparison').open) updateComparison();});
   $('compare-first').addEventListener('change', updateComparison);
   $('compare-second').addEventListener('change', updateComparison);
   let portraitMotion;
@@ -587,9 +604,8 @@ function render(market) {
   const choices = symbols.map(symbol => [symbol, symbol]);
   selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
   selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
-  $('news-status').textContent = news.feed_state === 'observed'
-    ? t('金融庁RSS取得 ', 'FSA feed retrieved ') + date(news.retrieved_at)
-    : t('金融庁RSSは現在取得できません。', 'The FSA feed is unavailable.');
+  $('news-status').hidden = news.feed_state === 'observed';
+  $('news-status').textContent = t('金融庁RSSは現在取得できません。', 'The FSA feed is unavailable.');
   const concernsAsset = (entry, symbol) => entry.symbol === symbol || (entry.symbols ?? []).includes(symbol);
   function newsCards(parent, entries, empty) {
     parent.replaceChildren();
@@ -609,7 +625,6 @@ function render(market) {
         states[entry.state] ?? missing,
         (entry.date_kind === 'observed' ? t('差分確認 ', 'Change observed ') : t('公表 ', 'Published ')) + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
         t('発生日 ', 'Event date ') + (entry.event_at ? date(entry.event_at) : entry.event_date ?? missing),
-        t('確認・取得 ', 'Reviewed or retrieved ') + (entry.reviewed_at ?? date(entry.retrieved_at)),
       ].join(' · '), 'caption'));
       for (const [title, text] of [[t('変更点', 'What changed'), entry.change], [t('重要な理由', 'Why it matters'), entry.why]]) {
         card.append(node('h3', title), node('p', display(text)));
@@ -646,7 +661,6 @@ function render(market) {
       if (symbol && !topic.rows.some(row => row.symbol === symbol)) continue;
       const section = node('section', null, 'signal-card');
       section.append(node('h2', t(...topic.title)),
-        node('p', t('プロジェクト発表の比較 · 表の更新日 ', 'Comparison of project disclosures · Table updated ') + topic.reviewed_on, 'caption'),
         table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('目標時期', 'Target')],
           topic.rows.map(row => [link(row.symbol, row.url), t(...row.stage), t(...row.target)])));
       if (topic.id === 'post-quantum') {
@@ -667,9 +681,7 @@ function render(market) {
       host.append(section);
     }
   }
-  let officialIndex;
   let officialIndexRequest;
-  let officialIndexFailed = false;
   let officialIndexReceivedAt;
   let officialIndexAttemptedAt = 0;
   let officialAssetHost;
@@ -683,10 +695,10 @@ function render(market) {
       baseline:t('初回確認済み', 'Initial check complete'),
       unavailable:t('取得失敗', 'Fetch failed')};
     host.replaceChildren(table([t('銘柄', 'Asset'), t('毎日の確認結果', 'Daily check'),
-      t('最終確認成功', 'Last successful check'), t('前回の差分', 'Last change')], host.dataset.assets.split(' ').map(symbol => {
+      t('前回の差分', 'Last change')], host.dataset.assets.split(' ').map(symbol => {
       const row = assets[symbol];
       const update = row?.change;
-      return [symbol, states[row?.state] ?? t('未確認', 'Unverified'), date(row?.last_success),
+      return [symbol, states[row?.state] ?? t('未確認', 'Unverified'),
         update && /^https:\/\/github\.com\//.test(update[0]) ? link(date(update[1]), update[0]) : '—'];
     })));
   }
@@ -737,10 +749,9 @@ function render(market) {
       if (item.edited && item.change) card.append(node('p', t(...item.change)));
       list.append(card);
     }
-    const status = officialIndex ? t('公式索引を確認 ', 'Official index checked ') + date(officialIndex.checked_at) +
-      (officialIndexFailed || Date.now() - Date.parse(officialIndex.checked_at) > 2 * 3600000 ? t(' · 更新遅れ', ' · Delayed') : '') :
-      t('公式索引の更新は未確認。', 'Official index refresh is unverified.');
-    host.append(node('p', status, 'caption'));
+    if (officialIndexFailed || (officialIndex && Date.now() - Date.parse(officialIndex.checked_at) > 2 * 3600000)) {
+      host.append(node('p', t('一部の公式ニュースに更新遅れがあります。', 'Some official news feeds are delayed.'), 'caption'));
+    }
     if (releases.length) {
       const group = node('details', null, 'motion-panel');
       group.dataset.group = 'releases';
@@ -783,16 +794,6 @@ function render(market) {
     const items = todayHeadlines([...entries.values()], now);
     const list = $('today-news');
     list.replaceChildren();
-    const line = $('today-news-status');
-    line.textContent = jstDay(now) + ' JST · ' + items.length + t('件', ' items');
-    if (officialIndex) {
-      const checked = Date.parse(officialIndex.checked_at);
-      const success = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
-      if (officialIndexFailed || now - checked > 2 * 3600000 || success < officialSources.length) {
-        line.append(' · ', t('一部更新遅れ', 'Some updates delayed'));
-      }
-    } else line.append(' · ', officialIndexFailed ? t('速報索引の取得に失敗', 'Live index fetch failed') :
-      t('速報索引を確認中', 'Checking official feeds'));
     for (const item of items) {
       const symbols = item.symbol ? [item.symbol] : item.symbols ?? [];
       const who = symbols.map(symbol => (names.get(symbol) && !english ? names.get(symbol) + ' ' : '') + symbol).join(' / ');
@@ -803,9 +804,6 @@ function render(market) {
       const heading = node('h3');
       heading.append(headline);
       row.append(node('div', who || item.publisher || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
-      row.append(node('p', item.retrieved_at ? t('取得 ', 'Retrieved ') + date(item.retrieved_at) :
-        item.reviewed_at ? t('資料確認日 ', 'Source reviewed ') + item.reviewed_at :
-          t('取得時刻未収録', 'Retrieval time unavailable'), 'market-meta'));
       list.append(row);
     }
     if (!items.length) list.append(node('p', t('日本時間の当日公表を確認できた記事は0件です。',
@@ -813,6 +811,7 @@ function render(market) {
   }
   function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
     category = $('news-category').value, cutoff = $('news-date').value) {
+    const diagnosticsOpen = host.querySelector('.news-operations')?.open;
     host.replaceChildren();
     const feeds = officialSources.filter(feed => (!symbol || !feed.asset || feed.asset === symbol) &&
       (!category || feed.category === category || !feed.asset));
@@ -825,31 +824,35 @@ function render(market) {
       return;
     }
     const seen = new Set(news.items.filter(item => item.url).map(item => officialKey(item.url)));
+    const diagnostics = node('details', null, 'news-operations');
+    diagnostics.open = Boolean(diagnosticsOpen);
+    diagnostics.append(node('summary', t('取得状況と定刻実行', 'Feed and schedule details')));
     const stale = Date.now() - Date.parse(officialIndex.checked_at) > 3 * 3600000;
     const succeeded = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
-    section.append(node('p', t('銘柄別に監視 ', 'Assets monitored ') + monitored.size + ' · ' +
+    if (stale || officialIndexFailed) section.append(node('p', t('公式発表の取得に遅れがあります。',
+      'Official news feeds are delayed.'), 'caption'));
+    diagnostics.append(node('p', t('銘柄別に監視 ', 'Assets monitored ') + monitored.size + ' · ' +
       t('取得成功 ', 'Sources retrieved ') + succeeded + '/' + officialSources.length, 'caption'),
-      node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at) +
-      (stale ? t(' · 3時間以上経過', ' · more than 3h ago') : ''), 'caption'));
-    if (officialIndex.run?.requested_by === 'scheduled_market_recovery') section.append(node('p',
+      node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at), 'caption'));
+    if (officialIndex.run?.requested_by === 'scheduled_market_recovery') diagnostics.append(node('p',
       t('市場の定刻起動からニュースの遅延を補完しました。', 'The scheduled market job recovered a delayed news refresh.'), 'caption'));
-    if (officialIndex.run?.requested_by === 'freshness_watchdog') section.append(node('p',
+    if (officialIndex.run?.requested_by === 'freshness_watchdog') diagnostics.append(node('p',
       t('鮮度監視からニュースの遅延を補完しました。', 'The freshness monitor recovered a delayed news refresh.'), 'caption'));
     if (!symbol) {
       const published = Math.max(0, ...feeds.flatMap(feed => collectOfficialItems(feed))
         .map(item => Date.parse(item.published_at)).filter(Number.isFinite));
-      if (published) section.append(node('p', t('索引の最新公表 ', 'Latest publication in index ') + date(published) + ' · ' +
+      if (published) diagnostics.append(node('p', t('索引の最新公表 ', 'Latest publication in index ') + date(published) + ' · ' +
         t('画面受信 ', 'Received by this page ') + date(officialIndexReceivedAt), 'caption'));
     } else if (!monitored.has(symbol)) section.append(node('p', t('銘柄別の公式配信は未接続です。',
       'No asset-specific official feed is connected.'), 'caption'));
     const scheduled = officialIndex.last_scheduled;
     if (scheduled?.trigger === 'schedule' && /^\d{1,20}$/.test(scheduled.run_id)) {
-      section.append(link(t('最終定刻実行 ', 'Last scheduled run ') + date(scheduled.checked_at),
+      diagnostics.append(link(t('最終定刻実行 ', 'Last scheduled run ') + date(scheduled.checked_at),
         'https://github.com/Mike05102/crypto-intelligence/actions/runs/' + scheduled.run_id),
         node('p', t('取得に成功した配信元 ', 'Feeds retrieved ') + (scheduled.retrieved?.join(' / ') || missing), 'caption'));
-      if (Date.now() - Date.parse(scheduled.checked_at) > 2 * 3600000) section.append(node('p',
+      if (Date.now() - Date.parse(scheduled.checked_at) > 2 * 3600000) diagnostics.append(node('p',
         t('直近の毎時定刻起動は未確認です。', 'Recent scheduled hourly runs are unverified.'), 'caption'));
-    } else section.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
+    } else diagnostics.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
     if (!symbol && officialIndex.scheduled_history?.length > 1) {
       const details = node('details');
       details.append(node('summary', t('定刻実行履歴', 'Scheduled run history')));
@@ -863,7 +866,7 @@ function render(market) {
         runs.append(item);
       }
       details.append(runs);
-      section.append(details);
+      diagnostics.append(details);
     }
     for (const feed of feeds) {
       const source = officialIndex.sources?.[feed.id];
@@ -874,18 +877,18 @@ function render(market) {
             seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
         seen.add(key);
         const row = node('li');
-        row.append(link(item.headline, item.url), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at) +
-          ' · ' + t('取得 ', 'Retrieved ') + date(item.retrieved_at)));
+        row.append(link(item.headline, item.url), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at)));
         list.append(row);
       }
       if ((symbol || category) && !list.childElementCount && (!symbol || symbol !== feed.asset)) continue;
       const heading = node('h3');
-      heading.append(link(t(...feed.name), feed.terms), ' · ', source?.status === 'observed'
-        ? t('取得成功', 'Retrieved') : source ? t('取得失敗・保存済み', 'Fetch failed · saved results') : t('取得未確認', 'Unverified'));
-      section.append(heading, node('p', t('最終取得成功 ', 'Last successful retrieval ') + date(source?.last_success), 'caption'));
+      heading.append(link(t(...feed.name), feed.terms));
+      if (source?.status !== 'observed') heading.append(' · ', source ?
+        t('取得失敗・保存済み', 'Fetch failed · saved results') : t('取得未確認', 'Unverified'));
+      section.append(heading);
       if (list.childElementCount) section.append(list);
     }
-    host.append(section);
+    host.append(section, diagnostics);
   }
   function loadOfficialIndex() {
     if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
@@ -1328,6 +1331,44 @@ function render(market) {
   let profilesRequested = false;
   let directoryRequested = false;
   let signalsRequested = false;
+  const [assetViewLink, marketViewLink, compareViewLink] = $('analysis-views').children;
+  $('analysis-views').setAttribute('aria-label', t('分析画面', 'Analysis views'));
+  let marketRequested = false;
+  let lastAnalysisView;
+  function showAnalysisView() {
+    const hash = location.hash;
+    const view = hash === '#signals/market' ? 'market' : hash === '#signals/compare' ? 'compare' : 'asset';
+    if (view === 'asset') assetViewLink.href = hash;
+    const views = [
+      ['asset', assetViewLink, $('asset-view')],
+      ['market', marketViewLink, $('analysis-market')],
+      ['compare', compareViewLink, $('asset-comparison')],
+    ];
+    for (const [id, anchor, section] of views) {
+      section.hidden = id !== view;
+      if (id === view) anchor.setAttribute('aria-current', 'page');
+      else anchor.removeAttribute('aria-current');
+    }
+    if (view !== lastAnalysisView) window.scrollTo(0, 0);
+    if (view === 'compare' && view !== lastAnalysisView) updateComparison();
+    lastAnalysisView = view;
+    return view;
+  }
+  const analysisUI = {node, table, link, t, date, format, pct, chartLabels, names, symbols, venues,
+    $, missing, periodControl, loadHistory, priceReference:indicativePrice,
+    currentTurnover:(symbol) => {
+      const saved = market.rolling_turnover?.[symbol];
+      const current = liveMarket?.volume?.[symbol];
+      return current?.volume_usd_24h > 0 && (!saved || Date.parse(current.time) >= Date.parse(saved.time)) ? current : saved;
+    },
+    topicComparison,
+    assetNews: (parent, symbol) => {
+      officialAssetHost = node('div');
+      officialAssetHost.dataset.asset = symbol;
+      parent.append(officialAssetHost);
+      renderAssetNews(officialAssetHost, symbol);
+      loadOfficialIndex();
+    }};
   function activateDeferredSections() {
     refreshVisibleNews();
     if (!$('news').hidden) renderOfficialIndex();
@@ -1345,41 +1386,25 @@ function render(market) {
         if (!$('directory').hidden) showDirectory(true);
       }).catch(() => {});
     }
-    if (!$('signals').hidden && !signalsRequested) {
+    const analysisView = $('signals').hidden ? null : showAnalysisView();
+    if (analysisView === 'market' && !marketRequested) {
+      marketRequested = true;
+      import('./signal-dashboard.mjs').then(({mountSignalDashboard}) =>
+        mountSignalDashboard($('signal-lead'), market, analysisUI)).catch(() => {
+          $('signal-lead').append(node('p', t('市場分析を読み込めませんでした。', 'Unable to load market analysis.')));
+        });
+    }
+    if (analysisView === 'asset' && !signalsRequested) {
       signalsRequested = true;
-      const analysisUI = {node, table, link, t, date, format, pct, chartLabels, names, symbols, venues,
-        $, missing, periodControl, loadHistory, priceReference:indicativePrice,
-        currentTurnover:(symbol) => {
-          const saved = market.rolling_turnover?.[symbol];
-          const current = liveMarket?.volume?.[symbol];
-          return current?.volume_usd_24h > 0 && (!saved || Date.parse(current.time) >= Date.parse(saved.time)) ? current : saved;
-        },
-        topicComparison,
-        assetNews: (parent, symbol) => {
-          officialAssetHost = node('div');
-          officialAssetHost.dataset.asset = symbol;
-          parent.append(officialAssetHost);
-          renderAssetNews(officialAssetHost, symbol);
-          loadOfficialIndex();
-        }};
       $('analysis-sections').setAttribute('aria-label', t('分析の切り替え', 'Analysis sections'));
       Promise.all([getGuides(), import('./asset-analysis.mjs')]).then(([source, view]) =>
         view.mountAssetAnalysis(market, {...analysisUI, guideNames:source.guides})).catch(() => {
           $('asset-analysis-panel').append(node('p', t('銘柄分析を読み込めませんでした。', 'Unable to load asset analysis.')));
         });
-      const dashboard = $('analysis-market');
-      if (url.searchParams.get('view') === 'rankings') dashboard.open = true;
-      function loadDashboard() {
-        if (!dashboard.open) return;
-        dashboard.removeEventListener('toggle', loadDashboard);
-        import('./signal-dashboard.mjs').then(({mountSignalDashboard}) =>
-          mountSignalDashboard($('signal-lead'), market, analysisUI)).catch(() => {
-            $('signal-lead').append(node('p', t('分析ダッシュボードを読み込めませんでした。', 'Unable to load the signal dashboard.')));
-          });
-      }
-      dashboard.addEventListener('toggle', loadDashboard);
-      loadDashboard();
+    }
+    if (analysisView && !$('signal-methods').dataset.ready) {
       const methods = $('signal-methods');
+      methods.dataset.ready = 'true';
       function loadMethods() {
         if (!methods.open) return;
         methods.removeEventListener('toggle', loadMethods);

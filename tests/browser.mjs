@@ -47,7 +47,7 @@ try {
     await page.locator('#data-coverage > summary').click();
     await page.getByRole('row').filter({hasText:'参考USD価格'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
-    await page.locator('#asset-comparison > summary').click();
+    await page.locator('#analysis-views a[href="#signals/compare"]').click();
     await page.waitForSelector('#comparison-chart svg path');
     await page.locator('#navigation a[href="#home"]').click();
     assert.equal(await page.locator('#heat').count(), 0);
@@ -67,10 +67,14 @@ try {
       }));
     assert.equal(new Set(accents.map(([color]) => color)).size, 4);
     assert(accents.every(([, marker]) => marker === '2px'));
-    assert(!(await page.locator('#market-schedule').isVisible()));
+    const clock = page.locator('#home #market-freshness time');
+    await clock.waitFor();
+    assert.equal(await page.locator('#market-freshness time').count(), 1);
+    assert.match(await clock.textContent(), /^最終更新.* JST$/);
+    assert(Date.parse(await clock.getAttribute('datetime')) <= Date.now());
     assert(await page.locator('.ci-shell .world-header').evaluate(header => {
       const brand = header.querySelector('.world-brand').getBoundingClientRect();
-      return [...header.querySelectorAll('#market-freshness time, #language')].every(item => {
+      return [...header.querySelectorAll('#language')].every(item => {
         const other = item.getBoundingClientRect();
         return brand.right <= other.left || brand.bottom <= other.top || other.right <= brand.left || other.bottom <= brand.top;
       });
@@ -104,7 +108,12 @@ try {
       const bars = tile.locator('svg rect');
       assert.equal(await bars.count(), row.volume.length);
     }
-    await page.locator('#home #today-news-status').waitFor();
+    await page.locator('#home #today-news > :first-child').waitFor();
+    assert.equal(await page.locator('#market-table time:visible, #gainers-list time:visible').count(), 0);
+    const provenance = page.locator('.market-list > .home-disclosure > summary');
+    await provenance.click();
+    assert(await page.locator('#market-table time:visible').count() > 0);
+    await provenance.click();
     const today = await page.evaluate(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10));
     assert((await page.locator('#today-news time').evaluateAll(items =>
       items.map(item => new Date(Date.parse(item.dateTime) + 9 * 3600000).toISOString().slice(0,10))))
@@ -136,11 +145,13 @@ try {
     await page.locator('#signal-asset').selectOption('BTC');
     const resetPeriod = panel.getByRole('button', {name:'3か月',exact:true});
     await resetPeriod.click();
+    assert.equal(await clock.isVisible(), false);
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
-    assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S01"]').innerText(), /参考分析済み|分析済み/);
+    assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S01"]').innerText(), /参考|×|該当/);
     if (market.holder_cohorts?.BTC?.status === 'historical') {
-      assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S02"]').innerText(), /過去の公開残高/);
+      assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S02"]').getAttribute('aria-label'),
+        /過去の公開残高|参考値のみ/);
     }
     assert(await panel.locator('svg path').count() >= 5);
     if (market.price_series_aliases?.GRAM) {
@@ -179,6 +190,9 @@ try {
     assert.equal(await panel.locator('.quantum-checks tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
     const bitcoinUsage = panel.locator('#asset-CI-S03');
     await bitcoinUsage.locator('.signal-evidence-chart svg path').first().waitFor();
+    assert.match(await bitcoinUsage.locator('.asset-signal-status').innerText(), /判定済み・該当なし|条件に該当|過去の判定のみ/);
+    const criteria = bitcoinUsage.locator('.signal-evidence-method > summary');
+    await criteria.click();
     assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
     if (market.supplies?.LINK?.recent.length > 1) {
       await page.locator('#signal-asset').selectOption('LINK');
@@ -224,7 +238,7 @@ try {
     await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
     assert.equal(await panel.locator('.asset-signal-result').count(), 1);
     assert.equal(new URL(page.url()).hash, '#signals/XRP/news');
-    await page.locator('#analysis-market > summary').click();
+    await page.locator('#analysis-views a[href="#signals/market"]').click();
     const rules = page.locator('.signal-rule-button');
     await rules.first().waitFor();
     assert.equal(await rules.count(), 8);
@@ -273,11 +287,12 @@ try {
     await page.locator('#signal-methods > summary').click();
     await page.waitForSelector('#rule-list > details');
     assert.equal(await page.locator('#rule-list > details').count(), 8);
+    await page.locator('#analysis-views a').first().click();
     await page.locator('#analysis-sections').getByRole('button', {name:'チャート分析'}).click();
     await page.locator('#signal-asset').selectOption('ZPGPT');
     await panel.getByRole('heading', {name:'ZPGPT · チャート分析'}).waitFor();
     const spread = panel.locator('#asset-CI-S07');
-    assert.match(await spread.locator('.asset-signal-status').innerText(), /集計保留/);
+    assert.match(await spread.locator('.asset-signal-status').innerText(), /データ不足/);
     assert.equal(await spread.locator('svg').count(), 0);
     const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
     if (await dexRule.getAttribute('open') === null) await dexRule.locator(':scope > summary').click();
@@ -427,6 +442,7 @@ try {
       await page.route(alternateNewsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
         json:fixtureIndex(time, '1433')}));
       await page.goto(new URL('/en/#news', base).href);
+      await page.getByText('Feed and schedule details', {exact:true}).click();
       await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1433"]').waitFor();
       assert.equal(await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1432"]').count(), 0);
       await page.unroute(newsIndex);
@@ -440,7 +456,7 @@ try {
       });
       try {
         await page.goto(new URL('/en/#signals/XRP/news', base).href, {waitUntil:'domcontentloaded'});
-        await page.locator('#analysis-market > summary').click();
+        await page.locator('#analysis-views a[href="#signals/market"]').click();
         await page.locator('#signal-methods > summary').click();
         assert.equal(await page.locator('.signal-rule-button').count(), 0);
         assert.equal(await page.locator('#rule-list > details').count(), 0);

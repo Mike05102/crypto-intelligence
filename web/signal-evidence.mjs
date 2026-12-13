@@ -8,6 +8,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
     (id !== 'CI-S03' || point.values.scope === values.scope));
   const num = value => Number.isFinite(value) ? format.format(value) : '—';
   const ratio = value => Number.isFinite(value) ? num(value) + '×' : '—';
+  const ratioScale = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:2});
   const change = value => Number.isFinite(value) ? pct(value) : '—';
   const label = (ja,en) => t(ja,en);
   const ranges = {
@@ -83,7 +84,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
       figure(label('ネットワーク利用の平常比', 'Network usage compared with normal activity'), '×',
         [line(label('活動アドレス', 'Active addresses'), v => v.active_addresses),
           line(label('取引・移転件数', 'Transactions or transfers'), v => v.transactions, '#f7c575')],
-        {references:[{value:1},{value:1.5}],value:ratio});
+        {references:[{value:1},{value:1.5}], value:number => ratioScale.format(number) + '×', axis:ratioScale.format});
       for (const [metric, term, unit] of [
         ['active_addresses', label('活動アドレス', 'Active addresses'), label('アドレス', 'addresses')],
         ['transactions', label('取引・移転件数', 'Transactions or transfers'), label('件', 'events')],
@@ -181,8 +182,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
   }
   const grid = table([label('観測項目', 'Measurement'), label('実測', 'Observed'), label('比較基準', 'Baseline'), label('検出条件', 'Threshold')], comparisons);
   grid.classList.add('signal-measurements');
-  host.prepend(grid,
-    node('p', ranges[id] + ' · ' + date(row.latest * 1000) + ' · ' + explanation, 'caption'));
+  host.append(grid, node('p', ranges[id] + ' · ' + explanation, 'caption'));
 }
 
 export function outcomeFigure(host, rows, ui) {

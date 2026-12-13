@@ -38,8 +38,8 @@ export function renderGainers(ranked, loading, {node, $, t, link, date, names, m
   const list = $('gainers-list');
   const note = $('gainers-note');
   const status = loading ? t('最新の24時間騰落率を確認中です。', 'Checking the latest 24-hour returns.') : ranked.length ?
-    t(`国内現物・USD建て · 直近1時間の適格な上昇 ${ranked.length} / 3枠 · 観測時刻 JST`,
-      `Domestic spot access · USD returns · ${ranked.length} of 3 slots · Observation time JST`) :
+    t(`国内現物・USD建て · 直近1時間の適格な上昇 ${ranked.length} / 3枠`,
+      `Domestic spot access · USD returns · ${ranked.length} of 3 slots`) :
     t('直近1時間に表示できる上昇銘柄はありません。', 'No eligible gainers with observations in the past hour.');
   if (note.textContent !== status) note.textContent = status;
   if (list.dataset.signature === JSON.stringify(ranked)) return false;

@@ -1,7 +1,7 @@
 import {DAY, pricePlot} from './price-chart.mjs';
 
 export function signalReferences(host, id, row, symbol, market, ui) {
-  const {node, t, table, date, format, link, chartLabels} = ui;
+  const {node, t, table, format, link, chartLabels} = ui;
   const reference = node('div', null, 'signal-reference');
   const num = value => Number.isFinite(value) ? format.format(value) : '—';
   const usd = value => '$' + num(value);
@@ -31,10 +31,8 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         const baseline = volume.volume_median_usd_30d;
         const time = typeof volume.time === 'number' ? volume.time * 1000 : volume.time;
         const stale = Date.now() - new Date(time).valueOf() > 3600000;
-        live.replaceChildren(node('p', usd(volume.volume_usd_24h) + ' · ' + date(time) +
+        live.replaceChildren(node('p', usd(volume.volume_usd_24h) +
           (stale ? t(' · 更新遅れ', ' · Delayed') : '')));
-        if (volume.retrieved_at || volume.retrieved) live.append(node('p', t('取得 ', 'Retrieved ') +
-          date(volume.retrieved_at ?? volume.retrieved * 1000), 'caption'));
         if (baseline > 0) live.append(node('p', t('提供元の30日中央値 ', 'Provider 30-day median ') +
           usd(baseline) + ' · ' + ratio.format(volume.volume_usd_24h / baseline) + '×'));
         const record = market.sources[volume.source_url];
@@ -48,8 +46,6 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         const available = archive?.baselines?.[symbol] ?? 0;
         reference.append(node('p', t('直近の同時刻帯 ', 'Recent aligned observations ') +
           available + '/20 · ' + Math.max(0, 20 - available) + t('日不足', ' days short'), 'caption'));
-        note('UTCの6時間枠ごとに連続20日を照合し、同じ時刻帯の次の観測で判定します。1日1銘柄1判定です。',
-          'Each UTC six-hour slot needs 20 consecutive matching daily observations. The next matching observation can trigger one check per asset per day.');
       }
       if (archive?.by_asset?.[symbol]) {
         const series = node('div');
@@ -69,7 +65,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     if (sol?.rows.length) {
       const latest = sol.rows.at(-1);
       heading('SOLの別配信24時間出来高', 'Separately reported SOL 24-hour turnover');
-      reference.append(node('p', usd(latest.usd) + ' · ' + date(latest.observed * 1000) +
+      reference.append(node('p', usd(latest.usd) +
         (Date.now() - latest.observed * 1000 > 1800000 ? t(' · 更新遅れ', ' · Delayed') : '')));
       plot(t('SOLの保存済み出来高観測', 'Archived SOL turnover observations'), 'USD',
         sol.rows.map(point => ({end:point.observed, value:point.usd})), {bars:true, barInterval:6*3600});
@@ -112,8 +108,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       const token = activity.scope === 'ethereum_token_transfers';
       const axis = new Intl.DateTimeFormat(document.documentElement.lang, {month:'numeric', day:'numeric', timeZone:'UTC'});
       const stamp = end => axis.format((end - DAY) * 1000);
-      reference.append(node('p', date(daily.at(-1).time) + ' · ' +
-        t('アドレス ', 'Addresses ') + num(daily.at(-1).active_addresses) + ' · ' +
+      reference.append(node('p', t('アドレス ', 'Addresses ') + num(daily.at(-1).active_addresses) + ' · ' +
         t('取引・移転 ', 'Transactions or transfers ') + num(daily.at(-1).transactions)));
       const indicators = [
         ['active_addresses', activity.chain ? t('日次の送信アドレス数', 'Daily unique senders') :
@@ -124,8 +119,6 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       for (const [key, title, unit] of indicators) plot((activity.chain ? activity.chain + ' · ' : '') + title, unit,
         daily.flatMap(point => Number.isFinite(point[key]) ? [{end:Date.parse(point.time) / 1000,value:point[key]}] : []),
         {day:stamp,date:end => stamp(end) + ' UTC'});
-      note('日次実測の履歴です。判定済みの日数は上の判定欄に表示します。',
-        'Historical daily observations. The status above counts the days that the formal rule evaluated.');
       for (const url of activity.source_urls ?? []) {
         if (activity.chain) reference.append(link('Source: growthepie · CC BY 4.0', market.sources[url]?.attribution ?? url));
         else source(url);
@@ -152,8 +145,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         item.append(node('strong', point.symbol), bar, node('span', usd(point.multiple)));
         bars.append(item);
       }
-      reference.append(node('p', t('活動アドレス当たりの時価評価 ', 'Valuation per active address ') +
-        date(asset ? panel.time : payment.end), 'caption'), bars);
+      reference.append(node('p', t('活動アドレス当たりの時価評価', 'Valuation per active address'), 'caption'), bars);
       reference.append(table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'),
         t('時価評価 USD', 'Valuation USD'), t('1アドレス当たり USD', 'USD per address')],
         peers.map(point => [point.symbol, num(point.addresses),
@@ -173,7 +165,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     const vesting = market.vesting_disclosures?.[symbol];
     if (supply?.recent?.length) {
       const title = t(...ui.supplyLabels[supply.scope]);
-      reference.append(node('p', title + ' · ' + num(supply.amount) + ' ' + symbol + ' · ' + date(supply.time)));
+      reference.append(node('p', title + ' · ' + num(supply.amount) + ' ' + symbol));
       const points = supply.recent.map(point => ({end:point.end, value:point.close}));
       if (points.length > 1) plot(title, symbol, points);
       note(...ui.supplyNotes[supply.scope]);
@@ -182,7 +174,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       const reported = market.latest_tickers?.[symbol];
       if (reported?.reported_circulating > 0) {
         heading('提供元が公表した流通量', 'Provider-reported circulating supply');
-        reference.append(node('p', num(reported.reported_circulating) + ' ' + symbol + ' · ' + date(reported.time)));
+        reference.append(node('p', num(reported.reported_circulating) + ' ' + symbol));
         note('公表時点の参考です。放出予定の判定には公式の日時と数量が必要です。',
           'Reference supply at the reported time. A formal unlock check needs an official date and quantity.');
         source(reported.source_url);
