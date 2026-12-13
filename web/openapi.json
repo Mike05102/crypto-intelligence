@@ -1,0 +1,91 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Crypto Intelligence Research Data",
+    "version": "1.0.0",
+    "description": "Public read-only JSON about crypto assets tracked in Japan. Access is free and requires no API key. Use the timestamps and source links supplied in each response. Data reuse follows the publisher and source terms.",
+    "termsOfService": "https://crypto-intelligence.pages.dev/en/terms/#research-policy"
+  },
+  "servers": [
+    {"url": "https://crypto-intelligence.pages.dev"}
+  ],
+  "paths": {
+    "/market-brief.json": {
+      "get": {
+        "operationId": "getMarketBrief",
+        "summary": "Market briefing and current observation links",
+        "responses": {
+          "200": {
+            "description": "Dated briefing with gainers, signal observations and links to independent updates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["built_at", "signals", "movers", "latest_hourly_index", "hourly_top3"],
+                  "properties": {
+                    "built_at": {"type": "string", "format": "date-time"},
+                    "signals": {"type": "object"},
+                    "movers": {"type": "array", "items": {"type": "object"}},
+                    "latest_hourly_index": {"type": "string", "format": "uri"},
+                    "hourly_top3": {"type": "string", "format": "uri"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/signal-coverage.json": {
+      "get": {
+        "operationId": "getSignalCoverage",
+        "summary": "Coverage of eight research signals",
+        "responses": {
+          "200": {
+            "description": "Input, decision and validation coverage for the tracked universe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["built_at", "candidates", "totals", "summary", "assets"],
+                  "properties": {
+                    "built_at": {"type": "string", "format": "date-time"},
+                    "candidates": {"type": "integer"},
+                    "totals": {"type": "object"},
+                    "summary": {"type": "object"},
+                    "assets": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spike-research.json": {
+      "get": {
+        "operationId": "getGainAndLossStudy",
+        "summary": "Historical study of sharp gains and losses",
+        "responses": {
+          "200": {
+            "description": "Time-split comparisons, sample counts, adjusted intervals and replication results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["cutoff", "split", "patterns", "replication"],
+                  "properties": {
+                    "cutoff": {"type": "integer", "description": "Study cutoff in Unix seconds"},
+                    "split": {"type": "integer", "description": "Period boundary in Unix seconds"},
+                    "patterns": {"type": "array", "items": {"type": "object"}},
+                    "replication": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

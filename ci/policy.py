@@ -53,9 +53,9 @@ def research_policy(language, base):
                    if ja else 'Include the affected page, the wording to check, the observation date or time, and the primary-source URL. Issues are public. Leave out email addresses and confidential information. The report and its resolution can be checked in the issue, and text changes in the public repository history.')
     report = 'GitHubで訂正を報告する（公開）' if ja else 'Report a correction on GitHub (public)'
     history = '訂正報告の一覧' if ja else 'Public issue list'
-    labels = ('提供元・利用許諾の台帳', '判定の定義と過去検証', '観測と判定の充足率') if ja else (
-              'Source and reuse terms ledger', 'Definitions and historical study', 'Observation and signal coverage')
-    paths = (SOURCE_LEDGER, base + '#spike-study', '/signal-coverage.json')
+    labels = ('提供元・利用許諾の台帳', '判定の定義と過去検証', '観測と判定の充足率', '公開データのOpenAPI定義') if ja else (
+              'Source and reuse terms ledger', 'Definitions and historical study', 'Observation and signal coverage', 'OpenAPI definition')
+    paths = (SOURCE_LEDGER, base + '#spike-study', '/signal-coverage.json', '/openapi.json')
     links = ''.join(f'<li><a href="{escape(path, quote=True)}">{escape(label)}</a></li>' for path,label in zip(paths,labels))
     return (f'<section class="motion-panel" id="research-policy"><h2>{heading}</h2>'
             f'<p>{escape(methods)}</p><p>{escape(schedule)}</p><ul>{links}</ul>'

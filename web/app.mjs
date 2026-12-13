@@ -895,8 +895,10 @@ function render(market) {
       if (!response.ok) throw Error('News index unavailable');
       return response.json();
     }).then(data => {
-      if (data.version !== 1 || !Number.isFinite(Date.parse(data.checked_at))) throw Error('Unknown news index');
+      const checkedAt = Date.parse(data.checked_at);
+      if (data.version !== 1 || !Number.isFinite(checkedAt)) throw Error('Unknown news index');
       if (!data.sources || typeof data.sources !== 'object') throw Error('Missing news sources');
+      if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) return;
       officialIndex = data;
       officialIndexReceivedAt = Date.now();
       if (data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;

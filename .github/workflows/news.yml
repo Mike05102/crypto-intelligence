@@ -86,14 +86,13 @@ jobs:
           fi
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
       - name: Recover a missed six-hour market slot
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           now_hour=$(date -u '+%H')
           hour=$((10#$now_hour))
-          (( hour % 6 == 0 )) && exit 0
           marker="v2:$(date -u '+%Y-%m-%d')/$((hour / 6))"
           git fetch --no-tags --depth=1 origin refs/heads/main
           if [[ $(git show FETCH_HEAD:data/refresh-slot.txt) != "$marker" ]]; then
