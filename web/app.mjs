@@ -646,10 +646,11 @@ function render(market) {
       if (symbol && !topic.rows.some(row => row.symbol === symbol)) continue;
       const section = node('section', null, 'signal-card');
       section.append(node('h2', t(...topic.title)),
-        node('p', t('プロジェクト発表の比較 · 確認日 ', 'Comparison of project disclosures · Reviewed ') + topic.reviewed_on, 'caption'),
+        node('p', t('プロジェクト発表の比較 · 表の更新日 ', 'Comparison of project disclosures · Table updated ') + topic.reviewed_on, 'caption'),
         table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('目標時期', 'Target')],
           topic.rows.map(row => [link(row.symbol, row.url), t(...row.stage), t(...row.target)])));
       if (topic.id === 'post-quantum') {
+        section.append(link(t('編集方針・訂正窓口', 'Editorial policy and corrections'), (english ? '/en/' : '/') + 'terms/#research-policy'));
         const checks = node('div', null, 'quantum-checks');
         checks.dataset.assets = topic.rows.map(row => row.symbol).join(' ');
         section.append(checks);

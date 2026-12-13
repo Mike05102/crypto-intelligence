@@ -232,10 +232,12 @@ def candidate_snapshot(market, symbol, language, news):
         section += ('<h2>銘柄別シグナル</h2>' if ja else '<h2>Asset signals</h2>') + '<ul>' + ''.join(rows) + '</ul>'
     if quantum := quantum_row(market, symbol):
         theme = next(item for item in market['news']['topics'] if item['id'] == 'post-quantum')
+        quantum_sources = href(quantum['url'], '公式資料' if ja else 'Official source')
+        if quantum.get('roadmap_url'):
+            quantum_sources += ' · ' + href(quantum['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
         section += (f'<h2 id="quantum">{escape(theme["title"][i])}</h2><p>{escape(quantum["stage"][i])} · '
                     f'{escape(quantum["target"][i])} · '
-                    f'{timestamp(theme["reviewed_on"], language)} · '
-                    f'{href(quantum["url"], "公式資料" if ja else "Official source")} · '
+                    f'{timestamp(quantum.get("reviewed_on", theme["reviewed_on"]), language)} · {quantum_sources} · '
                     f'{href(("/" if ja else "/en/") + "#quantum-comparison", "チェーン別比較" if ja else "Compare networks")} · '
                     f'{href(analysis_url(symbol, language).replace("/chart", "/fundamentals"), "銘柄別ファンダメンタルズ" if ja else "Asset fundamentals")}</p>')
     if news:

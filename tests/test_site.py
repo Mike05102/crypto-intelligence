@@ -3,6 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from ci.answers import quantum_comparison
+from ci.market_topics import QUANTUM
+from ci.policy import RESEARCH_CORRECTIONS
 from ci.site import metadata
 
 
@@ -42,11 +45,31 @@ class Metadata(unittest.TestCase):
             self.assertIn('hreflang="ja" href="https://project.pages.dev/assets/btc/"', english)
             self.assertIn('<link rel="canonical" href="https://project.pages.dev/en/assets/btc/">', english)
             self.assertIn('"@type": "BreadcrumbList"', english)
-            self.assertIn('id="research-policy"', (output / 'en/terms/index.html').read_text())
+            for terms_page, disclosure in (
+                ('terms/index.html', '独立査読は実施していません'),
+                ('en/terms/index.html', 'has not been independently peer reviewed'),
+            ):
+                terms = (output / terms_page).read_text()
+                self.assertIn('id="research-policy"', terms)
+                self.assertIn('id="research-corrections"', terms)
+                self.assertIn(disclosure, terms)
+                self.assertIn(f'href="{RESEARCH_CORRECTIONS}"', terms)
             self.assertNotIn('noindex', english)
             self.assertIn('href="/en/assets/btc/"', (output / 'en/assets/index.html').read_text())
             self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())
             self.assertIn('Sitemap: https://project.pages.dev/sitemap.xml', (output / 'robots.txt').read_text())
+
+    def test_quantum_comparison_links_to_evidence_and_corrections_in_each_language(self):
+        market = {'news': {'topics': [QUANTUM]}}
+        for language, base in (('ja', '/'), ('en', '/en/')):
+            with self.subTest(language=language):
+                comparison = quantum_comparison(market, language)
+                self.assertIn(f'href="{base}terms/#research-policy"', comparison)
+                self.assertIn(f'href="{RESEARCH_CORRECTIONS}"', comparison)
+                for row in QUANTUM['rows']:
+                    self.assertIn(f'href="{row["url"]}"', comparison)
+                self.assertIn('href="https://ethereum.org/roadmap/security/quantum-resistance/"', comparison)
+                self.assertIn('<time datetime="2026-12-05">', comparison)
 
     def test_english_route_does_not_remove_noindex_or_load_ads(self):
         with tempfile.TemporaryDirectory() as directory:

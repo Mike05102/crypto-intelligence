@@ -6,37 +6,42 @@ XRP_ENGINEERING = 'https://x.com/ja_akinyele/status/2128372090474525085'
 SOL_ROADMAP = 'https://solana.com/news/solana-is-going-post-quantum'
 ETH_DRAFT = 'https://eips.ethereum.org/EIPS/eip-8530'
 ETH_ROADMAP = 'https://blog.ethereum.org/2026/11/23/pqai-0'
+ETH_CURRENT_ROADMAP = 'https://ethereum.org/roadmap/security/quantum-resistance/'
 BTC_DRAFT = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki'
 SUI_MAINNET = 'https://www.sui.io/blog/post-quantum-signatures-mainnet'
-NIST_TRANSITION = 'https://csrc.nist.gov/pubs/ir/8547/final'
+NIST_TRANSITION = 'https://csrc.nist.gov/pubs/ir/8547/ipd'
 NSA_ADVISORY = ('https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/'
                 'nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/')
 
 QUANTUM = dict(
     id='post-quantum', title=['量子耐性への移行', 'Post-quantum readiness'],
-    reviewed_on='2026-12-05',
+    reviewed_on='2026-12-13',
     context=dict(
-        text=['米NISTは、現行の公開鍵暗号を段階的に廃止し、高リスクのシステムには先行移行を求める方針を示した。下表の日程は、各チェーンが公表した実装・検証の目標です。',
-              'NIST’s standards timeline phases out vulnerable public-key algorithms, with earlier migration for higher-risk systems. The table shows implementation and testing targets disclosed by each chain.'],
-        label='NIST IR 8547', url=NIST_TRANSITION,
+        text=['米NISTの移行ガイダンス草案は、量子計算に弱い公開鍵方式の段階的な廃止と高リスクシステムの先行移行を提案しています。各チェーンの日程は公表された目標です。',
+              'NIST’s draft migration guidance proposes phasing out vulnerable public-key algorithms and migrating higher-risk systems earlier. Network dates shown here are published targets.'],
+        label='NIST IR 8547 (IPD)', url=NIST_TRANSITION,
     ),
     rows=[
         dict(symbol='XRP', url=XRP_ROADMAP, priority_url=XRP_PRIORITY, engineering_url=XRP_ENGINEERING,
-             stage=['耐量子署名を試験網で検証', 'Post-quantum signatures in testing'],
-             target=['2027年の優先事項。稼働日は未公表。', '2027 priority. Mainnet date unannounced.']),
-        dict(symbol='SOL', url=SOL_ROADMAP,
+             reviewed_on='2026-12-05',
+             stage=['Rippleが試験網での耐量子署名の検証を報告。', 'Ripple reported post-quantum signature testing on a test network.'],
+             target=['2027年の優先事項。確認済みの発表に本番稼働日は記載されていません。',
+                     'A 2027 priority. The disclosures previously reviewed did not give a mainnet date.']),
+        dict(symbol='SOL', url=SOL_ROADMAP, reviewed_on='2026-12-13',
              stage=['試験網で検証。資産保護と合意方式は別工程。', 'Test cluster. Asset protection and consensus ship separately.'],
              target=['資産保護は2027年3月末、合意方式は2027年末が目標。', 'Asset protection by March 31, 2027. Consensus by year-end 2027.']),
-        dict(symbol='ETH', url=ETH_DRAFT,
+        dict(symbol='ETH', url=ETH_DRAFT, reviewed_on='2026-12-13',
+             roadmap_url=ETH_CURRENT_ROADMAP,
              stage=['バリデーター署名のEIP-8530は草案。', 'Validator signature proposal EIP-8530 is a draft.'],
-             target=['研究者は2028年12月を目標として提案。財団の内部期限は2029年。',
-                     'Researchers proposed a December 2028 target. The foundation retains a 2029 internal deadline.']),
-        dict(symbol='BTC', url=BTC_DRAFT,
-             stage=['公開鍵を露出しにくくする出力方式のBIP-360は草案。', 'BIP-360, a less publicly exposed output type, is a draft.'],
-             target=['有効化時期は未確定。署名方式の移行は別課題。', 'Activation is unconfirmed. Signature migration is separate.']),
-        dict(symbol='SUI', url=SUI_MAINNET, change_on='2026-12-09',
-             stage=['財団が本番で耐量子署名の対応を公表。', 'Foundation announced mainnet support for post-quantum signatures.'],
-             target=['既存の鍵やネットワーク全体の移行は別段階。', 'Migration of existing keys and network-wide adoption are separate steps.']),
+             target=['現行の目標はメインネット上の耐量子取引を2027年前半に実現すること。バリデーターへの適用は別の段階で、EIP-8530の有効化日は未確定です。',
+                     'The current target is quantum-resistant transactions on mainnet in H1 2027. Validator deployment is a separate step, and EIP-8530 has no confirmed activation date.']),
+        dict(symbol='BTC', url=BTC_DRAFT, reviewed_on='2026-12-13',
+             stage=['BIP-360は、公開鍵の長時間露出に伴うリスクを抑える出力方式の草案。', 'BIP-360 is a draft output type that mitigates long-exposure risks.'],
+             target=['有効化時期は未確定。耐量子署名の導入は別課題。', 'Activation is unconfirmed. Introducing post-quantum signatures is a separate task.']),
+        dict(symbol='SUI', url=SUI_MAINNET, change_on='2026-12-09', reviewed_on='2026-12-13',
+             stage=['財団が本番でのML-DSA-65署名への対応を公表。', 'The Sui Foundation announced mainnet support for ML-DSA-65 signatures.'],
+             target=['既存アカウントはアドレスを変えずに鍵を切り替えられます。個々の鍵移行やネットワーク全体の移行は別段階です。',
+                     'Existing accounts can rotate their keys without changing addresses. Individual key migration and network-wide adoption are separate steps.']),
     ],
 )
 

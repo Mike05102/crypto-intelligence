@@ -2,6 +2,7 @@
 from html import escape
 
 from ci.briefing import analysis_url, href, instant, timestamp
+from ci.policy import RESEARCH_CORRECTIONS
 
 
 def market_answers(market, brief, language):
@@ -83,13 +84,20 @@ def quantum_comparison(market, language):
     if topic is None:
         return ''
     heading = '暗号資産の量子耐性対応はどこまで進んだ？' if ja else 'How far have crypto networks progressed toward post-quantum signatures?'
-    review = ('各プロジェクトの公表段階と目標' if ja else 'Published stages and targets')
+    review = ('各プロジェクトの公表段階と目標。表の更新日' if ja else 'Published stages and targets. Table updated')
+    checked = '出典確認' if ja else 'Sources checked'
     rows = []
     for row in topic['rows']:
         guide = href(f'{base}assets/{row["symbol"].lower()}/#quantum', row['symbol'])
         source = href(row['url'], '公式資料' if ja else 'Official source')
-        rows.append(f'<li>{guide} · {escape(row["stage"][index])} {escape(row["target"][index])} · {source}</li>')
+        if row.get('roadmap_url'):
+            source += ' · ' + href(row['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
+        rows.append(f'<li>{guide} · {escape(row["stage"][index])} {escape(row["target"][index])} · '
+                    f'{checked} {timestamp(row.get("reviewed_on", topic["reviewed_on"]), language)} · {source}</li>')
     context = topic['context']
+    methods = href(base + 'terms/#research-policy', '編集・検証方針' if ja else 'Editorial and verification methods')
+    corrections = href(RESEARCH_CORRECTIONS, '訂正を報告（公開）' if ja else 'Report a correction (public)')
     return (f'<section id="quantum-comparison"><h3>{heading}</h3><p>{review} · '
             f'{timestamp(topic["reviewed_on"], language)}.</p><ul>{"".join(rows)}</ul>'
-            f'<p>{escape(context["text"][index])} {href(context["url"], context["label"])}</p></section>')
+            f'<p>{escape(context["text"][index])} {href(context["url"], context["label"])}</p>'
+            f'<p>{methods} · {corrections}</p></section>')

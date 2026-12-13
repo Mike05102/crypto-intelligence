@@ -2,6 +2,7 @@
 from html import escape
 
 CONTACT = 'https://github.com/Mike05102/crypto-intelligence/issues'
+RESEARCH_CORRECTIONS = CONTACT + '/new?template=research-correction.md'
 SOURCE_LEDGER = 'https://github.com/Mike05102/crypto-intelligence/blob/main/SOURCES.md'
 PAGES = {
     'privacy': {
@@ -44,14 +45,25 @@ def research_policy(language, base):
                if ja else 'Price, turnover and on-chain series are included when reuse terms have been checked. Indicative JPY conversions, observed spot prices and comparable usage metrics retain their units and observation times. Missing values and dates remain missing.')
     schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは毎時、量子関連の一次情報は日次で確認します。各出典の公表時刻や取得障害により欠測や遅延が生じます。過去検証は時系列分割と評価窓の重複除外を行い、前向き検証は別集計です。'
                 if ja else 'Market observations and signal results use six-hour refresh slots. Official news is checked hourly and primary sources on quantum readiness are checked daily. Publisher schedules and retrieval failures can produce gaps. Historical studies split observations by time and exclude overlapping windows. Prospective results are reported separately.')
-    corrections = ('Crypto Intelligenceの公開リポジトリはMike05102が管理しています。訂正依頼には対象ページ、観測時刻と一次出典を添えてください。公開リポジトリの履歴から修正を確認できます。'
-                   if ja else 'Mike05102 maintains the public Crypto Intelligence repository. Include the relevant page, observation time and primary source when reporting a correction. Changes can be checked in the public repository history.')
+    authors = ('BTC、SOL、XRP、SUI、ETHの量子耐性比較は、Mike05102が運営するCrypto Intelligenceの編集資料です。日英の要約作成と一次資料の照合にAI支援を使用しています。独立査読は実施していません。'
+               if ja else 'Crypto Intelligence, operated by Mike05102, publishes the BTC, SOL, XRP, SUI and ETH quantum-readiness comparison. Its Japanese and English summaries and primary-source checks use AI assistance. The comparison has not been independently peer reviewed.')
+    verification = ('仕様草案やプロジェクト公式発表の記述を照合し、草案、試験、本番での機能対応、利用者の鍵移行を区別します。公表日と目標時期を分け、日程の確定や稼働を資料で確認できない場合はその旨を記載します。自動取得は新着資料の確認に使い、要約の正確性を保証するものではありません。'
+                    if ja else 'We compare the wording of draft specifications and official project announcements. We distinguish drafts, tests, mainnet feature support and users’ key migration, and keep publication dates separate from targets. We flag dates or deployments that the sources do not confirm. Automated checks track new material. They do not validate the summaries.')
+    corrections = ('誤りの報告には、対象ページ、修正が必要な記述、確認日または観測時刻、一次資料のURLを添えてください。投稿は公開されます。メールアドレスや機密情報は記載しないでください。報告と対応はIssue、本文の変更は公開リポジトリの履歴で確認できます。'
+                   if ja else 'Include the affected page, the wording to check, the observation date or time, and the primary-source URL. Issues are public. Leave out email addresses and confidential information. The report and its resolution can be checked in the issue, and text changes in the public repository history.')
+    report = 'GitHubで訂正を報告する（公開）' if ja else 'Report a correction on GitHub (public)'
+    history = '訂正報告の一覧' if ja else 'Public issue list'
     labels = ('提供元・利用許諾の台帳', '判定の定義と過去検証', '観測と判定の充足率') if ja else (
               'Source and reuse terms ledger', 'Definitions and historical study', 'Observation and signal coverage')
     paths = (SOURCE_LEDGER, base + '#spike-study', '/signal-coverage.json')
     links = ''.join(f'<li><a href="{escape(path, quote=True)}">{escape(label)}</a></li>' for path,label in zip(paths,labels))
     return (f'<section class="motion-panel" id="research-policy"><h2>{heading}</h2>'
-            f'<p>{escape(methods)}</p><p>{escape(schedule)}</p><ul>{links}</ul><p>{escape(corrections)}</p></section>')
+            f'<p>{escape(methods)}</p><p>{escape(schedule)}</p><ul>{links}</ul>'
+            f'<h3>{"量子耐性比較の編集と検証" if ja else "Editing and checking the quantum-readiness comparison"}</h3>'
+            f'<p>{escape(authors)}</p><p>{escape(verification)}</p>'
+            f'<h3 id="research-corrections">{"訂正を報告する" if ja else "Report a correction"}</h3>'
+            f'<p>{escape(corrections)}</p><p><a href="{RESEARCH_CORRECTIONS}">{report}</a> · '
+            f'<a href="{CONTACT}">{history}</a></p></section>')
 
 
 def write_policies(output, origin, public, *, analytics=False):
