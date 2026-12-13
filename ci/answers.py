@@ -93,6 +93,10 @@ def quantum_comparison(market, language, *, as_table=False):
         source = href(row['url'], '公式資料' if ja else 'Official source')
         if row.get('roadmap_url'):
             source += ' · ' + href(row['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
+        if row.get('priority_url'):
+            source += ' · ' + href(row['priority_url'], '優先方針の表明' if ja else 'Priority announcement')
+        if row.get('engineering_url'):
+            source += ' · ' + href(row['engineering_url'], '開発状況の報告' if ja else 'Engineering update')
         stage = escape(row['stage'][index])
         target = escape(row['target'][index])
         reviewed = timestamp(row.get('reviewed_on', topic['reviewed_on']), language)

@@ -87,6 +87,9 @@ class Metadata(unittest.TestCase):
                 for row in QUANTUM['rows']:
                     self.assertIn(f'id="{row["symbol"].lower()}"', page)
                     self.assertIn(f'href="{row["url"]}"', page)
+                    for key in ('priority_url', 'engineering_url'):
+                        if key in row:
+                            self.assertIn(f'href="{row[key]}"', page)
 
     def test_english_route_does_not_remove_noindex_or_load_ads(self):
         with tempfile.TemporaryDirectory() as directory:
