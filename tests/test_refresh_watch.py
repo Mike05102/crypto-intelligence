@@ -1,0 +1,33 @@
+from datetime import datetime, timedelta, timezone
+import unittest
+
+from ci.refresh_watch import current_slot, market_due, news_due
+
+
+class RefreshWatchTests(unittest.TestCase):
+    now = datetime(2026, 12, 13, 12, 35, tzinfo=timezone.utc)
+
+    def test_news_retries_missing_or_bad_publication_but_keeps_the_cooldown(self):
+        index = dict(checked_at=(self.now - timedelta(minutes=30)).isoformat(),
+                     run=dict(run_id='31', retrieved=['FSA']), market=dict(price={'BTC': {}}))
+        posts = dict(run='31', image=dict(expires_at=(self.now + timedelta(minutes=2)).isoformat()))
+        self.assertFalse(news_due(index, posts, self.now))
+        self.assertFalse(news_due(index, dict(run='31', image=None), self.now))
+        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=3)))
+        self.assertTrue(news_due(index, dict(posts, run='30'), self.now))
+        self.assertTrue(news_due(dict(index, run=dict(run_id='31', retrieved=[])), posts, self.now))
+        self.assertFalse(news_due(dict(index, checked_at=self.now.isoformat()), {}, self.now))
+        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=20)))
+        self.assertTrue(news_due({}, {}, self.now))
+
+    def test_market_requires_publication_of_the_current_receipt_with_bounded_retry(self):
+        slot = current_slot(self.now)
+        self.assertEqual(slot, 'v2:2026-12-13/2')
+        self.assertTrue(market_due({}, self.now))
+        receipt = dict(run_id='101', slot=slot, recorded_at=self.now.isoformat())
+        public = dict(refresh=dict(slot=slot, run_id='100'))
+        self.assertFalse(market_due(public, self.now, receipt))
+        due_at = self.now + timedelta(minutes=25)
+        self.assertTrue(market_due(public, due_at, receipt))
+        self.assertFalse(market_due(public, due_at, dict(receipt, deployment_attempt=2)))
+        self.assertFalse(market_due(dict(refresh=receipt), due_at, receipt))

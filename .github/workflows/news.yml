@@ -6,7 +6,13 @@ on:
         description: Recover an overdue index from the scheduled market job
         type: boolean
         default: false
+      watchdog:
+        description: Check public freshness and recover overdue data
+        type: boolean
+        default: false
   workflow_call:
+  schedule:
+    - cron: '47 * * * *'
 
 permissions:
   contents: write
@@ -23,17 +29,14 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: python -m pip install -r requirements.txt
-      - name: Update and verify the independent public news index
+          ref: main
+      - name: Open the hourly index only when a refresh is due
+        id: prepare
         env:
-          GH_TOKEN: ${{ github.token }}
-          CI_MARKET_RECOVERY: ${{ inputs.market_recovery }}
+          CHECK_FRESHNESS: ${{ github.event_name == 'schedule' || inputs.watchdog }}
         run: |
           set -euo pipefail
-          started=$(date -u +%s)
           branch='refs/heads/news-index'
           target="$RUNNER_TEMP/news-index"
           ref_status=0
@@ -41,11 +44,12 @@ jobs:
           case "$ref_status" in
             0)
               git fetch --depth=1 origin "$branch"
-              if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-                checked=$(git show FETCH_HEAD:official-news.json | jq -r '.post_material.generated_at // empty') || checked=''
-                last=$(date -u -d "$checked" +%s 2>/dev/null) || last=0
-                if [[ -n "$checked" ]] && (( last <= started && started - last < 2700 )); then
-                  echo 'A market and news index was published less than 45 minutes ago.'
+              if [[ "$CHECK_FRESHNESS" == true ]]; then
+                for file in official-news.json market-posts.json; do
+                  git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file" || rm -f "$RUNNER_TEMP/$file"
+                done
+                if [[ $(python -m ci.refresh_watch news "$RUNNER_TEMP/official-news.json" "$RUNNER_TEMP/market-posts.json") == false ]]; then
+                  echo 'The news, price and TOP3 files are recent.'
                   exit 0
                 fi
               fi
@@ -57,6 +61,24 @@ jobs:
               ;;
             *) exit "$ref_status" ;;
           esac
+          echo 'collect=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.prepare.outputs.collect == 'true'
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+        if: steps.prepare.outputs.collect == 'true'
+      - name: Update and verify the independent public news index
+        if: steps.prepare.outputs.collect == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_MARKET_RECOVERY: ${{ inputs.market_recovery }}
+          CI_FRESHNESS_WATCHDOG: ${{ inputs.watchdog }}
+        run: |
+          set -euo pipefail
+          started=$(date -u +%s)
+          branch='refs/heads/news-index'
+          target="$RUNNER_TEMP/news-index"
           python -m ci.official_news "$target/official-news.json"
           git -C "$target" add official-news.json turnover-observations.json official-listings.json market-posts.json
           if [[ -d "$target/market-post-art" ]]; then
@@ -70,7 +92,7 @@ jobs:
             -o "$RUNNER_TEMP/published-news.json"
           cmp "$target/official-news.json" "$RUNNER_TEMP/published-news.json"
           curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 \
-            "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json?revision=$revision" \
+            "https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json?revision=$revision" \
             -o "$RUNNER_TEMP/public-edge-news.json"
           cmp "$target/official-news.json" "$RUNNER_TEMP/public-edge-news.json"
           curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 \
@@ -86,16 +108,15 @@ jobs:
           fi
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
       - name: Recover a missed six-hour market slot
-        if: github.event_name == 'schedule' && !cancelled()
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.watchdog) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          now_hour=$(date -u '+%H')
-          hour=$((10#$now_hour))
-          marker="v2:$(date -u '+%Y-%m-%d')/$((hour / 6))"
           git fetch --no-tags --depth=1 origin refs/heads/main
-          if [[ $(git show FETCH_HEAD:data/refresh-slot.txt) != "$marker" ]]; then
+          git show FETCH_HEAD:data/refresh-run.json > "$RUNNER_TEMP/market-receipt.json" ||
+            rm -f "$RUNNER_TEMP/market-receipt.json"
+          if [[ $(python -m ci.refresh_watch market "$RUNNER_TEMP/market-receipt.json") == true ]]; then
             gh workflow run verify.yml --ref main -f refresh=true -f fallback=true
-            echo "Queued recovery for $marker."
+            echo 'Queued recovery for the overdue public market snapshot.'
           fi

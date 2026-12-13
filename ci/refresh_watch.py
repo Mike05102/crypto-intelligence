@@ -1,0 +1,124 @@
+"""Check public freshness and request the existing data jobs when they are overdue."""
+
+import argparse
+import json
+import subprocess
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+
+REPO = 'Mike05102/crypto-intelligence'
+SITE = 'https://crypto-intelligence.pages.dev'
+INDEX = f'https://raw.githubusercontent.com/{REPO}/refs/heads/news-index'
+NEWS_MAX_AGE = timedelta(minutes=50)
+RETRY_DELAY = timedelta(minutes=25)
+
+
+def timestamp(value):
+    try:
+        result = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return result if result.tzinfo else None
+
+
+def current_slot(now):
+    return f'v2:{now:%Y-%m-%d}/{now.hour // 6}'
+
+
+def news_due(index, posts, now):
+    checked = timestamp(index.get('checked_at'))
+    if not checked or not timedelta(0) <= now - checked < NEWS_MAX_AGE:
+        return True
+    if now - checked < RETRY_DELAY:
+        return False
+    run = index.get('run') or {}
+    image = posts.get('image') or {}
+    expires = timestamp(image.get('expires_at'))
+    return (not run.get('retrieved') or posts.get('run') != run.get('run_id')
+            or not index.get('market', {}).get('price')
+            or (bool(image) and (not expires or expires <= now)))
+
+
+def market_due(published, now, committed=None):
+    target = current_slot(now)
+    live = published.get('refresh') or {}
+    if committed and committed.get('slot') == target:
+        if live.get('run_id') == committed.get('run_id'):
+            return False
+        recorded = timestamp(committed.get('recorded_at'))
+        return (committed.get('deployment_attempt', 1) < 2
+                and recorded is not None and now - recorded >= RETRY_DELAY)
+    return live.get('slot') != target
+
+
+def read_file(path):
+    try:
+        document = json.loads(Path(path).read_text(encoding='utf-8'))
+        return document if isinstance(document, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def get_json(url, limit):
+    req = Request(url, headers={'User-Agent': 'CryptoIntelligenceRefreshWatch/1.0',
+                                'Cache-Control': 'no-cache', 'Accept': 'application/json'})
+    try:
+        with urlopen(req, timeout=10) as response:
+            data = response.read(limit + 1)
+        if len(data) <= limit:
+            document = json.loads(data)
+            if isinstance(document, dict):
+                return document
+    except (OSError, URLError, ValueError):
+        pass
+    return {}
+
+
+def observe(now):
+    news = get_json(INDEX + '/official-news.json', 256 * 1024)
+    posts = get_json(INDEX + '/market-posts.json', 32 * 1024)
+    public_market = get_json(SITE + '/snapshot.json', 64 * 1024)
+    return dict(checked_at=news.get('checked_at'), scheduled=news.get('last_scheduled', {}).get('checked_at'),
+                retrieved_sources=len(news.get('run', {}).get('retrieved', [])),
+                top3=[row['symbol'] for row in posts.get('items', [])],
+                market_slot=(public_market.get('refresh') or {}).get('slot'), target_slot=current_slot(now),
+                news_due=news_due(news, posts, now), market_due=market_due(public_market, now))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='mode', required=True)
+    local = commands.add_parser('news')
+    local.add_argument('index')
+    local.add_argument('posts')
+    market = commands.add_parser('market')
+    market.add_argument('receipt')
+    commands.add_parser('check')
+    commands.add_parser('recover')
+    args = parser.parse_args()
+    now = datetime.now(timezone.utc)
+    if args.mode == 'news':
+        print(str(news_due(read_file(args.index), read_file(args.posts), now)).lower())
+    elif args.mode == 'market':
+        snapshot = get_json(SITE + '/snapshot.json', 64 * 1024)
+        print(str(market_due(snapshot, now, committed=read_file(args.receipt))).lower())
+    else:
+        status = observe(now)
+        if args.mode == 'recover' and (status['news_due'] or status['market_due']):
+            active = subprocess.check_output(
+                ['gh', 'run', 'list', '--repo', REPO, '--workflow', 'news.yml', '--branch', 'main',
+                 '--limit', '6', '--json', 'status'], text=True, timeout=20)
+            if any(run['status'] != 'completed' for run in json.loads(active)):
+                status['recovery'] = 'already_running'
+            else:
+                subprocess.run(['gh', 'workflow', 'run', 'news.yml', '--repo', REPO, '--ref', 'main',
+                                '--field', 'watchdog=true'], check=True, timeout=20)
+                status['recovery'] = 'queued'
+        print(json.dumps(status))
+
+
+if __name__ == '__main__':
+    main()

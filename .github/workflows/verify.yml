@@ -14,7 +14,6 @@ on:
         default: false
   schedule:
     - cron: '17 * * * *'
-    - cron: '47 * * * *'
     - cron: '43 0,6,12,18 * * *'
 
 permissions:
@@ -22,7 +21,7 @@ permissions:
 
 jobs:
   hourly:
-    if: github.event_name == 'schedule' && (github.event.schedule == '17 * * * *' || github.event.schedule == '47 * * * *')
+    if: github.event_name == 'schedule' && github.event.schedule == '17 * * * *'
     permissions:
       contents: write
       actions: write
@@ -96,7 +95,9 @@ jobs:
           hour=$(date -u '+%H')
           marker="v2:$(date -u '+%Y-%m-%d')/$((10#$hour / 6))"
           duplicate=false
-          if [[ ( "$GITHUB_EVENT_NAME" == schedule || "$FALLBACK" == true ) && -f data/refresh-slot.txt && $(cat data/refresh-slot.txt) == "$marker" ]]; then
+          if [[ ( "$GITHUB_EVENT_NAME" == schedule || "$FALLBACK" == true ) &&
+                -f data/refresh-slot.txt && $(cat data/refresh-slot.txt) == "$marker" &&
+                $(python -m ci.refresh_watch market data/refresh-run.json) == false ]]; then
             duplicate=true
           fi
           if [[ "$duplicate" == true && "$GITHUB_EVENT_NAME" != schedule ]]; then
@@ -111,13 +112,15 @@ jobs:
             *) exit "$ref_status" ;;
           esac
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            checked=''
+            news_due=true
             if [[ "$ref_status" == 0 ]]; then
-              checked=$(git show FETCH_HEAD:official-news.json | jq -r '.checked_at // empty') || checked=''
+              for file in official-news.json market-posts.json; do
+                git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file" || rm -f "$RUNNER_TEMP/$file"
+              done
+              news_due=$(python -m ci.refresh_watch news "$RUNNER_TEMP/official-news.json" "$RUNNER_TEMP/market-posts.json")
             fi
-            last=$(date -u -d "$checked" +%s 2>/dev/null) || last=0
-            if [[ -z "$checked" ]] || (( $(date -u +%s) - last > 7200 )); then
-              gh workflow run news.yml --ref main -f market_recovery=true ||
+            if [[ "$news_due" == true ]]; then
+              gh workflow run news.yml --ref main -f market_recovery=true -f watchdog=true ||
                 echo '::warning::Unable to queue the overdue official-news refresh.'
             fi
           fi

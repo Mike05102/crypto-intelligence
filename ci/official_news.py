@@ -297,8 +297,11 @@ def main():
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     report = refresh(previous, datetime.now(timezone.utc), fetch=workflow_fetch, trigger=os.getenv('GITHUB_EVENT_NAME'),
                      run_id=os.getenv('GITHUB_RUN_ID'))
-    if os.getenv('CI_MARKET_RECOVERY') == 'true' and report.get('run'):
-        report['run']['requested_by'] = 'scheduled_market_recovery'
+    if report.get('run'):
+        if os.getenv('CI_MARKET_RECOVERY') == 'true':
+            report['run']['requested_by'] = 'scheduled_market_recovery'
+        elif os.getenv('CI_FRESHNESS_WATCHDOG') == 'true':
+            report['run']['requested_by'] = 'freshness_watchdog'
     report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc),
                                       fetch=workflow_fetch)
     report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}),

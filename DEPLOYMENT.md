@@ -100,7 +100,9 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-毎時17分と47分に `verify.yml` が `news.yml` を呼び出す。独立索引が過去45分以内に公開済みの場合は再取得を省略する。公式索引、量子耐性の日次確認、投稿素材、同じ取得から得た出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。毎時ジョブは現行の6時間枠が未記録の場合に復旧を要求し、市場ジョブ側で更新済み枠を再確認する。公開した実行ID、定刻起動と復旧の区別、取得成功元を照合する。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+毎時17分は `verify.yml` から、47分は `news.yml` の定刻実行から同じ取得処理を起動する。公開確認から50分が経過した場合、または前回確認から25分以上経過し、取得成功元・速報価格・TOP3の配信に欠落がある場合に取得する。GitHubの定刻実行が起動しない場合の監視は `python -m ci.refresh_watch recover` で、公開JSONが古いときだけ標準の認証済みGitHub CLIから `news.yml` の鮮度監視モードを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+公式索引、量子耐性の日次確認、投稿素材、出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。市場の復旧判定はGitHub上の記録と公開スナップショットの実行IDを照合する。記録から25分たって公開が確認できない場合は枠内で1回再デプロイする。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
 
 ### 2026-12-10 公開設定の確認
 
