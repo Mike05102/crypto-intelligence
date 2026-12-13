@@ -133,6 +133,9 @@ def verify(revision):
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
         if re.search(r'<script[^>]+(?:adsbygoogle|googleadservices|googlesyndication|fundingchoices)', page, re.I):
             raise ValueError(f'Unexpected live advertising integration on {route}')
+    for alias in ('/ja', '/ja/'):
+        if get(alias, revision).decode('utf-8') != entry_pages['ja']:
+            raise ValueError(f'Japanese citation alias does not resolve to the home page: {alias}')
     sitemap_body = crawl_file('/sitemap.xml', 'application/xml')
     if sitemap_body != get('/sitemap.xml/', media_type='application/xml', user_agent=GOOGLEBOT):
         raise ValueError('The sitemap alias did not serve the sitemap')
