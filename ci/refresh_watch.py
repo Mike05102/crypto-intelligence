@@ -12,8 +12,9 @@ from urllib.request import Request, urlopen
 REPO = 'Mike05102/crypto-intelligence'
 SITE = 'https://crypto-intelligence.pages.dev'
 RAW = f'https://raw.githubusercontent.com/{REPO}'
-NEWS_MAX_AGE = timedelta(minutes=50)
+NEWS_MAX_AGE = timedelta(minutes=45)
 RETRY_DELAY = timedelta(minutes=25)
+POST_EXPIRY_MARGIN = timedelta(minutes=15)
 
 
 def timestamp(value):
@@ -39,7 +40,8 @@ def news_due(index, posts, now):
     expires = timestamp(image.get('expires_at'))
     return (not run.get('retrieved') or posts.get('run') != run.get('run_id')
             or not index.get('market', {}).get('price')
-            or (bool(image) and (not expires or expires <= now)))
+            or (bool(image) and (not expires or expires <= now + POST_EXPIRY_MARGIN))
+            or (len(posts.get('items', [])) == 3 and not image))
 
 
 def market_due(published, now, committed=None):

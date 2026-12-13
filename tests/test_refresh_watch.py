@@ -10,14 +10,15 @@ class RefreshWatchTests(unittest.TestCase):
     def test_news_retries_missing_or_bad_publication_but_keeps_the_cooldown(self):
         index = dict(checked_at=(self.now - timedelta(minutes=30)).isoformat(),
                      run=dict(run_id='31', retrieved=['FSA']), market=dict(price={'BTC': {}}))
-        posts = dict(run='31', image=dict(expires_at=(self.now + timedelta(minutes=2)).isoformat()))
+        posts = dict(run='31', image=dict(expires_at=(self.now + timedelta(minutes=20)).isoformat()))
         self.assertFalse(news_due(index, posts, self.now))
         self.assertFalse(news_due(index, dict(run='31', image=None), self.now))
-        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=3)))
+        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=6)))
         self.assertTrue(news_due(index, dict(posts, run='30'), self.now))
         self.assertTrue(news_due(dict(index, run=dict(run_id='31', retrieved=[])), posts, self.now))
         self.assertFalse(news_due(dict(index, checked_at=self.now.isoformat()), {}, self.now))
-        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=20)))
+        self.assertTrue(news_due(index, dict(posts, items=[{}, {}, {}], image=None), self.now))
+        self.assertTrue(news_due(index, posts, self.now + timedelta(minutes=15)))
         self.assertTrue(news_due({}, {}, self.now))
 
     def test_market_requires_publication_of_the_current_receipt_with_bounded_retry(self):
