@@ -171,6 +171,7 @@ try {
       await page.locator('#signal-asset').selectOption('BTC');
     }
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
+    await panel.getByRole('heading', {name:'BTC · ファンダメンタルズ', exact:true}).waitFor();
     assert.equal(await panel.locator('.asset-signal-result').count(), 4);
     assert.equal(await panel.locator('.asset-signal-overview a').count(), 8);
     await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
