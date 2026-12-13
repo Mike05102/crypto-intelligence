@@ -431,6 +431,7 @@ try {
       assert.equal(await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1432"]').count(), 0);
       await page.unroute(newsIndex);
       await page.unroute(alternateNewsIndex);
+      await page.goto('about:blank');
       let releaseMarket;
       const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
       await page.route('**/market.json', async route => {
