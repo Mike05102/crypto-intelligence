@@ -49,6 +49,9 @@ try {
     await page.locator('#navigation a[href="#signals"]').click();
     await page.locator('#analysis-views a[href="#signals/compare"]').click();
     await page.waitForSelector('#comparison-chart svg path');
+    assert.equal(await page.locator('#comparison-table table:visible').count(), 0);
+    await page.locator('#comparison > details > summary').click();
+    assert.equal(await page.locator('#comparison-table table:visible').count(), 1);
     await page.locator('#navigation a[href="#home"]').click();
     assert.equal(await page.locator('#heat').count(), 0);
     assert.equal(await page.locator('#home .chart-periods').count(), 0);
@@ -142,16 +145,29 @@ try {
     await page.locator('#news-list article').filter({hasText:'DMM Bitcoinからの資産移管'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
     const panel = page.locator('#asset-analysis-panel');
+    const assetSignals = page.locator('#asset-signal-choice');
     await page.locator('#signal-asset').selectOption('BTC');
     const resetPeriod = panel.getByRole('button', {name:'3か月',exact:true});
     await resetPeriod.click();
     assert.equal(await clock.isVisible(), false);
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
-    assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S01"]').innerText(), /参考|×|該当/);
+    assert.equal(await assetSignals.locator('option[value^="CI-"]').count(), 8);
+    assert.equal(await panel.locator('.asset-signal-overview, .analysis-metrics').count(), 0);
+    const averages = panel.getByRole('group', {name:'終値・移動平均 · USD'});
+    const reading = averages.locator('xpath=following-sibling::output[1]');
+    assert.match(await reading.textContent(), /JST · 終値 \$/);
+    assert.doesNotMatch(await reading.textContent(), /SMA/);
+    await averages.press('ArrowLeft');
+    assert.match(await reading.textContent(), /JST · 終値 \$/);
+    assert.doesNotMatch(await reading.textContent(), /SMA/);
+    assert.match(await panel.locator('.analysis-legend').first().textContent(), /SMA 20.*SMA 50.*SMA 200/);
     if (market.holder_cohorts?.BTC?.status === 'historical') {
-      assert.match(await panel.locator('.asset-signal-overview [data-rule="CI-S02"]').getAttribute('aria-label'),
-        /過去の公開残高|参考値のみ/);
+      await assetSignals.selectOption('CI-S02');
+      assert.match(await panel.locator('#asset-CI-S02 .asset-signal-status').innerText(), /過去の公開残高|参考値のみ/);
+      await panel.locator('#asset-CI-S02 .asset-signal-status').waitFor();
+      await page.locator('#analysis-sections').getByRole('button', {name:'チャート分析'}).click();
+      await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     }
     assert(await panel.locator('svg path').count() >= 5);
     if (market.price_series_aliases?.GRAM) {
@@ -165,8 +181,12 @@ try {
       !market.history[symbol].rows.some(row => row.volume != null));
     if (archivedAsset) {
       await page.locator('#signal-asset').selectOption(archivedAsset);
-      const archivedVolume = panel.locator('#asset-CI-S01').getByRole('group', {name:'保存した24時間出来高の推移 · USD'});
+      await assetSignals.selectOption('CI-S01');
+      const signal = panel.locator('#asset-CI-S01');
+      if (market.signals.coverage['CI-S01'][archivedAsset]) await signal.locator('.signal-evidence-method > summary').last().click();
+      const archivedVolume = signal.getByRole('group', {name:'参考24時間出来高の推移 · USD'});
       await archivedVolume.locator('rect').nth(1).waitFor();
+      await assetSignals.selectOption('');
       await page.locator('#signal-asset').selectOption('BTC');
     }
     const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol]);
@@ -176,26 +196,25 @@ try {
       assert.match(await panel.getByRole('group', {name:'参考価格の観測履歴 · USD'}).locator('path').first().getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
       assert.match(await panel.locator('output').filter({hasText:'参考価格'}).innerText(), /\$.*市場/);
       assert.equal(await panel.getByRole('heading', {name:'RSI (14)'}).count(), 0);
-      if (market.rolling_turnover[savedReference]) {
-        assert.equal(await panel.getByText('参考24時間出来高', {exact:true}).count(), 1);
-      }
       await page.locator('#signal-asset').selectOption('BTC');
     }
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
     await panel.getByRole('heading', {name:'BTC · ファンダメンタルズ', exact:true}).waitFor();
-    assert.equal(await panel.locator('.asset-signal-result').count(), 4);
-    assert.equal(await panel.locator('.asset-signal-overview a').count(), 8);
+    assert.equal(await panel.locator('.asset-signal-result').count(), 0);
     await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
     await panel.locator('.quantum-checks tbody tr').first().waitFor();
     assert.equal(await panel.locator('.quantum-checks tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
+    await assetSignals.selectOption('CI-S03');
     const bitcoinUsage = panel.locator('#asset-CI-S03');
     await bitcoinUsage.locator('.signal-evidence-chart svg path').first().waitFor();
     assert.match(await bitcoinUsage.locator('.asset-signal-status').innerText(), /判定済み・該当なし|条件に該当|過去の判定のみ/);
-    const criteria = bitcoinUsage.locator('.signal-evidence-method > summary');
+    const criteria = bitcoinUsage.locator('.signal-evidence-method > summary').last();
     await criteria.click();
     assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
     if (market.supplies?.LINK?.recent.length > 1) {
       await page.locator('#signal-asset').selectOption('LINK');
+      await assetSignals.selectOption('CI-S05');
+      if (market.signals.coverage['CI-S05'].LINK) await panel.locator('#asset-CI-S05 .signal-evidence-method > summary').last().click();
       const supply = panel.getByRole('group', {name:'焼却先を除くEthereum上の供給量 · LINK'});
       await supply.waitFor();
       assert.match(await supply.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
@@ -203,10 +222,20 @@ try {
     }
     if (market.chain_activity?.ARB?.daily.length > 1) {
       await page.locator('#signal-asset').selectOption('ARB');
+      await assetSignals.selectOption('CI-S03');
+      await panel.locator('#asset-CI-S03 .signal-evidence-method > summary').last().click();
       const chain = panel.getByRole('group', {name:'Arbitrum One · 日次の送信アドレス数 · アドレス'});
       await chain.waitFor();
       assert.match(await chain.locator('path').getAttribute('d'), /^M[0-9.]+ [0-9.]+/);
       await panel.locator('#asset-CI-S03').getByRole('link', {name:'Source: growthepie · CC BY 4.0'}).waitFor();
+      const forward = market.signals.forward?.by_asset?.ARB?.['CI-S03'];
+      if (forward) {
+        const usage = panel.locator('#asset-CI-S03');
+        await usage.locator('.signal-results-details > summary').click();
+        await usage.getByRole('heading', {name:'銘柄別の前向き検証'}).waitFor();
+        assert((await usage.innerText()).includes('事前登録 ' + forward.registered));
+      }
+      await assetSignals.selectOption('');
       const recent = market.chain_activity.ARB.daily.slice(-14);
       if (recent.length === 14 && recent.every((row, i) => Date.parse(row.time) === Date.parse(recent[0].time) + i * 86400000)) {
         const heading = panel.getByRole('heading', {name:'ネットワーク利用の週間比較'});
@@ -214,12 +243,6 @@ try {
         const weekly = heading.locator('xpath=following-sibling::div[1]');
         const total = recent.slice(7).reduce((sum, row) => sum + row.transactions, 0);
         assert.match(await weekly.innerText(), new RegExp(new Intl.NumberFormat('ja-JP', {maximumSignificantDigits:7}).format(total)));
-      }
-      const forward = market.signals.forward?.by_asset?.ARB?.['CI-S03'];
-      if (forward) {
-        const usage = panel.locator('#asset-CI-S03');
-        await usage.getByRole('heading', {name:'銘柄別の前向き検証'}).waitFor();
-        assert((await usage.innerText()).includes('事前登録 ' + forward.registered));
       }
     }
     await page.locator('#signal-asset').selectOption('XRP');
@@ -236,12 +259,13 @@ try {
     assert.equal(await panel.getByRole('heading', {name:/2027年の優先事項/}).count(), 0);
     await page.locator('#signal-asset').selectOption('XRP');
     await panel.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
-    assert.equal(await panel.locator('.asset-signal-result').count(), 1);
+    assert.equal(await panel.locator('.asset-signal-result').count(), 0);
     assert.equal(new URL(page.url()).hash, '#signals/XRP/news');
     await page.locator('#analysis-views a[href="#signals/market"]').click();
-    const rules = page.locator('.signal-rule-button');
-    await rules.first().waitFor();
-    assert.equal(await rules.count(), 8);
+    const rules = page.locator('#market-signal-choice');
+    await rules.waitFor();
+    assert.equal(await rules.locator('option[value^="CI-"]').count(), 8);
+    assert.equal(await page.locator('#signal-lead .signal-metrics').count(), 0);
     const study = page.locator('#spike-analysis');
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
     await study.getByLabel('評価期間').selectOption('24');
@@ -258,30 +282,32 @@ try {
     const ordered = (await valuationRank.locator('.signal-number').allTextContents()).map(value => Number(value.replace('×','')));
     assert(ordered.length >= 6 && ordered.every((value, i) => i === 0 || ordered[i - 1] <= value));
     const selected = page.locator('.signal-rule-selected');
+    await rules.selectOption('CI-S01');
     await selected.getByRole('heading', {name:/GRAM\/USDT/}).waitFor();
     assert(await selected.locator('svg rect').count() >= 21);
     for (const id of ['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05', 'CI-S06', 'CI-S07', 'CI-S08']) {
-      await page.locator('.signal-rule-button[data-rule="' + id + '"]').click();
+      await rules.selectOption(id);
       assert(await selected.locator('h3').first().isVisible());
     }
     if (market.large_transfers) {
-      await page.locator('.signal-rule-button[data-rule="CI-S02"]').click();
+      await rules.selectOption('CI-S02');
+      await selected.getByText('データ・出典の詳細', {exact:true}).click();
       await selected.getByRole('heading', {name:'1億ドル以上のオンチェーン移転'}).waitFor();
       const days = selected.getByRole('button', {name:'30日', exact:true});
       await days.click();
       assert.equal(await days.getAttribute('aria-pressed'), 'true');
       assert((await selected.innerText()).includes(market.large_transfers.windows['30'].from_day));
     }
-    await page.locator('.signal-rule-button[data-rule="CI-S04"]').click();
+    await rules.selectOption('CI-S04');
     await selected.getByRole('button', {name:'APE', exact:true}).click();
     assert.match(await selected.locator('output').first().innerText(), /APE.*アドレス/);
     await selected.getByRole('heading', {name:'APE · 同種銘柄との比較推移'}).waitFor();
     await selected.locator('.plot-threshold').waitFor({state:'attached'});
-    await page.locator('.signal-rule-button[data-rule="CI-S06"]').click();
+    await rules.selectOption('CI-S06');
     await selected.locator('.plot-threshold').waitFor({state:'attached'});
     assert(await selected.locator('.plot-detection').count());
-    await page.locator('.signal-rule-button[data-rule="CI-S07"]').click();
-    assert.match(await selected.innerText(), /未接続/);
+    await rules.selectOption('CI-S07');
+    assert.match(await selected.innerText(), /データ不足/);
     assert.equal(await selected.locator('table:visible').count(), 0);
     assert.equal(await selected.getByRole('link', {name:'国内取扱は銘柄一覧へ'}).getAttribute('href'), '#directory');
     await page.locator('#signal-methods > summary').click();
@@ -291,6 +317,7 @@ try {
     await page.locator('#analysis-sections').getByRole('button', {name:'チャート分析'}).click();
     await page.locator('#signal-asset').selectOption('ZPGPT');
     await panel.getByRole('heading', {name:'ZPGPT · チャート分析'}).waitFor();
+    await assetSignals.selectOption('CI-S07');
     const spread = panel.locator('#asset-CI-S07');
     assert.match(await spread.locator('.asset-signal-status').innerText(), /データ不足/);
     assert.equal(await spread.locator('svg').count(), 0);
@@ -307,6 +334,8 @@ try {
     const emptyRule = page.locator('#rule-list > details').filter({hasText: 'CI-S07'});
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
+    await panel.getByText('Insufficient data', {exact:true}).waitFor();
+    await assetSignals.selectOption('');
     await panel.getByRole('heading', {name:'ZPGPT · Chart analysis'}).waitFor();
     await page.locator('#signal-methods > summary').click();
     await page.waitForSelector('#rule-list > details');
@@ -458,10 +487,10 @@ try {
         await page.goto(new URL('/en/#signals/XRP/news', base).href, {waitUntil:'domcontentloaded'});
         await page.locator('#analysis-views a[href="#signals/market"]').click();
         await page.locator('#signal-methods > summary').click();
-        assert.equal(await page.locator('.signal-rule-button').count(), 0);
+        assert.equal(await page.locator('#market-signal-choice').count(), 0);
         assert.equal(await page.locator('#rule-list > details').count(), 0);
       } finally { releaseMarket(); }
-      await page.locator('.signal-rule-button').first().waitFor();
+      await page.locator('#market-signal-choice').waitFor();
       await page.locator('#rule-list > details').first().waitFor();
     }
     assert.deepEqual(errors, []);

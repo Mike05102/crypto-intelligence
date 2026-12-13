@@ -7,16 +7,15 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const examples = [
-    ['BTC','chart','CI-S01'], ['BTC','chart','CI-S06'], ['ETH','fundamentals','CI-S03'],
+    ['BTC','chart','CI-S01'], ['GRAM','chart','CI-S01'], ['BTC','chart','CI-S06'], ['ETH','fundamentals','CI-S03'],
     ['APE','fundamentals','CI-S04'], ['ARB','fundamentals','CI-S05'],
     ['GRAM','fundamentals','CI-S02'], ['GRAM','news','CI-S08'],
   ];
   await mkdir(output, {recursive:true});
   try {
     await page.goto(base + '#signals/BTC/chart');
-    const index = page.locator('.asset-signal-overview');
-    await index.getByRole('link').last().waitFor();
-    assert.equal(await index.getByRole('link').count(), 8);
+    const picker = page.locator('#asset-signal-choice');
+    await picker.waitFor();
     const {market, coverage} = await page.evaluate(async () => {
       const get = async path => {
         const response = await fetch(path, {cache:'no-store'});
@@ -27,6 +26,8 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
       return {market, coverage:await get('/' + market.signals.coverage_path)};
     });
     assert.equal(coverage.candidates, market.data_coverage.candidates);
+    assert.deepEqual(await picker.locator('option[value^="CI-"]').evaluateAll(options => options.map(option => option.value)),
+      Object.keys(market.signals.rules));
     assert.deepEqual(Object.keys(coverage.assets).sort(), Object.keys(market.quote_audit.by_asset).sort());
     for (const [symbol, rules] of Object.entries(coverage.assets)) {
       assert.deepEqual(Object.keys(rules), Object.keys(market.signals.rules));
@@ -39,7 +40,7 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
     for (const [symbol, section, id] of examples) {
       await page.locator('#signal-asset').selectOption(symbol);
       await page.waitForFunction(asset => decodeURIComponent(location.hash.split('/')[1]) === asset, symbol);
-      await index.locator(`a[href="#signals/${symbol}/${section}/${id}"]`).tap();
+      if ((await picker.inputValue()) !== id) await picker.selectOption(id);
       await page.waitForURL(url => url.hash === '#signals/' + symbol + '/' + section + '/' + id);
       const card = page.locator('#asset-' + id);
       const chart = card.locator('svg.price-plot').first();
@@ -49,32 +50,42 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
       assert.doesNotMatch(graph, /NaN|Infinity/);
       const source = market.signals.coverage[id][symbol];
       if (source) {
+        if (id === 'CI-S01') {
+          assert.equal(await card.locator('.signal-figures dd:visible').count(), 1);
+          assert.doesNotMatch(await card.locator('.asset-signal-status').innerText(), /参考/);
+        }
         const format = new Intl.NumberFormat('ja-JP', {maximumSignificantDigits:7});
         const key = {'CI-S06':'close','CI-S03':'active_addresses_count','CI-S04':'multiple',
           'CI-S05':'scheduled','CI-S02':'current_balance','CI-S08':'after_close'}[id];
-        if (key && Number.isFinite(source.values[key])) assert((await card.innerText()).includes(format.format(source.values[key])));
+        if (key && Number.isFinite(source.values[key])) assert((await card.textContent()).includes(format.format(source.values[key])));
         if (id === 'CI-S05' && source.values.release_days?.length) {
           assert((await card.locator('output').first().innerText()).includes(source.values.release_days.at(-1)));
         }
       } else if (id === 'CI-S01') {
         assert.match(await card.innerText(), /データ不足|判定済み・該当なし|参考値のみ|対象外|更新失敗/);
-        await card.getByText('参考24時間出来高', {exact:true}).waitFor();
-        assert.match(await card.innerText(), /提供元の30日中央値|日不足/);
+        assert.match(await card.innerText(), /参考/);
       }
+      assert.doesNotMatch(await card.innerText(), /日不足|必要な入力|観測期間|直近の同時刻帯/);
+      assert.equal(await page.locator('.asset-signal-result').count(), 1);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      const capture = viewport.width > viewport.height ? chart : card.locator('h3').first();
-      await capture.evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
+      if (viewport.width > viewport.height) await chart.evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
+      else await page.evaluate(() => window.scrollTo(0,0));
       await page.screenshot({path:join(output,symbol + '-' + id + '.png')});
+      const method = card.locator('.signal-evidence-method > summary').last();
+      await method.tap();
+      assert(await card.locator('details[open] a[href$="/signal-coverage.json"]').isVisible());
     }
-    await index.locator('a[data-rule="CI-S07"]').tap();
+    await picker.selectOption('CI-S07');
     const spread = page.locator('#asset-CI-S07');
     await spread.waitFor();
-    assert.match(await spread.innerText(), /同期板は未収録/);
+    assert.match(await spread.innerText(), /板データがありません/);
     assert.equal(await spread.locator('.signal-figures').count(), 0);
     assert.equal(await spread.locator('svg').count(), 0);
+    await page.evaluate(() => window.scrollTo(0,0));
+    await page.screenshot({path:join(output,'GRAM-CI-S07.png')});
     await page.locator('#language').tap();
     await spread.getByText('Insufficient data', {exact:true}).waitFor();
-    await spread.getByText('Price impact unverified', {exact:true}).waitFor();
+    await spread.getByText('Licensed synchronized order books are unavailable.', {exact:true}).waitFor();
     assert.equal(await page.locator('#observed:visible').count(), 0);
     assert.deepEqual(errors, []);
   } finally {

@@ -20,10 +20,13 @@ export function compareIndices(host, symbols, histories, latest, days, indexed, 
   }
   const heading = document.createElement('h3');
   heading.textContent = labels.title;
-  const note = document.createElement('p');
-  note.className = 'caption';
-  note.textContent = series.length ? labels.note : labels.missing;
-  host.append(heading, note);
+  host.append(heading);
+  if (series.length !== symbols.length || !series.length) {
+    const note = document.createElement('p');
+    note.className = 'caption';
+    note.textContent = series.length ? labels.excluded : labels.missing;
+    host.append(note);
+  }
   if (!series.length) return;
   const legend = document.createElement('ul');
   legend.className = 'comparison-legend';

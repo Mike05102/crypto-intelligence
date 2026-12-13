@@ -1,22 +1,22 @@
 import {DAY, pricePlot} from './price-chart.mjs';
 
-export function signalReferences(host, id, row, symbol, market, ui) {
-  const {node, t, table, format, link, chartLabels} = ui;
+export function signalReferences(host, details, id, row, symbol, market, ui) {
+  const {node, t, table, date, format, link, chartLabels} = ui;
   const reference = node('div', null, 'signal-reference');
   const num = value => Number.isFinite(value) ? format.format(value) : '—';
   const usd = value => '$' + num(value);
   const ratio = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:2});
-  const heading = (ja, en) => reference.append(node('h4', t(ja, en)));
-  const note = (ja, en) => reference.append(node('p', t(ja, en), 'caption'));
-  const plot = (title, unit, rows, options = {}) => {
+  const heading = (ja, en) => details.append(node('h4', t(ja, en)));
+  const note = (ja, en) => details.append(node('p', t(ja, en), 'caption'));
+  const plot = (title, unit, rows, options = {}, target = reference) => {
     const figure = node('figure', null, 'signal-evidence-chart');
     figure.append(node('figcaption', title));
     pricePlot(figure, [{rows, color:'var(--cyan)'}], {...chartLabels(title, unit, num), ...options});
-    reference.append(figure);
+    target.append(figure);
   };
   const source = url => {
     const match = market.sources[url];
-    if (match) reference.append(link(match.publisher + ' · ' + match.license, match.attribution ?? url));
+    if (match) details.append(link(match.publisher + ' · ' + match.license, match.attribution ?? url));
   };
   if (id === 'CI-S01') {
     const archive = market.turnover_archive;
@@ -24,19 +24,28 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     if (selectedVolume() || archive?.by_asset?.[symbol]) {
       heading('参考24時間出来高', 'Reference 24-hour turnover');
       const live = node('div');
-      reference.append(live);
+      const sourceInfo = node('div');
+      (row ? details : reference).append(live);
+      details.append(sourceInfo);
       const update = () => {
         const volume = selectedVolume();
         if (!volume) return;
         const baseline = volume.volume_median_usd_30d;
         const time = typeof volume.time === 'number' ? volume.time * 1000 : volume.time;
         const stale = Date.now() - new Date(time).valueOf() > 3600000;
-        live.replaceChildren(node('p', usd(volume.volume_usd_24h) +
-          (stale ? t(' · 更新遅れ', ' · Delayed') : '')));
-        if (baseline > 0) live.append(node('p', t('提供元の30日中央値 ', 'Provider 30-day median ') +
-          usd(baseline) + ' · ' + ratio.format(volume.volume_usd_24h / baseline) + '×'));
+        const hasBaseline = baseline > 0;
+        const metric = node('dl', null, 'signal-figures');
+        const value = node('div');
+        value.append(node('dt', hasBaseline ? t('参考・30日中央値比', 'Reference · vs 30-day median') :
+          t('参考・24時間出来高', 'Reference · 24h turnover')),
+          node('dd', hasBaseline ? ratio.format(volume.volume_usd_24h / baseline) + '×' : usd(volume.volume_usd_24h)));
+        metric.append(value);
+        live.replaceChildren(metric);
+        if (stale) live.append(node('p', t('更新遅れ', 'Delayed'), 'caption'));
+        sourceInfo.replaceChildren(node('p', date(time) + ' · ' + usd(volume.volume_usd_24h), 'caption'));
+        if (hasBaseline) sourceInfo.append(node('p', t('提供元の30日中央値 ', 'Provider 30-day median ') + usd(baseline)));
         const record = market.sources[volume.source_url];
-        if (record) live.append(link(record.publisher + ' · ' + record.license, record.attribution ?? volume.source_url));
+        if (record) sourceInfo.append(link(record.publisher + ' · ' + record.license, record.attribution ?? volume.source_url));
       };
       update();
       ui.trackLiveReading?.(update);
@@ -44,20 +53,20 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         'The rolling total and provider’s 30-day median are reference values. Formal detection uses 20 aligned days and the current price change.');
       if (!row) {
         const available = archive?.baselines?.[symbol] ?? 0;
-        reference.append(node('p', t('直近の同時刻帯 ', 'Recent aligned observations ') +
+        details.append(node('p', t('直近の同時刻帯 ', 'Recent aligned observations ') +
           available + '/20 · ' + Math.max(0, 20 - available) + t('日不足', ' days short'), 'caption'));
       }
       if (archive?.by_asset?.[symbol]) {
         const series = node('div');
-        reference.append(series);
-        ui.savedTurnover(symbol, series, market.rolling_turnover?.[symbol]?.volume_median_usd_30d);
+        (row ? details : reference).append(series);
+        ui.savedTurnover(symbol, series, details, market.rolling_turnover?.[symbol]?.volume_median_usd_30d);
       }
     } else if (!row) {
       const series = market.history[symbol];
       const points = (series?.rows ?? []).flatMap(point => Number.isFinite(point.volume) ?
         [{end:point.end, value:point.volume}] : []);
       if (points.length) {
-        plot(t('取得済みの日足出来高', 'Available daily volume'), symbol, points, {bars:true});
+        plot(t('参考・日足出来高', 'Reference daily volume'), symbol, points, {bars:true});
         source(series.source_url);
       }
     }
@@ -65,10 +74,11 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     if (sol?.rows.length) {
       const latest = sol.rows.at(-1);
       heading('SOLの別配信24時間出来高', 'Separately reported SOL 24-hour turnover');
-      reference.append(node('p', usd(latest.usd) +
+      details.append(node('p', usd(latest.usd) +
         (Date.now() - latest.observed * 1000 > 1800000 ? t(' · 更新遅れ', ' · Delayed') : '')));
-      plot(t('SOLの保存済み出来高観測', 'Archived SOL turnover observations'), 'USD',
-        sol.rows.map(point => ({end:point.observed, value:point.usd})), {bars:true, barInterval:6*3600});
+      plot(t('参考・SOLの別配信出来高', 'Reference SOL turnover from a separate feed'), 'USD',
+        sol.rows.map(point => ({end:point.observed, value:point.usd})), {bars:true, barInterval:6*3600},
+        row || reference.childElementCount ? details : reference);
       note('Alternative.meの公表USD相当値。CoinSpectrumの複数市場集計とは対象が異なり、正式な急増判定には使いません。',
         'Alternative.me’s reported USD equivalent covers a different market universe and does not enter the formal volume surge rule.');
       source(sol.source_url);
@@ -93,7 +103,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         ['deposits', '取引所入金', 'Exchange deposits'], ['withdrawals', '取引所出金', 'Exchange withdrawals'],
         ['minted', '発行', 'Minted'], ['burned', '焼却', 'Burned'], ['unknown', '分類不明', 'Unclassified'],
       ].filter(([key]) => windows.some(window => window.assets[symbol][key] != null));
-      reference.append(table([t('分類', 'Category'), ...windows.map(window => window.from_day.slice(5) + '〜' + window.through_day.slice(5))],
+      details.append(table([t('分類', 'Category'), ...windows.map(window => window.from_day.slice(5) + '〜' + window.through_day.slice(5))],
         fields.map(([key, ja, en]) => [t(ja, en), ...windows.map(window => num(window.assets[symbol][key]))])));
       note('提供元が分類した1億USD以上の移転件数。固定大口群の残高判定や購入の根拠には使いません。',
         'Provider-classified transfers of at least USD 100 million. These counts do not enter the fixed-cohort rule or establish purchases.');
@@ -108,8 +118,6 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       const token = activity.scope === 'ethereum_token_transfers';
       const axis = new Intl.DateTimeFormat(document.documentElement.lang, {month:'numeric', day:'numeric', timeZone:'UTC'});
       const stamp = end => axis.format((end - DAY) * 1000);
-      reference.append(node('p', t('アドレス ', 'Addresses ') + num(daily.at(-1).active_addresses) + ' · ' +
-        t('取引・移転 ', 'Transactions or transfers ') + num(daily.at(-1).transactions)));
       const indicators = [
         ['active_addresses', activity.chain ? t('日次の送信アドレス数', 'Daily unique senders') :
           t('日次活動アドレス', 'Daily active addresses'), t('アドレス', 'addresses')],
@@ -118,9 +126,9 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       ];
       for (const [key, title, unit] of indicators) plot((activity.chain ? activity.chain + ' · ' : '') + title, unit,
         daily.flatMap(point => Number.isFinite(point[key]) ? [{end:Date.parse(point.time) / 1000,value:point[key]}] : []),
-        {day:stamp,date:end => stamp(end) + ' UTC'});
+        {day:stamp,date:end => stamp(end) + ' UTC'}, row ? details : reference);
       for (const url of activity.source_urls ?? []) {
-        if (activity.chain) reference.append(link('Source: growthepie · CC BY 4.0', market.sources[url]?.attribution ?? url));
+        if (activity.chain) details.append(link('Source: growthepie · CC BY 4.0', market.sources[url]?.attribution ?? url));
         else source(url);
       }
     }
@@ -134,7 +142,6 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       const comparable = asset ? panel.rows.filter(point => point.scope === asset.scope) : payment.rows;
       const peers = comparable.filter(point => point.addresses > 0 && point.cap_usd > 0)
         .map(point => ({...point, multiple:point.cap_usd / point.addresses})).sort((a,b) => a.multiple - b.multiple);
-      heading('同種銘柄の比較', 'Peer valuation comparison');
       const bars = node('ul', null, 'signal-peer-bars');
       for (const point of peers) {
         const bar = node('div');
@@ -145,18 +152,18 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         item.append(node('strong', point.symbol), bar, node('span', usd(point.multiple)));
         bars.append(item);
       }
-      reference.append(node('p', t('活動アドレス当たりの時価評価', 'Valuation per active address'), 'caption'), bars);
-      reference.append(table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'),
+      const peersTarget = row?.observations?.length > 1 ? details : reference;
+      peersTarget.append(node('h4', t('活動アドレス当たりの時価評価', 'Valuation per active address')), bars);
+      details.append(table([t('銘柄', 'Asset'), t('活動アドレス', 'Active addresses'),
         t('時価評価 USD', 'Valuation USD'), t('1アドレス当たり USD', 'USD per address')],
         peers.map(point => [point.symbol, num(point.addresses),
           (point.estimated ? '≈ ' : '') + usd(point.cap_usd), usd(point.multiple)])));
-      if (row) reference.append(node('p', t('比較先の中央値 ', 'Peer median ') + usd(row.values.peer_median)));
-      else note('照合できた値の参考比較です。同時点の適格な比較先が5銘柄揃うと判定できます。',
+      if (!row) note('照合できた値の参考比較です。同時点の適格な比較先が5銘柄揃うと判定できます。',
         'Reference comparison of matched values. Formal evaluation requires five qualifying peers at the same time.');
       const history = panel?.history?.[symbol] ?? [];
       if (history.length > 1) plot(t('同種中央値に対する評価の推移', 'Valuation relative to peer median'), '×', history,
-        {references:[{value:1},{value:.5}],value:value => num(value) + '×'});
-      reference.append(link('CryptoKeyhole · CC BY 4.0', asset?.cap_source ?? cash.cap_source));
+        {references:[{value:1},{value:.5}],value:value => num(value) + '×'}, details);
+      details.append(link('CryptoKeyhole · CC BY 4.0', asset?.cap_source ?? cash.cap_source));
       if (cash && !asset) source(payment.source_url);
     }
   }
@@ -165,16 +172,16 @@ export function signalReferences(host, id, row, symbol, market, ui) {
     const vesting = market.vesting_disclosures?.[symbol];
     if (supply?.recent?.length) {
       const title = t(...ui.supplyLabels[supply.scope]);
-      reference.append(node('p', title + ' · ' + num(supply.amount) + ' ' + symbol));
+      details.append(node('p', title + ' · ' + num(supply.amount) + ' ' + symbol));
       const points = supply.recent.map(point => ({end:point.end, value:point.close}));
-      if (points.length > 1) plot(title, symbol, points);
+      if (points.length > 1) plot(title, symbol, points, {}, row ? details : reference);
       note(...ui.supplyNotes[supply.scope]);
-      reference.append(link('CryptoKeyhole · CC BY 4.0', supply.attribution));
+      details.append(link('CryptoKeyhole · CC BY 4.0', supply.attribution));
     } else {
       const reported = market.latest_tickers?.[symbol];
       if (reported?.reported_circulating > 0) {
         heading('提供元が公表した流通量', 'Provider-reported circulating supply');
-        reference.append(node('p', num(reported.reported_circulating) + ' ' + symbol));
+        details.append(node('p', num(reported.reported_circulating) + ' ' + symbol));
         note('公表時点の参考です。放出予定の判定には公式の日時と数量が必要です。',
           'Reference supply at the reported time. A formal unlock check needs an official date and quantity.');
         source(reported.source_url);
@@ -186,7 +193,7 @@ export function signalReferences(host, id, row, symbol, market, ui) {
         num(vesting.tokens_per_month) + ' ' + symbol : t('確認日付の未解除残高 ', 'Locked balance at disclosure ') +
         num(vesting.remaining_tokens) + ' ' + symbol + ' · ' + vesting.observed_on + ' · ' +
         t('公表満了月 ', 'Published end month ') + vesting.maturity_month;
-      reference.append(node('p', schedule), link(t('財団の開示資料', 'Foundation disclosure'), vesting.source_url));
+      details.append(node('p', schedule), link(t('財団の開示資料', 'Foundation disclosure'), vesting.source_url));
       note('公表された配分・権利確定の情報です。実際の放出量は未確認です。',
         'Describes published allocations and vesting. Actual releases remain unverified.');
     }
@@ -199,7 +206,5 @@ export function signalReferences(host, id, row, symbol, market, ui) {
       source(series.source_url);
     }
   }
-  if (!reference.childElementCount) return false;
-  host.append(reference);
-  return true;
+  if (reference.childElementCount) host.append(reference);
 }

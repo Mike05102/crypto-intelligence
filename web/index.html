@@ -56,16 +56,21 @@
     <h1 data-ja="市場分析" data-en="Market analysis"></h1>
     <nav id="analysis-views" class="analysis-views"><a href="#signals" data-ja="銘柄別" data-en="By asset"></a><a href="#signals/market" data-ja="市場全体" data-en="Across assets"></a><a href="#signals/compare" data-ja="銘柄比較" data-en="Compare assets"></a></nav>
     <div id="asset-view">
-      <div class="world-controls"><label><span data-ja="銘柄" data-en="Asset"></span> <select id="signal-asset"></select></label></div>
+      <div class="world-controls"><label><span data-ja="銘柄" data-en="Asset"></span> <select id="signal-asset"></select></label>
+        <label><span data-ja="シグナル" data-en="Signal"></span> <select id="asset-signal-choice"></select></label></div>
       <div id="analysis-sections" class="chart-periods" role="group" aria-label="Analysis"></div>
       <div id="asset-analysis-panel"></div>
     </div>
     <section id="asset-comparison" hidden>
     <div class="world-controls"><label><span data-ja="銘柄1" data-en="First asset"></span> <select id="compare-first"></select></label>
     <label><span data-ja="銘柄2" data-en="Second asset"></span> <select id="compare-second"></select></label></div>
-    <section id="comparison" hidden><div id="comparison-table"></div><div id="compare-period"></div><label><span data-ja="比較の単位" data-en="Comparison scale"></span> <select id="compare-scale"><option value="usd">USD</option><option value="indexed" data-ja="初日を100に換算" data-en="Rebase to 100"></option></select></label><div id="comparison-chart"></div></section></section>
+    <section id="comparison" hidden>
+      <div class="world-controls"><label><span data-ja="比較の単位" data-en="Comparison scale"></span> <select id="compare-scale"><option value="usd">USD</option><option value="indexed" data-ja="初日を100に換算" data-en="Rebase to 100"></option></select></label></div>
+      <div id="compare-period"></div><div id="comparison-chart"></div>
+      <details class="signal-evidence-method"><summary data-ja="参考価格・取扱の詳細" data-en="Price and availability details"></summary><div id="comparison-table"></div></details>
+    </section></section>
     <section id="analysis-market" hidden><div id="signal-lead"></div></section>
-    <details id="signal-methods" class="motion-panel"><summary data-ja="判定方法・出典" data-en="Methods and sources"></summary><div id="rule-list"></div></details>
+    <details id="signal-methods" class="signal-evidence-method"><summary data-ja="全シグナルの検証資料" data-en="Research for all signals"></summary><div id="rule-list"></div></details>
   </section>
   <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-list"></div><div id="profile-news"></div><aside id="guide-ad-slot" hidden></aside><section class="motion-panel" id="onchain"><h2 data-ja="BTCのstaleブロック観測" data-en="BTC stale block observations"></h2></section></section>
   <section id="news" hidden>

@@ -10,7 +10,7 @@ export function mountSignalDashboard(host, market, ui) {
   const built = Date.parse(market.built_at) / 1000;
   const lastEvents = id => signals.events.filter(event => event.id === id).reverse();
   const fresh = time => time >= built - 7 * DAY;
-  const word = (id, index) => t(signalLabels[id][index], signalLabels[id][index + 1]);
+  const name = id => t(...signalLabels[id]);
   const formatNumber = value => Number.isFinite(value) ? format.format(value) : '—';
   const multiplier = new Intl.NumberFormat(undefined, {maximumFractionDigits:2});
   const signed = value => value > 0 ? '+' + pct(value) : Number.isFinite(value) ? pct(value) : '—';
@@ -34,19 +34,20 @@ export function mountSignalDashboard(host, market, ui) {
   };
   const unavailable = () => node('p', t('検証できる観測値がまだ揃っていません。', 'Comparable observations are still pending.'), 'signal-empty');
   const grid = node('div', null, 'signal-overview');
-  const metrics = node('div', null, 'signal-metrics');
-  const counts = signals.coverage_totals;
-  for (const [label, value] of [
-    [t('実データで判定', 'Rules with data'), signals.evaluated.length + ' / ' + rules.length],
-    [t('24時間出来高の観測', '24h turnover coverage'), formatNumber(turnover.length) + t(' 銘柄', ' assets')],
-    ...(counts ? [[t('直近7日の正式判定', 'Formal checks within seven days'), formatNumber(counts.current_judged)],
-      [t('過去のみの正式判定', 'Historical-only assessments'), formatNumber(counts.historical_only_judged)]] : []),
-  ]) {
-    const item = node('div', null, 'signal-metric');
-    item.append(node('span', label), node('strong', value));
-    metrics.append(item);
+  const overview = node('div', null, 'market-signal-overview');
+  const controls = node('div', null, 'world-controls');
+  const label = node('label', t('表示', 'View'));
+  const picker = node('select');
+  picker.id = 'market-signal-choice';
+  for (const id of ['', ...rules]) {
+    const option = node('option', id ? name(id) : t('市場の概要', 'Market overview'));
+    option.value = id;
+    picker.append(option);
   }
-  host.append(metrics, grid);
+  label.append(picker);
+  controls.append(label);
+  overview.append(grid);
+  host.append(controls, overview);
 
   function rankBars(target, entries, {signedBars = false, baseline = 0, all = false} = {}) {
     const show = all ? entries : entries.slice(0, 5);
@@ -99,7 +100,6 @@ export function mountSignalDashboard(host, market, ui) {
   const volumeCard = card(t('出来高急増ランキング', 'Volume surge ranking'));
   const volumeRows = Object.entries(available('CI-S01')).filter(([, row]) => fresh(row.latest))
     .sort(([, a], [, b]) => b.values.volume_ratio - a.values.volume_ratio);
-  volumeCard.append(node('p', t('直前20回の中央値に対する出来高の倍率。', 'Volume as a multiple of the prior 20-observation median.'), 'caption'));
   rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
     text:multiplier.format(row.values.volume_ratio) + '×', note:row.matched ? t('検出', 'Detected') : t('該当なし', 'No match'),
     href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
@@ -120,8 +120,7 @@ export function mountSignalDashboard(host, market, ui) {
     liveVolume.replaceChildren();
     if (baselines.length) {
       liveVolume.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
-        node('p', t('提供元の複数市場集計（USD）', 'Publisher’s multi-market totals (USD)') +
-          (Date.now() - latestReference > 3600000 ? t(' · 更新遅れ', ' · Delayed') : ''), 'caption'));
+        ...(Date.now() - latestReference > 3600000 ? [node('p', t('一部の参考出来高に更新遅れ', 'Reference turnover delayed'), 'caption')] : []));
       rankBars(liveVolume, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
       const source = readings.find(([, row]) => Date.parse(row.time) === latestReference)?.[1].source_url;
       if (market.sources[source]) liveVolume.append(link('CoinSpectrum · CC BY 4.0', market.sources[source].attribution));
@@ -129,9 +128,7 @@ export function mountSignalDashboard(host, market, ui) {
     if (!readings.length) return;
     const current = node('details', null, 'signal-secondary');
     current.open = wasOpen;
-    current.append(node('summary', t('24時間の現物出来高ランキング', '24h spot turnover ranking')),
-      node('p', t('複数市場の合計参考値（USD）。同銘柄の過去値との比較は上段に表示します。',
-        'Indicative USD totals from multiple spot venues. The ranking above compares each asset with its own history.'), 'caption'));
+    current.append(node('summary', t('参考・24時間の現物出来高（USD）', 'Reference 24h spot turnover (USD)')));
     rankBars(current, [...readings].sort(([,a],[,b]) => b.volume_usd_24h - a.volume_usd_24h)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h,
       text:'$' + formatNumber(row.volume_usd_24h)})));
@@ -142,13 +139,10 @@ export function mountSignalDashboard(host, market, ui) {
   grid.append(volumeCard);
 
   const holderCard = card(t('大口残高の7日間変化', 'Seven-day large-holder balance changes'));
-  holderCard.append(node('p', t('同じ大口アドレス群の残高を7日前と比較します。資産移動や保管も残高に反映されます。',
-    'Compares balances for the same large-address cohort over seven days. Transfers and custody can affect balances.'), 'caption'));
   comparableRanking(holderCard, 'CI-S02', v => v.increase, signed, {signedBars:true});
 
   const valuationCard = card(t('利用実績に対する評価額ランキング', 'Valuation relative to activity'));
-  valuationCard.append(node('p', t('同日・同種の銘柄を比較。活動アドレス当たりの評価額を比較群の中央値で割り、低い順に表示します。',
-    'Ranks comparable assets on the same day by valuation per active address divided by the peer median, lowest first.'), 'caption'));
+  valuationCard.append(node('p', t('1×は同種銘柄の中央値', '1× is the peer median'), 'caption'));
   comparableRanking(valuationCard, 'CI-S04', v => v.multiple / v.peer_median,
     value => multiplier.format(value) + '×', {ascending:true, baseline:1, all:true});
   const latestPayment = market.payment_peers?.latest_aligned;
@@ -168,7 +162,7 @@ export function mountSignalDashboard(host, market, ui) {
 
   function plot(target, title, unit, rows, options = {}) {
     if (!rows.length) { target.append(unavailable()); return; }
-    target.append(node('h3', title), node('p', unit, 'signal-unit'));
+    target.append(node('h3', title));
     pricePlot(target, [{rows, color:'var(--cyan)', label:unit}, ...(options.series ?? [])],
       {...chartLabels(title, unit, options.value ?? formatNumber), ...options});
   }
@@ -181,11 +175,10 @@ export function mountSignalDashboard(host, market, ui) {
     if (!rows.length) { target.append(unavailable()); return; }
     const message = t('回復条件を検出', 'Recovery detected');
     const ruleLevel = event.values.trigger;
-    target.append(node('p', event.symbol + ' · ' + stamp(event.time) + ' · ' + t('前日の高値からの下落 ', 'Prior drawdown ') + signed(event.values.drawdown), 'signal-keyline'));
+    target.append(node('p', t('検出前の下落 ', 'Prior drawdown ') + signed(event.values.drawdown), 'signal-keyline'));
     plot(target, event.symbol + ' ' + t('日足終値', 'daily closes'), 'USD',
       rows, {references:[{value:ruleLevel}], detections:[{end:event.time, value:event.values.close, label:message}], value:v => '$' + formatNumber(v)});
-    target.append(node('p', t('● 検出点　破線は検出日の直前7日高値 ', '● Detection · Dashed line is the prior 7-day high at detection ') +
-      '$' + formatNumber(ruleLevel), 'caption'));
+    target.append(node('p', t('● 検出点　┄ 直前7日高値', '● Detection · ┄ Prior seven-day high'), 'caption'));
     const outcome = event.outcomes?.find(row => row.hours === 24);
     target.append(node('p', t('この検出の24時間結果 ', '24h result for this detection ') +
       (outcome ? signed(outcome.change) : t('未確定', 'Pending')), 'caption'));
@@ -196,24 +189,22 @@ export function mountSignalDashboard(host, market, ui) {
   recoveryPlot(recoveryCard, recovery);
   grid.append(recoveryCard, holderCard, valuationCard);
 
-  const returns = card(t('過去の分析結果', 'Historical results'));
-  returns.append(node('p', t('全検証対象の、検出後24時間の平均騰落率。標本数と対象期間は分析ごとに異なります。',
-    'Mean 24-hour return across evaluated samples. Sample counts and periods vary by rule.'), 'caption'));
-  rankBars(returns, rules.filter(id => sample(id)?.count).map(id => ({label:word(id, 0), value:sample(id).mean,
+  const returns = card(t('検出24時間後の平均騰落率', 'Mean return 24 hours after detection'));
+  rankBars(returns, rules.filter(id => sample(id)?.count).map(id => ({label:name(id), value:sample(id).mean,
     text:signed(sample(id).mean), note:formatNumber(sample(id).count) + t(' 件', ' samples')})), {signedBars:true, all:true});
-  host.append(returns);
+  overview.append(returns);
 
   function currentState(id) {
-    if (!signals.evaluated.includes(id)) return t('比較に必要な商用利用可能データを確保中。', 'Comparable data licensed for commercial use are pending.');
+    if (!signals.evaluated.includes(id)) return t('データ不足', 'Insufficient data');
     const rows = Object.values(available(id));
     const recent = rows.filter(row => fresh(row.latest));
-    if (!recent.length) return t('最近7日の判定材料がありません。過去の観測を表示します。', 'No inputs in the last seven days. Showing historical observations.');
+    if (!recent.length) return t('過去の判定のみ', 'Historical checks only');
     const count = recent.filter(row => row.matched).length;
-    return count > 0 ? t('直近7日の最新観測で ', 'Latest checks in the last seven days matched ') + count +
-      t(' 銘柄が条件に該当。', ' assets.') : t('直近7日に判定し、該当銘柄は0件。', 'Checks in the last seven days found zero matches.');
+    return count > 0 ? t('直近7日で ', 'Last 7 days: ') + count + t(' 銘柄が該当', ' matched') :
+      t('直近7日・判定済み、該当なし', 'Last 7 days: checked, no matches');
   }
 
-  function selectedChart(target, id) {
+  function selectedChart(target, supporting, id) {
     const events = lastEvents(id);
     if (id === 'CI-S01') {
       const dex = market.dex_activity;
@@ -223,7 +214,7 @@ export function mountSignalDashboard(host, market, ui) {
       const hits = events.filter(event => event.symbol === pool.symbol && event.venue === pool.venue)
         .map(event => ({end:event.observed_end, value:event.values.volume, label:t('出来高急増を検出', 'Volume surge detected')}));
       plot(target, pool.pair + ' · ' + pool.venue, 'USDT', rows, {bars:true, detections:hits});
-      target.append(node('p', t('TONチェーンのネイティブ通貨GRAM。米ドル建ての参考価格指数は旧称Toncoin（TON）の銘柄コードで記録されています。',
+      supporting.append(node('p', t('TONチェーンのネイティブ通貨GRAM。米ドル建ての参考価格指数は旧称Toncoin（TON）の銘柄コードで記録されています。',
         'GRAM is native to the TON chain. The reference USD price index is recorded under its former Toncoin (TON) code.'), 'caption'));
     }
     if (id === 'CI-S02') {
@@ -233,12 +224,11 @@ export function mountSignalDashboard(host, market, ui) {
       plot(target, t('固定大口アドレス群の残高推移', 'Fixed large-address cohort balances'), 'GRAM', rows);
       const btc = market.holder_cohorts?.BTC;
       if (btc?.samples.length) {
-        plot(target, t('BTC · Bitfinex公開アドレス群の過去残高', 'BTC · historical Bitfinex disclosed-address balances'), 'BTC',
+        plot(supporting, t('BTC · Bitfinex公開アドレス群の過去残高', 'BTC · historical Bitfinex disclosed-address balances'), 'BTC',
           btc.samples.map(row => ({end:Date.parse(row.observed_at) / 1000, value:row.current_balance})));
-        target.append(link('CryptoKeyhole · CC BY 4.0', market.sources[btc.source_url].attribution));
+        supporting.append(link('CryptoKeyhole · CC BY 4.0', market.sources[btc.source_url].attribution));
       }
-      target.append(node('p', t('残高には保管や移動も含まれ得るため、増加が買いを示すとは限りません。',
-        'Balances can reflect custody and transfers. An increase does not establish a purchase.'), 'caption'));
+      target.append(node('p', t('残高増加には保管や移動も含まれます。', 'Balance increases can include custody and transfers.'), 'caption'));
     }
     if (id === 'CI-S02' && market.large_transfers) {
       const tape = market.large_transfers;
@@ -268,7 +258,7 @@ export function mountSignalDashboard(host, market, ui) {
         tabs.append(button);
       }
       showWindow('7');
-      target.append(node('h3', heading), tabs, content,
+      supporting.append(node('h3', heading), tabs, content,
         node('p', t('公開元が分類した移転の取引数を種別ごとに集計。取引所の総入出金や大口保有残高とは集計範囲が異なります。',
           'Counts transactions by the publisher’s transfer categories. Coverage differs from total exchange flows and from the large-holder balance sample.'), 'caption'),
         link('CryptoKeyhole · CC BY 4.0', market.sources[tape.source_url].attribution));
@@ -284,7 +274,7 @@ export function mountSignalDashboard(host, market, ui) {
         .map(row => ({...row, label:t('利用急増を検出', 'Usage surge detected')})));
       plot(target, (activity.chain ?? activity.symbol) + ' ' + t('活動アドレスの推移', 'active addresses'), t('アドレス数', 'addresses'),
         items, {detections:marks, references:baseline ? [{value:baseline * 1.5}] : []});
-      target.append(node('p', t('破線は最新日のアドレス数の基準。判定には取引または移転件数の条件も必要です。',
+      supporting.append(node('p', t('破線は最新日のアドレス数の基準。判定には取引または移転件数の条件も必要です。',
         'The dashed line is the address threshold on the latest day. Transactions or token transfers must also reach their threshold.'), 'caption'));
     }
     if (id === 'CI-S04') {
@@ -311,9 +301,6 @@ export function mountSignalDashboard(host, market, ui) {
           plot(historyChart, row.symbol + ' · ' + t('同種銘柄との比較推移', 'Valuation versus peers'),
             t('同種5銘柄の中央値を1とした比率', 'Ratio to the median of five peers'),
             historyRows, {references:[{value:.5}], value:v => multiplier.format(v) + '×'});
-          historyChart.append(node('p', t('同日観測 ', 'Aligned daily observations ') + formatNumber(historyRows.length) +
-            t(' 件。破線は0.5倍の判定基準。現在取得したデータで過去を比較した値です。',
-              '. The dashed line is the 0.5× threshold. Historical dates are compared using the current data vintage.'), 'caption'));
         }
       };
       for (const row of points) {
@@ -331,26 +318,27 @@ export function mountSignalDashboard(host, market, ui) {
         ' · $0–' + formatNumber(maxY)), space,
         node('span', t('活動アドレス数 ', 'Active addresses ') + '0–' + formatNumber(maxX), 'signal-unit'), legend, reading);
       show(points.find(row => row.detected) ?? points[0]);
-      target.append(figure, node('p', t('緑は条件該当。銘柄をタップして点と実測値を確認。',
-        'Green marks a match. Tap an asset to highlight its point and measurements.'), 'caption'), historyChart);
+      target.append(figure, historyChart);
+      supporting.append(node('p', t('緑は条件該当。推移の破線は同種中央値の0.5倍です。過去は現在取得したデータで比較します。',
+        'Green marks a match. The history threshold is half the peer median. Historical comparisons use the current data vintage.'), 'caption'));
     }
     if (id === 'CI-S05') {
       const upcoming = event => event.values.release_days?.some(day => Date.parse(day + 'T00:00:00Z') / 1000 >= Math.floor(built / DAY) * DAY);
-      for (const [label, rows] of [[t('今後の公表予定', 'Upcoming published dates'), events.filter(upcoming)],
-        [t('過去の公式発表', 'Past announcements'), events.filter(event => !upcoming(event))]]) {
-        target.append(node('h3', label));
-        if (rows.length) target.append(table([t('銘柄', 'Asset'), t('権利確定日', 'Vesting date'), t('数量', 'Amount'),
+      for (const [container, label, rows] of [[target, t('今後の公表予定', 'Upcoming published dates'), events.filter(upcoming)],
+        [supporting, t('過去の公式発表', 'Past announcements'), events.filter(event => !upcoming(event))]]) {
+        container.append(node('h3', label));
+        if (rows.length) container.append(table([t('銘柄', 'Asset'), t('権利確定日', 'Vesting date'), t('数量', 'Amount'),
           t('当時の流通量比', 'Share of reported supply')], rows.map(event => [
           link(event.symbol, event.sources[0]), (event.values.release_days ?? []).join(' · '),
           formatNumber(event.values.scheduled), pct(event.values.ratio),
         ])));
-        else target.append(unavailable());
+        else container.append(node('p', t('収録なし', 'No records'), 'caption'));
       }
     }
     if (id === 'CI-S05') {
       const context = Object.entries(market.vesting_disclosures ?? {});
       if (context.length) {
-        target.append(node('h3', t('供給計画の公式開示', 'Official vesting disclosures')),
+        supporting.append(node('h3', t('供給計画の公式開示', 'Official vesting disclosures')),
           table([t('銘柄', 'Asset'), t('公表範囲', 'Scope of disclosure')], context.map(([symbol, row]) => {
             const scope = row.scope === 'initial_community_foundation_formula'
               ? t('初期計画のコミュニティ・財団配分。月約 ', 'Initial community and foundation plan. About ') +
@@ -371,8 +359,8 @@ export function mountSignalDashboard(host, market, ui) {
         formatNumber(row.values.quantity), '¥' + formatNumber(row.values.buy_cost_jpy),
         '¥' + formatNumber(row.values.sell_proceeds_jpy), signed(row.values.net_spread), stamp(row.time),
       ])));
-      else target.append(node('p', t('未接続。商用利用できる複数国内取引所の板・数量・手数料を確保してから比較します。',
-        'Not connected. This comparison requires licensed synchronized domestic order books, size and fee data.'), 'signal-empty'));
+      else target.append(node('p', t('同時刻に比較できる取引所の板データがありません。',
+        'No synchronized order books are available for comparison.'), 'signal-empty'));
       target.append(link(t('国内取扱は銘柄一覧へ', 'Domestic spot availability in the asset directory'), '#directory'));
     }
     if (id === 'CI-S08') {
@@ -380,7 +368,7 @@ export function mountSignalDashboard(host, market, ui) {
       if (priced.length) rankBars(target, priced.map(event => ({label:event.symbol, value:event.values.observed_change,
         text:signed(event.values.observed_change), note:(event.values.operator ?? '') + ' · ' + (event.values.listing_day ?? stamp(event.time))})),
       {signedBars:true});
-      target.append(table([t('銘柄', 'Asset'), t('上場', 'Opening'), t('直前のUSD終値', 'Pre-opening USD close'),
+      (priced.length ? supporting : target).append(table([t('銘柄', 'Asset'), t('上場', 'Opening'), t('直前のUSD終値', 'Pre-opening USD close'),
         t('直後のUSD終値', 'Post-opening USD close'), t('変化', 'Change')], events.map(event => [
         event.price_symbol && Number.isFinite(event.values.before_close) ? link(event.symbol + ' · ' + t('旧', 'former ') + event.price_symbol, event.sources.at(-1)) : link(event.symbol, event.sources[0]),
         event.values.listing_day ?? stamp(event.values.listing_time ?? event.time),
@@ -389,30 +377,36 @@ export function mountSignalDashboard(host, market, ui) {
     }
   }
 
-  const detail = card(t('分析結果一覧', 'Compare analyses'));
-  const compare = table([t('分析', 'Analysis'), t('判定対象', 'Assets checked'), t('24時間平均', '24h mean')],
-    rules.map(id => {
-      const button = node('button', word(id, 0), 'signal-rule-button');
-      button.type = 'button';
-      button.dataset.rule = id;
-      button.addEventListener('click', () => selectRule(id, true));
-      return [button, signals.evaluated.includes(id) ? formatNumber(Object.keys(available(id)).length) : t('データ不足', 'Insufficient data'),
-        sample(id)?.count ? signed(sample(id).mean) : '—'];
-    }));
-  detail.append(compare);
+  const compare = node('details', null, 'signal-evidence-method');
+  compare.append(node('summary', t('分析別の判定対象と検証成績', 'Coverage and outcomes by signal')),
+    table([t('分析', 'Analysis'), t('判定対象', 'Assets checked'), t('24時間平均', '24h mean')],
+      rules.map(id => [
+        name(id), signals.evaluated.includes(id) ? formatNumber(Object.keys(available(id)).length) : t('データ不足', 'Insufficient data'),
+        sample(id)?.count ? signed(sample(id).mean) : '—',
+      ])));
+  overview.append(compare);
   const selected = node('section', null, 'signal-rule-selected');
-  detail.append(selected);
-  host.append(detail);
+  selected.hidden = true;
+  host.append(selected);
 
-  function selectRule(id, scroll = false) {
-    for (const button of compare.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.rule === id);
+  function selectRule() {
+    const id = picker.value;
+    overview.hidden = Boolean(id);
+    selected.hidden = !id;
+    if (!id) return;
     const rows = Object.values(available(id));
     const events = lastEvents(id);
-    const heading = node('h3', word(id, 0));
-    heading.tabIndex = -1;
-    selected.replaceChildren(heading, node('p', word(id, 2), 'signal-intent'), node('p', currentState(id), 'signal-keyline'));
-    selectedChart(selected, id);
+    const heading = node('header', null, 'signal-heading');
+    heading.append(node('h3', name(id)), node('span', currentState(id), 'asset-signal-status'));
+    selected.replaceChildren(heading);
+    const supporting = node('details', null, 'signal-evidence-method');
+    selectedChart(selected, supporting, id);
+    if (supporting.childElementCount) {
+      supporting.prepend(node('summary', t('データ・出典の詳細', 'Data and source details')));
+      selected.append(supporting);
+    }
     if (events.length) {
+      const eventDetails = node('details', null, 'signal-evidence-method');
       const hits = node('ol', null, 'signal-detections');
       for (const event of events.slice(0, 6)) {
         const item = node('li');
@@ -429,13 +423,13 @@ export function mountSignalDashboard(host, market, ui) {
         item.append(measurements);
         hits.append(item);
       }
-      selected.append(node('h3', t('最近の検出記録', 'Latest detections')),
-        node('p', t('判定対象 ', 'Assets checked ') + Object.keys(available(id)).length +
-          ' · ' + t('時刻の新しい順、過去の記録を含む', 'Newest first, including older detections'), 'caption'),
-        hits);
+      eventDetails.append(node('summary', t('検出記録', 'Detection records')), hits);
+      selected.append(eventDetails);
     }
     if (rows.length && signals.performance[id].some(row => row.count && row.hours >= 24)) {
-      selected.append(node('h3', t('過去の検証成績', 'Historical outcomes')),
+      const outcomes = node('details', null, 'signal-evidence-method');
+      outcomes.append(node('summary', t('過去の検証成績', 'Historical outcomes') +
+          (sample(id)?.count ? t('・24時間後平均 ', ' · 24h mean ') + signed(sample(id).mean) : '')),
         node('p', stamp(Math.min(...rows.map(row => row.first))) + ' → ' + stamp(Math.max(...rows.map(row => row.latest))) +
           ' · ' + t('観測期間。取引費用は実測未評価。', 'Observation window. Actual execution costs are pending.'), 'caption'),
         table([t('期間', 'Horizon'), t('標本', 'Samples'), t('平均', 'Mean'), t('中央値', 'Median'),
@@ -444,13 +438,10 @@ export function mountSignalDashboard(host, market, ui) {
           row.hours === 24 ? '24h' : row.hours / 24 + 'd', row.count, signed(row.mean), signed(row.median),
           row.count ? pct(row.up_probability) : '—', signed(row.btc_mean_difference), signed(row.max_adverse),
         ])));
-    } else if (rows.length) selected.append(node('p', t('価格検証標本はまだありません。', 'No price outcome samples yet.'), 'signal-empty'));
-    if (scroll) {
-      heading.focus({preventScroll:true});
-      heading.scrollIntoView({block:'start'});
+      selected.append(outcomes);
     }
   }
-  selectRule('CI-S01');
+  picker.addEventListener('change', selectRule);
 
   const study = signals.spike_research;
   if (study) {
@@ -463,7 +454,7 @@ export function mountSignalDashboard(host, market, ui) {
     const results = node('div');
     const qualifier = {price_weakness:t('価格低迷','Price weakness'), stable_supply:t('供給安定','Stable supply')};
     study.patterns.forEach((row, index) => {
-      const option = node('option', row.rules.map(id => qualifier[id] ?? word(id, 0)).join(' + '));
+      const option = node('option', row.rules.map(id => qualifier[id] ?? name(id)).join(' + '));
       option.value = index;
       pattern.append(option);
       if (row.rules.length === 1 && row.rules[0] === 'CI-S06') pattern.value = index;
@@ -486,13 +477,17 @@ export function mountSignalDashboard(host, market, ui) {
       control.append(field);
       controls.append(control);
     }
-    research.append(node('p', t('次のUTC終値から終了日の終値までを比較。比較群は同じデータが揃い、条件が成立しなかった観測です。',
+    const methodology = node('details', null, 'signal-evidence-method');
+    methodology.append(node('summary', t('検証方法・データ', 'Study methods and data')),
+      node('p', t('次のUTC終値から終了日の終値までを比較。比較群は同じデータが揃い、条件が成立しなかった観測です。',
       'Returns run from the next UTC close to the closing price at the horizon. Comparison observations had all required inputs and did not match.'), 'caption'),
       node('p', t('分割日時 ', 'Time split ') + stamp(study.split) + ' · ' +
         t('同じ価格系列では期間を重複させず、条件揃い後の終値から追跡。費用は往復0.5%を仮定します。',
           'Non-overlapping windows per price series start after the inputs were available. Net returns assume a 0.5% round trip.'), 'caption'),
       node('p', t('価格低迷は前日終値が直前30日高値を15%以上下回る状態。供給安定は確定日足が8日揃い、供給の7日変化が±1%以内です。',
-        'Price weakness means the prior close was at least 15% below the 30-day high. Stable supply requires eight consecutive final readings and a seven-day change within ±1%.'), 'caption'), controls, results);
+        'Price weakness means the prior close was at least 15% below the 30-day high. Stable supply requires eight consecutive final readings and a seven-day change within ±1%.'), 'caption'),
+      link(t('検証データ（JSON）','Study data (JSON)'), '/spike-research.json'));
+    research.append(controls, results, methodology);
     function setThresholds() {
       const selected = threshold.value;
       threshold.replaceChildren(...study.thresholds[horizon.value].map(value => {
@@ -539,7 +534,6 @@ export function mountSignalDashboard(host, market, ui) {
     threshold.addEventListener('change', showStudy);
     setThresholds();
     showStudy();
-    research.append(link(t('検証データ（JSON）','Study data (JSON)'), '/spike-research.json'));
     if (signals.forward?.statuses) {
       const tracking = node('details', null, 'signal-secondary');
       tracking.append(node('summary', t('前向き検証の進捗', 'Prospective evaluation progress')),
@@ -548,10 +542,10 @@ export function mountSignalDashboard(host, market, ui) {
         table([t('条件','Rule'), t('登録','Registered'), t('期間待ち','Waiting'), t('価格欠損','Missing prices'), t('評価済み','Evaluated')],
           rules.map(id => {
             const row = signals.forward.statuses[id][24];
-            return [word(id, 0), row.registered, row.waiting, row.missing_prices, row.evaluated];
+            return [name(id), row.registered, row.waiting, row.missing_prices, row.evaluated];
           })));
       research.append(tracking);
     }
-    host.append(research);
+    overview.append(research);
   }
 }

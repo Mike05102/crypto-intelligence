@@ -92,6 +92,7 @@ export function pricePlot(host, series, options) {
       if (!row) return [];
       marker.setAttribute('cx', time(stamp));
       marker.setAttribute('cy', price(row.value));
+      if (item.readout === false) return [];
       const label = item.label ? item.label + ' ' : '';
       const actualPrice = row.display ? ' (' + row.display + ')' : '';
       return [label + options.value(row.value) + actualPrice];

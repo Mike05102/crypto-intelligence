@@ -33,16 +33,17 @@ async function screens(viewport, homeOnly = false) {
     await page.getByRole('heading', {name:/2027年の優先事項/}).locator('..')
       .screenshot({path:join(directory, 'asset-news.png')});
     await page.locator('#analysis-views a[href="#signals/market"]').tap();
-    await page.locator('.signal-rule-button').first().waitFor();
+    const picker = page.locator('#market-signal-choice');
+    await picker.waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals.png')});
     const chart = page.locator('.signal-rule-selected');
     for (const id of ['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05', 'CI-S06', 'CI-S07', 'CI-S08']) {
-      await page.locator('.signal-rule-button[data-rule="' + id + '"]').tap();
+      await picker.selectOption(id);
       await chart.screenshot({path:join(directory, id + '.png')});
     }
     await page.locator('#language').tap();
     await page.getByRole('heading', {name:'Market analysis',exact:true}).waitFor();
-    await page.locator('.signal-rule-button').first().waitFor();
+    await picker.waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals-en.png')});
   } finally {
     await page.close();

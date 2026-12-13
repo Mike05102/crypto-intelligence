@@ -3,14 +3,14 @@ import {outcomeFigure, signalEvidence} from './signal-evidence.mjs';
 import {signalReferences} from './signal-references.mjs';
 
 export const signalLabels = {
-  'CI-S01': ['出来高急増', 'Volume surge', '価格の変化が小さいときに、取引量が急増したかを調べます。', 'Checks whether volume surges while prices are relatively steady.'],
-  'CI-S02': ['大口残高', 'Large-holder balances', '同じ大口アドレス群の残高を7日前と比べます。', 'Compares the same large addresses’ balances with seven days earlier.'],
-  'CI-S03': ['利用急増', 'Network usage surge', '利用アドレスと取引・移転件数が、普段より増えたかを調べます。', 'Checks whether both active addresses and transactions or transfers rose above normal.'],
-  'CI-S04': ['利用と時価評価', 'Valuation vs usage', '利用1単位当たりの時価評価を、同じ種類の銘柄と比べます。', 'Compares valuation per unit of activity across similar projects.'],
-  'CI-S05': ['供給増加', 'Supply increase', '公式に公表された放出予定量を流通量と比べます。', 'Compares announced token releases with circulating supply.'],
-  'CI-S06': ['回復の初動', 'Early recovery', '大きく下げた後に、直近の終値高値を抜けたかを調べます。', 'Checks for a break above recent closing highs after a large decline.'],
-  'CI-S07': ['国内価格差', 'Domestic price gap', '国内取引所の同時刻・同数量の売買を、手数料込みで比べます。', 'Compares domestic spot buy and sell quotes at the same time and size, after fees.'],
-  'CI-S08': ['国内上場', 'Domestic listings', '国内で現物取扱が始まった前後の価格を比べます。', 'Compares prices around the start of domestic spot trading.'],
+  'CI-S01': ['出来高急増', 'Volume surge'],
+  'CI-S02': ['大口残高', 'Large-holder balances'],
+  'CI-S03': ['利用急増', 'Network usage surge'],
+  'CI-S04': ['利用と時価評価', 'Valuation vs usage'],
+  'CI-S05': ['供給増加', 'Supply increase'],
+  'CI-S06': ['回復の初動', 'Early recovery'],
+  'CI-S07': ['国内価格差', 'Domestic price gap'],
+  'CI-S08': ['国内上場', 'Domestic listings'],
 };
 
 function requiredInputs(t) {
@@ -43,7 +43,7 @@ function sampleTable(rows, {t, table, pct, node, format}, cost) {
     }));
 }
 
-export function assetSignalStatus(row, id, t, market, symbol) {
+function assetSignalStatus(row, id, t, market, symbol) {
   if (!row) {
     if (id === 'CI-S07') return t('データ不足', 'Insufficient data');
     const failed = (id === 'CI-S01' && ['transport_error', 'rate_limited', 'invalid_response'].includes(market.quote_audit?.feeds?.live?.state)) ||
@@ -71,27 +71,6 @@ export function assetSignalStatus(row, id, t, market, symbol) {
   return row.matched ? t('条件に該当', 'Threshold met') : t('判定済み・該当なし', 'Checked · no match');
 }
 
-export function assetSignalReading(row, id, market, symbol, {t, format, pct, currentTurnover}) {
-  const value = row?.values;
-  const concise = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:2});
-  const ratio = number => concise.format(number) + '×';
-  if (value) {
-    switch (id) {
-      case 'CI-S01': return ratio(value.volume_ratio);
-      case 'CI-S02': return pct(value.increase);
-      case 'CI-S03': return ratio(Math.min(value.active_addresses, value.transactions));
-      case 'CI-S04': return ratio(value.multiple / value.peer_median);
-      case 'CI-S05': return pct(value.ratio);
-      case 'CI-S06': return '$' + format.format(value.close);
-      case 'CI-S07': return pct(value.net_spread);
-      case 'CI-S08': return Number.isFinite(value.observed_change) ? pct(value.observed_change) : '';
-    }
-  }
-  const turnover = id === 'CI-S01' && (currentTurnover?.(symbol) ?? market.rolling_turnover?.[symbol]);
-  if (turnover?.volume_median_usd_30d > 0) return t('参考 ', 'Ref. ') + ratio(turnover.volume_usd_24h / turnover.volume_median_usd_30d);
-  return '';
-}
-
 export function assetSignalDetails(market, ui, symbol, ids) {
   const {t, node, date, format, pct, link, table} = ui;
   const {signals} = market;
@@ -102,18 +81,17 @@ export function assetSignalDetails(market, ui, symbol, ids) {
     const multiple = number => ratio.format(number) + '×';
     const usd = number => '$' + f(number);
     switch (id) {
-      case 'CI-S01': return [[t('出来高の平常比', 'Volume vs usual'), multiple(value.volume_ratio)],
-        [t('終値変化', 'Close change'), pct(value.close_change)]];
+      case 'CI-S01': return [[t('出来高の平常比', 'Volume vs usual'), multiple(value.volume_ratio)]];
       case 'CI-S02': return [[t('7日間の残高変化', '7-day balance change'), pct(value.increase)],
         [t('同じ大口群の残高', 'Tracked cohort balance'), f(value.current_balance) + ' ' + symbol]];
       case 'CI-S03': return [[t('利用アドレスの平常比', 'Active addresses vs usual'), multiple(value.active_addresses)],
         [value.scope === 'ethereum_token_transfers' ? t('移転件数の平常比', 'Transfers vs usual') :
           t('取引件数の平常比', 'Transactions vs usual'), multiple(value.transactions)]];
       case 'CI-S04': return [[t('利用1単位当たり', 'Per unit of activity'), usd(value.multiple)],
-        [t('同種銘柄の中央値', 'Peer median'), usd(value.peer_median)]];
+        [t('同種銘柄の中央値比', 'Share of peer median'), value.peer_median > 0 ? pct(value.multiple / value.peer_median) : '—']];
       case 'CI-S05': return [[t('予定量の流通量比', 'Scheduled share of supply'), pct(value.ratio)],
         [t('公表された放出予定量', 'Announced release'), f(value.scheduled) + ' ' + symbol]];
-      case 'CI-S06': return [[t('終値', 'Close'), usd(value.close)], [t('回復の判定水準', 'Recovery threshold'), usd(value.trigger)]];
+      case 'CI-S06': return [[t('判定日の終値', 'Close on check date'), usd(value.close)], [t('回復の判定水準', 'Recovery threshold'), usd(value.trigger)]];
       case 'CI-S07': return [[t('手数料後の価格差', 'Net price gap'), pct(value.net_spread)],
         [t('比較数量', 'Trade size'), f(value.quantity) + ' ' + symbol]];
       case 'CI-S08': return [
@@ -124,7 +102,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
   }
   const content = document.createDocumentFragment();
   for (const id of ids) {
-    const [ja, en, intentJa, intentEn] = signalLabels[id];
+    const [ja, en] = signalLabels[id];
     const [, , ruleJa, ruleEn] = signals.rules[id];
     const row = signals.coverage?.[id]?.[symbol];
     const status = assetSignalStatus(row, id, t, market, symbol);
@@ -137,9 +115,9 @@ export function assetSignalDetails(market, ui, symbol, ids) {
     const cost = signals.outcome_cost_scenario;
     const heading = node('header', null, 'signal-heading');
     heading.append(node('h3', t(ja, en)), node('span', status, 'asset-signal-status'));
-    item.append(heading, node('p', t(intentJa, intentEn), 'signal-intent'));
+    item.append(heading);
     const method = node('details', null, 'signal-evidence-method');
-    method.append(node('summary', t('判定条件・出典', 'Criteria and sources')), node('p', t(ruleJa, ruleEn)));
+    method.append(node('summary', t('データ・判定方法・出典', 'Data, criteria and sources')), node('p', t(ruleJa, ruleEn)));
     if (row) {
       const figures = node('dl', null, 'signal-figures');
       for (const [label, value] of measurement(id, row.values, symbol)) {
@@ -149,11 +127,11 @@ export function assetSignalDetails(market, ui, symbol, ids) {
       }
       const chart = node('div', null, 'signal-evidence-data');
       item.append(figures);
-      if (id === 'CI-S08' && row.sources[0]) item.append(node('p', row.values.operator, 'caption'),
+      if (id === 'CI-S08' && row.sources[0]) method.append(node('p', row.values.operator, 'caption'),
         link(t('取扱開始の公式発表', 'Official opening announcement'),
         row.values.notice_url ?? row.sources[0]));
       item.append(chart);
-      signalEvidence(chart, id, row, symbol, market, ui);
+      signalEvidence(chart, method, id, row, symbol, market, ui);
       method.append(node('p',
         t('観測期間 ', 'Observation period ') + date(row.first * 1000) + ' → ' + date(row.latest * 1000) +
         ' · ' + t('判定 ', 'Checks ') + format.format(row.checks) +
@@ -166,28 +144,37 @@ export function assetSignalDetails(market, ui, symbol, ids) {
       }
     } else {
       method.append(node('p', t('必要な入力 ', 'Required input ') + gaps[id]));
-      if (id === 'CI-S07') item.append(node('p', t('商用利用を確認できた同期板は未収録です。',
+      if (id === 'CI-S07') item.append(node('p', t('同時刻に比較できる取引所の板データがありません。',
         'Licensed synchronized order books are unavailable.'), 'signal-empty'));
     }
-    signalReferences(item, id, row, symbol, market, ui);
+    signalReferences(item, method, id, row, symbol, market, ui);
+    const results = node('details', null, 'signal-results-details signal-evidence-method');
+    const historical24 = historical.find(point => point.hours === 24 && point.count);
+    const forward24 = forward?.settled.find(point => point.hours === 24 && point.count);
+    const mainOutcome = forward24 ?? historical24;
+    const outcomesLabel = !mainOutcome ? t('検証結果', 'Outcome tests') : (forward24 ?
+      t('前向き検証・24時間後平均 ', 'Prospective mean at 24h ') :
+      t('過去検証・24時間後平均 ', 'Historical mean at 24h ')) + pct(mainOutcome.mean);
+    results.append(node('summary', outcomesLabel));
     if (historical.length) {
-      item.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')));
-      outcomeFigure(item, historical, ui);
+      results.append(node('h4', t('銘柄別の過去検証', 'Historical outcomes for this asset')));
+      outcomeFigure(results, historical, ui);
       const horizons = [...new Set([...historical.map(point => point.hours), 24, 72, 168, 720])].sort((a,b) => a - b);
-      item.append(sampleTable(horizons.map(hours => historical.find(point => point.hours === hours) ?? {hours,count:0}), ui, cost));
+      results.append(sampleTable(horizons.map(hours => historical.find(point => point.hours === hours) ?? {hours,count:0}), ui, cost));
       if (historical.some(point => point.count < 10)) method.append(node('p', t('10件未満の期間は少数標本です。',
         'Horizons with fewer than 10 outcomes have small samples.'), 'caption'));
     }
     if (forward) {
-      item.append(node('h4', t('銘柄別の前向き検証', 'Prospective outcomes for this asset')),
+      results.append(node('h4', t('銘柄別の前向き検証', 'Prospective outcomes for this asset')),
         node('p', t('事前登録 ', 'Registered before evaluation ') + format.format(forward.registered), 'caption'));
       if (forward.settled.length) {
-        outcomeFigure(item, forward.settled, ui);
-        item.append(sampleTable(forward.settled, ui, cost));
+        outcomeFigure(results, forward.settled, ui);
+        results.append(sampleTable(forward.settled, ui, cost));
       }
-      else item.append(node('p', t('判定できる価格標本はまだありません。', 'Price outcomes are pending or unavailable.'), 'caption'));
+      else results.append(node('p', t('判定できる価格標本はまだありません。', 'Price outcomes are pending or unavailable.'), 'caption'));
     }
-    if (!historical.length && !forward) item.append(node('p',
+    if (historical.length || forward) item.append(results);
+    else if (row) item.append(node('p',
       t('価格への影響は未検証', 'Price impact unverified'), 'caption'));
     if (historical.length || forward?.settled.length) method.append(node('p',
       t('指定の日足終値が揃い、銘柄内で期間が重ならない標本を集計。対BTCは同期間の差（ポイント）。',
@@ -202,6 +189,8 @@ export function assetSignalDetails(market, ui, symbol, ids) {
           [t('分割以降に検出', 'Detected from split'), split.late.count, split.late.count ? pct(split.late.mean) : '—'],
         ]), node('p', t('分割日 ', 'Split date ') + new Date(split.start * 1000).toISOString().slice(0,10) + ' UTC', 'caption'));
     }
+    if (signals.coverage_path) method.append(link(t('全銘柄の分析データ（JSON）', 'All-assets analysis data (JSON)'),
+      new URL(market.signals.coverage_path, import.meta.url)));
     item.append(method);
     content.append(item);
   }

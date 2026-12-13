@@ -387,9 +387,8 @@ function render(market) {
     const latest = Math.max(0, ...selected.map(symbol => records[symbol]?.rows.at(-1)?.end ?? 0));
     compareIndices($('comparison-chart'), selected, records, latest, compareDays, indexed, {
       ...chartLabels(title, indexed ? t('初日=100', 'First day = 100') : 'USD', indexed ? format.format : usd), usd,
-      note: indexed ? t('初日を100に換算。初日の価格がない銘柄は対象外。タップで実際のUSD終値も表示。',
-        'Rebased to 100 on the first day. Assets without that close are omitted. Tap to see the actual USD close too.')
-        : t('同じ縦軸でUSD終値を比較。欠測日は線を切断。', 'USD closes share one vertical scale. Lines break on missing days.'),
+      excluded: indexed ? t('初日の終値がない銘柄は表示対象外です。', 'Assets without a close on the first day are omitted.')
+        : t('期間内のUSD終値がない銘柄は表示対象外です。', 'Assets without USD closes in the period are omitted.'),
       missing,
     });
   }

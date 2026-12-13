@@ -1,6 +1,6 @@
 import {DAY, pricePlot} from './price-chart.mjs';
 
-export function signalEvidence(host, id, row, symbol, market, ui) {
+export function signalEvidence(host, supporting, id, row, symbol, market, ui) {
   const {node, table, t, format, pct, date, chartLabels} = ui;
   const values = row.values;
   const observations = (row.observations ?? [{time:row.latest, values, matched:row.matched}]).filter(point =>
@@ -34,7 +34,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
     }
     wrapper.append(legend);
     pricePlot(wrapper, available, {...chartLabels(title, unit, options.value ?? num), ...options});
-    if (options.note) wrapper.append(node('p', options.note, 'caption'));
+    if (options.note) supporting.append(node('p', options.note, 'caption'));
     target.append(wrapper);
   }
   function line(heading, selector, color = 'var(--cyan)', settings = {}) {
@@ -62,7 +62,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
         line(label('検出水準', 'Volume threshold'), v => v.baseline * 2, '#c2a2f7', {bars:false})], {bars:true});
       figure(label('終値の変化', 'Close change'), '%',
         [line(label('変化率', 'Change'), v => v.close_change)], {value:change,axis:change,signed:true,
-          references:[{value:-.03},{value:0},{value:.03}]});
+          references:[{value:-.03},{value:0},{value:.03}]}, supporting);
       explanation = label('取引量が増えて価格の変化が小さい日を確認します。', 'Shows when trading rose while price moved little.');
       break;
     }
@@ -89,7 +89,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
         ['active_addresses', label('活動アドレス', 'Active addresses'), label('アドレス', 'addresses')],
         ['transactions', label('取引・移転件数', 'Transactions or transfers'), label('件', 'events')],
       ]) figure(term, unit, [line(label('実測値', 'Observed'), v => v[metric + '_count']),
-        line(label('30日中央値', '30-day median'), v => v[metric + '_baseline'], '#f7c575')]);
+        line(label('30日中央値', '30-day median'), v => v[metric + '_baseline'], '#f7c575')], {}, supporting);
       explanation = label('両方が平常時の1.5倍以上の日を確認します。アドレス数には同じ人の複数口座も含まれます。',
         'Looks for both measures reaching 1.5× normal. One person can use several addresses.');
       break;
@@ -182,7 +182,7 @@ export function signalEvidence(host, id, row, symbol, market, ui) {
   }
   const grid = table([label('観測項目', 'Measurement'), label('実測', 'Observed'), label('比較基準', 'Baseline'), label('検出条件', 'Threshold')], comparisons);
   grid.classList.add('signal-measurements');
-  host.append(grid, node('p', ranges[id] + ' · ' + explanation, 'caption'));
+  supporting.append(grid, node('p', ranges[id] + ' · ' + explanation, 'caption'));
 }
 
 export function outcomeFigure(host, rows, ui) {
