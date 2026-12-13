@@ -266,6 +266,14 @@ try {
     await rules.waitFor();
     assert.equal(await rules.locator('option[value^="CI-"]').count(), 8);
     assert.equal(await page.locator('#signal-lead .signal-metrics').count(), 0);
+    const volumeRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'出来高急増ランキング'})});
+    assert.doesNotMatch(await volumeRank.innerText(), /\$[\d,.]+\s*\/\s*\$/);
+    if (await volumeRank.getByRole('heading', {name:'参考・30日中央値比'}).count()) {
+      const detail = volumeRank.getByText('参考出来高の詳細・出典', {exact:true});
+      await detail.click();
+      assert(await volumeRank.getByRole('columnheader', {name:'30日中央値（USD）'}).isVisible());
+      await detail.click();
+    }
     const study = page.locator('#spike-analysis');
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
     await study.getByLabel('評価期間').selectOption('24');

@@ -100,9 +100,10 @@ export function mountSignalDashboard(host, market, ui) {
   const volumeCard = card(t('出来高急増ランキング', 'Volume surge ranking'));
   const volumeRows = Object.entries(available('CI-S01')).filter(([, row]) => fresh(row.latest))
     .sort(([, a], [, b]) => b.values.volume_ratio - a.values.volume_ratio);
-  rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
+  if (volumeRows.length) rankBars(volumeCard, volumeRows.map(([symbol, row]) => ({label:symbol, value:row.values.volume_ratio,
     text:multiplier.format(row.values.volume_ratio) + '×', note:row.matched ? t('検出', 'Detected') : t('該当なし', 'No match'),
     href:assetMethod(symbol, 'CI-S01')})), {baseline:2});
+  else volumeCard.append(node('p', t('直近の正式判定データなし', 'No recent formal checks'), 'caption'));
   const liveVolume = node('div');
   volumeCard.append(liveVolume);
   function updateVolume() {
@@ -114,21 +115,26 @@ export function mountSignalDashboard(host, market, ui) {
       .map(([, row]) => Date.parse(row.time)));
     const baselines = readings.filter(([, row]) => row.volume_median_usd_30d > 0 && Date.parse(row.time) === latestReference)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h / row.volume_median_usd_30d,
-        href:assetMethod(symbol, 'CI-S01'), note:'$' + formatNumber(row.volume_usd_24h) + ' / $' + formatNumber(row.volume_median_usd_30d)}))
+        href:assetMethod(symbol, 'CI-S01'), turnover:row.volume_usd_24h, median:row.volume_median_usd_30d, source:row.source_url}))
       .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
     const wasOpen = liveVolume.querySelector('details')?.open ?? false;
     liveVolume.replaceChildren();
-    if (baselines.length) {
-      liveVolume.append(node('h3', t('銘柄別の参考比較 · 30日中央値比', 'Asset reference · vs. 30-day median')),
-        ...(Date.now() - latestReference > 3600000 ? [node('p', t('一部の参考出来高に更新遅れ', 'Reference turnover delayed'), 'caption')] : []));
-      rankBars(liveVolume, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
-      const source = readings.find(([, row]) => Date.parse(row.time) === latestReference)?.[1].source_url;
-      if (market.sources[source]) liveVolume.append(link('CoinSpectrum · CC BY 4.0', market.sources[source].attribution));
-    }
     if (!readings.length) return;
     const current = node('details', null, 'signal-secondary');
     current.open = wasOpen;
-    current.append(node('summary', t('参考・24時間の現物出来高（USD）', 'Reference 24h spot turnover (USD)')));
+    current.append(node('summary', t('参考出来高の詳細・出典', 'Reference turnover details and sources')));
+    if (baselines.length) {
+      liveVolume.append(node('h3', t('参考・30日中央値比', 'Reference · vs 30-day median')),
+        ...(Date.now() - latestReference > 3600000 ? [node('p', t('一部の参考出来高に更新遅れ', 'Reference turnover delayed'), 'caption')] : []));
+      rankBars(liveVolume, baselines.map(row => ({...row, text:multiplier.format(row.value) + '×'})), {baseline:1});
+      current.append(table([t('銘柄', 'Asset'), t('24時間出来高（USD）', '24h turnover (USD)'), t('30日中央値（USD）', '30-day median (USD)')],
+        baselines.slice(0,5).map(row => [link(row.label,row.href), '$' + formatNumber(row.turnover), '$' + formatNumber(row.median)])));
+      for (const url of new Set(baselines.map(row => row.source))) {
+        const source = market.sources[url];
+        if (source) current.append(link(source.publisher + ' · ' + source.license, source.attribution ?? url), ' ');
+      }
+    }
+    current.append(node('h3', t('参考・24時間の現物出来高（USD）', 'Reference 24h spot turnover (USD)')));
     rankBars(current, [...readings].sort(([,a],[,b]) => b.volume_usd_24h - a.volume_usd_24h)
       .map(([symbol, row]) => ({label:symbol, value:row.volume_usd_24h,
       text:'$' + formatNumber(row.volume_usd_24h)})));
