@@ -890,9 +890,8 @@ function render(market) {
     officialIndexAttemptedAt = Date.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
-    const slot = Math.floor(officialIndexAttemptedAt / 300000);
-    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json?slot=' + slot,
-      {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
+    officialIndexRequest = fetch('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json',
+      {signal:controller.signal, cache:'no-cache', credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
       if (!response.ok) throw Error('News index unavailable');
       return response.json();
     }).then(data => {
