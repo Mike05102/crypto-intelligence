@@ -375,7 +375,7 @@ SOURCES[BTC_PUBLISHED_BALANCES] = dict(
     attribution=KEYHOLE_PAGE + '/charts/btc/?metric=ckh.ProofOfReservesBTC')
 
 SPECTRUM_ASSETS = 'https://coin-spectrum.com/api/v1/assets.json'
-PUBLIC_NEWS_INDEX = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json'
+PUBLIC_NEWS_INDEX = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json'
 SOURCES[PUBLIC_NEWS_INDEX] = dict(publisher='Crypto Intelligence', title='Public official-news fact index',
     terms='https://crypto-intelligence.pages.dev/terms/', license='First-party factual index and outbound sources',
     attribution='https://crypto-intelligence.pages.dev/#news', reviewed_at='2026-12-11',

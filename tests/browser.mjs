@@ -388,7 +388,7 @@ try {
         ticker_slugs:slugs, refresh:{...market.refresh, trigger:state},
         latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
       }}));
-      const newsIndex = /^https:\/\/raw\.githubusercontent\.com\/Mike05102\/crypto-intelligence\/news-index\/official-news\.json$/;
+      const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
       await page.route(newsIndex, route => route.abort());
       await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
         headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
