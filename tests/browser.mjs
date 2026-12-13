@@ -388,7 +388,8 @@ try {
         ticker_slugs:slugs, refresh:{...market.refresh, trigger:state},
         latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
       }}));
-      await page.route('**/official-news.json?slot=*', route => route.abort());
+      const newsIndex = /^https:\/\/raw\.githubusercontent\.com\/Mike05102\/crypto-intelligence\/news-index\/official-news\.json$/;
+      await page.route(newsIndex, route => route.abort());
       await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
         headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
       }) : route.abort());
@@ -414,7 +415,7 @@ try {
         assert(await page.locator('#gainers-list').evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3));
       }
       await page.unroute('**/market.json');
-      await page.unroute('**/official-news.json?slot=*');
+      await page.unroute(newsIndex);
       await page.unroute('https://api.alternative.me/**');
       let releaseMarket;
       const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
