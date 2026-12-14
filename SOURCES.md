@@ -97,3 +97,13 @@
 - CI-NEWS01、CI-OPS02。Fedの公式RSSから関連発表の表題・URL・日時を取得。米連邦準備制度理事会自身の公表情報はパブリックドメイン。企業・財団についてはCircleとEthereum Foundationの原典にリンクし、公表事実の独自日英解説を作成した。 [Fedの利用条件](https://www.federalreserve.gov/disclaimer.htm) · [FedのRSS一覧](https://www.federalreserve.gov/feeds/feeds.htm)
 - CI-DATA02。CoinSpectrum無料APIで外部集計由来の代替価格を除外し、承認済みの複数市場集計を継続。`CYBER` の `cyber` と `cyberconnect` は、公式の名称移行とトークンの発行先を確認して許可した。`spark.json` はティッカーごとの観測に市場数と各時点の出典が含まれないため、保存済みの検証済み観測を使用する。 [Cyberの名称変更](https://cyber.co/article/cyber-announcing-our-mainnet-and-new-identity) · [CoinSpectrum API](https://coin-spectrum.com/api/)
 - CI-04、CI-06。CryptoKeyholeの自社ノード由来の無料供給系列を全対象と一括照合。Ethereumの総供給量、BCH・DOGE・LTCの累計発行量、Ethereum上の焼却先を除くトークン供給量を別々の定義で公開。ARBは財団の定義による既存系列。外部提供元を参照する未確認の供給系列は追加しない。 [CryptoKeyhole利用条件](https://cryptokeyhole.com/data-access/#reusing-the-data)
+
+## ニュース配信元の追加（2026-12-14）
+
+| 出典 | 利用範囲 |
+| --- | --- |
+| [Bitcoin Optech](https://bitcoinops.org/en/about/) | MITライセンスの技術ニュースレター。版・リンクと当サイトが作成した日英要約を掲載。記事の日付は保持し、時刻が示されない号は直近24時間の件数に含めない。 |
+| [Ethereum開発者会議](https://github.com/ethereum/pm/blob/master/LICENSE) | CC BY-SA 3.0。運営側が投稿した対象会議について初回公表時刻とリンクを取得し、議題の要点と利用者への影響を独自に記述。会議結果の確認は別途必要。 |
+| [米通貨監督庁（OCC）](https://www.law.cornell.edu/uscode/text/17/105) | 米国政府の公開RSSから暗号資産に関係する公式発表のリンク・件名・発表時刻を取得。第三者資料は配信対象外。 |
+
+取得成功は記事の鮮度と別に記録する。公開JSONの `publication` は、時刻付きの新着件数と最新の発表時刻を示す。同じURLの再取得や記事の更新時刻で初回公表時刻を繰り上げない。再利用を許諾していない配信元は対象外とする。

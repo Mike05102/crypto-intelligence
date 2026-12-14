@@ -432,3 +432,23 @@ EF_NEWS = 'https://blog.ethereum.org/en/feed.xml'
 SOURCES[EF_NEWS] = dict(publisher='Ethereum Foundation', title='Ethereum Foundation Blog RSS',
     terms='https://ethereum.org/terms-of-use/', license='CC BY 4.0',
     reviewed_at='2026-12-05', scope='Ethereum Foundation protocol, research and ecosystem announcement metadata.')
+
+
+OCC_NEWS = 'https://www.occ.gov/rss/occ_news.xml'
+SOURCES[OCC_NEWS] = dict(publisher='Office of the Comptroller of the Currency', title='OCC News Releases RSS',
+    terms='https://www.law.cornell.edu/uscode/text/17/105', license='US government work under 17 USC 105',
+    reviewed_at='2026-12-14', attribution='https://www.occ.gov/news-issuances/news-releases/index-news-releases.html',
+    scope='Official OCC releases on crypto and digital assets. Factual metadata only; third-party material excluded.')
+
+OPTECH_NEWS = 'https://bitcoinops.org/feed.xml'
+SOURCES[OPTECH_NEWS] = dict(publisher='Bitcoin Optech', title='Bitcoin Optech newsletter',
+    terms='https://bitcoinops.org/en/about/', license='MIT for newsletters',
+    reviewed_at='2026-12-14', attribution='https://bitcoinops.org/en/about/',
+    scope='Newsletter edition and article link with independently written summaries. Podcast and other content excluded.')
+
+
+ETH_MEETINGS = 'https://api.github.com/repos/ethereum/pm/issues?state=all&per_page=20'
+SOURCES[ETH_MEETINGS] = dict(publisher='Ethereum core developers', title='Ethereum core-development meeting announcements',
+    terms='https://github.com/ethereum/pm/blob/master/LICENSE', license='CC BY-SA 3.0 for repository materials',
+    reviewed_at='2026-12-14', attribution='https://github.com/ethereum/pm',
+    scope='Meeting publication timestamps and links, and independent descriptions of agenda topics. Agenda text and third-party materials excluded.')

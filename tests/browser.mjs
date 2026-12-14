@@ -118,10 +118,10 @@ try {
     await provenance.click();
     assert(await page.locator('#market-table time:visible').count() > 0);
     await provenance.click();
-    const today = await page.evaluate(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10));
-    assert((await page.locator('#today-news time').evaluateAll(items =>
-      items.map(item => new Date(Date.parse(item.dateTime) + 9 * 3600000).toISOString().slice(0,10))))
-      .every(day => day === today));
+    assert(await page.locator('#today-news time').evaluateAll(items => items.every(item => {
+      const age = Date.now() - Date.parse(item.dateTime);
+      return age >= 0 && age <= 24 * 3600000;
+    })));
     const priced = market.home_market.rows.find(row => row.price.length > 1 && market.history[row.symbol]?.row_count > 40);
     if (priced) {
       await page.locator('.home-quote[data-symbol="' + priced.symbol + '"] a[href^="#signals"]').click();

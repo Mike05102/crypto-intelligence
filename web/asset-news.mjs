@@ -1,6 +1,6 @@
 export function mergeAssetNews(symbol, edited, indexed, keyFor) {
   const records = new Map();
-  const contains = row => row.symbol === symbol || row.symbols?.includes(symbol);
+  const contains = row => !symbol || row.symbol === symbol || row.symbols?.includes(symbol);
   function present(row) {
     return row.url && row.date_kind !== 'observed' && Number.isFinite(Date.parse(row.published_at));
   }

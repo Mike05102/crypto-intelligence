@@ -21,7 +21,7 @@ from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, FED_NEWS, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS,
+from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS,
                         RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS,
                         require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
@@ -33,6 +33,7 @@ ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stabl
 FEEDS = {
     'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン'), None),
     'SEC': (SEC_NEWS, 'www.sec.gov', re.compile(ASSETS, re.I), None),
+    'OCC': (OCC_NEWS, 'www.occ.gov', re.compile(ASSETS, re.I), None),
     'CFTC': (CFTC_NEWS, 'www.cftc.gov', re.compile(ASSETS, re.I), None),
     'FED': (FED_NEWS, 'www.federalreserve.gov', re.compile(ASSETS + r'|\bFedNow\b', re.I), None),
     'EF': (EF_NEWS, 'blog.ethereum.org', re.compile(r'\S'),
@@ -41,7 +42,7 @@ FEEDS = {
 }
 EXCHANGE_TOPICS = (
     (re.compile(r'上場|取扱い?(?:開始|終了|廃止|停止)'), 'listing', '現物取扱に関する告知', 'Spot availability notice'),
-    (re.compile(r'ステーキング|報酬|入出金|入金|出金|送付|メンテナンス|障害|取引停止'),
+    (re.compile(r'ステーキング|報酬|入出金|入金|出金|送付|メンテナンス|障害|不具合|取引停止'),
      'service', 'サービス運用に関する告知', 'Service update'),
     (re.compile(r'定期情報開示|ハードフォーク'), 'protocol', '銘柄に関する告知', 'Asset disclosure'),
 )
@@ -51,8 +52,10 @@ LIMIT = 20
 QUANTUM_WORDS = re.compile(r'\b(?:post[- ]quantum|quantum[- ]resistan\w*|ML-DSA|SLH-DSA|Dilithium)\b', re.I)
 PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in HOURLY_RELEASE_ASSETS}
 URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
-        | {name: config[0] for name, config in EXCHANGES.items()} | {'MSTR': STRATEGY_FILINGS})
+        | {name: config[0] for name, config in EXCHANGES.items()} | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS})
 NOTES = {
+    'https://coin.z.com/jp/news/2026/12/16867': (
+        'GMOコイン、取引サービスの障害を公表し同日復旧', 'GMO Coin reports a trading outage and same-day recovery'),
     'https://coin.z.com/jp/news/2026/12/16851': (
         'GMOコイン、ステーキング報酬の配布完了を発表', 'GMO Coin says it completed a staking payout'),
     'https://corp.zaif.jp/info/20261208-1': (
@@ -77,6 +80,10 @@ def catalog():
                  for name, (_, host, ja, en) in EXCHANGES.items())
     feeds.append(dict(id='MSTR', host='www.sec.gov', asset='BTC', category='adoption',
                       name=['Strategy（SEC提出資料）', 'Strategy (SEC filings)']))
+    feeds.append(dict(id='OPTECH', host='bitcoinops.org', asset='BTC', category='protocol',
+                      name=['Bitcoin Optech', 'Bitcoin Optech']))
+    feeds.append(dict(id='ETH-PM', host='github.com', asset='ETH', category='protocol',
+                      name=['Ethereum開発者会議', 'Ethereum core developers']))
     return [dict(row, source=URLS[row['id']], terms=SOURCES[URLS[row['id']]]['terms']) for row in feeds]
 
 
@@ -133,6 +140,95 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
     return result
 
 
+MEETING_TOPICS = (
+    (r'RPC Standards #\d+', 'EthereumのノードAPI標準会議', 'Ethereum’s node API standards meeting',
+     ('取引や手数料をアプリが取得するための共通ルールを議論します。',
+      'The meeting covers the shared rules apps use to query transactions and fees.')),
+    (r'PQ-CL Breakout #\d+', 'Ethereumの耐量子署名に関する技術会議', 'Ethereum’s post-quantum consensus meeting',
+     ('バリデーターの署名を将来の量子コンピューターに備えて見直す取り組みです。',
+      'The work focuses on making validator signatures more resilient to future quantum computers.')),
+    (r'PQAI Community Call:', 'Ethereumの耐量子化に関する開発者会議', 'Ethereum’s post-quantum community call',
+     ('耐量子化に向けた変更がアプリやウォレットに与える影響を検討します。',
+      'The group is exploring how post-quantum upgrades would affect apps and wallets.')),
+)
+
+
+def ethereum_meetings(body, retrieved_at):
+    records = json.loads(body)
+    if not isinstance(records, list):
+        raise ValueError('Unexpected Ethereum meetings response')
+    now = datetime.fromisoformat(retrieved_at)
+    result = {}
+    for row in records:
+        url = row.get('html_url', '')
+        if 'pull_request' in row or not re.fullmatch(r'https://github.com/ethereum/pm/issues/[0-9]+', url):
+            continue
+        if row.get('author_association') not in {'OWNER', 'MEMBER', 'COLLABORATOR'}:
+            continue
+        topic = next((topic for topic in MEETING_TOPICS if re.match(topic[0], row.get('title', ''))), None)
+        if topic is None:
+            continue
+        try:
+            published = datetime.fromisoformat(row.get('created_at', ''))
+        except ValueError:
+            continue
+        if published.tzinfo is None or published > now:
+            continue
+        _, ja, en, why = topic
+        change = ('開発者が会議の議題を公開しました。', 'Core developers published the meeting agenda.')
+        if url.endswith('/2347'):
+            change = ('取引シミュレーションで使うガス上限や、ノードが返す手数料の仕様が議題です。',
+                      'The agenda covers gas limits for transaction simulations and how nodes report fees.')
+            why = ('アプリが取引前に確認する実行結果や手数料の見積もりに関わります。',
+                   'The rules affect what apps can tell users about execution and fees before they submit a transaction.')
+        result[url] = dict(url=url, title_ja=ja + 'の議題を公開', title='Agenda for ' + en, change=change, why=why,
+                           technical_log=False, published_at=published.astimezone(timezone.utc).isoformat(),
+                           retrieved_at=retrieved_at)
+    return result
+
+
+OPTECH_EDITORIAL = {
+    '435': (
+        ('ビットコインの署名を更新する新しい提案', 'A proposal to upgrade Bitcoin signatures'),
+        ('開発者グループは、既存の署名とは別に、ハッシュ関数を使う耐量子署名で資金を移せる設計を示しました。',
+         'Developers proposed a spending path using hash-based post-quantum signatures alongside a separate existing-style signature path.'),
+        ('署名方式を切り替える選択肢が増えます。現時点は設計案で、実装と有効化の日程は未定です。',
+         'This would give users another way to migrate signatures. The design is a proposal with no activation date.'),
+    )
+}
+
+
+def optech_newsletters(body, retrieved_at):
+    root = ElementTree.fromstring(body)
+    if root.tag != '{http://www.w3.org/2005/Atom}feed':
+        raise ValueError('Unexpected Bitcoin Optech feed')
+    now = datetime.fromisoformat(retrieved_at)
+    result = {}
+    for entry in root.findall('{*}entry'):
+        title = entry.findtext('{*}title', '')
+        issue = re.fullmatch(r'Bitcoin Optech Newsletter #(\d+)', title)
+        if not issue:
+            continue
+        url = next((link.get('href', '') for link in entry.findall('{*}link') if link.get('rel') == 'alternate'), '')
+        if not re.fullmatch(r'https://bitcoinops[.]org/en/newsletters/[0-9]{4}/[0-9]{2}/[0-9]{2}/', url):
+            continue
+        try:
+            published = datetime.fromisoformat(entry.findtext('{*}published', ''))
+        except ValueError:
+            continue
+        if published.tzinfo is None or published > now:
+            continue
+        edition = issue[1]
+        row = dict(url=url, title=title, title_ja=f'Bitcoin Optechの技術動向 第{edition}号',
+                   published_at=published.astimezone(timezone.utc).isoformat(), retrieved_at=retrieved_at,
+                   date_kind='date')
+        if edition in OPTECH_EDITORIAL:
+            headline, row['change'], row['why'] = OPTECH_EDITORIAL[edition]
+            row['title_ja'], row['title'] = headline
+        result[url] = row
+    return result
+
+
 def strategy_filings(body, retrieved_at):
     document = ElementTree.fromstring(body)
     ns = {'a': 'http://www.w3.org/2005/Atom'}
@@ -182,13 +278,20 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
                 current = entries(body, domain, re.compile(r'\S'), retrieved_at, feed=name)
             elif name == 'MSTR':
                 current = strategy_filings(body, retrieved_at)
+            elif name == 'ETH-PM':
+                current = ethereum_meetings(body, retrieved_at)
+            elif name == 'OPTECH':
+                current = optech_newsletters(body, retrieved_at)
             else:
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name)
             for key, row in current.items():
-                if key not in articles or any(articles[key].get(field) != row.get(field) for field in ('title', 'published_at', 'quantum', 'listing')):
-                    if key in articles:
-                        row['retrieved_at'] = articles[key]['retrieved_at']
+                previous_row = articles.get(key)
+                if previous_row and previous_row['published_at'] < row['published_at']:
+                    row['published_at'] = previous_row['published_at']
+                if previous_row:
+                    row['retrieved_at'] = previous_row['retrieved_at']
+                if row != previous_row:
                     articles[key] = row
             last_success = retrieved_at
             status = 'observed'
@@ -196,11 +299,18 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
             status = 'unavailable'
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
-        return name, dict(status=status, last_success=last_success, items=items[:8 if name in PROJECT_FEEDS else LIMIT])
+        return name, dict(status=status, last_success=last_success, latest_published_at=items[0]['published_at'] if items else None,
+                          items=items[:8 if name in PROJECT_FEEDS else LIMIT])
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         sources = dict(pool.map(collect, URLS))
-    report = dict(version=1, checked_at=now.isoformat(), sources=sources)
+    published = [row['published_at'] for name, source in sources.items() if name not in PROJECT_FEEDS
+                 for row in source['items'] if row.get('date_kind') != 'date']
+    recent = {item_key(row['url']) for name, source in sources.items() if name not in PROJECT_FEEDS
+              for row in source['items'] if row.get('date_kind') != 'date'
+              and now - timedelta(days=1) <= datetime.fromisoformat(row['published_at']) <= now}
+    report = dict(version=1, checked_at=now.isoformat(), sources=sources,
+                  publication=dict(newest_at=max(published, default=None), confirmed_past_24h=len(recent)))
     scheduled = previous.get('last_scheduled')
     history = previous.get('scheduled_history', [scheduled] if scheduled else [])
     if trigger in {'schedule', 'workflow_dispatch'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
@@ -318,7 +428,7 @@ def main():
     temp = path.with_suffix('.tmp')
     temp.write_text(body, encoding='utf-8')
     temp.replace(path)
-    print('Checked at', report['checked_at'])
+    print('Checked at', report['checked_at'], 'publication', report['publication'])
     print({name: dict(status=source['status'], items=len(source['items']), last_success=source['last_success'])
            for name, source in report['sources'].items()})
 

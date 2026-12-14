@@ -8,10 +8,10 @@ from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
-from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, item_key, refresh, strategy_filings
+from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, strategy_filings
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
+from ci.sources import ETH_MEETINGS, MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -28,10 +28,12 @@ ISSUER = b'''<feed xmlns="http://www.w3.org/2005/Atom"><company-info><cik>000105
 
 
 def payload(url):
-    if url in PROJECT_FEEDS.values():
+    if url in PROJECT_FEEDS.values() or url == ETH_MEETINGS:
         return b'[]'
     if url == STRATEGY_FILINGS:
         return ISSUER
+    if url.endswith('bitcoinops.org/feed.xml'):
+        return b'<feed xmlns="http://www.w3.org/2005/Atom"/>'
     return FEED if url == SEC_NEWS else EMPTY
 
 
@@ -81,6 +83,41 @@ class OfficialNews(unittest.TestCase):
         self.assertIn('11:50 JST', item['summary']['ja'])
         self.assertIn('-2.00%', item['summary']['en'])
         self.assertIn('/en/assets/btc/?utm_source=x&', item['share_urls']['x']['en'])
+
+    def test_newsletter_uses_publication_and_excludes_podcasts(self):
+        feed = b'''<feed xmlns="http://www.w3.org/2005/Atom">
+        <entry><title>Bitcoin Optech Newsletter #435</title>
+        <link rel="alternate" href="https://bitcoinops.org/en/newsletters/2026/12/11/"/>
+        <published>2026-12-11T00:00:00Z</published><updated>2026-12-14T00:00:00Z</updated></entry>
+        <entry><title>Bitcoin Optech Newsletter #434 Recap Podcast</title>
+        <link rel="alternate" href="https://bitcoinops.org/en/podcast/2026/12/08/"/>
+        <published>2026-12-08T00:00:00Z</published></entry></feed>'''
+        article, = optech_newsletters(feed, '2026-12-14T01:00:00+00:00').values()
+        self.assertEqual(article['published_at'], '2026-12-11T00:00:00+00:00')
+        self.assertEqual(article['date_kind'], 'date')
+        self.assertIn('signature', article['change'][1])
+
+    def test_meeting_agenda_counts_first_publication_only(self):
+        body = b'''[{"html_url":"https://github.com/ethereum/pm/issues/2347",
+          "author_association":"MEMBER","title":"RPC Standards #40, December 14, 2026",
+          "created_at":"2026-12-13T18:52:59Z","updated_at":"2026-12-14T15:00:00Z"},
+          {"html_url":"https://github.com/ethereum/pm/issues/3500","author_association":"NONE",
+           "title":"RPC Standards #99","created_at":"2026-12-13T18:52:59Z"}]'''
+        agenda, = ethereum_meetings(body, '2026-12-14T01:00:00+00:00').values()
+        self.assertEqual(agenda['published_at'], '2026-12-13T18:52:59+00:00')
+        self.assertFalse(agenda['technical_log'])
+        self.assertIn('gas limits', agenda['change'][1])
+
+    def test_freshness_checks_publication_separately_from_retrieval(self):
+        now = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
+        first = refresh({}, now, lambda url, _: (payload(url), now.isoformat()))
+        latest = first['sources']['SEC']['latest_published_at']
+        self.assertEqual(first['publication'], dict(newest_at=latest, confirmed_past_24h=1))
+        later = now + timedelta(days=2)
+        changed = FEED.replace(b'Fri, 04 Dec 2026', b'Sun, 06 Dec 2026')
+        second = refresh(first, later, lambda url, _: (changed if url == SEC_NEWS else payload(url), later.isoformat()))
+        self.assertEqual(second['sources']['SEC']['last_success'], later.isoformat())
+        self.assertEqual(second['publication'], dict(newest_at=latest, confirmed_past_24h=0))
 
     def test_stale_sources_retain_first_receipt_and_visible_failure(self):
         when = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
