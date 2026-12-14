@@ -631,67 +631,78 @@ function render(market) {
   $('directory-asset').addEventListener('change', () => showDirectory(true));
   const news = market.news ?? {feed_state: 'unavailable', items: []};
   const choices = symbols.map(symbol => [symbol, symbol]);
-  selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
+  selectOptions($('news-asset'), choices, t('すべて', 'All'));
   selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
   const concernsAsset = (entry, symbol) => entry.symbol === symbol || (entry.symbols ?? []).includes(symbol);
+  const newsClock = new Intl.DateTimeFormat(locale, {year:'numeric',month:'short',day:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tokyo'});
+  function newsDate(item) {
+    const value = item.published_at;
+    return item.date_kind === 'date' || value.length === 10 ? value.slice(0,10) : newsClock.format(Date.parse(value)) + ' JST';
+  }
   function newsCards(parent, entries, empty) {
+    const opened = new Set([...parent.querySelectorAll('article details[open]')].map(detail => detail.parentElement.dataset.url));
     parent.replaceChildren();
     for (const entry of entries) {
       const card = node('article', null, 'news-note');
-      const display = values => values[english ? 1 : 0];
+      card.dataset.url = entry.url;
+      const details = node('details');
+      details.open = opened.has(entry.url);
+      const summary = node('summary');
+      const headline = Array.isArray(entry.title) ? t(...entry.title) : entry.headline;
+      const published = node('time', newsDate(entry));
+      published.dateTime = entry.date_kind === 'date' ? entry.published_at.slice(0,10) : entry.published_at;
+      const meta = node('span', null, 'caption news-byline');
+      if (entry.date_kind === 'observed') meta.append(t('確認 ', 'Observed '));
+      meta.append(published);
+      const publisher = entry.publisher || entry.symbol || entry.symbols?.join(' / ');
+      if (publisher) meta.append(' · ' + publisher);
+      summary.append(node('h2', headline), meta);
+      const body = node('div', null, 'news-details');
+      const preview = [];
+      for (const note of [entry.change, entry.why]) {
+        if (!note) continue;
+        const sentences = t(...note).split(/(?<=。)|(?<=[.!?])\s+/u).filter(Boolean);
+        preview.push(sentences[0]);
+        if (sentences.length > 1) body.append(node('p', sentences.slice(1).join(english ? ' ' : '')));
+      }
+      if (preview.length) summary.append(node('span', preview.join(english ? ' ' : ''), 'news-preview'));
       const states = {
-        published: t('公表済み', 'Published'),
-        resolved: t('復旧を公表', 'Resolution announced'),
-        scheduled: entry.event_at && Date.parse(entry.event_at) <= Date.now()
+        resolved:t('復旧を公表', 'Resolution announced'),
+        scheduled:entry.event_at && Date.parse(entry.event_at) <= Date.now()
           ? t('予定時刻を経過・実施未確認', 'Scheduled time passed; pending confirmation') : t('予定', 'Scheduled'),
-        pre_activation_review: t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
+        pre_activation_review:t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
       };
-      const published = /^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at);
       const event = entry.event_at ? date(entry.event_at) : entry.event_date;
-      if (entry.headline) {
-        const heading = node('h2');
-        heading.append(link(entry.headline, entry.url));
-        const time = node('time', entry.date_kind === 'date' ? entry.published_at.slice(0,10) : date(entry.published_at));
-        time.dateTime = entry.published_at;
-        const meta = node('p', null, 'caption');
-        meta.append(time, ' · ' + entry.publisher);
-        card.append(heading, meta);
-        if (entry.change) card.append(node('p', display(entry.change)));
-        if (entry.why) card.append(node('p', display(entry.why)));
-        parent.append(card);
-        continue;
-      }
-      card.append(node('h2', display(entry.title)), node('p', [
-        entry.symbol ?? entry.symbols?.join(' / ') ?? t('市場全体', 'Market-wide'),
-        entry.state === 'published' ? null : states[entry.state],
-        entry.date_kind === 'observed' ? t('確認 ', 'Observed ') + published : published,
-        event && event !== published ? t('発生日 ', 'Event ') + event : null,
-      ].filter(Boolean).join(' · '), 'caption'), node('p', display(entry.change)));
-      const details = node('details', null, 'source-details');
-      details.append(node('summary', t('影響・今後の予定・出典', 'Impact, next steps and sources')),
-        node('p', display(entry.why)), node('p', display(entry.next)),
-        link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
-      for (const reference of entry.references ?? []) {
-        details.append(document.createTextNode(' · '), link(reference.label, reference.url));
-      }
-      if (entry.related) details.append(document.createTextNode(' · '), link('XLS-66', entry.related));
-      if (entry.amendments) details.append(document.createTextNode(' · '),
-        link(t('公式改正一覧（外部）', 'Official amendments (external)'), entry.amendments));
+      const eventLabel = event && t('発生日 ', 'Event ') + event;
+      const status = [states[entry.state], eventLabel].filter(Boolean).join(' · ');
+      if (status) body.append(node('p', status, 'caption'));
+      if (entry.next) body.append(node('p', t(...entry.next)));
+      const sources = node('p', null, 'news-links');
+      sources.append(link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
+      for (const reference of entry.references ?? []) sources.append(' · ', link(reference.label, reference.url));
+      if (entry.related) sources.append(' · ', link('XLS-66', entry.related));
+      if (entry.amendments) sources.append(' · ', link(t('公式改正一覧（外部）', 'Official amendments (external)'), entry.amendments));
+      body.append(sources);
+      details.append(summary, body);
       card.append(details);
       parent.append(card);
     }
     if (!entries.length && empty) parent.append(node('p', empty, 'caption'));
   }
   function renderNews(parent, entries, empty) {
+    const updatesOpen = parent.querySelector('details.news-releases')?.open ?? false;
     newsCards(parent, entries.filter(entry => !entry.technical_log), empty);
     const logs = entries.filter(entry => entry.technical_log);
     if (!logs.length) return;
-    const section = node('details', null, 'motion-panel');
-    section.append(node('summary', t('技術更新ログ', 'Software release log') + ' · ' + logs.length));
+    const section = node('details', null, 'motion-panel news-releases');
+    section.open = updatesOpen;
+    section.append(node('summary', t('技術更新ログ', 'Software release log')));
     const list = node('ul');
     for (const entry of logs) {
       const item = node('li');
-      item.append(link(entry.title[english ? 1 : 0], entry.url), node('small', ' · ' + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at))));
+      const title = Array.isArray(entry.title) ? t(...entry.title) : entry.headline;
+      item.append(link(title, entry.url), node('small', ' · ' + newsDate(entry)));
       list.append(item);
     }
     section.append(list);
@@ -851,20 +862,18 @@ function render(market) {
     }
     if (!items.length) list.append(node('p', t('直近24時間に発表された記事は確認できていません。', 'No verified stories published in the past 24 hours.'), 'today-empty'));
   }
-  function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
-    category = $('news-category').value, cutoff = $('news-date').value, recent = []) {
+  function renderOfficialIndex(host, symbol) {
     const expanded = new Set([...host.querySelectorAll('details[open]')].map(item => item.dataset.group));
     host.replaceChildren();
     if (!officialIndex) {
       if (officialIndexFailed) host.append(node('p', t('公式発表を一時的に取得できません。', 'Official releases are temporarily unavailable.'), 'caption'));
       return;
     }
-    const seen = new Set([...news.items, ...recent].filter(item => item.url).map(item => officialKey(item.url)));
+    const seen = new Set(news.items.filter(item => item.url).map(item => officialKey(item.url)));
     const collected = officialSources.filter(feed => !symbol || !feed.asset || feed.asset === symbol)
       .flatMap(collectOfficialItems).filter(item => {
         const key = officialKey(item.url);
-        if ((symbol && !concernsAsset(item, symbol)) || (category && item.category !== category) ||
-            (cutoff && publicationDay(item.published_at) < cutoff) || seen.has(key)) return false;
+        if (!concernsAsset(item, symbol) || seen.has(key)) return false;
         seen.add(key);
         return true;
       }).sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
@@ -987,9 +996,9 @@ function render(market) {
       if ($('monitoring').open) renderNewsDiagnostics();
       if (!$('directory').hidden) showDirectory();
       renderToday();
-      if (!$('news').hidden) renderRecentNews();
+      if (!$('news').hidden) renderNewsList();
       if (officialAssetHost?.isConnected) renderAssetNews(officialAssetHost, officialAssetHost.dataset.asset);
-      if (officialProfileHost?.isConnected) renderOfficialIndex(officialProfileHost, officialProfileHost.dataset.asset, '', '');
+      if (officialProfileHost?.isConnected) renderOfficialIndex(officialProfileHost, officialProfileHost.dataset.asset);
       document.dispatchEvent(new Event('ci-market-observations'));
     });
   }
@@ -1000,7 +1009,7 @@ function render(market) {
       refreshGainers();
       renderToday();
     }
-    if (!$('news').hidden) renderRecentNews();
+    if (!$('news').hidden) renderNewsList();
     if (!$('home').hidden || !$('directory').hidden || !$('news').hidden || !$('signals').hidden ||
         (!$('profiles').hidden && officialProfileHost?.isConnected) || (!$('about').hidden && $('monitoring').open)) {
       loadOfficialIndex();
@@ -1015,53 +1024,30 @@ function render(market) {
     if (!Number.isFinite(timestamp)) return '';
     return jstDay(timestamp);
   }
-  function latestNews(symbol = '', matches = () => true) {
-    const indexed = officialSources.flatMap(collectOfficialItems);
-    const items = mergeAssetNews(symbol, news.items, indexed, officialKey);
-    return recentHeadlines(items.filter(item => !item.technical_log && matches(item)), Date.now());
+  function latestNews() {
+    const items = mergeAssetNews('', news.items, officialSources.flatMap(collectOfficialItems), officialKey);
+    return recentHeadlines(items.filter(item => !item.technical_log), Date.now());
   }
   let newsDisplay;
-  function renderRecentNews() {
+  function renderNewsList() {
     const asset = $('news-asset').value;
     const category = $('news-category').value;
     const after = $('news-date').value;
-    const matches = entry => (!asset || concernsAsset(entry, asset)) && (!category || entry.category === category) &&
-      (!after || publicationDay(entry.published_at) >= after);
-    const recent = latestNews(asset, matches);
-    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at, officialIndexFailed,
-      recent.map(item => officialKey(item.url))]);
+    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at]);
     if (state === newsDisplay) return;
     newsDisplay = state;
-    const host = $('recent-news');
-    host.replaceChildren();
-    if (recent.length) {
-      const cards = node('div');
-      cards.id = 'recent-news-cards';
-      host.append(node('h2', t('直近24時間', 'Past 24 hours')), cards);
-      const ordered = recent.map(item => item.edited ? {...item, headline:t(...item.title)} : item);
-      newsCards(cards, ordered);
-    } else if (!asset && !category && !after) {
-      host.append(node('p', t('直近24時間に発表された記事は確認できていません。',
-        'No verified stories published in the past 24 hours.'), 'caption'));
-    }
-    const used = new Set(recent.map(item => officialKey(item.url)));
-    renderNews($('news-list'), news.items.filter(entry => matches(entry) && (!entry.url || !used.has(officialKey(entry.url)))),
-      recent.length ? '' : t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
-    renderOfficialIndex($('official-news-index'), asset, category, after, recent);
+    const entries = mergeAssetNews(asset, news.items, officialSources.flatMap(collectOfficialItems), officialKey)
+      .filter(entry => (!category || entry.category === category) && (!after || publicationDay(entry.published_at) >= after));
+    renderNews($('news-list'), entries, t('条件に合うニュースはありません。', 'No news matches these filters.'));
   }
+  topicComparison($('news-themes'), '');
+  $('news-quantum-jump').hidden = !$('news-themes').childElementCount;
+  $('news-quantum-jump').onclick = () => {
+    $('news-themes').focus({preventScroll:true});
+    $('news-themes').scrollIntoView({block:'start'});
+  };
   function filterNews() {
-    const asset = $('news-asset').value;
-    const category = $('news-category').value;
-    $('news-themes').replaceChildren();
-    if (!category || category === 'protocol') {
-      const comparison = node('details', null, 'source-details');
-      topicComparison(comparison, asset);
-      if (comparison.childElementCount) {
-        comparison.prepend(node('summary', t('量子耐性比較', 'Post-quantum comparison')));
-        $('news-themes').append(comparison);
-      }
-    }
-    renderRecentNews();
+    renderNewsList();
     if (!$('news').hidden) loadOfficialIndex();
   }
   for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
@@ -1377,7 +1363,7 @@ function render(market) {
         officialProfileHost = node('div');
         officialProfileHost.dataset.asset = selected;
         region.append(officialProfileHost);
-        renderOfficialIndex(officialProfileHost, selected, '', '');
+        renderOfficialIndex(officialProfileHost, selected);
         loadOfficialIndex();
         if (related.length) region.prepend(node('h2', t('関連ニュース', 'Related news')));
         for (const migration of registry.migrations ?? []) {

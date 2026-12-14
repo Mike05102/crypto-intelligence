@@ -11,7 +11,7 @@ from ci.briefing import hourly_post_material
 from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, strategy_filings
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import ETH_MEETINGS, MARKET_TICKERS, SEC_NEWS, STRATEGY_FILINGS
+from ci.sources import ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -96,6 +96,11 @@ class OfficialNews(unittest.TestCase):
         self.assertEqual(article['published_at'], '2026-12-11T00:00:00+00:00')
         self.assertEqual(article['date_kind'], 'date')
         self.assertIn('signature', article['change'][1])
+        now = datetime(2026, 12, 14, 1, tzinfo=timezone.utc)
+        fetch = lambda url, _: (feed if url == OPTECH_NEWS else payload(url), now.isoformat())
+        first = refresh({}, now, fetch)
+        rerun = refresh(first, now, fetch)
+        self.assertEqual(rerun['sources']['OPTECH']['items'], [article])
 
     def test_meeting_agenda_counts_first_publication_only(self):
         body = b'''[{"html_url":"https://github.com/ethereum/pm/issues/2347",

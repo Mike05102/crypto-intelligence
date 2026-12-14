@@ -126,6 +126,11 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
             row['symbols'] = sorted(set(re.findall(r'[（(]([A-Z][A-Z0-9-]{1,11})[）)]', title))
                                     | ({'XYM'} if 'XYMステーキング' in title else set()))
             row['title_ja'], row['title'] = NOTES.get(url, (f'{ja}、{topic[2]}を公表', f'{en} publishes a {topic[3].lower()}'))
+            if url == 'https://coin.z.com/jp/news/2026/12/16867':
+                row['change'] = ['一部の利用者が取引サービスを使いづらくなり、同日16:05 JSTに復旧が発表されました。',
+                                 'Some customers could not use trading services normally. The exchange announced recovery at 16:05 JST.']
+                row['why'] = ['取引サービスは復旧済みです。影響を受けた注文の状況は口座で確認できます。',
+                              'Trading services were restored. Affected users can check their order status in their accounts.']
             if confirmed := listings.announcement(title, row, feed):
                 row['listing'] = confirmed
         elif feed == 'BTC-BLOG':
@@ -141,7 +146,7 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
 
 
 MEETING_TOPICS = (
-    (r'RPC Standards #\d+', 'EthereumのノードAPI標準会議', 'Ethereum’s node API standards meeting',
+    (r'RPC Standards #\d+', 'Ethereumの取引照会ルール', 'Ethereum’s node API standards meeting',
      ('取引や手数料をアプリが取得するための共通ルールを議論します。',
       'The meeting covers the shared rules apps use to query transactions and fees.')),
     (r'PQ-CL Breakout #\d+', 'Ethereumの耐量子署名に関する技術会議', 'Ethereum’s post-quantum consensus meeting',
@@ -177,7 +182,7 @@ def ethereum_meetings(body, retrieved_at):
         _, ja, en, why = topic
         change = ('開発者が会議の議題を公開しました。', 'Core developers published the meeting agenda.')
         if url.endswith('/2347'):
-            change = ('取引シミュレーションで使うガス上限や、ノードが返す手数料の仕様が議題です。',
+            change = ('取引を試算する際の処理上限や、アプリに返す手数料情報のルールが議題です。',
                       'The agenda covers gas limits for transaction simulations and how nodes report fees.')
             why = ('アプリが取引前に確認する実行結果や手数料の見積もりに関わります。',
                    'The rules affect what apps can tell users about execution and fees before they submit a transaction.')
@@ -285,7 +290,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
             else:
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name)
-            for key, row in current.items():
+            for row in current.values():
+                key = item_key(row['url'])
                 previous_row = articles.get(key)
                 if previous_row and previous_row['published_at'] < row['published_at']:
                     row['published_at'] = previous_row['published_at']

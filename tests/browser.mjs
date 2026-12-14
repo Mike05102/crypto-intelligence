@@ -131,6 +131,14 @@ try {
       assert.equal(await selection.locator('[aria-pressed="true"]').textContent(), '1年');
     }
     await page.locator('#navigation a[href="#news"]').click();
+    assert.equal(await page.locator('#news-themes table tbody tr').count(), 5);
+    assert.equal(await page.locator('#news-list #news-themes, #recent-news').count(), 0);
+    const firstStory = page.locator('#news-list article').first();
+    assert.equal(await firstStory.locator('details[open]').count(), 0);
+    await firstStory.locator('summary').click();
+    await firstStory.getByRole('link', {name:'公式資料・出典（外部）'}).waitFor();
+    await firstStory.locator('summary').click();
+    assert.equal(await firstStory.locator('details[open]').count(), 0);
     await page.locator('#news-asset').selectOption('XRP');
     await page.locator('#news-list article').filter({hasText:'XLS-66'}).waitFor();
     await page.locator('#news-date').fill('2026-12-04');

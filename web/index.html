@@ -75,13 +75,14 @@
   <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-list"></div><div id="profile-news"></div><aside id="guide-ad-slot" hidden></aside>
     <a href="#about/onchain" data-ja="オンチェーンの観測資料" data-en="On-chain observation sources"></a></section>
   <section id="news" hidden>
-    <h1 data-ja="ニュース・重要イベント" data-en="News and events"></h1>
-    <div class="world-controls">
+    <h1 data-ja="ニュース" data-en="News"></h1>
+    <div class="world-controls news-filters">
       <label><span data-ja="通貨" data-en="Asset"></span> <select id="news-asset"></select></label>
-      <label><span data-ja="分類" data-en="Category"></span> <select id="news-category"><option value="" data-ja="すべて" data-en="All"></option><option value="regulation" data-ja="規制" data-en="Regulation"></option><option value="protocol" data-ja="技術・プロトコル" data-en="Protocol"></option><option value="adoption" data-ja="採用・提携" data-en="Adoption and partnerships"></option><option value="listing" data-ja="上場" data-en="Listings"></option><option value="service" data-ja="サービス・障害" data-en="Service and incidents"></option></select></label>
-      <label><span data-ja="公表日（以降）" data-en="Published on or after"></span> <input type="date" id="news-date"></label>
+      <label><span data-ja="分類" data-en="Category"></span> <select id="news-category"><option value="" data-ja="すべて" data-en="All"></option><option value="regulation" data-ja="規制" data-en="Regulation"></option><option value="protocol" data-ja="技術" data-en="Protocol"></option><option value="adoption" data-ja="採用・提携" data-en="Adoption"></option><option value="listing" data-ja="上場" data-en="Listings"></option><option value="service" data-ja="サービス・障害" data-en="Service updates"></option></select></label>
+      <label><span data-ja="公表日から" data-en="Published from"></span> <input type="date" id="news-date"></label>
+      <button type="button" id="news-quantum-jump" aria-controls="news-themes" data-ja="量子耐性比較へ" data-en="Post-quantum comparison" hidden></button>
     </div>
-    <div id="recent-news"></div><div id="news-themes"></div><div id="news-list"></div><div id="official-news-index"></div>
+    <div class="news-layout"><div id="news-list"></div><aside id="news-themes" tabindex="-1"></aside></div>
   </section>
   <section id="about" hidden class="world-article"><h1 data-ja="出典・利用条件" data-en="Sources and terms"></h1>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>

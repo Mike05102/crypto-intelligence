@@ -19,3 +19,12 @@ assert.deepEqual(result.map(item=>key(item.url)), ['/joint','/btc']);
 assert.equal(result[1].published_at, indexed[0].published_at);
 assert.equal(result[1].edited, true);
 assert.deepEqual(mergeAssetNews('ETH',edited,indexed,key).map(item=>key(item.url)), ['/joint','/eth']);
+
+const dated = [
+  {url:'https://example.org/precise', published_at:'2026-12-13T15:01:00Z'},
+  {url:'https://example.org/day', published_at:'2026-12-14', date_kind:'date'},
+  {url:'https://example.org/yesterday', published_at:'2026-12-13T14:59:00Z'},
+];
+assert.deepEqual(mergeAssetNews('',[],dated,key).map(item=>key(item.url)), ['/precise','/day','/yesterday']);
+const amended = {...dated[0],published_at:'2026-12-14T19:01:00Z'};
+assert.equal(mergeAssetNews('',[],[...dated,amended],key).find(item=>item.url===amended.url).published_at, dated[0].published_at);
