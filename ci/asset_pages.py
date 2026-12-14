@@ -110,13 +110,13 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                 details, day = candidate_snapshot(market, symbol, language, (news or {}).get(symbol, []))
                 if details:
                     body = '<section class="asset-evidence">' + details + '</section>' + body
-                    body += ('<section id="cite"><h2>引用・共有</h2><p>引用には銘柄ページ、観測時刻、元データの出典を添えてください。'
+                    body += ('<details class="source-details" id="cite"><summary>引用・共有</summary><p>引用には銘柄ページ、観測時刻、元データの出典を添えてください。'
                              'データ・グラフの再利用は出典ごとの許諾条件をご確認ください。</p>' if language == 'ja' else
-                             '<section id="cite"><h2>Cite and share</h2><p>Include this asset URL, observation time and the original source. Follow the source’s terms when reusing charts or data.</p>')
+                             '<details class="source-details" id="cite"><summary>Cite and share</summary><p>Include this asset URL, observation time and the original source. Follow the source’s terms when reusing charts or data.</p>')
                     body += ('<p><a href="/market-brief.json">' + ('投稿・引用用の市場データとグラフ（JSON）' if language == 'ja' else
                              'Market data and charts for citation and posts (JSON)') + '</a> · '
                              f'<a href="{base}terms/#research-policy">'
-                             + ('出典・編集方針' if language == 'ja' else 'Sources and editorial policy') + '</a></p></section>')
+                             + ('出典・編集方針' if language == 'ja' else 'Sources and editorial policy') + '</a></p></details>')
                 if day:
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
@@ -135,14 +135,13 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                 links = {(operators[notice['operator_id']], notice['source_url']) for notice in access}
                 listed = ''.join(f'<li><a href="{escape(url, quote=True)}">{escape(operator)}</a></li>'
                                  for operator, url in sorted(links))
-                body += f'<section id="spot-access"><h2>{h2}</h2><p>{hint}</p><ul>{listed}</ul></section>'
+                body += f'<section id="spot-access"><h2>{h2}</h2><p>{hint}</p><details class="source-details"><summary>{("業者別の出典" if language == "ja" else "Sources by operator")}</summary><ul>{listed}</ul></details></section>'
             elif market:
                 body += ('<section id="spot-access"><h2>国内の個人取扱資料</h2><p>現物取扱と個人口座条件を併せて確認できた資料は未収録です。</p></section>'
                          if language == 'ja' else '<section id="spot-access"><h2>Individual access in Japan</h2><p>No documentation for both spot handling and individual account access has been collected for this asset.</p></section>')
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
-                     f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a></p>'
-                     f'<p><a href="{directory}">{index_title}</a></p>')
+                     f'<a href="{directory}">{index_title}</a></p>')
             image = previews.get(symbol, f'/art/{symbol.lower()}.webp')
             actions = (f'<nav class="asset-share" aria-label="{"銘柄の共有と分析" if language == "ja" else "Asset sharing and analysis"}">'
                        f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a>'

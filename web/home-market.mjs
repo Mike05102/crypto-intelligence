@@ -24,10 +24,12 @@ export function renderHomeQuotes(home, {node, link, t, day, format, jpy, names, 
       link(t('分析', 'Analysis'), '#signals/' + encodeURIComponent(row.symbol) + '/chart'));
     const price = node('div');
     const volume = node('div');
+    const timing = node('div');
     asset.append(heading, price);
     const update = () => {
-      price.replaceChildren(latestReading(presentQuote(row.symbol, row), 'price'));
-      volume.replaceChildren(latestReading(presentVolume(row), 'volume'));
+      timing.replaceChildren();
+      price.replaceChildren(latestReading(presentQuote(row.symbol, row), 'price', timing));
+      volume.replaceChildren(latestReading(presentVolume(row), 'volume', timing));
     };
     readers.push(update);
     if (row.price.length) {
@@ -47,7 +49,7 @@ export function renderHomeQuotes(home, {node, link, t, day, format, jpy, names, 
           ...axis, bars:true, ...(rolling ? {barInterval:21600} : {date:seconds => day(seconds) + ' UTC'})});
     } else asset.append(node('p', t('出来高履歴なし', 'No volume history'), 'market-meta'));
     const provenance = node('details', null, 'home-disclosure');
-    provenance.append(node('summary', t('チャート出典', 'Chart sources')));
+    provenance.append(node('summary', t('時点・出典', 'Timing and sources')), timing);
     for (const url of new Set([row.price_source, row.volume_source].filter(Boolean))) {
       const source = sources[url];
       provenance.append(link(source ? source.publisher + ' · ' + source.license : t('出典', 'Source'),

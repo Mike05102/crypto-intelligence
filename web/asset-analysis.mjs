@@ -366,9 +366,13 @@ export function mountAssetAnalysis(market, ui) {
     const adoption = market.news.items.filter(entry => entry.symbol === symbol && entry.category === 'adoption');
     if (adoption.length) {
       host.append(node('h3', t('企業採用と提携', 'Adoption and partnerships')));
+      const updates = node('ul', null, 'adoption-links');
       for (const entry of adoption) {
-        host.append(node('p', t(...entry.change)), link(t(...entry.title), entry.url));
+        const item = node('li');
+        item.append(link(t(...entry.title), entry.url));
+        updates.append(item);
       }
+      host.append(updates);
     }
     topicComparison(host, symbol);
     if (context.childElementCount > 1) host.append(context);

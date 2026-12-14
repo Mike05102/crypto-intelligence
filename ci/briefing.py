@@ -197,15 +197,17 @@ def candidate_snapshot(market, symbol, language, news):
         changed.append(instant(date))
         price_label = ('参考円価格 ' if ja else 'Indicative JPY price ') + f'¥{price:,.7g}'
         point = '<data value="' + str(price) + '">' + escape(price_label) + '</data>'
-        section += f'<h2>{headings[i]}</h2><p>{point} · {timestamp(date, language)} · {href(source, "出典" if ja else "Source")}</p>'
+        section += f'<h2>{headings[i]}</h2><p>{point}</p>'
+        section += (f'<details class="source-details"><summary>{"価格の観測時点・出典" if ja else "Price observation and source"}</summary>'
+                    f'<p>{timestamp(date, language)} · {href(source, "出典" if ja else "Source")}</p></details>')
     if volume := market['rolling_turnover'].get(symbol):
         changed.append(instant(volume['time']))
         label = ('参考24時間出来高 ' if ja else 'Reference 24-hour turnover ') + f'${volume["volume_usd_24h"]:,.0f}'
         if baseline := volume.get('volume_median_usd_30d'):
             label += (' · 提供元30日中央値比 ' if ja else ' · Ratio to provider 30-day median ') + f'{volume["volume_usd_24h"]/baseline:.2f}×'
-        section += (f'<p id="turnover">{escape(label)} · {timestamp(volume["time"], language)} · '
+        section += (f'<details id="turnover" class="source-details"><summary>{escape(label)}</summary><p>{timestamp(volume["time"], language)} · '
                     f'{href(volume["source_url"], "CoinSpectrum · CC BY 4.0")} · '
-                    f'{href(analysis_url(symbol, language, "CI-S01"), "出来高グラフ" if ja else "Turnover charts")}</p>')
+                    f'{href(analysis_url(symbol, language, "CI-S01"), "出来高グラフ" if ja else "Turnover charts")}</p></details>')
     if ticker.get('reported_circulating'):
         changed.append(instant(ticker['time']))
         label = ('提供元の参考流通量 ' if ja else 'Provider-reported circulating supply ') + f'{ticker["reported_circulating"]:,.7g} {symbol}'
@@ -229,12 +231,13 @@ def candidate_snapshot(market, symbol, language, news):
         performance = [' · '.join((str(item['hours']) + 'h', 'n=' + str(item['count']), signed(item['mean'])))
                        for item in row.get('settled', []) if item['hours'] in (24,72,168,720)]
         citation = row['values'].get('notice_url') or next(iter(row['sources']), '')
-        rows.append(f'<li id="{rule}">' + href(analysis_url(symbol, language, rule), label) + ' · ' + result + ' · ' +
+        rows.append(f'<li><details id="{rule}" class="source-details"><summary>{escape(label)} · {result}</summary><p>' +
+                    href(analysis_url(symbol, language, rule), '分析グラフ' if ja else 'Analysis chart') + ' · ' +
                     escape(' / '.join(values)) + '<br>' + timestamp(row['latest'], language) + ' · ' +
                     href(citation, '出典' if ja else 'Source') +
                     '<br>' + escape(market['signals']['rules'][rule][2 + i]) +
                     ('<br>' + ('過去の平均騰落率 ' if ja else 'Historical mean return ') +
-                     escape(' / '.join(performance)) if performance else '') + '</li>')
+                     escape(' / '.join(performance)) if performance else '') + '</p></details></li>')
     if rows:
         section += ('<h2>銘柄別シグナル</h2>' if ja else '<h2>Asset signals</h2>') + '<ul>' + ''.join(rows) + '</ul>'
     if quantum := quantum_row(market, symbol):
@@ -242,11 +245,15 @@ def candidate_snapshot(market, symbol, language, news):
         quantum_sources = href(quantum['url'], '公式資料' if ja else 'Official source')
         if quantum.get('roadmap_url'):
             quantum_sources += ' · ' + href(quantum['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
-        section += (f'<h2 id="quantum">{escape(theme["title"][i])}</h2><p>{escape(quantum["stage"][i])} · '
-                    f'{escape(quantum["target"][i])} · '
+        base = '/' if ja else '/en/'
+        section += (f'<h2 id="quantum">{escape(theme["title"][i])}</h2><p>{escape(quantum.get("short_stage", quantum["stage"])[i])} · '
+                    f'{escape(quantum.get("short_target", quantum["target"])[i])}</p>'
+                    f'<p>{href(base + "quantum-readiness/", "チェーン別比較" if ja else "Compare networks")} · '
+                    f'{href(analysis_url(symbol, language).replace("/chart", "/fundamentals"), "銘柄別ファンダメンタルズ" if ja else "Asset fundamentals")}</p>'
+                    f'<details class="source-details"><summary>{"確認日・出典" if ja else "Date checked and sources"}</summary>'
+                    f'<p>{escape(quantum["stage"][i])} {escape(quantum["target"][i])}</p><p>'
                     f'{timestamp(quantum.get("reviewed_on", theme["reviewed_on"]), language)} · {quantum_sources} · '
-                    f'{href(("/" if ja else "/en/") + "#quantum-comparison", "チェーン別比較" if ja else "Compare networks")} · '
-                    f'{href(analysis_url(symbol, language).replace("/chart", "/fundamentals"), "銘柄別ファンダメンタルズ" if ja else "Asset fundamentals")}</p>')
+                    f'{href(base + "quantum-readiness/#quantum-evidence", "比較の根拠" if ja else "Comparison evidence")}</p></details>')
     if news:
         rows = []
         for row in news[:3]:

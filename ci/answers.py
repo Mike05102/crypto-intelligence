@@ -1,4 +1,5 @@
 """Citation-ready answers from the same observations as the public dashboard."""
+from datetime import date
 from html import escape
 
 from ci.briefing import analysis_url, href, instant, timestamp
@@ -83,42 +84,49 @@ def quantum_comparison(market, language, *, as_table=False):
     topic = next((row for row in market['news']['topics'] if row['id'] == 'post-quantum'), None)
     if topic is None:
         return ''
-    heading = '暗号資産の量子耐性対応はどこまで進んだ？' if ja else 'How far have crypto networks progressed toward post-quantum signatures?'
-    review = ('各プロジェクトの公表段階と目標。表の更新日' if ja else 'Published stages and targets. Table updated')
-    checked = '出典確認' if ja else 'Sources checked'
+    heading = ('現在の対応と今後の予定' if ja else 'Current stages and targets') if as_table else (
+        '量子耐性への移行' if ja else 'Post-quantum readiness')
+    snapshot = instant(market['built_at']).date() if market.get('built_at') else date.fromisoformat(topic['reviewed_on'])
     rows = []
+    evidence = []
     for row in topic['rows']:
         symbol = row['symbol']
         guide = href(f'{base}assets/{symbol.lower()}/#quantum', symbol)
-        source = href(row['url'], '公式資料' if ja else 'Official source')
-        if row.get('roadmap_url'):
-            source += ' · ' + href(row['roadmap_url'], '現行ロードマップ' if ja else 'Current roadmap')
-        if row.get('priority_url'):
-            source += ' · ' + href(row['priority_url'], '優先方針の表明' if ja else 'Priority announcement')
-        if row.get('engineering_url'):
-            source += ' · ' + href(row['engineering_url'], '開発状況の報告' if ja else 'Engineering update')
-        stage = escape(row['stage'][index])
-        target = escape(row['target'][index])
+        stage = escape(row.get('short_stage', row['stage'])[index])
+        target = escape(row.get('short_target', row['target'])[index])
+        changed_on = row.get('change_on')
+        if changed_on and 0 <= (snapshot - date.fromisoformat(changed_on)).days <= 14:
+            stage += f'<small class="quantum-edition">{timestamp(changed_on, language)} {"公表" if ja else "announced"}</small>'
+        rows.append(f'<tr id="{escape(symbol.lower(), quote=True)}"><th scope="row">{guide}</th>'
+                    f'<td>{stage}</td><td>{target}</td></tr>')
+        if not as_table:
+            continue
+        sources = [href(row['url'], '公式資料' if ja else 'Official source')]
+        for key, label_ja, label_en in (
+            ('roadmap_url', '現行ロードマップ', 'Current roadmap'),
+            ('priority_url', '優先方針の表明', 'Priority announcement'),
+            ('engineering_url', '開発状況の報告', 'Engineering update'),
+        ):
+            if row.get(key):
+                sources.append(href(row[key], label_ja if ja else label_en))
         reviewed = timestamp(row.get('reviewed_on', topic['reviewed_on']), language)
-        if as_table:
-            rows.append(f'<tr id="{escape(symbol.lower(), quote=True)}"><th scope="row">{guide}</th>'
-                        f'<td>{stage}</td><td>{target}</td><td>{reviewed}<br>{source}</td></tr>')
-        else:
-            rows.append(f'<li>{guide} · {stage} {target} · {checked} {reviewed} · {source}</li>')
-    content = '<ul>' + ''.join(rows) + '</ul>'
-    level = 3
-    if as_table:
-        level = 2
-        columns = (('ネットワーク', '確認できた段階', '目標と鍵移行', '出典と確認日') if ja
-                   else ('Network', 'Documented stage', 'Targets and key migration', 'Source and date checked'))
-        header = ''.join(f'<th scope="col">{label}</th>' for label in columns)
-        content = (f'<div class="world-scroll" role="region" aria-labelledby="quantum-comparison-title" tabindex="0">'
-                   f'<table class="quantum-table"><thead><tr>{header}</tr></thead>'
-                   f'<tbody>{"".join(rows)}</tbody></table></div>')
+        evidence.append(f'<li><b>{escape(symbol)}</b> · {"出典確認" if ja else "Sources checked"} {reviewed}'
+                        f'<p>{escape(row["stage"][index])} {escape(row["target"][index])}</p>'
+                        f'<p>{" · ".join(sources)}</p></li>')
+    columns = ('銘柄', '対応段階', '今後の予定') if ja else ('Asset', 'Stage', 'What’s next')
+    header = ''.join(f'<th scope="col">{label}</th>' for label in columns)
+    content = (f'<section id="quantum-comparison"><h2 id="quantum-comparison-title">{heading}</h2>'
+               f'<div class="world-scroll quantum-summary"><table class="quantum-table"><thead><tr>{header}</tr></thead>'
+               f'<tbody>{"".join(rows)}</tbody></table></div>')
+    if not as_table:
+        details = href(base + 'quantum-readiness/#quantum-evidence', '根拠・出典' if ja else 'Evidence and sources')
+        return f'{content}<p>{details}</p></section>'
     context = topic['context']
     methods = href(base + 'terms/#research-policy', '編集・検証方針' if ja else 'Editorial and verification methods')
     corrections = href(RESEARCH_CORRECTIONS, '訂正を報告（公開）' if ja else 'Report a correction (public)')
-    return (f'<section id="quantum-comparison"><h{level} id="quantum-comparison-title">{heading}</h{level}><p>{review} · '
-            f'{timestamp(topic["reviewed_on"], language)}.</p>{content}'
-            f'<p>{escape(context["text"][index])} {href(context["url"], context["label"])}</p>'
-            f'<p>{methods} · {corrections}</p></section>')
+    monitoring = href(base + '#about/monitoring', '監視履歴' if ja else 'Monitoring records')
+    label = '根拠・出典・訂正窓口' if ja else 'Evidence, sources and corrections'
+    details = (f'<details class="source-details"><summary>{label}</summary>'
+               f'<ul id="quantum-evidence">{"".join(evidence)}</ul><p>{escape(context["text"][index])} {href(context["url"], context["label"])}</p>'
+               f'<p>{methods} · {corrections} · {monitoring}</p></details>')
+    return f'{content}{details}</section>'

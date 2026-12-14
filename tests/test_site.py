@@ -63,13 +63,18 @@ class Metadata(unittest.TestCase):
         market = {'news': {'topics': [QUANTUM]}}
         for language, base in (('ja', '/'), ('en', '/en/')):
             with self.subTest(language=language):
-                comparison = quantum_comparison(market, language)
+                summary = quantum_comparison(market, language)
+                self.assertIn(f'href="{base}quantum-readiness/#quantum-evidence"', summary)
+                self.assertNotIn('NIST IR 8547', summary)
+                self.assertNotIn('datetime="2026-12-05"', summary)
+                comparison = quantum_comparison(market, language, as_table=True)
                 self.assertIn(f'href="{base}terms/#research-policy"', comparison)
                 self.assertIn(f'href="{RESEARCH_CORRECTIONS}"', comparison)
                 for row in QUANTUM['rows']:
                     self.assertIn(f'href="{row["url"]}"', comparison)
                 self.assertIn('href="https://ethereum.org/roadmap/security/quantum-resistance/"', comparison)
                 self.assertIn('<time datetime="2026-12-05">', comparison)
+                self.assertIn(f'href="{base}#about/monitoring"', comparison)
 
     def test_quantum_topic_has_language_alternates_and_citable_rows(self):
         market = {'news': {'topics': [QUANTUM]}}

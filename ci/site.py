@@ -117,18 +117,16 @@ def home_schema(origin, path, language, title, description, brief):
 
 
 def write_quantum_pages(output, origin, public, market):
-    for language, title, description, note in (
+    for language, title, description in (
         ('ja', '暗号資産5銘柄の量子耐性比較',
-         'Bitcoin、Ethereum、Solana、XRP Ledger、Suiの耐量子署名を、草案、試験、本番対応、鍵移行に分けて一次資料付きで比較します。',
-         '比較表では、研究・仕様草案、試験網、本番対応、利用者の鍵移行を区別します。日付は各プロジェクトが公表した目標か、一次資料を確認した日です。対応済みの機能があっても、保有中の鍵が自動で切り替わるとは限りません。'),
+         'Bitcoin、Ethereum、Solana、XRP Ledger、Suiの耐量子署名を、草案、試験、本番対応、鍵移行に分けて一次資料付きで比較します。'),
         ('en', 'Post-quantum readiness across five crypto networks',
-         'Compare Bitcoin, Ethereum, Solana, XRP Ledger and Sui using primary sources, with separate stages for drafts, testing, mainnet support and key migration.',
-         'The comparison distinguishes research and drafts, test networks, mainnet support and user key migration. Dates are either published targets or the dates on which we checked the sources. Support for a post-quantum feature does not establish that existing keys have migrated.'),
+         'Compare Bitcoin, Ethereum, Solana, XRP Ledger and Sui using primary sources, with separate stages for drafts, testing, mainnet support and key migration.'),
     ):
         comparison = quantum_comparison(market, language, as_table=True)
         if not comparison:
             return []
-        body = f'<p>{escape(description)}</p><p>{escape(note)}</p>{comparison}'
+        body = comparison
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
     return list(QUANTUM_PAGES.values())
@@ -209,10 +207,11 @@ def metadata(output, registry=None, *, market=None):
             links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))
             links.append((brief['hourly_top3'], 'Hourly TOP3 news and images (JSON)' if english else '毎時TOP3・ニュース・投稿画像（JSON）'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
-            heading = 'Market research and sources' if english else '注目の分析と出典'
+            heading = 'Market research and data' if english else '分析レポートとデータ'
             content = content.replace('<!-- research-links -->',
-                f'<section id="research-links"><h2>{heading}</h2><ul>{entries}</ul>{research_preview(brief, language)}'
-                f'{market_answers(market, brief, language)}{quantum_comparison(market, language)}</section>')
+                f'<section id="research-links">{quantum_comparison(market, language)}'
+                f'<details class="source-details"><summary>{heading}</summary><ul>{entries}</ul>{research_preview(brief, language)}'
+                f'{market_answers(market, brief, language)}</details></section>')
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')

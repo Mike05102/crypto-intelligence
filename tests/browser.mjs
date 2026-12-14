@@ -21,10 +21,11 @@ try {
     await page.waitForSelector('#market-table tbody tr');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
-    assert(await page.locator('#research-links > ul a[href="/assets/xrp/#quantum"]').isVisible());
+    assert.equal(await page.locator('#research-links a[href="/assets/xrp/#quantum"]').count(), 2);
     assert(await page.locator('#quantum-comparison a[href="/assets/xrp/#quantum"]').isVisible());
-    assert(await page.locator('#quantum-comparison a[href="/terms/#research-policy"]').isVisible());
-    assert(await page.locator('#spike-study a[href="/spike-research.json"]').isVisible());
+    assert(await page.locator('#quantum-comparison a[href="/quantum-readiness/#quantum-evidence"]').isVisible());
+    assert.equal(await page.locator('#spike-study a[href="/spike-research.json"]').count(), 1);
+    assert.doesNotMatch(await page.locator('#quantum-comparison').innerText(), /NIST|新規発表なし|前回の差分/);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('#navigation a[href="#directory"]').click();
     await page.locator('#quotes h2').waitFor();
@@ -140,7 +141,8 @@ try {
     await page.locator('#news-category').selectOption('listing');
     await page.locator('#news-list article').filter({hasText:'Zaif'}).waitFor();
     await page.locator('#news-asset').selectOption('SAND');
-    await page.locator('#news-list article').getByRole('link', {name:'公式資料・出典（外部）'}).first().waitFor();
+    await page.locator('#news-list article').first().locator('summary').click();
+    await page.locator('#news-list article').first().getByRole('link', {name:'公式資料・出典（外部）'}).waitFor();
     assert((await page.locator('#news-list article').allTextContents()).filter(text => text.includes('12月10日')).length >= 2);
     await page.locator('#news-list article').filter({hasText:'DMM Bitcoinからの資産移管'}).waitFor();
     await page.locator('#navigation a[href="#signals"]').click();
@@ -202,8 +204,12 @@ try {
     await panel.getByRole('heading', {name:'BTC · ファンダメンタルズ', exact:true}).waitFor();
     assert.equal(await panel.locator('.asset-signal-result').count(), 0);
     await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
-    await panel.locator('.quantum-checks tbody tr').first().waitFor();
-    assert.equal(await panel.locator('.quantum-checks tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
+    const readiness = panel.locator('.topic-comparison table');
+    await readiness.waitFor();
+    assert.equal(await readiness.locator('tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
+    assert.equal(await readiness.locator('thead th').count(), 3);
+    assert.doesNotMatch(await panel.locator('.topic-comparison').innerText(), /NIST|新規発表なし|前回の差分/);
+    assert(await readiness.evaluate(table => table.parentElement.scrollWidth <= table.parentElement.clientWidth + 1));
     await assetSignals.selectOption('CI-S03');
     const bitcoinUsage = panel.locator('#asset-CI-S03');
     await bitcoinUsage.locator('.signal-evidence-chart svg path').first().waitFor();
@@ -350,7 +356,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(new URL(page.url()).hash, '#signals/ZPGPT/chart');
     await page.locator('#navigation a[href="#profiles"]').click();
-    await page.waitForSelector('#onchain table');
+    assert.equal(await page.locator('#onchain:visible').count(), 0);
     const registry = await page.evaluate(async () => {
       const response = await fetch('/market.json');
       if (!response.ok) throw new Error('Unable to read FSA candidate scope');
@@ -414,13 +420,20 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
-    await page.getByRole('heading', {name:'引用・共有'}).waitFor();
+    await page.locator('#cite > summary').click();
+    await page.locator('#cite a[href="/market-brief.json"]').waitFor();
     await page.locator('a[lang="en"]').click();
     await page.waitForURL('**/en/assets/btc/');
     await page.getByText(/A 2008 paper/).waitFor();
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
       'https://crypto-intelligence.pages.dev/en/assets/btc/');
     if (viewport.width === 390) {
+      const site = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
+      await page.goto(new URL('/en/quantum-readiness/#quantum-evidence', site).href);
+      await page.locator('#quantum-evidence a[href="https://ethereum.org/roadmap/security/quantum-resistance/"]').waitFor();
+      const dedicated = page.locator('.quantum-summary');
+      assert.equal(await dedicated.locator('th[scope="col"]').count(), 3);
+      assert(await dedicated.evaluate(box => box.scrollWidth <= box.clientWidth + 1));
       const symbols = ['LTC', 'LSK', 'XLM'];
       const feed = 'https://api.alternative.me/v2/ticker/?limit=0';
       const observed = Math.floor(Date.now() / 1000) - 60;
@@ -478,8 +491,8 @@ try {
         json:fixtureIndex(expired, '1432')}));
       await page.route(alternateNewsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
         json:fixtureIndex(time, '1433')}));
-      await page.goto(new URL('/en/#news', base).href);
-      await page.getByText('Feed and schedule details', {exact:true}).click();
+      await page.goto(new URL('/en/#about/monitoring', base).href);
+      await page.locator('#monitoring[open]').waitFor();
       await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1433"]').waitFor();
       assert.equal(await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1432"]').count(), 0);
       await page.unroute(newsIndex);

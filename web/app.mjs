@@ -35,6 +35,8 @@ if (document.documentElement.lang !== t('ja', 'en')) {
     'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence');
 }
 $('asset-guide-index').href = t('/assets/', '/en/assets/');
+$('research-policy-link').href = t('/terms/#research-policy', '/en/terms/#research-policy');
+$('quantum-evidence-link').href = t('/quantum-readiness/#quantum-evidence', '/en/quantum-readiness/#quantum-evidence');
 $('asset-guide-index').textContent = t('通貨解説一覧', 'Crypto asset guides');
 for (const page of ['privacy', 'terms']) {
   $(page + '-page').href = t('/', '/en/') + page + '/';
@@ -90,20 +92,38 @@ addEventListener('hashchange', route);
 
 // The table and balance-column renderer follow GCFI web/world.mjs.
 function table(headers, rows) {
-  const wrapper = node('div', null, 'world-scroll');
-  wrapper.tabIndex = 0;
-  wrapper.setAttribute('aria-label', t('左右にスクロールできる表', 'Horizontally scrollable table'));
+  const wrapper = node('div', null, 'world-scroll ci-data-table');
   const grid = node('table');
-  const head = grid.createTHead().insertRow();
+  const stacked = headers.length > 3;
+  const thead = grid.createTHead();
+  const head = thead.insertRow();
+  const body = grid.createTBody();
+  if (stacked) {
+    wrapper.classList.add('ci-stacked-table');
+    grid.setAttribute('role', 'table');
+    thead.setAttribute('role', 'rowgroup');
+    body.setAttribute('role', 'rowgroup');
+    head.setAttribute('role', 'row');
+  }
   for (const label of headers) {
     const cell = node('th', label);
     cell.scope = 'col';
+    if (stacked) cell.setAttribute('role', 'columnheader');
     head.append(cell);
   }
-  const body = grid.createTBody();
   for (const values of rows) {
     const row = body.insertRow();
-    for (const value of values) row.insertCell().append(value instanceof Node ? value : String(value ?? missing));
+    if (stacked) row.setAttribute('role', 'row');
+    values.forEach((value, index) => {
+      const cell = row.insertCell();
+      if (stacked) {
+        cell.setAttribute('role', 'cell');
+        const label = node('span', headers[index], 'mobile-field');
+        label.setAttribute('aria-hidden', 'true');
+        cell.append(label);
+      }
+      cell.append(value instanceof Node ? value : String(value ?? missing));
+    });
   }
   wrapper.append(grid);
   return wrapper;
@@ -183,8 +203,8 @@ function render(market) {
     }
     const alerts = [];
     if (!price || now - price > 3600000) alerts.push(price ? t('価格更新が遅れています', 'Price updates delayed') : t('価格の更新時刻は未確認', 'Price update time unverified'));
-    if (officialIndexFailed || (officialIndex && (!news || now - news > 2 * 3600000 || feeds.some(feed => feed.status !== 'observed')))) {
-      alerts.push(t('一部のニュース取得に遅れがあります', 'Some news feeds are delayed'));
+    if (officialNewsDelayed(now)) {
+      alerts.push(t('ニュースの更新が遅れています', 'News updates delayed'));
     }
     if (!analysis || now - analysis > 7 * 3600000) alerts.push(analysis ?
       t('分析更新が遅れています', 'Analysis update delayed') : t('分析の更新時刻は未確認', 'Analysis update time unverified'));
@@ -269,7 +289,7 @@ function render(market) {
       retrieved_at:typeof row.volume_retrieved_at === 'number' ? iso(row.volume_retrieved_at) : row.volume_retrieved_at,
       source_url:row.volume_source}]);
   }
-  function latestReading(quote, metric) {
+  function latestReading(quote, metric, sharedTiming) {
     const group = node('div', null, 'compact-reading');
     const label = metric === 'price' ? t('参考円価格', 'Indicative JPY price') : t('最新出来高', 'Latest volume');
     group.append(node('span', label, 'market-meta'));
@@ -281,13 +301,16 @@ function render(market) {
       quote.source_url?.endsWith('/assets.json') || metric === 'volume' ? 7 * 3600000 : 36 * 3600000;
     group.append(node('strong', quote.unit && quote.unit !== 'JPY' ? format.format(quote.value) + ' ' + quote.unit : jpy(quote.value)));
     if (Date.now() - Date.parse(quote.time) > limit) group.append(node('small', t('更新遅れ', 'Delayed'), 'market-meta'));
-    const timing = node('details', null, 'reading-source');
-    timing.append(node('summary', t('時点・出典', 'Timing and source')),
-      node('p', t('観測 ', 'Observed ') + date(quote.time), 'market-meta'));
+    const timing = sharedTiming ?? node('details', null, 'reading-source');
+    if (!sharedTiming) {
+      timing.append(node('summary', t('時点・出典', 'Timing and source')));
+      group.append(timing);
+    }
+    const observed = node('p', label + ' · ' + date(quote.time), 'market-meta');
+    timing.append(observed);
     const source = market.sources[quote.source_url];
-    if (source) timing.append(link(source.publisher + (source.license === 'CC BY 4.0' ? ' · CC BY 4.0' : ''),
+    if (source) observed.append(' · ', link(source.publisher + (source.license === 'CC BY 4.0' ? ' · CC BY 4.0' : ''),
       source.attribution ?? quote.source_url));
-    group.append(timing);
     return group;
   }
   const updateReadings = renderHomeQuotes(market.home_market, {node,link,t,date,format,jpy,names,sources:market.sources,
@@ -568,6 +591,8 @@ function render(market) {
     const symbol = $('directory-asset').value;
     if (!symbol) return;
     const card = $('quotes');
+    const venuesOpen = card.dataset.asset === symbol && card.querySelector('.directory-venues')?.open;
+    card.dataset.asset = symbol;
     const reference = presentQuote(symbol);
     const links = node('ul');
     const checkedOperators = new Map();
@@ -587,10 +612,15 @@ function render(market) {
       for (const [mode, source] of references) item.append(link(modes[mode], source), ' ');
       links.append(item);
     }
-    card.replaceChildren(node('h2', assetTitle(symbol) + ' · ' + symbol),
-      latestReading(reference, 'price'), node('h3', t('個人向け現物取扱を確認済み', 'Documented individual spot access')),
-      links.childElementCount ? links : node('p', t('個人向け現物取扱は未確認です。', 'Individual spot access is unverified.')),
-      link(t('分析を開く', 'Open analysis'), '#signals/' + encodeURIComponent(symbol) + '/chart'));
+    card.replaceChildren(node('h2', assetTitle(symbol) + ' · ' + symbol), latestReading(reference, 'price'),
+      link(t('価格グラフ・分析', 'Price charts and analysis'), '#signals/' + encodeURIComponent(symbol) + '/chart'));
+    if (links.childElementCount) {
+      const details = node('details', null, 'directory-venues source-details');
+      details.open = Boolean(venuesOpen);
+      const count = format.format(links.childElementCount);
+      details.append(node('summary', t('個人向け現物取扱 · ', 'Retail spot access · ') + count + t('業者', ' operators')), links);
+      card.append(details);
+    } else card.append(node('p', t('個人向け現物取扱は未確認です。', 'Individual spot access is unverified.'), 'caption'));
     if (changePortrait) {
       disposePortrait?.();
       const portrait = makePortrait(symbol);
@@ -603,13 +633,11 @@ function render(market) {
   const choices = symbols.map(symbol => [symbol, symbol]);
   selectOptions($('news-asset'), choices, t('すべての通貨・市場全体', 'All assets and market-wide'));
   selectOptions($('profile-asset'), choices, t('すべての通貨', 'All assets'));
-  $('news-status').hidden = news.feed_state === 'observed';
-  $('news-status').textContent = t('金融庁RSSは現在取得できません。', 'The FSA feed is unavailable.');
   const concernsAsset = (entry, symbol) => entry.symbol === symbol || (entry.symbols ?? []).includes(symbol);
   function newsCards(parent, entries, empty) {
     parent.replaceChildren();
     for (const entry of entries) {
-      const card = node('article', null, 'motion-panel news-note');
+      const card = node('article', null, 'news-note');
       const display = values => values[english ? 1 : 0];
       const states = {
         published: t('公表済み', 'Published'),
@@ -618,27 +646,28 @@ function render(market) {
           ? t('予定時刻を経過・実施未確認', 'Scheduled time passed; pending confirmation') : t('予定', 'Scheduled'),
         pre_activation_review: t('有効化前の再検証・新日程未確認', 'Pre-activation re-verification; new date unconfirmed'),
       };
-      card.append(node('h2', display(entry.title)));
-      card.append(node('p', [
+      const published = /^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at);
+      const event = entry.event_at ? date(entry.event_at) : entry.event_date;
+      card.append(node('h2', display(entry.title)), node('p', [
         entry.symbol ?? entry.symbols?.join(' / ') ?? t('市場全体', 'Market-wide'),
-        states[entry.state] ?? missing,
-        (entry.date_kind === 'observed' ? t('差分確認 ', 'Change observed ') : t('公表 ', 'Published ')) + (/^\d{4}-\d{2}-\d{2}$/.test(entry.published_at) ? entry.published_at : date(entry.published_at)),
-        t('発生日 ', 'Event date ') + (entry.event_at ? date(entry.event_at) : entry.event_date ?? missing),
-      ].join(' · '), 'caption'));
-      for (const [title, text] of [[t('変更点', 'What changed'), entry.change], [t('重要な理由', 'Why it matters'), entry.why]]) {
-        card.append(node('h3', title), node('p', display(text)));
-      }
-      card.append(node('h3', t('次の確認点', 'What to check next')), node('p', display(entry.next)),
+        entry.state === 'published' ? null : states[entry.state],
+        entry.date_kind === 'observed' ? t('確認 ', 'Observed ') + published : published,
+        event && event !== published ? t('発生日 ', 'Event ') + event : null,
+      ].filter(Boolean).join(' · '), 'caption'), node('p', display(entry.change)));
+      const details = node('details', null, 'source-details');
+      details.append(node('summary', t('影響・今後の予定・出典', 'Impact, next steps and sources')),
+        node('p', display(entry.why)), node('p', display(entry.next)),
         link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
       for (const reference of entry.references ?? []) {
-        card.append(document.createTextNode(' · '), link(reference.label, reference.url));
+        details.append(document.createTextNode(' · '), link(reference.label, reference.url));
       }
-      if (entry.related) card.append(document.createTextNode(' · '), link('XLS-66', entry.related));
-      if (entry.amendments) card.append(document.createTextNode(' · '),
+      if (entry.related) details.append(document.createTextNode(' · '), link('XLS-66', entry.related));
+      if (entry.amendments) details.append(document.createTextNode(' · '),
         link(t('公式改正一覧（外部）', 'Official amendments (external)'), entry.amendments));
+      card.append(details);
       parent.append(card);
     }
-    if (!entries.length) parent.append(node('p', empty, 'caption'));
+    if (!entries.length && empty) parent.append(node('p', empty, 'caption'));
   }
   function renderNews(parent, entries, empty) {
     newsCards(parent, entries.filter(entry => !entry.technical_log), empty);
@@ -658,21 +687,27 @@ function render(market) {
   function topicComparison(host, symbol) {
     for (const topic of news.topics ?? []) {
       if (symbol && !topic.rows.some(row => row.symbol === symbol)) continue;
-      const section = node('section', null, 'signal-card');
-      section.append(node('h2', t(...topic.title)),
-        table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('目標時期', 'Target')],
-          topic.rows.map(row => [link(row.symbol, row.url), t(...row.stage), t(...row.target)])));
-      if (topic.id === 'post-quantum') {
-        section.append(link(t('編集方針・訂正窓口', 'Editorial policy and corrections'), (english ? '/en/' : '/') + 'terms/#research-policy'));
-        const checks = node('div', null, 'quantum-checks');
-        checks.dataset.assets = topic.rows.map(row => row.symbol).join(' ');
-        section.append(checks);
-        renderQuantumChecks(checks);
-        for (const row of topic.rows.filter(row => row.change_on)) {
-          section.append(node('p', row.symbol + ' · ' + t('対応の公表 ', 'Support announced ') + row.change_on + ' UTC', 'caption'));
-        }
-      }
-      if (topic.context) {
+      const section = node('section', null, 'topic-comparison');
+      const quantum = topic.id === 'post-quantum';
+      const base = t('/', '/en/');
+      const comparison = table([t('銘柄', 'Asset'), t('対応段階', 'Stage'), t('今後の予定', 'What’s next')],
+        topic.rows.map(row => {
+          const stage = node('span', t(...(row.short_stage ?? row.stage)));
+          const age = Date.now() - Date.parse(row.change_on);
+          if (Number.isFinite(age) && age >= 0 && age <= 14 * DAY * 1000) {
+            const release = node('time', row.change_on + t(' 公表', ' announced'), 'quantum-edition');
+            release.dateTime = row.change_on;
+            stage.append(release);
+          }
+          const source = quantum ? base + 'assets/' + row.symbol.toLowerCase() + '/#quantum' : row.url;
+          return [link(row.symbol, source), stage, t(...(row.short_target ?? row.target))];
+        }));
+      comparison.classList.add('quantum-summary');
+      comparison.querySelector('table').classList.add('quantum-table');
+      section.append(node('h2', t(...topic.title)), comparison);
+      if (quantum) {
+        section.append(link(t('根拠・出典', 'Evidence and sources'), base + 'quantum-readiness/#quantum-evidence'));
+      } else if (topic.context) {
         const note = node('p', t(...topic.context.text), 'caption');
         note.append(document.createTextNode(' '), link(topic.context.label, topic.context.url));
         section.append(note);
@@ -681,21 +716,27 @@ function render(market) {
     }
   }
   let officialIndexRequest;
-  let officialIndexReceivedAt;
   let officialIndexAttemptedAt = 0;
   let officialAssetHost;
   let officialProfileHost;
   const officialSources = news.official_feeds ?? [];
-  const monitored = new Set(officialSources.map(feed => feed.asset).filter(Boolean));
-  function renderQuantumChecks(host) {
+  function officialNewsDelayed(now = Date.now()) {
+    if (!officialIndex) return officialIndexFailed;
+    const age = now - Date.parse(officialIndex.checked_at);
+    const hasSuccessfulSource = Object.values(officialIndex.sources).some(feed => {
+      const elapsed = now - Date.parse(feed.last_success);
+      return elapsed >= 0 && elapsed < 2 * 3600000;
+    });
+    return age > 2 * 3600000 || !hasSuccessfulSource;
+  }
+  function renderQuantumDiagnostics(host) {
     const assets = officialIndex?.quantum?.assets ?? {};
     const states = {unchanged:t('監視対象の公式資料に新規発表なし', 'No new announcement in monitored sources'),
       changed:t('公式資料の更新あり・段階は確認中', 'Official source updated; stage under review'),
       baseline:t('初回確認済み', 'Initial check complete'),
       unavailable:t('取得失敗', 'Fetch failed')};
     host.replaceChildren(table([t('銘柄', 'Asset'), t('毎日の確認結果', 'Daily check'),
-      t('前回の差分', 'Last change')], host.dataset.assets.split(' ').map(symbol => {
-      const row = assets[symbol];
+      t('前回の差分', 'Last change')], Object.entries(assets).map(([symbol, row]) => {
       const update = row?.change;
       return [symbol, states[row?.state] ?? t('未確認', 'Unverified'),
         update && /^https:\/\/github\.com\//.test(update[0]) ? link(date(update[1]), update[0]) : '—'];
@@ -748,7 +789,7 @@ function render(market) {
       if (item.edited && item.change) card.append(node('p', t(...item.change)));
       list.append(card);
     }
-    if (officialIndexFailed || (officialIndex && Date.now() - Date.parse(officialIndex.checked_at) > 2 * 3600000)) {
+    if (officialNewsDelayed()) {
       host.append(node('p', t('一部の公式ニュースに更新遅れがあります。', 'Some official news feeds are delayed.'), 'caption'));
     }
     if (releases.length) {
@@ -771,7 +812,7 @@ function render(market) {
       const group = node('details', null, 'motion-panel');
       group.dataset.group = 'quantum';
       group.open = open.has('quantum');
-      group.append(node('summary', t('量子耐性の比較と更新', 'Post-quantum comparison and checks')), comparison);
+      group.append(node('summary', t('量子耐性比較', 'Post-quantum comparison')), comparison);
       host.append(group);
     }
   }
@@ -790,7 +831,7 @@ function render(market) {
       entries.set(key, {...item, published_at:feed?.published_at ?? item.published_at,
         retrieved_at:item.retrieved_at ?? feed?.retrieved_at, headline:t(...item.title)});
     }
-    const items = todayHeadlines([...entries.values()], now);
+    const items = todayHeadlines([...entries.values()].filter(item => !item.technical_log), now);
     const list = $('today-news');
     list.replaceChildren();
     for (const item of items) {
@@ -805,45 +846,70 @@ function render(market) {
       row.append(node('div', who || item.publisher || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
       list.append(row);
     }
-    if (!items.length) list.append(node('p', t('日本時間の当日公表を確認できた記事は0件です。',
-      'No items with a verified publication time today in Japan.'), 'today-empty'));
+    if (!items.length) list.append(node('p', t('今日の掲載はまだありません。', 'No stories posted for today yet.'), 'today-empty'));
   }
   function renderOfficialIndex(host = $('official-news-index'), symbol = $('news-asset').value,
     category = $('news-category').value, cutoff = $('news-date').value) {
-    const diagnosticsOpen = host.querySelector('.news-operations')?.open;
+    const expanded = new Set([...host.querySelectorAll('details[open]')].map(item => item.dataset.group));
     host.replaceChildren();
-    const feeds = officialSources.filter(feed => (!symbol || !feed.asset || feed.asset === symbol) &&
-      (!category || feed.category === category || !feed.asset));
-    if (!feeds.length) return;
-    const section = node('section', null, 'signal-card');
-    section.append(node('h2', t('公式発表の新着リンク', 'Latest official releases')));
     if (!officialIndex) {
-      section.append(node('p', t('公式発表の更新状況を取得できません。', 'Official feed status is unavailable.'), 'caption'));
-      host.append(section);
+      if (officialIndexFailed) host.append(node('p', t('公式発表を一時的に取得できません。', 'Official releases are temporarily unavailable.'), 'caption'));
       return;
     }
     const seen = new Set(news.items.filter(item => item.url).map(item => officialKey(item.url)));
-    const diagnostics = node('details', null, 'news-operations');
-    diagnostics.open = Boolean(diagnosticsOpen);
-    diagnostics.append(node('summary', t('取得状況と定刻実行', 'Feed and schedule details')));
-    const stale = Date.now() - Date.parse(officialIndex.checked_at) > 3 * 3600000;
+    const collected = officialSources.filter(feed => !symbol || !feed.asset || feed.asset === symbol)
+      .flatMap(collectOfficialItems).filter(item => {
+        const key = officialKey(item.url);
+        if ((symbol && !concernsAsset(item, symbol)) || (category && item.category !== category) ||
+            (cutoff && publicationDay(item.published_at) < cutoff) || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+    if (!collected.length) return;
+    const section = node('section', null, 'official-release-list');
+    section.append(node('h2', t('公式発表', 'Official releases')));
+    if (officialNewsDelayed()) section.append(node('p', t('公式発表の更新が遅れています。', 'Official releases are delayed.'), 'caption'));
+    function releaseList(entries) {
+      const list = node('ul');
+      for (const item of entries) {
+        const row = node('li');
+        row.append(link(item.headline, item.url), node('small', date(item.published_at) + ' · ' + item.publisher));
+        list.append(row);
+      }
+      return list;
+    }
+    const announcements = collected.filter(item => !item.technical_log);
+    const software = collected.filter(item => item.technical_log);
+    if (announcements.length) section.append(releaseList(announcements.slice(0,8)));
+    function moreReleases(entries, group, label) {
+      if (!entries.length) return;
+      const more = node('details', null, 'source-details');
+      more.dataset.group = group;
+      more.open = expanded.has(group);
+      more.append(node('summary', label), releaseList(entries));
+      section.append(more);
+    }
+    moreReleases(announcements.slice(8), 'more', t('その他の公式発表', 'More official releases'));
+    moreReleases(software, 'software', t('開発リリース', 'Software releases'));
+    host.append(section);
+  }
+  function renderNewsDiagnostics() {
+    const diagnostics = $('news-operations-body');
+    const historyOpen = diagnostics.querySelector('details')?.open;
+    diagnostics.replaceChildren();
+    if (!officialIndex) {
+      diagnostics.append(node('p', t('監視記録を確認できません。', 'Monitoring records are unavailable.'), 'caption'));
+      return;
+    }
     const succeeded = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
-    if (stale || officialIndexFailed) section.append(node('p', t('公式発表の取得に遅れがあります。',
-      'Official news feeds are delayed.'), 'caption'));
-    diagnostics.append(node('p', t('銘柄別に監視 ', 'Assets monitored ') + monitored.size + ' · ' +
-      t('取得成功 ', 'Sources retrieved ') + succeeded + '/' + officialSources.length, 'caption'),
-      node('p', t('最終確認 ', 'Last check ') + date(officialIndex.checked_at), 'caption'));
+    diagnostics.append(node('p', t('ニュース取得に成功した配信元 ', 'News sources retrieved ') +
+      succeeded + '/' + officialSources.length + ' · ' + t('最終確認 ', 'Last check ') + date(officialIndex.checked_at)));
+    if (news.feed_state !== 'observed') diagnostics.append(node('p', t('市場スナップショットの金融庁RSSは未取得です。',
+      'The market snapshot has no FSA RSS result.'), 'caption'));
     if (officialIndex.run?.requested_by === 'scheduled_market_recovery') diagnostics.append(node('p',
       t('市場の定刻起動からニュースの遅延を補完しました。', 'The scheduled market job recovered a delayed news refresh.'), 'caption'));
     if (officialIndex.run?.requested_by === 'freshness_watchdog') diagnostics.append(node('p',
       t('鮮度監視からニュースの遅延を補完しました。', 'The freshness monitor recovered a delayed news refresh.'), 'caption'));
-    if (!symbol) {
-      const published = Math.max(0, ...feeds.flatMap(feed => collectOfficialItems(feed))
-        .map(item => Date.parse(item.published_at)).filter(Number.isFinite));
-      if (published) diagnostics.append(node('p', t('索引の最新公表 ', 'Latest publication in index ') + date(published) + ' · ' +
-        t('画面受信 ', 'Received by this page ') + date(officialIndexReceivedAt), 'caption'));
-    } else if (!monitored.has(symbol)) section.append(node('p', t('銘柄別の公式配信は未接続です。',
-      'No asset-specific official feed is connected.'), 'caption'));
     const scheduled = officialIndex.last_scheduled;
     if (scheduled?.trigger === 'schedule' && /^\d{1,20}$/.test(scheduled.run_id)) {
       diagnostics.append(link(t('最終定刻実行 ', 'Last scheduled run ') + date(scheduled.checked_at),
@@ -852,8 +918,9 @@ function render(market) {
       if (Date.now() - Date.parse(scheduled.checked_at) > 2 * 3600000) diagnostics.append(node('p',
         t('直近の毎時定刻起動は未確認です。', 'Recent scheduled hourly runs are unverified.'), 'caption'));
     } else diagnostics.append(node('p', t('定刻実行は確認待ちです。', 'Scheduled execution has yet to be verified.'), 'caption'));
-    if (!symbol && officialIndex.scheduled_history?.length > 1) {
+    if (officialIndex.scheduled_history?.length > 1) {
       const details = node('details');
+      details.open = Boolean(historyOpen);
       details.append(node('summary', t('定刻実行履歴', 'Scheduled run history')));
       const runs = node('ul');
       for (const run of officialIndex.scheduled_history.slice(-12).reverse()) {
@@ -867,27 +934,12 @@ function render(market) {
       details.append(runs);
       diagnostics.append(details);
     }
-    for (const feed of feeds) {
-      const source = officialIndex.sources?.[feed.id];
-      const list = node('ul');
-      for (const item of collectOfficialItems(feed)) {
-        const key = officialKey(item.url);
-        if ((symbol && !concernsAsset(item, symbol)) || (category && item.category !== category) ||
-            seen.has(key) || (cutoff && publicationDay(item.published_at) < cutoff)) continue;
-        seen.add(key);
-        const row = node('li');
-        row.append(link(item.headline, item.url), node('small', ' · ' + t('公表 ', 'Published ') + date(item.published_at)));
-        list.append(row);
-      }
-      if ((symbol || category) && !list.childElementCount && (!symbol || symbol !== feed.asset)) continue;
-      const heading = node('h3');
-      heading.append(link(t(...feed.name), feed.terms));
-      if (source?.status !== 'observed') heading.append(' · ', source ?
-        t('取得失敗・保存済み', 'Fetch failed · saved results') : t('取得未確認', 'Unverified'));
-      section.append(heading);
-      if (list.childElementCount) section.append(list);
-    }
-    host.append(section, diagnostics);
+    diagnostics.append(node('h3', t('量子耐性の監視履歴', 'Post-quantum monitoring')));
+    const quantum = node('div');
+    diagnostics.append(quantum);
+    renderQuantumDiagnostics(quantum);
+    diagnostics.append(link(t('配信元別の監視記録（JSON）', 'Monitoring records by source (JSON)'),
+      'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json'));
   }
   function loadOfficialIndex() {
     if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
@@ -921,7 +973,6 @@ function render(market) {
       const checkedAt = Date.parse(data.checked_at);
       if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) return;
       officialIndex = data;
-      officialIndexReceivedAt = Date.now();
       if (data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
       officialIndexFailed = false;
     }).catch(() => { officialIndexFailed = true; }).finally(() => {
@@ -930,7 +981,7 @@ function render(market) {
       updateReadings?.();
       refreshMarketTable();
       refreshGainers();
-      for (const host of document.querySelectorAll('.quantum-checks')) renderQuantumChecks(host);
+      if ($('monitoring').open) renderNewsDiagnostics();
       if (!$('directory').hidden) showDirectory();
       renderToday();
       if (!$('news').hidden) renderOfficialIndex();
@@ -947,7 +998,7 @@ function render(market) {
       renderToday();
     }
     if (!$('home').hidden || !$('directory').hidden || !$('news').hidden || !$('signals').hidden ||
-        (!$('profiles').hidden && officialProfileHost?.isConnected)) {
+        (!$('profiles').hidden && officialProfileHost?.isConnected) || (!$('about').hidden && $('monitoring').open)) {
       loadOfficialIndex();
     }
   }
@@ -975,7 +1026,14 @@ function render(market) {
       (!category || entry.category === category) &&
       (!after || publicationDay(entry.published_at) >= after));
     $('news-themes').replaceChildren();
-    if (!category || category === 'protocol') topicComparison($('news-themes'), asset);
+    if (!category || category === 'protocol') {
+      const comparison = node('details', null, 'source-details');
+      topicComparison(comparison, asset);
+      if (comparison.childElementCount) {
+        comparison.prepend(node('summary', t('量子耐性比較', 'Post-quantum comparison')));
+        $('news-themes').append(comparison);
+      }
+    }
     renderNews($('news-list'), selected, t('登録済みニュースに該当する項目はありません。', 'No indexed news matches the filters.'));
     if (!$('news').hidden) {
       loadOfficialIndex();
@@ -1246,17 +1304,22 @@ function render(market) {
     const biography = $('profile-list');
     for (const [symbol, guide] of Object.entries(guides)) {
       if (!names.has(symbol)) continue;
-      const item = node('article', null, 'motion-panel');
-      item.classList.add('asset-guide');
+      const item = node('article', null, 'asset-guide');
       item.dataset.symbol = symbol;
       item.append(node('h2', symbol + (english ? '' : ' · ' + names.get(symbol))));
       const portrait = makePortrait(symbol);
       if (portrait) item.append(portrait);
-      for (const paragraph of guide[t('ja', 'en')]) item.append(node('p', paragraph));
+      const [intro, ...paragraphs] = guide[t('ja', 'en')];
+      item.append(node('p', intro));
+      const background = node('details', null, 'source-details guide-background');
+      background.append(node('summary', t('仕組み・用途・注意点', 'How it works, uses and risks')),
+        ...paragraphs.map(paragraph => node('p', paragraph)),
+        link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
       if (supplemental[symbol]) {
-        item.append(link(t('国内業者が公開した取扱情報', 'Domestic operator’s product disclosure'),
+        background.append(' · ', link(t('国内業者が公開した取扱情報', 'Domestic operator’s product disclosure'),
           supplemental[symbol].source_url));
       }
+      item.append(background);
       const operators = node('details', null, 'guide-operators');
       const reportedOperators = reported.get(symbol) ?? [];
       operators.append(node('summary', t('国内取扱情報', 'Domestic availability') + ' · ' + reportedOperators.length),
@@ -1264,7 +1327,7 @@ function render(market) {
         venueEvidence(symbol),
         node('p', t('金融庁登録への取扱記載 ', 'Handling reported to the FSA ') + registry.observed_at, 'caption'),
         operatorLinks(reportedOperators));
-      item.append(operators, link(t('公式資料・出典（外部）', 'Official sources (external)'), guide.source));
+      item.append(operators);
       $('profile-list').append(item);
     }
     const list = node('ul', null, 'market-directory');
@@ -1282,18 +1345,9 @@ function render(market) {
       $('profile-asset').value = selected ?? '';
       biography.toggleAttribute('data-single', Boolean(selected));
       for (const guide of guideSections) guide.hidden = Boolean(selected && guide.dataset.symbol !== selected);
-      const namesOnFile = selected ? reported.get(selected) ?? [] : [];
       const related = selected ? news.items.filter(entry => concernsAsset(entry, selected)) : [];
       const region = $('profile-news');
-      const state = news.release_state?.[selected];
-      const empty = state === 'hourly'
-        ? t('最新の取得結果は公式発表欄をご覧ください。', 'See the official releases below for the latest items.')
-        : state === 'observed'
-        ? t('取得したリリース一覧に公開済みの項目はありません。', 'The retrieved release list contains no published items.')
-        : state === 'unavailable'
-          ? t('この通貨の公式リリースを取得できませんでした。', 'This asset’s official releases could not be retrieved.')
-          : t('この通貨のニュース収集範囲は確認中です。', 'News coverage for this asset is unverified.');
-      renderNews(region, related, empty);
+      renderNews(region, related, '');
       region.hidden = !selected;
       if (selected) {
         officialProfileHost = node('div');
@@ -1301,12 +1355,7 @@ function render(market) {
         region.append(officialProfileHost);
         renderOfficialIndex(officialProfileHost, selected, '', '');
         loadOfficialIndex();
-        const heading = node('h2', selected + (english ? '' : ' · ' + names.get(selected)));
-        const evidence = node('p', t('登録一覧の取扱記載 ', 'FSA reported handling '), 'caption');
-        evidence.append(operatorLinks(namesOnFile));
-        const status = node('p', t('購入可否・取引方式 ', 'Purchase availability and market type '), 'caption');
-        status.append(venueEvidence(selected));
-        region.prepend(heading, evidence, status);
+        if (related.length) region.prepend(node('h2', t('関連ニュース', 'Related news')));
         for (const migration of registry.migrations ?? []) {
           if (migration.previous !== selected && migration.current !== selected) continue;
           const notice = node('p', migration.previous === 'TON'
@@ -1368,12 +1417,28 @@ function render(market) {
       renderAssetNews(officialAssetHost, symbol);
       loadOfficialIndex();
     }};
+  $('monitoring').addEventListener('toggle', () => {
+    if (!$('monitoring').open) return;
+    renderNewsDiagnostics();
+    loadOfficialIndex();
+  });
   function activateDeferredSections() {
     refreshVisibleNews();
     if (!$('news').hidden) renderOfficialIndex();
     if (!$('about').hidden) {
       renderOperatorCoverage();
       renderDataCoverage();
+      if (location.hash === '#about/monitoring') {
+        $('monitoring').open = true;
+        $('monitoring').scrollIntoView({block:'start'});
+      } else if (location.hash === '#about/onchain') {
+        $('onchain-evidence').open = true;
+        $('onchain-evidence').scrollIntoView({block:'start'});
+      }
+      if ($('monitoring').open) {
+        renderNewsDiagnostics();
+        loadOfficialIndex();
+      }
     }
     if (!$('directory').hidden && !directoryRequested) {
       directoryRequested = true;
