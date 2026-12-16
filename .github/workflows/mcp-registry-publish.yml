@@ -1,0 +1,70 @@
+name: Publish Crypto Intelligence to MCP Registry
+on:
+  push:
+    branches: [main]
+    paths:
+      - server.json
+      - .github/workflows/mcp-registry-publish.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ci-mcp-registry-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Confirm live MCP before registration
+        shell: python
+        run: |
+          import json, urllib.request
+          from pathlib import Path
+          meta=json.loads(Path("server.json").read_text())
+          url=meta["remotes"][0]["url"]
+          assert url=="https://crypto-intelligence.pages.dev/mcp"
+          body={"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"registry-check","version":"1"}}}
+          req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream","User-Agent":"CryptoIntelligence-MCP-Registry/1.0"})
+          with urllib.request.urlopen(req,timeout=25) as res:
+              info=json.load(res)["result"]["serverInfo"]
+          assert info["name"]=="crypto-intelligence" and info["version"]==meta["version"]
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+      - name: Download and verify official publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL --max-time 60 -o "$archive" "$base/$archive"
+          curl -fsSL --max-time 60 -o "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Authenticate with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+      - name: Register server
+        run: ./mcp-publisher publish --skip-existing
+      - name: Verify public Registry listing
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse, time
+          from pathlib import Path
+          meta=json.loads(Path("server.json").read_text())
+          url="https://registry.modelcontextprotocol.io/v0.1/servers?"+urllib.parse.urlencode({"search":meta["name"],"limit":100})
+          for i in range(6):
+              with urllib.request.urlopen(url,timeout=20) as res:
+                  rows=json.load(res)["servers"]
+              for row in rows:
+                  s=row["server"]
+                  if s["name"].lower()==meta["name"].lower() and s["version"]==meta["version"] and any(r["url"]==meta["remotes"][0]["url"] for r in s.get("remotes",[])):
+                      print("VERIFIED PUBLIC REGISTRY:",s["name"],s["version"])
+                      raise SystemExit(0)
+              time.sleep(10)
+          raise SystemExit("Registry listing not verified")
