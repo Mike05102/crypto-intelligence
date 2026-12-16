@@ -116,6 +116,64 @@ def home_schema(origin, path, language, title, description, brief):
     return json.dumps({'@context':'https://schema.org','@graph':graph}, ensure_ascii=True).replace('<', '\\u003c')
 
 
+def quantum_widget(output, origin, public, market, language):
+    """First-party editorial comparison for voluntary third-party embedding."""
+    topic = next((row for row in market['news']['topics'] if row['id'] == 'post-quantum'), None)
+    if not topic:
+        return ''
+    ja = language == 'ja'
+    index = int(not ja)
+    base = '/' if ja else '/en/'
+    path = base + 'widgets/quantum/'
+    page_url = origin + base + 'quantum-readiness/'
+    landing = page_url + '?utm_source=embed&utm_medium=referral&utm_campaign=quantum_widget'
+    title = '暗号資産の量子耐性比較' if ja else 'Crypto quantum readiness'
+    columns = ('銘柄', '対応段階', '今後の予定') if ja else ('Asset', 'Stage', 'Next steps')
+    rows = []
+    for row in topic['rows']:
+        symbol = escape(row['symbol'])
+        stage = escape(row.get('short_stage', row['stage'])[index])
+        target = escape(row.get('short_target', row['target'])[index])
+        rows.append(f'<tr><th scope="row">{symbol}</th><td>{stage}</td><td>{target}</td></tr>')
+    headings = ''.join(f'<th scope="col">{escape(label)}</th>' for label in columns)
+    note = ('公表された対応状況・目標。ネットワーク全体の安全性を保証するものではありません。' if ja else
+            'Published stages and targets; not a guarantee of network-wide security.')
+    cta = '詳細比較・出典を見る' if ja else 'Full comparison and sources'
+    policy = 'noindex,follow' if public else 'noindex,nofollow'
+    checked = '出典確認日' if ja else 'Sources checked'
+    checked_on = escape(str(topic.get('reviewed_on', '')))
+    document = f"""<!doctype html>
+<html lang="{language}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="{policy}">
+<link rel="canonical" href="{escape(page_url, quote=True)}">
+<title>{title} | Crypto Intelligence</title>
+<style>
+* {{box-sizing:border-box}} body {{margin:0;background:#111923;color:#eef5ff;font:14px/1.45 system-ui,sans-serif}}
+main {{padding:12px;max-width:820px;margin:auto}} h1 {{font-size:18px;margin:0 0 10px}}
+table {{width:100%;border-collapse:collapse;table-layout:fixed}} th,td {{text-align:left;padding:8px 5px;border-bottom:1px solid #344352;overflow-wrap:anywhere;vertical-align:top}}
+th:first-child {{width:16%;color:#92d8e7}} thead th {{color:#c7d4df;font-size:12px}} small {{display:block;color:#c5d0dc;margin:10px 0}}
+a {{color:#9de4ef}} .brand {{display:block;margin-top:8px;font-weight:600}}
+@media(max-width:360px) {{body {{font-size:12px}} main {{padding:8px}} th,td {{padding:6px 3px}}}}
+</style></head><body><main><h1>{title}</h1>
+<table><thead><tr>{headings}</tr></thead><tbody>{''.join(rows)}</tbody></table>
+<small>{note} · {checked}: {checked_on}</small>
+<a class="brand" href="{escape(landing, quote=True)}" target="_blank" rel="noopener noreferrer">{cta} · Crypto Intelligence ↗</a>
+</main></body></html>"""
+    destination = output / path.strip('/') / 'index.html'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(document, encoding='utf-8')
+    label = '無料で比較表を埋め込む' if ja else 'Embed this free comparison'
+    instructions = ('以下のHTMLをブログやサイトのHTML欄に貼り付けてください。比較表はCIの公開データに連動します。' if ja else
+                    'Paste this HTML into your website or blog. The widget follows CI’s published comparison data.')
+    snippet = (f'<iframe src="{origin}{path}" title="{title}" width="100%" height="620" '
+               'loading="lazy" style="border:0;max-width:820px" referrerpolicy="strict-origin-when-cross-origin"></iframe>')
+    preview = '比較表プレビュー' if ja else 'Widget preview'
+    return (f'<details class="source-details"><summary>{label}</summary><p>{instructions}</p>'
+            f'<p>{href(path, preview)}</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{escape(snippet)}</pre>'
+            '</details>')
+
+
 def write_quantum_pages(output, origin, public, market):
     for language, title, description in (
         ('ja', '暗号資産5銘柄の量子耐性比較',
@@ -126,7 +184,7 @@ def write_quantum_pages(output, origin, public, market):
         comparison = quantum_comparison(market, language, as_table=True)
         if not comparison:
             return []
-        body = comparison
+        body = comparison + quantum_widget(output, origin, public, market, language)
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
     return list(QUANTUM_PAGES.values())
