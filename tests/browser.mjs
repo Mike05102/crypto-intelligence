@@ -14,6 +14,12 @@ const browser = await engine.launch({
 try {
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
     const page = await browser.newPage({viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
+    // Prevent synthetic browser visits from polluting production audience metrics.
+    // Register before the first navigation and apply to every viewport.
+    const analyticsHosts = new Set(['static.cloudflareinsights.com', 'cloudflareinsights.com']);
+    await page.route(url => analyticsHosts.has(url.hostname) ||
+      url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
+
     if (viewport.width === 390) await page.addInitScript(() => { window.IntersectionObserver = undefined; });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
