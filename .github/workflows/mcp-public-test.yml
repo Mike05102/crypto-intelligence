@@ -1,0 +1,66 @@
+name: Public MCP connection test
+on:
+  push:
+    paths:
+      - '.github/workflows/mcp-public-test.yml'
+      - 'functions/mcp.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify deployed MCP handshake and all three read-only tools
+        shell: python
+        run: |
+          import json, time, urllib.request, urllib.error
+          base = "https://crypto-intelligence.pages.dev"
+          headers = {"Content-Type":"application/json","Accept":"application/json, text/event-stream","User-Agent":"CryptoIntelligence-MCP-Integration/1.0"}
+          def call(method, params=None, ident=1, version=None):
+              body = {"jsonrpc":"2.0","method":method}
+              if ident is not None: body["id"] = ident
+              if params is not None: body["params"] = params
+              h = dict(headers)
+              if version: h["MCP-Protocol-Version"] = version
+              req = urllib.request.Request(base+"/mcp", data=json.dumps(body).encode(), headers=h)
+              with urllib.request.urlopen(req, timeout=25) as res:
+                  raw = res.read(16*1024*1024)
+                  if ident is None:
+                      assert res.status == 202 and not raw
+                      return None
+                  assert res.status == 200 and "application/json" in res.headers.get("Content-Type","")
+                  obj=json.loads(raw)
+                  assert obj["jsonrpc"]=="2.0" and obj["id"]==ident and "error" not in obj, obj
+                  return obj["result"]
+          for attempt in range(10):
+              try:
+                  init=call("initialize", {"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"public-smoke","version":"1"}})
+                  assert init["serverInfo"]["name"]=="crypto-intelligence"
+                  assert init["protocolVersion"]=="2025-11-25"
+                  break
+              except Exception as exc:
+                  print("Handshake attempt",attempt+1,type(exc).__name__,flush=True)
+                  if attempt==9: raise
+                  time.sleep(20)
+          v=init["protocolVersion"]
+          call("notifications/initialized",ident=None,version=v)
+          assert call("ping",version=v)=={}
+          listed=call("tools/list",version=v)
+          expected={"get_market_brief":("market-brief.json",{"built_at","movers"}),"get_signal_coverage":("signal-coverage.json",{"built_at","assets"}),"get_spike_research":("spike-research.json",{"patterns","replication"})}
+          assert {t["name"] for t in listed["tools"]}==set(expected)
+          for name,(path,keys) in expected.items():
+              result=call("tools/call",{"name":name,"arguments":{}},version=v)
+              assert not result.get("isError"), name
+              payload=json.loads(result["content"][0]["text"])
+              assert payload["source"]==base+"/"+path
+              assert keys<=payload["data"].keys()
+              print("PASS",name,flush=True)
+          req=urllib.request.Request(base+"/mcp",data=b'{}',headers={**headers,"Origin":"https://invalid.example"})
+          try:
+              urllib.request.urlopen(req,timeout=15)
+              raise AssertionError("Foreign origin accepted")
+          except urllib.error.HTTPError as exc:
+              assert exc.code==403, exc.code
+          print("PASS handshake, notification, ping, tool discovery, all tools, origin validation")
