@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Mike05102/crypto-intelligence",
+  "title": "Crypto Intelligence",
+  "description": "Read-only Japan crypto market briefings, signal coverage and historical gain/loss research.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/Mike05102/crypto-intelligence",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://crypto-intelligence.pages.dev/mcp"
+    }
+  ]
+}
