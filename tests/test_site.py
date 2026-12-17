@@ -6,10 +6,35 @@ from unittest.mock import patch
 from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
+from ci.search_pages import japan_listing_report, price_move_report
 from ci.site import metadata, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
+    def test_search_reports_distinguish_missing_spot_evidence_and_price_event_rates(self):
+        registry = {
+            'operators': [{'id': 'operator', 'name': 'Example', 'assets': {'BTC': 'Bitcoin', 'ETH': 'Ether'}}],
+            'source_url': 'https://example.com/register',
+            'retail_evidence': {'by_operator': {'operator': 1}, 'documented_symbols': 1,
+                                'documented_reported_pairs': 1, 'reported_pairs': 2},
+            'venue_notices': [{'symbol': 'BTC', 'operator_id': 'operator', 'modes': ['dealer'],
+                               'reviewed_at': '2026-12-03', 'retail_account_reviewed_at': '2026-12-04',
+                               'retail_account_source_url': 'https://example.com/account'}],
+        }
+        listing = japan_listing_report(registry, ['btc', 'eth'], 'en')
+        self.assertIn('/en/assets/btc/#spot-access">BTC</a></th><td>1</td><td>Dealer', listing)
+        self.assertIn('/en/assets/eth/#spot-access">ETH</a></th><td>—</td><td>—', listing)
+        groups = {'matched': {'count': 5, 'tails': {10: {'up': {'hits': 2}}, 20: {'down': {'hits': 1}}}},
+                  'comparison': {'count': 0, 'tails': {}}}
+        signals = {'rules': {'CI-S01': ('出来高急増', 'Volume surge')}, 'spike_research': {
+            'replication': {'eligible_pattern_windows': 0, 'compared_tails': 1, 'replicated_tails': 0},
+            'split': 1782864000, 'cutoff': 1797533092, 'minimum_per_group_per_period': 10,
+            'patterns': [{'rules': ['CI-S01'], 'horizons': [{'hours': 168, 'early': groups, 'late': groups}]}],
+        }}
+        report = price_move_report({'signals': signals}, 'en')
+        self.assertIn('<th scope="row">Volume surge</th><td>2/5 · —</td><td>1/5 · —</td>', report)
+        self.assertIn('data-replicated="0"', report)
+
     def test_web_analytics_is_opt_in_and_disclosed(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
             'CI_SITE_ORIGIN': 'https://project.pages.dev', 'CI_PUBLIC_BUILD': '1',
@@ -19,6 +44,7 @@ class Metadata(unittest.TestCase):
             (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
             metadata(output)
             page = (output / 'en/index.html').read_text()
+            self.assertIn('data-en="Japan crypto markets">Japan crypto markets</h1>', page)
             self.assertIn('https://static.cloudflareinsights.com/beacon.min.js', page)
             self.assertIn('https://cloudflareinsights.com/cdn-cgi/rum', page)
             self.assertIn('Cloudflare Web Analytics', (output / 'en/privacy/index.html').read_text())

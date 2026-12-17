@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 from ci.asset_pages import SYMBOL
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
+from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES
 from ci.site import CORE_GUIDES, QUANTUM_PAGES
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
@@ -156,10 +157,11 @@ def verify(revision):
     base_paths = {'/assets/', '/en/assets/'}
     guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}
     quantum_routes = set(QUANTUM_PAGES.values())
-    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes
+    research_routes = set(PRICE_MOVE_PAGES.values()) | set(JAPAN_LISTING_PAGES.values())
+    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
-    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | {
+    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | {
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
@@ -179,6 +181,13 @@ def verify(revision):
                     or any(f'id="{row["symbol"].lower()}"' not in page or f'href="{row["url"]}"' not in page
                            for row in QUANTUM['rows'])):
                 raise ValueError(f'The quantum-readiness comparison is incomplete on {route}')
+        if route in research_routes:
+            counterpart = route[3:] if language == 'en' else '/en' + route
+            other = 'ja' if language == 'en' else 'en'
+            if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page
+                    or '<table class="search-report-table">' not in page
+                    or f'href="{route}"' not in entry_pages[language]):
+                raise ValueError(f'The research report is incomplete or unlinked on {route}')
         if route in guide_paths:
             counterpart = route[3:] if language == 'en' else '/en' + route
             other = 'ja' if language == 'en' else 'en'

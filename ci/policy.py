@@ -1,4 +1,5 @@
 """Static, crawlable publisher policy pages in both supported languages."""
+import json
 from html import escape
 
 CONTACT = 'https://github.com/Mike05102/crypto-intelligence/issues'
@@ -34,6 +35,18 @@ PAGES = {
             ('Updates and unavailable data', 'Coverage and freshness can change with publication schedules, cost limits, source changes and outages. Confirm primary sources and current market terms before relying on this information.'),
             ('Operator and corrections', 'The operator is Mike05102 on GitHub. The public contact channel accepts corrections and source concerns.'),
         )),
+    },
+}
+
+
+DESCRIPTIONS = {
+    'privacy': {
+        'ja': 'Crypto Intelligenceの配信、言語設定、アクセス解析、広告とCookieの取扱方針。',
+        'en': 'How Crypto Intelligence handles site delivery, language preferences, analytics, ads and cookies.',
+    },
+    'terms': {
+        'ja': 'Crypto Intelligenceの利用条件、金融情報の免責、データ出典、分析の検証方法、運営者と訂正窓口。',
+        'en': 'Crypto Intelligence terms, financial disclaimer, data sources, research methods, operator and public corrections.',
     },
 }
 
@@ -83,14 +96,23 @@ def write_policies(output, origin, public, *, analytics=False):
                 headings += research_policy(language, base)
             noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
             localized_contact = 'Contact and corrections (public GitHub)' if language == 'en' else '問い合わせ・訂正窓口（公開GitHub）'
+            description = DESCRIPTIONS[slug][language]
+            schema = json.dumps({
+                '@context': 'https://schema.org', '@type': 'WebPage',
+                '@id': origin + path + '#webpage', 'url': origin + path, 'inLanguage': language,
+                'name': title, 'description': description, 'isPartOf': {'@id': origin + '/#website'},
+            }).replace('<', '\\u003c')
             content = f'''<!doctype html>
 <html lang="{language}">
 <head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {noindex}
+<meta name="description" content="{escape(description, quote=True)}">
+<script type="application/ld+json">{schema}</script>
 <link rel="canonical" href="{origin}{path}">
 <link rel="alternate" hreflang="ja" href="{origin}/{slug}/">
 <link rel="alternate" hreflang="en" href="{origin}/en/{slug}/">
+<link rel="alternate" hreflang="x-default" href="{origin}/{slug}/">
 <link rel="stylesheet" href="/world.css"><link rel="stylesheet" href="/crypto.css">
 <script type="module" src="/policy-language.mjs"></script>
 <title>{escape(title)} · Crypto Intelligence</title>

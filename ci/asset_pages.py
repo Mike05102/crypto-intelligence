@@ -5,7 +5,7 @@ import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
 from PIL import Image, ImageDraw, ImageFont
-from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, instant, rank_gainers,
+from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, href, instant, rank_gainers,
                          signed, spot_symbols, timestamp)
 from ci.sources import MARKET_TICKERS
 from ci.share_art import paste_portrait
@@ -62,7 +62,7 @@ def social_previews(output, market, registry, records):
     return result
 
 
-def write_pages(output, origin, public, registry, *, market=None, news=None):
+def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
     evidence = {}
@@ -132,13 +132,23 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
                 count = len({notice['operator_id'] for notice in access})
                 hint = (f'現物取扱と個人口座条件を公式資料で確認できたのは{count}業者です。注文の可否は業者の案内でご確認ください。'
                         if language == 'ja' else f'Official spot handling and individual account terms are documented for {count} operators. Confirm current order availability with the operator.')
-                links = {(operators[notice['operator_id']], notice['source_url']) for notice in access}
-                listed = ''.join(f'<li><a href="{escape(url, quote=True)}">{escape(operator)}</a></li>'
-                                 for operator, url in sorted(links))
+                links = {(operators[notice['operator_id']], notice['source_url'],
+                          notice['retail_account_source_url'], notice.get('reviewed_at') or '')
+                         for notice in access}
+                account_label = '個人口座の条件' if language == 'ja' else 'Individual account terms'
+                listed = ''.join(f'<li>{href(url, operator)} · {href(account, account_label)}'
+                                 + (f' · {timestamp(checked, language)}' if checked else '') + '</li>'
+                                 for operator, url, account, checked in sorted(links))
                 body += f'<section id="spot-access"><h2>{h2}</h2><p>{hint}</p><details class="source-details"><summary>{("業者別の出典" if language == "ja" else "Sources by operator")}</summary><ul>{listed}</ul></details></section>'
             elif market:
                 body += ('<section id="spot-access"><h2>国内の個人取扱資料</h2><p>現物取扱と個人口座条件を併せて確認できた資料は未収録です。</p></section>'
                          if language == 'ja' else '<section id="spot-access"><h2>Individual access in Japan</h2><p>No documentation for both spot handling and individual account access has been collected for this asset.</p></section>')
+            if listing_report:
+                label = '国内取引所・販売所の取扱比較' if language == 'ja' else 'Compare Japan spot listings'
+                body += f'<p><a href="{listing_report[language]}">{label}</a></p>'
+            if price_report and market.get('history', {}).get(symbol):
+                label = '仮想通貨の急騰・急落の過去検証' if language == 'ja' else 'Historical research on sharp gains and losses'
+                body += f'<p><a href="{price_report[language]}">{label}</a></p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{directory}">{index_title}</a></p>')
@@ -169,7 +179,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None):
 
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
-               search=None, image=None, actions='', social_description=None, guide_breadcrumb=True):
+               search=None, image=None, actions='', social_description=None, guide_breadcrumb=True, breadcrumb_title=None):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -184,12 +194,16 @@ def write_page(output, origin, public, language, paths, title, description, home
                f'<meta name="twitter:image" content="{origin}{image}">\n'
                f'<meta property="og:image:alt" content="{escape(title, quote=True)}">' if image else '')
     directory = routes()[language]
-    crumbs = [(home_label, base)]
+    crumbs = [('ホーム' if language == 'ja' else 'Home', base)]
     if guide_breadcrumb and path != directory:
         crumbs.append((LABELS[language][0], directory))
-    crumbs.append((title, path))
+    crumbs.append((breadcrumb_title or title, path))
+    crumb_links = ''.join(f'<li><a href="{link}">{escape(label)}</a></li>' for label, link in crumbs[:-1])
+    crumb_label = 'パンくずリスト' if language == 'ja' else 'Breadcrumb'
+    crumb_nav = (f'<nav class="ci-breadcrumb" aria-label="{crumb_label}"><ol>{crumb_links}'
+                 f'<li aria-current="page">{escape(crumbs[-1][0])}</li></ol></nav>')
     crumb_id = origin + path + '#breadcrumb'
-    page = {'@type':'WebPage', 'name':search_title, 'description':description, 'url':origin + path,
+    page = {'@type':'WebPage', '@id':origin + path + '#webpage', 'name':search_title, 'description':description, 'url':origin + path,
             'inLanguage':language, 'isPartOf':{'@id':origin + '/#website'}, 'breadcrumb':{'@id':crumb_id}}
     breadcrumb = {'@type':'BreadcrumbList', '@id':crumb_id, 'itemListElement':[
         {'@type':'ListItem', 'position':number, 'name':name, 'item':origin + item}
@@ -231,7 +245,7 @@ def write_page(output, origin, public, language, paths, title, description, home
 <body>
 <header class="world-header"><a href="{base}?lang={language}">{home_label}</a>
 <a lang="{alternate}" href="{paths[alternate]}">{'English' if alternate == 'en' else '日本語'}</a></header>
-<main class="world-main world-article"><h1>{escape(title)}</h1>{actions}{body}</main>
+<main class="world-main world-article">{crumb_nav}<h1>{escape(title)}</h1>{actions}{body}</main>
 <footer class="world-footer"><a href="{base}privacy/">{privacy}</a><a href="{base}terms/">{terms}</a></footer>
 </body></html>
 '''

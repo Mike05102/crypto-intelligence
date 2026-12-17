@@ -10,17 +10,25 @@
 <link rel="stylesheet" href="world.css">
 <link rel="stylesheet" href="terminal.css">
 <link rel="stylesheet" href="crypto.css">
+<link rel="preload" href="/market.json" as="fetch" crossorigin="anonymous">
 <script type="module" src="app.mjs"></script>
 </head>
 <body class="ci-app">
 <div class="ci-shell">
   <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><button id="language" type="button">English</button></header>
-  <nav class="terminal-nav" id="navigation" aria-label="Navigation"></nav>
+  <nav class="terminal-nav" id="navigation" aria-label="Navigation">
+    <a href="#home" aria-current="page" data-ja="ホーム" data-en="Home">ホーム</a>
+    <a href="#directory" data-ja="銘柄一覧" data-en="Markets">銘柄一覧</a>
+    <a href="#signals" data-ja="分析" data-en="Analysis">分析</a>
+    <a href="#profiles" data-ja="通貨紹介" data-en="Asset guide">通貨紹介</a>
+    <a href="#news" data-ja="ニュース" data-en="News">ニュース</a>
+    <a href="#about" data-ja="出典" data-en="Sources">出典</a>
+  </nav>
 </div>
 <main class="world-main">
   <p id="load" role="status"></p>
   <section id="home">
-    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets"></h1>
+    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets">国内暗号資産市場</h1>
       <div id="market-freshness"><time id="observed" hidden></time><p id="market-refresh-alert" hidden></p></div></div>
     <section id="market-gainers" aria-labelledby="gainers-title">
       <header class="market-section-heading"><h2 id="gainers-title" data-ja="24時間上昇率 TOP3" data-en="Top 3 24-hour gainers">24時間上昇率 TOP3</h2></header>
@@ -29,9 +37,9 @@
       <p class="market-meta"><a href="https://alternative.me/crypto/api/">Data from Alternative.me</a></p>
     </section>
     <div class="market-overview">
-      <section class="market-news"><header class="market-section-heading"><h2 data-ja="直近24時間のニュース" data-en="News in the past 24 hours"></h2><a href="#news" data-ja="ニュース一覧" data-en="All news"></a></header>
+      <section class="market-news"><header class="market-section-heading"><h2 data-ja="直近24時間のニュース" data-en="News in the past 24 hours">直近24時間のニュース</h2><a href="#news" data-ja="ニュース一覧" data-en="All news">ニュース一覧</a></header>
         <div id="today-news"></div></section>
-      <section class="market-list"><header class="market-section-heading"><h2 data-ja="市場一覧" data-en="Market overview"></h2></header>
+      <section class="market-list"><header class="market-section-heading"><h2 data-ja="市場一覧" data-en="Market overview">市場一覧</h2></header>
         <div id="market-table"></div>
         <button id="market-expand" type="button" aria-controls="market-table" aria-expanded="false"></button>
         <details class="home-disclosure"><summary data-ja="時点・出典" data-en="Timing and sources"></summary>
@@ -41,7 +49,7 @@
         </details>
       </section>
     </div>
-    <section id="home-quotes"><header class="market-section-heading"><h2 data-ja="主要10銘柄の価格・出来高" data-en="Top 10 · Price and volume"></h2></header>
+    <section id="home-quotes"><header class="market-section-heading"><h2 data-ja="主要10銘柄の価格・出来高" data-en="Top 10 · Price and volume">主要10銘柄の価格・出来高</h2></header>
       <details class="home-disclosure"><summary data-ja="データ・出典" data-en="Data and sources"></summary><p id="home-window" class="market-meta"></p><p id="home-method" class="market-meta"></p></details>
       <div id="home-quote-grid"></div>
     </section>

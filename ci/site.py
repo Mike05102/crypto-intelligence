@@ -8,6 +8,7 @@ from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, timestamp
 from ci.policy import write_policies
+from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -108,7 +109,7 @@ def home_schema(origin, path, language, title, description, brief):
         study = brief['spike_study']
         dataset = study['url'] + '#dataset'
         page['hasPart'] = {'@id':dataset}
-        graph.append({'@type':'Dataset', '@id':dataset, 'url':url + '#spike-study',
+        graph.append({'@type':'Dataset', '@id':dataset, 'url':origin + PRICE_MOVE_PAGES[language],
                       'name':'暗号資産の急騰・急落条件の過去検証' if language == 'ja' else 'Historical crypto signal study of sharp gains and losses',
                       'description':study['editorial'][language],
                       'creator':{'@type':'Organization','name':'Crypto Intelligence','url':origin + '/'},
@@ -176,15 +177,26 @@ a {{color:#9de4ef}} .brand {{display:block;margin-top:8px;font-weight:600}}
 
 def write_quantum_pages(output, origin, public, market):
     for language, title, description in (
-        ('ja', '暗号資産5銘柄の量子耐性比較',
+        ('ja', 'ビットコイン・暗号資産の量子耐性比較',
          'Bitcoin、Ethereum、Solana、XRP Ledger、Suiの耐量子署名を、草案、試験、本番対応、鍵移行に分けて一次資料付きで比較します。'),
-        ('en', 'Post-quantum readiness across five crypto networks',
+        ('en', 'Crypto post-quantum readiness across five networks',
          'Compare Bitcoin, Ethereum, Solana, XRP Ledger and Sui using primary sources, with separate stages for drafts, testing, mainnet support and key migration.'),
     ):
         comparison = quantum_comparison(market, language, as_table=True)
         if not comparison:
             return []
-        body = comparison + quantum_widget(output, origin, public, market, language)
+        explanation = (
+            '耐量子署名は量子コンピューターによる署名の偽造に備える技術です。'
+            'ネットワークが新しい署名方式を採用しても、利用者が既存の鍵や資産を安全に移行できるかは別の課題です。'
+            '比較表では各ネットワークの公式発表に基づき、試験・本番対応・鍵移行の進捗を照合しています。'
+            if language == 'ja' else
+            'Post-quantum signatures are designed to withstand forgery by quantum computers. '
+            'A network can support a new signature scheme before users have a way to move their existing keys or funds. '
+            'The table compares testing, mainnet support and key migration using official project sources.')
+        topic = next(row for row in market['news']['topics'] if row['id'] == 'post-quantum')
+        checked = '出典確認' if language == 'ja' else 'Sources checked'
+        body = (f'<p>{explanation}</p><p>{checked} {timestamp(topic["reviewed_on"], language)}</p>'
+                + comparison + quantum_widget(output, origin, public, market, language))
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
     return list(QUANTUM_PAGES.values())
@@ -222,7 +234,10 @@ def metadata(output, registry=None, *, market=None):
     brief = export(output, market, origin, index) if market else None
     quantum_paths = write_quantum_pages(output, origin, public, market) if market else []
     asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
-        news=linked_news(market, index) if market else None) if registry is not None else ([], [], {}))
+        news=linked_news(market, index) if market else None,
+        listing_report=JAPAN_LISTING_PAGES if market and registry.get('retail_evidence') else None,
+        price_report=PRICE_MOVE_PAGES if market else None) if registry is not None else ([], [], {}))
+    search_paths = write_search_pages(output, origin, public, market, slugs) if market else []
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
     alternates += f'<link rel="alternate" hreflang="x-default" href="{origin}/">\n'
@@ -241,7 +256,7 @@ def metadata(output, registry=None, *, market=None):
             content = content.replace('Crypto Intelligence | 国内暗号資産の市場分析',
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
-            content = re.sub(r'(id="gainers-(?:title|note)"[^>]*data-en="([^"]+)">)[^<]+', r'\1\2', content)
+            content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
         title = ('仮想通貨の価格・市場分析と急騰急落の検証 | Crypto Intelligence' if language == 'ja'
                  else 'Japan Crypto Market: Prices, Sharp Gains and Losses | Crypto Intelligence')
         description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの価格、出来高、公式ニュース。急騰前の特徴と急落リスクを、観測日・比較群・標本数つきで検証。'
@@ -260,24 +275,31 @@ def metadata(output, registry=None, *, market=None):
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
-            if quantum_paths:
-                links.append((QUANTUM_PAGES[language], 'Post-quantum readiness across five networks' if english else '暗号資産5銘柄の量子耐性比較'))
+            reports = [
+                (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '暗号資産の量子耐性比較'),
+                (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落前のサイン'),
+                (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
+            ]
+            reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
             links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))
             links.append((brief['hourly_top3'], 'Hourly TOP3 news and images (JSON)' if english else '毎時TOP3・ニュース・投稿画像（JSON）'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and data' if english else '分析レポートとデータ'
             content = content.replace('<!-- research-links -->',
-                f'<section id="research-links">{quantum_comparison(market, language)}'
+                f'<section id="research-links"><ul class="search-reports" aria-label="{heading}">'
+                + ''.join(f'<li>{href(url, label)}</li>' for url, label in reports) + '</ul>'
+                f'{quantum_comparison(market, language)}'
                 f'<details class="source-details"><summary>{heading}</summary><ul>{entries}</ul>{research_preview(brief, language)}'
                 f'{market_answers(market, brief, language)}</details></section>')
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
     if analytics and public:
-        for path in asset_paths + quantum_paths:
+        for path in asset_paths + quantum_paths + search_paths:
             target = output / path.strip('/') / 'index.html'
             target.write_text(analytics_tag(target.read_text(encoding='utf-8'), analytics), encoding='utf-8')
-    entry_paths = [*files.values(), *quantum_paths, *write_policies(output, origin, public, analytics=bool(analytics and public))]
+    entry_paths = [*files.values(), *quantum_paths, *search_paths,
+                   *write_policies(output, origin, public, analytics=bool(analytics and public))]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
     write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries, modified)
     # Publisher verification is independent of loading advertising scripts.

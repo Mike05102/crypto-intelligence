@@ -65,21 +65,13 @@ function link(text, href) {
   return anchor;
 }
 
-const routes = {
-  home: t('ホーム', 'Home'),
-  directory: t('銘柄一覧', 'Markets'),
-  signals: t('分析', 'Analysis'),
-  profiles: t('通貨紹介', 'Asset guide'),
-  news: t('ニュース', 'News'),
-  about: t('出典', 'Sources'),
-};
-for (const [id, title] of Object.entries(routes)) $('navigation').append(link(title, '#' + id));
+const routes = [...$('navigation').querySelectorAll('a')].map(anchor => anchor.hash.slice(1));
 
 let activeRoute;
 function route() {
   const fragment = location.hash.slice(1).split('/')[0];
-  const active = Object.hasOwn(routes, fragment) ? fragment : 'home';
-  for (const id of Object.keys(routes)) $(id).hidden = id !== active;
+  const active = routes.includes(fragment) ? fragment : 'home';
+  for (const id of routes) $(id).hidden = id !== active;
   for (const anchor of $('navigation').children) {
     if (anchor.hash === '#' + active) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
@@ -1512,6 +1504,7 @@ fetch(new URL('market.json', import.meta.url)).then(response => {
   render(market);
   $('load').textContent = '';
 }).catch(() => {
+  $('load').classList.add('load-error');
   $('load').textContent = t('観測データを読み込めませんでした。', 'Observations could not be loaded.');
   $('gainers-note').textContent = t('市場データの取得に失敗しました。', 'Market data could not be loaded.');
 });
