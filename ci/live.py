@@ -130,7 +130,8 @@ def verify(revision):
             raise ValueError(f'The topic page is not linked from {route}')
         graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])['@graph']
         dataset = next(item for item in graph if item['@type'] == 'Dataset')
-        if dataset['distribution']['contentUrl'] != ORIGIN + '/spike-research.json' or dataset['url'] != ORIGIN + route + '#spike-study':
+        if (dataset['distribution']['contentUrl'] != ORIGIN + '/spike-research.json'
+                or dataset['url'] != ORIGIN + PRICE_MOVE_PAGES[language]):
             raise ValueError(f'Structured dataset does not match the cited study on {route}')
         account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
         if account != ([publisher[1]] if publisher else []):

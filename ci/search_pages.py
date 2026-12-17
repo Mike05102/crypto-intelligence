@@ -128,8 +128,8 @@ def japan_listing_report(registry, slugs, language):
                             '注文の可否・手数料・口座条件は、取引前に各業者の最新の案内をご確認ください。')
         asset_heading = '銘柄別の国内現物取扱'
         operator_heading = '国内登録業者別の取扱件数'
-        labels = ('銘柄', '公式資料あり', '確認した方式')
-        operator_labels = ('登録業者', '届出銘柄', '公式資料あり')
+        labels = ('銘柄', '確認業者数', '取扱方式')
+        operator_labels = ('登録業者', '届出銘柄数', '確認銘柄数')
         date_label, retrieved_label, source_label = '業者資料の最終確認', '登録一覧の取得', '金融庁 暗号資産交換業者登録一覧'
     else:
         intro = (f'Compare reported assets across {len(operators)} crypto operators on Japan’s FSA register. '
