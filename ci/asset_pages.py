@@ -104,6 +104,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             heading = title
             search = None
             description = guide[language][0]
+            access = evidence.get(symbol, [])
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
             if market:
@@ -120,13 +121,27 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 if day:
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
+                has_moves = 'id="price-moves"' in details
                 if topics:
                     subject = TOPICS[topics[0]][lang_index]
                     heading = f'{title}の{subject}' if language == 'ja' else f'{title}: {subject}'
                     search = heading + ('・銘柄分析 | Crypto Intelligence' if language == 'ja' else ' and Asset Analysis | Crypto Intelligence')
                     description = (f'{title}の{subject}を、観測日時、確認方法、出典とともに掲載。価格、関連ニュース、国内取扱情報も確認できます。'
                                    if language == 'ja' else f'{subject} for {title}, with observation dates, methods and sources. See price data, related news and documented spot access in Japan.')
-            access = evidence.get(symbol, [])
+                elif has_moves:
+                    focus = ('価格変動・出来高' if symbol in market.get('rolling_turnover', {}) else '価格変動の分析') if language == 'ja' else (
+                        'Price Moves and Volume' if symbol in market.get('rolling_turnover', {}) else 'Price Move Analysis')
+                    search = f'{title}の{focus} | Crypto Intelligence' if language == 'ja' else f'{title}: {focus} | Crypto Intelligence'
+                    description = (f'{title}の騰落率、観測日と出典を確認。国内取扱の資料と技術・用途も掲載。'
+                                   if language == 'ja' else f'See dated {title} price changes and their sources, alongside Japan spot documentation, technology and uses.')
+                elif access:
+                    search = (f'{title}の国内取扱・通貨解説 | Crypto Intelligence' if language == 'ja' else
+                              f'{title}: Japan Spot Listings and Asset Guide | Crypto Intelligence')
+                    description = (f'{title}の国内現物取扱と個人口座条件を公式資料で確認。通貨の用途、供給とリスクも解説します。'
+                                   if language == 'ja' else f'Find official Japan spot listings and individual account evidence for {title}, plus its uses, supply and risks.')
+                else:
+                    search = (f'{title}の仕組み・用途・リスク | Crypto Intelligence' if language == 'ja' else
+                              f'{title}: Technology, Uses and Risks | Crypto Intelligence')
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
                 count = len({notice['operator_id'] for notice in access})

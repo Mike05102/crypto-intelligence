@@ -98,6 +98,14 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 2026-12-04 07:21 UTC、Googleの公開ライブ検査で本番トップと正規XMLを直接検査した。Google Inspection Toolのスマートフォン設定で両方とも取得成功、クロール許可を確認。Search Consoleの定期取得・検出URL数・インデックス登録は別の処理であり、当該プロパティの最新レポートは未確認。同じ登録操作は実施していない。 [トップの検査](https://search.google.com/test/rich-results/result?id=-lzjdr-myrRj2-7h8qnOLA) · [正規XMLの検査](https://search.google.com/test/rich-results/result?id=NQ7xLAijiOKO5VeJdJJE0w)
 
+#### Google自然検索の一回取得
+
+`python -m ci.search_console --start YYYY-MM-DD --end YYYY-MM-DD --output ../ci-search-console.json` は、確定済みのWeb検索レポートから期間合計・日別・クエリ別・ページ別のクリック数、表示回数、CTR、平均掲載順位を取得する。Search Consoleの対象プロパティを閲覧できる認証に読み取り専用の `webmasters.readonly` スコープが必要。既存のGoogleアプリケーションデフォルト認証と `google-auth`・`requests` を使うか、既存のOAuthアクセストークンを実行環境の `CI_GSC_ACCESS_TOKEN` に設定する。資格情報と出力はサイトやリポジトリに公開しない。 [Google Search Console APIの認証](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing)
+
+`--inspect-sitemap` は全サイトマップURLの検査結果、Googleが選んだ正規URL、判定別件数を追記する。プロパティ全体の登録件数は「ページのインデックス登録」のグラフCSVを `--page-indexing-chart` で読み込む。APIの権限がない場合は、検索タイプをWebに設定してエクスポートしたZIPを `--performance-export` で読み込める。クエリは匿名化やAPIの上位行制限を伴い、クエリ行の合計にはサイト全体の集計値を使わない。 [検索パフォーマンスAPI](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) · [ページのインデックス登録](https://support.google.com/webmasters/answer/7440203)
+
+集客の主指標は既存のWeb AnalyticsでGoogle検索を参照元とする日別の訪問。Search Consoleのクリックは検索側の指標として別に記録する。比較期間の日数とタイムゾーンを揃え、アクセス権やデータがなければ未取得として扱う。 [Googleの指標の比較](https://developers.google.com/search/docs/monitor-debug/google-analytics-search-console)
+
 ### 公式ニュースの独立更新
 
 毎時17分は `verify.yml` から、47分は `news.yml` の定刻実行から同じ取得処理を起動する。公開確認から45分が経過した場合、または前回確認から25分以上経過し、取得成功元・速報価格・TOP3の配信に欠落があるか、画像の有効期限が15分以内に迫っている場合に取得する。GitHubの定刻実行が起動しない場合の監視は `python -m ci.refresh_watch recover` で、公開JSONが古いときだけ標準の認証済みGitHub CLIから `news.yml` の鮮度監視モードを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)

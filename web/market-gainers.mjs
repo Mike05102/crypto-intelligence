@@ -34,6 +34,23 @@ export function rankGainers(tickers, eligible, now = Date.now()) {
   }).sort(([a,x],[b,y]) => y.change_24h - x.change_24h || (a < b ? -1 : 1)).slice(0,3);
 }
 
+export function hourlyPostTickers(post, eligible, now = Date.now()) {
+  const tickers = {};
+  const names = new Map();
+  const generated = Date.parse(post?.generated_at);
+  if (post?.version !== 1 || !Array.isArray(post.items) || post.items.length > 3 ||
+      !Number.isFinite(generated) || generated > now) return {tickers, names};
+  for (const row of post.items) {
+    const symbol = row?.symbol;
+    if (!eligible.has(symbol) || row.source !== GAINERS_SOURCE ||
+        !(Date.parse(row.expires_at) > now) || !(Date.parse(row.retrieved_at) <= generated)) continue;
+    tickers[symbol] = {time:row.observed_at, retrieved_at:row.retrieved_at, source_url:row.source,
+      change_24h:row.change_24h, name:row.name?.en ?? symbol};
+    names.set(symbol, row.name?.ja ?? symbol);
+  }
+  return {tickers:Object.fromEntries(rankGainers(tickers, eligible, now)), names};
+}
+
 export function renderGainers(ranked, loading, {node, $, t, link, date, names, makePortrait}) {
   const list = $('gainers-list');
   const note = $('gainers-note');
@@ -41,8 +58,9 @@ export function renderGainers(ranked, loading, {node, $, t, link, date, names, m
     t('国内現物・USD建て', 'Domestic spot access · USD returns') :
     t('直近1時間に表示できる上昇銘柄はありません。', 'No eligible gainers with observations in the past hour.');
   if (note.textContent !== status) note.textContent = status;
-  if (list.dataset.signature === JSON.stringify(ranked)) return false;
-  list.dataset.signature = JSON.stringify(ranked);
+  const signature = JSON.stringify(ranked.map(([symbol, quote]) => [symbol, Date.parse(quote.time), quote.change_24h]));
+  if (list.dataset.signature === signature) return false;
+  list.dataset.signature = signature;
   const percent = new Intl.NumberFormat(document.documentElement.lang,
     {style:'percent',signDisplay:'exceptZero',maximumFractionDigits:2});
   list.replaceChildren(...Array.from({length:3}, (_, i) => {
@@ -62,7 +80,7 @@ export function renderGainers(ranked, loading, {node, $, t, link, date, names, m
     const clock = node('time', date(quote.time));
     clock.dateTime = quote.time;
     clock.title = t('取得 ', 'Retrieved ') + date(quote.retrieved_at);
-    const portrait = makePortrait(symbol, 'eager');
+    const portrait = makePortrait(symbol, i === 0 ? 'eager' : 'lazy', true);
     card.append(rank, move, node('strong', symbol, 'gainer-ticker'),
       node('span', t(names.get(symbol) ?? symbol, quote.name ?? names.get(symbol) ?? symbol), 'gainer-name'));
     if (portrait) card.append(portrait);

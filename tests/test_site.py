@@ -130,7 +130,7 @@ class Metadata(unittest.TestCase):
                 metadata(output)
             page = (output / 'en/index.html').read_text()
             self.assertIn('<html lang="en">', page)
-            self.assertIn('src="/app.mjs"', page)
+            self.assertIn('src="/home-opening.mjs"', page)
             self.assertIn('content="noindex,nofollow"', page)
             self.assertIn('https://project.pages.dev/en/', (output / 'sitemap.xml').read_text())
             self.assertNotIn('pagead2', page)

@@ -174,6 +174,55 @@ def discovery_topic(market, symbol, topic):
     return symbol in market['signals']['coverage'].get(topic, {})
 
 
+def price_move_context(market, symbol, language):
+    """Use matching units and timestamps for BTC comparisons."""
+    ja = language == 'ja'
+    feed = market.get('latest_tickers', {})
+    ticker, benchmark = feed.get(symbol, {}), feed.get('BTC', {})
+    notes = []
+    dates = []
+    if ticker.get('source_url') == MARKET_TICKERS and ticker.get('change_24h') is not None:
+        observed = instant(ticker['time'])
+        dates.append(observed)
+        label = '24時間の騰落率（USD）' if ja else '24-hour change (USD)'
+        comparison = ''
+        if (symbol != 'BTC' and benchmark.get('source_url') == MARKET_TICKERS
+                and benchmark.get('change_24h') is not None and observed == instant(benchmark['time'])):
+            change = benchmark['change_24h']
+            gap = (ticker['change_24h'] - change) * 100
+            comparison = (f' · BTC {signed(change)} · 差 {gap:+.2f}ポイント' if ja else
+                          f' · BTC {signed(change)} · gap {gap:+.2f} percentage points')
+        notes.append(f'<p>{label} <strong>{signed(ticker["change_24h"])}</strong>{comparison} · '
+                     f'{timestamp(observed.isoformat(), language)} · {href(MARKET_TICKERS, "Alternative.me")}</p>')
+    history = market.get('history', {})
+    current, reference = history.get(symbol) or {}, history.get('BTC') or {}
+    dates_and_closes = {row['end']: row['close'] for row in current.get('rows', []) if row['close'] > 0}
+    btc_closes = {row['end']: row['close'] for row in reference.get('rows', []) if row['close'] > 0}
+    if dates_and_closes and current.get('currency') == 'USD':
+        end = max(dates_and_closes)
+        beginning = end - 7 * DAY
+        previous = dates_and_closes.get(beginning)
+        if previous:
+            dates.append(instant(end))
+            change = dates_and_closes[end] / previous - 1
+            label = '日足終値の7日騰落率（USD）' if ja else 'Seven-day close-to-close return (USD)'
+            comparison = ''
+            if (symbol != 'BTC' and reference.get('currency') == 'USD'
+                    and end in btc_closes and beginning in btc_closes):
+                btc_change = btc_closes[end] / btc_closes[beginning] - 1
+                comparison = f' · BTC {signed(btc_change)} · {href(reference["source_url"], "BTCの出典" if ja else "BTC source")}'
+            start_day, end_day = (instant(point - DAY).date().isoformat() for point in (beginning, end))
+            notes.append(f'<p>{label} <strong>{signed(change)}</strong>{comparison} · {start_day} – {end_day} UTC · '
+                         f'{href(current["source_url"], "日足の出典" if ja else "Daily source")}</p>')
+    if not notes:
+        return '', []
+    label = '価格変動とビットコイン比較' if ja and symbol != 'BTC' else (
+        '価格変動' if ja else 'Price moves vs Bitcoin' if symbol != 'BTC' else 'Price moves')
+    explanation = ('出来高や公式発表は値動きの背景を調べる手がかりです。時刻の一致だけでは因果関係は特定できません。'
+                   if ja else 'Turnover and official releases provide context. Timing alone cannot establish what caused a price move.')
+    return f'<h2 id="price-moves">{label}</h2>{"".join(notes)}<p class="market-meta">{explanation}</p>', dates
+
+
 def candidate_snapshot(market, symbol, language, news):
     ja = language == 'ja'
     i = 0 if ja else 1
@@ -200,6 +249,9 @@ def candidate_snapshot(market, symbol, language, news):
         section += f'<h2>{headings[i]}</h2><p>{point}</p>'
         section += (f'<details class="source-details"><summary>{"価格の観測時点・出典" if ja else "Price observation and source"}</summary>'
                     f'<p>{timestamp(date, language)} · {href(source, "出典" if ja else "Source")}</p></details>')
+    moves, move_dates = price_move_context(market, symbol, language)
+    section += moves
+    changed.extend(move_dates)
     if volume := market['rolling_turnover'].get(symbol):
         changed.append(instant(volume['time']))
         label = ('参考24時間出来高 ' if ja else 'Reference 24-hour turnover ') + f'${volume["volume_usd_24h"]:,.0f}'

@@ -1,0 +1,35 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from ci.search_console import Unavailable, collect, performance_export
+
+DAY = date(2026, 12, 15)
+
+
+class SearchConsoleTests(unittest.TestCase):
+    def test_missing_credentials_are_not_zero_traffic(self):
+        with patch('ci.search_console.access_token', side_effect=Unavailable('no access')):
+            report = collect(DAY, DAY, inspect=True)
+        self.assertEqual(report['analytics'], {})
+        self.assertEqual(report['errors'], {'authorization': 'no access'})
+        self.assertIsNone(report['sitemap_inspection'])
+        self.assertIsNone(report['google_organic_visitors'])
+
+    def test_csv_import_works_without_api_and_retains_separate_totals(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'performance.zip'
+            with ZipFile(path, 'w') as archive:
+                archive.writestr('Chart.csv', 'Date,Clicks,Impressions,CTR,Position\n2026-12-15,2,10,20%,4.2\n')
+                archive.writestr('Queries.csv', 'Top queries,Clicks,Impressions,CTR,Position\ncrypto CI,1,3,33.3%,2\n')
+                archive.writestr('Pages.csv', 'Top pages,Clicks,Impressions,CTR,Position\nhttps://example.com/,2,10,20%,4.2\n')
+            data = performance_export(path, DAY, DAY)
+        with patch('ci.search_console.access_token') as token:
+            report = collect(DAY, DAY, exported=data)
+        token.assert_not_called()
+        self.assertEqual(report['analytics']['total'][0]['clicks'], 2)
+        self.assertEqual(report['analytics']['queries'][0]['clicks'], 1)
+        self.assertIsNone(report['google_organic_visitors'])

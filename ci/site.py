@@ -6,9 +6,10 @@ from html import escape
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
-from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, timestamp
+from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, spot_symbols, timestamp
 from ci.policy import write_policies
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
+from ci.sources import PUBLIC_NEWS_INDEX
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -177,9 +178,9 @@ a {{color:#9de4ef}} .brand {{display:block;margin-top:8px;font-weight:600}}
 
 def write_quantum_pages(output, origin, public, market):
     for language, title, description in (
-        ('ja', 'ビットコイン・暗号資産の量子耐性比較',
+        ('ja', '仮想通貨の量子耐性比較｜BTC・ETH・XRP・SOL・SUI',
          'Bitcoin、Ethereum、Solana、XRP Ledger、Suiの耐量子署名を、草案、試験、本番対応、鍵移行に分けて一次資料付きで比較します。'),
-        ('en', 'Crypto post-quantum readiness across five networks',
+        ('en', 'Crypto Quantum Readiness: BTC, ETH, XRP, SOL and SUI',
          'Compare Bitcoin, Ethereum, Solana, XRP Ledger and Sui using primary sources, with separate stages for drafts, testing, mainnet support and key migration.'),
     ):
         comparison = quantum_comparison(market, language, as_table=True)
@@ -195,8 +196,20 @@ def write_quantum_pages(output, origin, public, market):
             'The table compares testing, mainnet support and key migration using official project sources.')
         topic = next(row for row in market['news']['topics'] if row['id'] == 'post-quantum')
         checked = '出典確認' if language == 'ja' else 'Sources checked'
+        note_heading = '量子耐性の試験と本番運用の違い' if language == 'ja' else 'What a test tells us about production'
+        note = (
+            '金融庁が2026年12月16日に公表したIOSCO報告の概要は、Solanaの試験環境の一例で、'
+            '耐量子署名方式を導入すると従来比で処理件数が約90%減ったと紹介しています。'
+            'これはその試験条件での結果で、将来の本番性能や他チェーンの値を示すものではありません。'
+            if language == 'ja' else
+            'Japan’s FSA summary of an IOSCO report, published December 16, 2026, describes a Solana test '
+            'in which throughput fell about 90% after a post-quantum signature scheme was introduced. '
+            'The result applies to that test setup. Production performance and other networks require their own measurements.')
+        evidence_url = 'https://www.fsa.go.jp/singi/ai_2026/shiryou/20261216/jimukyoku_2.pdf#page=14'
         body = (f'<p>{explanation}</p><p>{checked} {timestamp(topic["reviewed_on"], language)}</p>'
-                + comparison + quantum_widget(output, origin, public, market, language))
+                + comparison + f'<section><h2>{note_heading}</h2><p>{note}</p><p>'
+                + href(evidence_url, '金融庁の公表資料' if language == 'ja' else 'Japan FSA report summary')
+                + '</p></section>' + quantum_widget(output, origin, public, market, language))
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
     return list(QUANTUM_PAGES.values())
@@ -232,6 +245,13 @@ def metadata(output, registry=None, *, market=None):
     files = {'ja': '/', 'en': '/en/'}
     index = public_index() if market else {}
     brief = export(output, market, origin, index) if market else None
+    if brief:
+        feed = escape(brief['hourly_top3'], quote=True)
+        eligible = escape(' '.join(sorted(spot_symbols(market['registry']['venue_notices']))), quote=True)
+        page = page.replace(PUBLIC_NEWS_INDEX, PUBLIC_NEWS_INDEX + ' ' + feed, 1)
+        page = page.replace('<!-- initial-market -->',
+                            f'<link rel="preload" href="{feed}" as="fetch" crossorigin referrerpolicy="no-referrer">')
+        page = page.replace('id="gainers-list"', f'id="gainers-list" data-feed="{feed}" data-eligible="{eligible}"')
     quantum_paths = write_quantum_pages(output, origin, public, market) if market else []
     asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
         news=linked_news(market, index) if market else None,
@@ -249,8 +269,7 @@ def metadata(output, registry=None, *, market=None):
         if language == 'en':
             # Local resources are resolved from the English route without relying on base tags.
             content = content.replace('href="world.css"', 'href="/world.css"').replace(
-                'href="terminal.css"', 'href="/terminal.css"').replace('href="crypto.css"', 'href="/crypto.css"').replace(
-                'src="app.mjs"', 'src="/app.mjs"')
+                'href="terminal.css"', 'href="/terminal.css"').replace('href="crypto.css"', 'href="/crypto.css"')
             content = content.replace('国内暗号資産の現物市場、公式データ出典、観測シグナルの検証。',
                                       'Japanese crypto spot markets, official data sources and signal research.')
             content = content.replace('Crypto Intelligence | 国内暗号資産の市場分析',

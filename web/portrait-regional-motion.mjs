@@ -27,7 +27,10 @@ export function mountCompanionMotion(root, blink) {
       const image = figure.querySelector('img');
       if (!image.complete || image.dataset.fallback || !portraitLayers[symbol]) continue;
       const [width,height,[left,top,w,h,travel],eyes] = portraitLayers[symbol];
-      if (image.naturalWidth !== width || image.naturalHeight !== height) continue;
+      const original = image.naturalWidth === width && image.naturalHeight === height;
+      const compact = image.getAttribute('srcset') && image.naturalWidth === 320 &&
+        Math.abs(image.naturalHeight - height * 320 / width) <= .51;
+      if (!original && !compact) continue;
       let motion = active.get(figure);
       if (figure.querySelector('.portrait-swap-frame')) {
         if (!motion) {

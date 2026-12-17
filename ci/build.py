@@ -6,6 +6,7 @@ import shutil
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from PIL import Image
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci import listings
@@ -71,6 +72,21 @@ def write_histories(output, history):
             stale.unlink()
     for filename, content in files.items():
         (directory / filename).write_text(content, encoding='utf-8')
+
+
+def write_compact_portraits(output, slugs):
+    art = output / 'art'
+    compact = art / 'compact'
+    compact.mkdir(exist_ok=True)
+    for slug in slugs:
+        original = art / f'{slug}.webp'
+        if not original.is_file():
+            continue
+        with Image.open(original) as image:
+            if image.width <= 320:
+                continue
+            size = (320, round(image.height * 320 / image.width))
+            image.resize(size, Image.Resampling.LANCZOS).save(compact / original.name, quality=84, method=4)
 
 
 def main():
@@ -166,6 +182,7 @@ def main():
         raise SystemExit('Market snapshot exceeds the configured artifact budget')
     shutil.copytree('web', output, dirs_exist_ok=True)
     guide_slugs = metadata(output, market['registry'], market=market)
+    write_compact_portraits(output, guide_slugs)
     revision = os.getenv('CF_PAGES_COMMIT_SHA') or os.getenv('GITHUB_SHA', '')
     if revision and not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise ValueError('Invalid Git revision')

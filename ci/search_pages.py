@@ -75,6 +75,11 @@ def price_move_report(market, language):
         data_labels = ('All windows and comparison results (JSON)', 'Data sources and reuse terms')
     result = f'<p data-replicated="{repeated}">{escape(summary)}</p>'
     result += f'<p>{folio} {timestamp(study["split"], language)} · {cutoff} {timestamp(study["cutoff"], language)}</p>'
+    rule = market['signals']['rules'].get('CI-S01')
+    if rule and len(rule) > 3:
+        question = '出来高急増は急騰の前兆になるか' if ja else 'Does a volume surge precede a jump?'
+        definition = ('検証した出来高急増の条件' if ja else 'Volume-surge rule tested')
+        result += f'<h2>{question}</h2><p>{definition} · {escape(rule[2 if ja else 3])}</p>'
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
     for period, label in zip(('early', 'late'), periods):
         rows = []
@@ -157,8 +162,12 @@ def japan_listing_report(registry, slugs, language):
                      ' · '.join(label for mode, label in modes.items() if mode in documented_modes) or '—'))
     providers = [(href(operator.get('official_url'), operator['name']), str(len(operator['assets'])),
                   str(by_operator.get(operator['id'], '—'))) for operator in operators]
-    result = (f'<p>{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>'
-              f'<h2>{asset_heading}</h2>{table(labels, rows)}'
+    quick_links = ' · '.join(href(f'{base}assets/{slug}/#spot-access', slug.upper())
+                             for slug in ('btc', 'eth', 'xrp', 'sol', 'sui') if slug in slugs)
+    find = '日本で購入できるかを銘柄別に調べる' if ja else 'Check whether an asset is available in Japan'
+    jump = f'<p>{find} · {quick_links}</p>' if quick_links else ''
+    result = (f'<p>{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{jump}'
+              f'<h2 id="assets-in-japan">{asset_heading}</h2>{table(labels, rows)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
@@ -169,14 +178,14 @@ def write_search_pages(output, origin, public, market, slugs):
     registry = market['registry']
     for language in ('ja', 'en'):
         ja = language == 'ja'
-        title = '仮想通貨の急騰・急落前のサインを検証' if ja else 'Crypto price surges and crashes: historical signals'
+        title = '仮想通貨の急騰・急落前の兆候｜出来高などを検証' if ja else 'Crypto Surge and Crash Signals: A Historical Test'
         description = ('出来高急増、ネットワーク利用、回復初動などの条件を、急騰・急落の頻度、標本数、時系列分割で比較します。'
                        if ja else 'Compare crypto volume spikes, network activity and recovery signals with sharp gains and losses, sample counts and an out-of-time comparison.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
-            title = '国内の暗号資産取引所・販売所の取扱銘柄' if ja else 'Japan crypto exchange listings'
+            title = '日本で買える仮想通貨は？国内取引所の取扱比較' if ja else 'Which Crypto Assets Can You Buy in Japan?'
             description = ('金融庁の登録業者と公式資料をもとに、暗号資産の国内取扱、販売所、現物板取引、個人口座の確認状況を銘柄別に比較します。'
                            if ja else 'Compare Japan’s registered crypto operators, reported listings and documented spot markets for individuals by asset.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
