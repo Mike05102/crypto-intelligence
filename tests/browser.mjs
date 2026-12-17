@@ -469,13 +469,21 @@ try {
       }}));
       const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
       const alternateNewsIndex = newsIndex.replace('/refs/heads/', '/');
+      const postsIndex = newsIndex.replace('official-news.json', 'market-posts.json');
       await page.route(newsIndex, route => route.abort());
       await page.route(alternateNewsIndex, route => route.abort());
+      await page.route(postsIndex, route => state === 'opening' ? route.fulfill({
+        headers:{'access-control-allow-origin':'*'},
+        json:{version:1, generated_at:time, items:symbols.map(symbol => ({
+          symbol, name:{ja:symbol,en:symbol}, source:feed, observed_at:time, retrieved_at:time,
+          expires_at:new Date((observed + 3600) * 1000).toISOString(), change_24h:quoteRows[symbol].change_24h,
+        }))},
+      }) : route.abort());
       await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
         headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
       }) : route.abort());
       const base = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
-      for (const [fixture, path] of [['schedule','/'], ['workflow_dispatch','/en/'], ['direct','/'], ['missing','/']]) {
+      for (const [fixture, path] of [['opening','/'], ['schedule','/'], ['workflow_dispatch','/en/'], ['direct','/'], ['missing','/']]) {
         state = fixture;
         await page.goto(new URL(path + (path === '/' ? '?lang=ja' : ''), base).href);
         await page.getByRole('heading', {name:path === '/' ? '24時間上昇率 TOP3' : 'Top 3 24-hour gainers'}).waitFor();
@@ -489,6 +497,7 @@ try {
           await page.waitForFunction(() => [...document.querySelectorAll('#gainers-list img')]
             .filter(image => image.closest('.asset-portrait')).every(image => image.complete && image.naturalWidth > 0));
           assert.equal(await page.locator('#gainers-list .asset-portrait').count(), 3);
+          await page.locator('#gainers-list .portrait-blink').first().waitFor({state:'attached'});
           assert.match(await cards.first().getAttribute('href'), /#signals\/LTC\/chart$/);
           assert.match(await cards.first().innerText(), /\+3%/);
         }
@@ -498,6 +507,7 @@ try {
       await page.unroute('**/market.json');
       await page.unroute(newsIndex);
       await page.unroute(alternateNewsIndex);
+      await page.unroute(postsIndex);
       await page.unroute('https://api.alternative.me/**');
       const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},
         last_scheduled:{trigger:'schedule', run_id, checked_at, retrieved:['FSA']}});

@@ -199,13 +199,15 @@ function render(market, openingTickers) {
   let directAttemptedAt = -Infinity;
   function refreshGainers() {
     const tickers = hourlyTickers();
-    for (const [symbol, quote] of Object.entries(openingTickers)) {
-      if (!tickers[symbol] || Date.parse(quote.time) > Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
+    const now = Date.now();
+    if (!officialIndex && rankGainers(tickers, retailGainers, now).length < 3) {
+      for (const [symbol, quote] of Object.entries(openingTickers)) {
+        if (!tickers[symbol] || Date.parse(quote.time) > Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
+      }
     }
     for (const [symbol, quote] of Object.entries(directTickers)) {
       if (!tickers[symbol] || Date.parse(quote.time) >= Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
     }
-    const now = Date.now();
     const ranked = rankGainers(tickers, retailGainers, now);
     if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {
       directRequest = true;
