@@ -5,6 +5,7 @@ from html import escape
 from ci.asset_pages import write_page
 from ci.briefing import href, timestamp
 from ci.policy import SOURCE_LEDGER
+from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 
 PRICE_MOVE_PAGES = {'ja': '/price-move-research/', 'en': '/en/price-move-research/'}
 JAPAN_LISTING_PAGES = {'ja': '/japan-crypto-listings/', 'en': '/en/japan-crypto-listings/'}
@@ -18,10 +19,45 @@ def table(headers, rows):
     return f'<table class="search-report-table"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table>'
 
 
-def sources(language, base, links):
-    heading = '出典・編集方針' if language == 'ja' else 'Sources and editorial policy'
-    links = [*links, (base + 'terms/#research-policy', heading)]
+def sources(links):
     return '<p>' + ' · '.join(href(url, label) for url, label in links) + '</p>'
+
+
+def holdout_chart(study, labels, language):
+    ja = language == 'ja'
+    candidates = []
+    for pattern in study['patterns']:
+        for window in pattern['horizons']:
+            if window['hours'] != 168:
+                continue
+            minimum = min(window[period][group]['count'] for period in ('early', 'late')
+                          for group in ('matched', 'comparison'))
+            if minimum >= study['minimum_per_group_per_period']:
+                candidates.append((minimum, pattern['rules'], window['late']))
+    if not candidates:
+        return ''
+    _, rules, groups = max(candidates, key=lambda candidate: candidate[0])
+    condition = escape(' + '.join(labels[rule] for rule in rules))
+    heading = '分割後の7日間で起きた値動き' if ja else 'Seven-day outcomes in the later period'
+    note = ('両期間の最小標本数が最も多い条件を選びました。棒は各群の標本に占める割合です。'
+            if ja else 'We selected the condition with the largest minimum sample across both periods. Bars show the share within each group.')
+    rows = []
+    for direction, threshold, title in (('up', 10, '+10%'), ('down', 20, '−20%')):
+        title += '以上' if ja else (' or more' if direction == 'up' else ' or worse')
+        for key, group_title in (('matched', '該当群' if ja else 'Matched'),
+                                 ('comparison', '比較群' if ja else 'Comparison')):
+            group = groups[key]
+            tail = group['tails'].get(threshold, group['tails'].get(str(threshold), {})).get(direction)
+            if not tail:
+                continue
+            rate = 100 * tail['hits'] / group['count']
+            label = f'{title} · {group_title}'
+            rows.append(f'<div><dt>{label}</dt><dd><meter aria-label="{label}" min="0" max="100" value="{rate:.4f}"></meter>'
+                        f'<span>{rate:.1f}% ({tail["hits"]}/{group["count"]})</span></dd></div>')
+    if not rows:
+        return ''
+    return (f'<figure class="research-chart" id="holdout-chart"><figcaption><strong>{heading}</strong> · {condition}</figcaption>'
+            f'<dl>{"".join(rows)}</dl><p>{note}</p></figure>')
 
 
 def price_move_report(market, language):
@@ -40,8 +76,9 @@ def price_move_report(market, language):
     comparisons = replication['compared_tails']
     repeated = replication['replicated_tails']
     if ja:
-        summary = (f'両期間で標本数の基準を満たした{passed}組の条件と期間について、上昇・下落の{comparisons}比較を検証しました。'
-                   f'多重比較の補正後も、両期間で同じ方向に差が出た比較は{repeated}件でした。')
+        summary = (f'急騰・急落の前兆として調べた{comparisons}比較のうち、偶然の差を考慮した補正後も、'
+                   f'過去の両期間で同じ方向の差を確認できたのは{repeated}件です。'
+                   f'検証に必要な標本数を満たした条件と期間の組み合わせは{passed}組でした。')
         labels = ('条件', '7日後に+10%以上', '7日後に−20%以上')
         periods = ('分割前', '分割後')
         heading = '出来高・実需などの条件別に見る7日後の結果'
@@ -56,9 +93,9 @@ def price_move_report(market, language):
         cutoff = '集計基準'
         data_labels = ('全期間・比較結果（JSON）', 'データ提供元と利用条件')
     else:
-        summary = (f'We tested {comparisons} gain and loss comparisons across {passed} rule-window pairs '
-                   f'with enough observations in both periods. After correcting for multiple comparisons, '
-                   f'{repeated} showed a difference in the same direction in both periods.')
+        summary = (f'Of {comparisons} comparisons for possible surge and crash signals, {repeated} showed a difference '
+                   f'in the same direction in both historical periods after statistical correction. '
+                   f'{passed} rule-window pairs had enough observations in both periods.')
         labels = ('Condition', 'Up ≥10% after 7 days', 'Down ≥20% after 7 days')
         periods = ('Before split', 'After split')
         heading = 'Seven-day results by volume, usage and other conditions'
@@ -73,13 +110,14 @@ def price_move_report(market, language):
         folio = 'Time split'
         cutoff = 'Data cutoff'
         data_labels = ('All windows and comparison results (JSON)', 'Data sources and reuse terms')
-    result = f'<p data-replicated="{repeated}">{escape(summary)}</p>'
+    result = f'<p class="research-answer" data-replicated="{repeated}">{escape(summary)}</p>'
     result += f'<p>{folio} {timestamp(study["split"], language)} · {cutoff} {timestamp(study["cutoff"], language)}</p>'
+    result += holdout_chart(study, rule_labels, language)
     rule = market['signals']['rules'].get('CI-S01')
     if rule and len(rule) > 3:
         question = '出来高急増は急騰の前兆になるか' if ja else 'Does a volume surge precede a jump?'
         definition = ('検証した出来高急増の条件' if ja else 'Volume-surge rule tested')
-        result += f'<h2>{question}</h2><p>{definition} · {escape(rule[2 if ja else 3])}</p>'
+        result += f'<h2 id="volume-surge">{question}</h2><p>{definition} · {escape(rule[2 if ja else 3])}</p>'
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
     for period, label in zip(('early', 'late'), periods):
         rows = []
@@ -104,7 +142,8 @@ def price_move_report(market, language):
             result += f'<h3>{label}</h3>' + table(labels, rows)
     result += (f'<h2>{"検証方法と限界" if ja else "Method and limitations"}</h2>'
                f'<p>{escape(method)}</p><p>{escape(limitation)}</p>')
-    return result + sources(language, base, zip(('/spike-research.json', SOURCE_LEDGER), data_labels))
+    return (result + sources(zip(('/spike-research.json', SOURCE_LEDGER), data_labels))
+            + research_footer(language, 'ci/spike_research.py', 'price-move-research'))
 
 
 def japan_listing_report(registry, slugs, language):
@@ -118,15 +157,9 @@ def japan_listing_report(registry, slugs, language):
     documented = evidence['documented_symbols']
     pairs = evidence['documented_reported_pairs']
     total = evidence['reported_pairs']
-    modes = {
-        'dealer': '販売所' if ja else 'Dealer',
-        'order_book': '現物板取引' if ja else 'Order book',
-        'brokered_dealer': '仲介販売' if ja else 'Brokered dealer',
-    }
     if ja:
-        intro = (f'金融庁の登録一覧にある{len(operators)}業者の取扱銘柄を比較できます。'
-                 f'公式の現物取扱資料と個人口座の条件を両方確認できたのは{documented}銘柄で、'
-                 f'届出上の業者・銘柄の組み合わせでは{total}組中{pairs}組です。')
+        intro = (f'日本の個人口座での現物取扱を公式資料から確認できたのは{documented}銘柄です。'
+                 f'金融庁の登録{len(operators)}業者を対象に、届出の{total}組のうち{pairs}組で取扱資料と口座条件の両方が揃いました。')
         mode_explanation = ('販売所では業者が提示する価格で売買し、現物板取引では注文が取引板で照合されます。'
                             '販売停止・廃止・保管のみ、対象が限定されたサービスは資料確認の集計から除外します。'
                             '「—」は該当資料が未収録であることを示します。'
@@ -137,9 +170,9 @@ def japan_listing_report(registry, slugs, language):
         operator_labels = ('登録業者', '届出銘柄数', '確認銘柄数')
         date_label, retrieved_label, source_label = '業者資料の最終確認', '登録一覧の取得', '金融庁 暗号資産交換業者登録一覧'
     else:
-        intro = (f'Compare reported assets across {len(operators)} crypto operators on Japan’s FSA register. '
-                 f'We found both official spot documents and individual account terms for {documented} assets. '
-                 f'That covers {pairs} of {total} reported operator–asset pairs.')
+        intro = (f'We found official evidence of spot access for individuals in Japan for {documented} crypto assets. '
+                 f'Across {len(operators)} registered operators, {pairs} of {total} reported operator–asset pairs had both '
+                 f'spot listings and individual account terms.')
         mode_explanation = ('Dealer services quote a price. Order books match orders. Suspended and delisted assets, '
                             'custody-only services and restricted offers are excluded from the evidence counts. '
                             'A dash marks evidence we have yet to collect. '
@@ -153,25 +186,33 @@ def japan_listing_report(registry, slugs, language):
     for notice in reviewed:
         by_asset[notice['symbol']].append(notice)
     rows = []
+    focus_rows = {}
     for slug in slugs:
         symbol = slug.upper()
         entries = by_asset[symbol]
-        documented_modes = {mode for notice in entries for mode in notice['modes']}
+        mode_counts = spot_mode_counts(entries)
         count = len({notice['operator_id'] for notice in entries})
-        rows.append((href(f'{base}assets/{slug}/#spot-access', symbol), str(count) if count else '—',
-                     ' · '.join(label for mode, label in modes.items() if mode in documented_modes) or '—'))
+        asset_link = href(f'{base}assets/{slug}/#spot-access', symbol)
+        mode_text = ' · '.join(f'{SPOT_MODES[mode][int(not ja)]} {n}' for mode, n in mode_counts.items() if n)
+        rows.append((asset_link, str(count) if count else '—', mode_text or '—'))
+        if symbol in FOCUS_ASSETS and count:
+            focus_rows[symbol] = (asset_link, str(mode_counts['order_book']), str(mode_counts['dealer']))
     providers = [(href(operator.get('official_url'), operator['name']), str(len(operator['assets'])),
                   str(by_operator.get(operator['id'], '—'))) for operator in operators]
-    quick_links = ' · '.join(href(f'{base}assets/{slug}/#spot-access', slug.upper())
-                             for slug in ('btc', 'eth', 'xrp', 'sol', 'sui') if slug in slugs)
-    find = '日本で購入できるかを銘柄別に調べる' if ja else 'Check whether an asset is available in Japan'
-    jump = f'<p>{find} · {quick_links}</p>' if quick_links else ''
-    result = (f'<p>{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{jump}'
+    focus_title = '主要銘柄の方式別比較' if ja else 'Spot modes for major assets'
+    focus_columns = ('銘柄', '現物板取引', '販売所') if ja else ('Asset', 'Spot order book', 'Dealer')
+    focus_note = ('数字は公式資料を確認した業者数です。両方を提供する業者は両列に含まれます。'
+                  if ja else 'Numbers count operators with official evidence. An operator may appear in both columns.')
+    focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{focus_note}</p>'
+             + table(focus_columns, [focus_rows[symbol] for symbol in FOCUS_ASSETS if symbol in focus_rows])
+             if focus_rows else '')
+    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{focus}'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{table(labels, rows)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
-    return result + sources(language, base, [(registry['source_url'], source_label)])
+    return (result + sources([(registry['source_url'], source_label)])
+            + research_footer(language, 'ci/operators.py', 'japan-crypto-listings'))
 
 
 def write_search_pages(output, origin, public, market, slugs):

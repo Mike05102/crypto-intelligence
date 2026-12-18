@@ -1,5 +1,10 @@
 const ONE_HOUR = 3600000;
 export const GAINERS_SOURCE = 'https://api.alternative.me/v2/ticker/?limit=0';
+export const GAINER_PORTRAIT_SIZES = '(max-width: 580px) calc((92vw - 3.4rem) / 3), 144px';
+
+export function gainerPortraitSrcset(file) {
+  return '/art/compact/' + file + ' 320w, /art/' + file + ' 512w';
+}
 
 export function directMarketTickers(payload, slugs, now = Date.now()) {
   if (payload?.metadata?.error !== null || !payload.data || Array.isArray(payload.data) ||

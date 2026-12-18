@@ -1,4 +1,5 @@
 import {addCompanion} from './portrait-companions.mjs';
+import {GAINER_PORTRAIT_SIZES, gainerPortraitSrcset} from './market-gainers.mjs';
 
 export function portraitRenderer(node, t) {
     const portraits = {
@@ -151,8 +152,8 @@ export function portraitRenderer(node, t) {
     addCompanion(portrait, symbol);
     if (compact) {
       art.fetchPriority = loading === 'eager' ? 'high' : 'auto';
-      art.sizes = '(max-width: 580px) calc((92vw - 3.4rem) / 3), 144px';
-      art.srcset = '/art/compact/' + file + ' 320w, /art/' + file + ' 512w';
+      art.sizes = GAINER_PORTRAIT_SIZES;
+      art.srcset = gainerPortraitSrcset(file);
     }
     art.src = new URL('./art/' + file, import.meta.url);
     const card = node('div', null, 'asset-portrait-card');

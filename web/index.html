@@ -14,11 +14,12 @@
 <link rel="modulepreload" href="/app-ui.mjs">
 <link rel="modulepreload" href="/market-gainers.mjs">
 <link rel="modulepreload" href="/portraits.mjs">
-<script type="module" src="/home-opening.mjs"></script>
+<link rel="modulepreload" href="/portrait-companions.mjs">
+<link rel="modulepreload" href="/home-opening.mjs">
 </head>
 <body class="ci-app">
 <div class="ci-shell">
-  <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><button id="language" type="button">English</button></header>
+  <header class="world-header"><a class="world-brand" href="#home"><span>CI</span> Crypto Intelligence</a><button id="language" type="button" data-ja="English" data-en="日本語">English</button></header>
   <nav class="terminal-nav" id="navigation" aria-label="Navigation">
     <a href="#home" aria-current="page" data-ja="ホーム" data-en="Home">ホーム</a>
     <a href="#directory" data-ja="銘柄一覧" data-en="Markets">銘柄一覧</a>
@@ -39,6 +40,7 @@
       <p id="gainers-note" class="market-meta" role="status" data-ja="最新の24時間騰落率を確認中です。" data-en="Checking the latest 24-hour returns.">最新の24時間騰落率を確認中です。</p>
       <p class="market-meta"><a href="https://alternative.me/crypto/api/">Data from Alternative.me</a></p>
     </section>
+    <script type="module" src="/home-opening.mjs" async></script>
     <div class="market-overview">
       <section class="market-news"><header class="market-section-heading"><h2 data-ja="直近24時間のニュース" data-en="News in the past 24 hours">直近24時間のニュース</h2><a href="#news" data-ja="ニュース一覧" data-en="All news">ニュース一覧</a></header>
         <div id="today-news"></div></section>

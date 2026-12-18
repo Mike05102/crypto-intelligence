@@ -5,8 +5,9 @@ import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
 from PIL import Image, ImageDraw, ImageFont
-from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, href, instant, rank_gainers,
+from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, href, instant, quantum_row, rank_gainers,
                          signed, spot_symbols, timestamp)
+from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
 from ci.sources import MARKET_TICKERS
 from ci.share_art import paste_portrait
 
@@ -62,6 +63,31 @@ def social_previews(output, market, registry, records):
     return result
 
 
+def priority_asset_intro(market, symbol, access, details, language):
+    ja = language == 'ja'
+    i = int(not ja)
+    links = []
+    parts = []
+    if quantum := quantum_row(market, symbol):
+        links.append(href('#quantum', '量子対応の詳細' if ja else 'Quantum readiness'))
+        stage = escape(quantum.get('short_stage', quantum['stage'])[i])
+        primary = href(quantum['url'], '一次資料' if ja else 'Primary source')
+        parts.append(f'<p><strong>{symbol}</strong> · {stage} · {primary} · {timestamp(quantum.get("reviewed_on"), language)}</p>')
+    if access:
+        operators = len({notice['operator_id'] for notice in access})
+        counts = spot_mode_counts(access)
+        links.append(href('#spot-access', '国内業者の資料' if ja else 'Japan spot sources'))
+        label = f'個人の現物取扱を資料で確認した国内業者は{operators}社' if ja else (
+            f'Documented individual spot access in Japan at {operators} operators')
+        modes = ' · '.join(f'{SPOT_MODES[mode][i]} {count}' for mode, count in counts.items() if count)
+        parts.append(f'<p>{label} · {modes}</p>')
+    if 'id="price-moves"' in details:
+        links.append(href('#price-moves', '価格変動・出典' if ja else 'Price moves and sources'))
+    if not parts:
+        return ''
+    return f'<div class="research-answer">{"".join(parts)}<p>{" · ".join(links)}</p></div>'
+
+
 def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
@@ -105,6 +131,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             search = None
             description = guide[language][0]
             access = evidence.get(symbol, [])
+            intro = ''
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
             if market:
@@ -122,24 +149,39 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
                 has_moves = 'id="price-moves"' in details
-                if topics:
+                if symbol in FOCUS_ASSETS:
+                    intro = priority_asset_intro(market, symbol, access, details, language)
+                    if intro:
+                        topics_shown = []
+                        if quantum_row(market, symbol):
+                            topics_shown.append('量子耐性' if language == 'ja' else 'Quantum Readiness')
+                        if access:
+                            topics_shown.append('日本の現物取扱' if language == 'ja' else 'Japan Spot Access')
+                        phrase = ('・' if language == 'ja' else ' and ').join(topics_shown)
+                        search = (f'{title}の{phrase} | Crypto Intelligence' if language == 'ja'
+                                  else f'{title}: {phrase} | Crypto Intelligence')
+                        description = (f'{title}の{phrase}を、確認日と公式出典を添えて掲載します。'
+                                       if language == 'ja' else f'Check {phrase.lower()} for {title}, with dates and first-party sources.')
+                        if has_moves:
+                            description += (' 日付と出典付きの騰落率も掲載。' if language == 'ja' else ' Includes dated price moves and their sources.')
+                if topics and not intro:
                     subject = TOPICS[topics[0]][lang_index]
                     heading = f'{title}の{subject}' if language == 'ja' else f'{title}: {subject}'
                     search = heading + ('・銘柄分析 | Crypto Intelligence' if language == 'ja' else ' and Asset Analysis | Crypto Intelligence')
                     description = (f'{title}の{subject}を、観測日時、確認方法、出典とともに掲載。価格、関連ニュース、国内取扱情報も確認できます。'
                                    if language == 'ja' else f'{subject} for {title}, with observation dates, methods and sources. See price data, related news and documented spot access in Japan.')
-                elif has_moves:
+                elif has_moves and not intro:
                     focus = ('価格変動・出来高' if symbol in market.get('rolling_turnover', {}) else '価格変動の分析') if language == 'ja' else (
                         'Price Moves and Volume' if symbol in market.get('rolling_turnover', {}) else 'Price Move Analysis')
                     search = f'{title}の{focus} | Crypto Intelligence' if language == 'ja' else f'{title}: {focus} | Crypto Intelligence'
                     description = (f'{title}の騰落率、観測日と出典を確認。国内取扱の資料と技術・用途も掲載。'
                                    if language == 'ja' else f'See dated {title} price changes and their sources, alongside Japan spot documentation, technology and uses.')
-                elif access:
+                elif access and not intro:
                     search = (f'{title}の国内取扱・通貨解説 | Crypto Intelligence' if language == 'ja' else
                               f'{title}: Japan Spot Listings and Asset Guide | Crypto Intelligence')
                     description = (f'{title}の国内現物取扱と個人口座条件を公式資料で確認。通貨の用途、供給とリスクも解説します。'
                                    if language == 'ja' else f'Find official Japan spot listings and individual account evidence for {title}, plus its uses, supply and risks.')
-                else:
+                elif not intro:
                     search = (f'{title}の仕組み・用途・リスク | Crypto Intelligence' if language == 'ja' else
                               f'{title}: Technology, Uses and Risks | Crypto Intelligence')
             if access:
@@ -182,7 +224,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                                       f'{title} 24h USD move {change} · observed {when} · Alternative.me')
             write_page(output, origin, public, language, routes(slug), heading, description, home_label, body,
                        search=search, image=image if (output / image.lstrip('/')).is_file() else None,
-                       actions=actions, social_description=social_description)
+                       actions=actions, social_description=social_description, intro=intro)
         description = ('国内登録銘柄の日英解説。歴史、技術、用途、供給の仕組み、リスクと公式資料を掲載。'
                        if language == 'ja' else
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
@@ -194,7 +236,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
 
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
-               search=None, image=None, actions='', social_description=None, guide_breadcrumb=True, breadcrumb_title=None):
+               search=None, image=None, actions='', social_description=None, guide_breadcrumb=True,
+               breadcrumb_title=None, intro=''):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -260,7 +303,7 @@ def write_page(output, origin, public, language, paths, title, description, home
 <body>
 <header class="world-header"><a href="{base}?lang={language}">{home_label}</a>
 <a lang="{alternate}" href="{paths[alternate]}">{'English' if alternate == 'en' else '日本語'}</a></header>
-<main class="world-main world-article">{crumb_nav}<h1>{escape(title)}</h1>{actions}{body}</main>
+<main class="world-main world-article">{crumb_nav}<h1>{escape(title)}</h1>{intro}{actions}{body}</main>
 <footer class="world-footer"><a href="{base}privacy/">{privacy}</a><a href="{base}terms/">{terms}</a></footer>
 </body></html>
 '''

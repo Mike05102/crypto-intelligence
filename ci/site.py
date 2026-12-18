@@ -8,6 +8,7 @@ from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, name_map, public_index, spot_symbols, timestamp
 from ci.policy import write_policies
+from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
 from ci.sources import PUBLIC_NEWS_INDEX
 
@@ -196,6 +197,12 @@ def write_quantum_pages(output, origin, public, market):
             'The table compares testing, mainnet support and key migration using official project sources.')
         topic = next(row for row in market['news']['topics'] if row['id'] == 'post-quantum')
         checked = '出典確認' if language == 'ja' else 'Sources checked'
+        picks = [row for row in topic['rows'] if row['symbol'] in ('BTC', 'SUI')]
+        answer = ' · '.join(f'{href("#" + row["symbol"].lower(), row["symbol"])} '
+                           f'{escape(row.get("short_stage", row["stage"])[0 if language == "ja" else 1])}'
+                           for row in sorted(picks, key=lambda row: row['symbol']))
+        answer += ('。既存の鍵で資産を守れるかは、別途、鍵の切替手順を確認します。'
+                   if language == 'ja' else '. Check the key migration steps for assets held in existing accounts.')
         note_heading = '量子耐性の試験と本番運用の違い' if language == 'ja' else 'What a test tells us about production'
         note = (
             '金融庁が2026年12月16日に公表したIOSCO報告の概要は、Solanaの試験環境の一例で、'
@@ -206,10 +213,19 @@ def write_quantum_pages(output, origin, public, market):
             'in which throughput fell about 90% after a post-quantum signature scheme was introduced. '
             'The result applies to that test setup. Production performance and other networks require their own measurements.')
         evidence_url = 'https://www.fsa.go.jp/singi/ai_2026/shiryou/20261216/jimukyoku_2.pdf#page=14'
-        body = (f'<p>{explanation}</p><p>{checked} {timestamp(topic["reviewed_on"], language)}</p>'
-                + comparison + f'<section><h2>{note_heading}</h2><p>{note}</p><p>'
+        custody = ('取引所が保管に使うアドレスを変える計画と、ネットワーク本体に耐量子署名を導入する計画は、それぞれ確認します。'
+                   '例としてBinanceは、対象となるコールドウォレットで単回利用のアドレスへ移る目標を公表しました。'
+                   if language == 'ja' else
+                   'A custodian can change its wallet practices while a network is still developing new signatures. '
+                   'For example, Binance published a target for moving eligible cold-wallet operations to single-use addresses.')
+        custody_source = href('https://www.binance.com/en/blog/security/768346706624897972',
+                              'Binanceの12月17日付の発表' if language == 'ja' else 'Binance’s December 17 disclosure')
+        body = (f'<p class="research-answer">{answer}</p><p>{checked} {timestamp(topic["reviewed_on"], language)}</p>'
+                + comparison + f'<p>{explanation}</p><section><h2>{note_heading}</h2><p>{note}</p><p>'
                 + href(evidence_url, '金融庁の公表資料' if language == 'ja' else 'Japan FSA report summary')
-                + '</p></section>' + quantum_widget(output, origin, public, market, language))
+                + f'</p><p>{custody} {custody_source}</p></section>'
+                + research_footer(language, 'ci/market_topics.py', 'quantum-readiness')
+                + quantum_widget(output, origin, public, market, language))
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
     return list(QUANTUM_PAGES.values())
@@ -247,15 +263,18 @@ def metadata(output, registry=None, *, market=None):
     brief = export(output, market, origin, index) if market else None
     if brief:
         feed = escape(brief['hourly_top3'], quote=True)
-        eligible = escape(' '.join(sorted(spot_symbols(market['registry']['venue_notices']))), quote=True)
-        slugs = escape(json.dumps(market.get('ticker_slugs', {}), separators=(',', ':')), quote=True)
-        names = escape(json.dumps(name_map(market['registry']), ensure_ascii=False, separators=(',', ':')), quote=True)
+        eligible = sorted(spot_symbols(market['registry']['venue_notices']))
+        config = json.dumps({
+            'feed': brief['hourly_top3'], 'eligible': eligible,
+            'portraits': [symbol for symbol in eligible if (output / 'art' / f'{symbol.lower()}.webp').is_file()],
+            'slugs': market.get('ticker_slugs', {}), 'names': name_map(market['registry']),
+        }, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
         page = page.replace(PUBLIC_NEWS_INDEX, PUBLIC_NEWS_INDEX + ' ' + feed, 1)
         page = page.replace('<!-- initial-market -->',
                             f'<link rel="preload" href="{feed}" as="fetch" crossorigin referrerpolicy="no-referrer">\n'
-                            '<link rel="preconnect" href="https://api.alternative.me" crossorigin>')
-        page = page.replace('id="gainers-list"',
-                            f'id="gainers-list" data-feed="{feed}" data-eligible="{eligible}" data-slugs="{slugs}" data-names="{names}"')
+                            '<link rel="preconnect" href="https://api.alternative.me" crossorigin>\n'
+                            f'<script type="application/json" id="home-feed-config">{config}</script>\n'
+                            '<script type="module" src="/home-feed.mjs" async></script>')
     quantum_paths = write_quantum_pages(output, origin, public, market) if market else []
     asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
         news=linked_news(market, index) if market else None,

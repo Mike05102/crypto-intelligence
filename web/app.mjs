@@ -22,7 +22,6 @@ for (const page of ['privacy', 'terms']) {
   $(page + '-page').href = t('/', '/en/') + page + '/';
 }
 for (const node of document.querySelectorAll('[data-ja]')) node.textContent = t(node.dataset.ja, node.dataset.en);
-$('language').textContent = t('English', '日本語');
 $('language').addEventListener('click', () => {
   const next = t('en', 'ja');
   try { localStorage.setItem('ci-language', next); } catch {}

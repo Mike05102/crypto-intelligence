@@ -411,3 +411,14 @@
 .search-report-table :is(th,td) { padding:.55rem .35rem; border-bottom:1px solid var(--line);
   text-align:start; vertical-align:top; overflow-wrap:anywhere; }
 .search-report-table th:first-child { width:42%; }
+.world-article .research-answer { border-inline-start:3px solid var(--cyan); padding:.55rem .8rem;
+  background:#102232; margin-block:.65rem 1rem; }
+.world-article .research-answer p { margin:.3rem 0; }
+.research-chart { margin:1rem 0; max-width:42rem; }
+.research-chart dl { margin-block:.55rem; }
+.research-chart dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+  gap:.5rem; padding:.3rem 0; border-bottom:1px solid var(--line); }
+.research-chart dd { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .6rem; margin:0;
+  font-variant-numeric:tabular-nums; }
+.research-chart meter { flex:1 1 5.5rem; min-width:0; height:.8rem; }
+.research-footer { border-top:1px solid var(--line); margin-top:1rem; color:var(--muted); }
