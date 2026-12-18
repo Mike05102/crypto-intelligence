@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {jstDay, recentHeadlines} from '../web/today-news.mjs';
+import {jstDay, newsAvailability, recentHeadlines} from '../web/today-news.mjs';
 
 const rows = [
   {id:'yesterday', published_at:'2026-12-10T14:59:59Z'},
@@ -17,3 +17,9 @@ assert.deepEqual(recentHeadlines(rows, before).map(row => row.id), ['yesterday']
 assert.deepEqual(recentHeadlines(rows, now).map(row => row.id), ['exact','midnight','yesterday']);
 assert.equal(jstDay(now),'2026-12-11');
 assert.deepEqual(recentHeadlines(rows, Date.parse('2026-12-12T15:12:30Z')), []);
+assert.equal(recentHeadlines(rows, now, 72).at(-1).id, 'too-old');
+const index = {checked_at:new Date(now).toISOString(), news_health:{expected:8,retrieved:8}};
+assert.equal(newsAvailability(index, false, now), 'current');
+assert.equal(newsAvailability(index, false, now + 7200000), 'delayed');
+assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:0}}, false, now), 'unavailable');
+assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:7}}, false, now), 'partial');

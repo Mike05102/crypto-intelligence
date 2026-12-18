@@ -237,7 +237,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
                search=None, image=None, actions='', social_description=None, guide_breadcrumb=True,
-               breadcrumb_title=None, intro=''):
+               breadcrumb_title=None, intro='', updated=None):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -263,6 +263,8 @@ def write_page(output, origin, public, language, paths, title, description, home
     crumb_id = origin + path + '#breadcrumb'
     page = {'@type':'WebPage', '@id':origin + path + '#webpage', 'name':search_title, 'description':description, 'url':origin + path,
             'inLanguage':language, 'isPartOf':{'@id':origin + '/#website'}, 'breadcrumb':{'@id':crumb_id}}
+    if updated:
+        page.update(dateModified=updated, publisher={'@type':'Organization', 'name':'Crypto Intelligence', 'url':origin + '/'})
     breadcrumb = {'@type':'BreadcrumbList', '@id':crumb_id, 'itemListElement':[
         {'@type':'ListItem', 'position':number, 'name':name, 'item':origin + item}
         for number,(name,item) in enumerate(crumbs, 1)]}

@@ -1,4 +1,5 @@
 """Editorial summaries and comparison sourced to public project disclosures."""
+from ci.news_context import SOL_UPDATE
 
 XRP_ROADMAP = 'https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/'
 XRP_PRIORITY = 'https://x.com/bgarlinghouse/status/2128639787938492692'
@@ -29,12 +30,13 @@ QUANTUM = dict(
              stage=['Rippleが試験網での耐量子署名の検証を報告。', 'Ripple reported post-quantum signature testing on a test network.'],
              target=['2027年の優先事項。確認済みの発表に本番稼働日は記載されていません。',
                      'A 2027 priority. The disclosures previously reviewed did not give a mainnet date.']),
-        dict(symbol='SOL', url=SOL_ROADMAP, reviewed_on='2026-12-18',
+        dict(symbol='SOL', url=SOL_UPDATE, roadmap_url=SOL_ROADMAP, reviewed_on='2026-12-18', change_on='2026-12-17',
              short_stage=['試験網で検証中', 'Testing on a test network'],
-             short_target=['資産保護は2027年3月末、合意方式は同年末が目標', 'Targets: asset protection by March 2027; consensus by year-end'],
-             stage=['2026年10月から試験網で署名を検証。資産保護と合意方式は別工程。',
-                    'Signatures have been tested in a test cluster since October 2026. Asset protection and consensus have separate timelines.'],
-             target=['資産保護は2027年3月末、合意方式は2027年末が目標。', 'Asset protection by March 31, 2027. Consensus by year-end 2027.']),
+             short_target=['資産保護・取引の確定とも2027年2月が目標', 'Asset security and finality targeted for February 2027'],
+             stage=['試験網で複数の署名方式を検証済み。Squadsの複数人承認に対応した保管機能は、ネットワーク全体の移行とは別の工程です。',
+                    'Several signature schemes have been tested. Squads wallet-level multisignature support is a separate milestone from a network-wide upgrade.'],
+             target=['12月17日に資産保護と取引の確定の目標をともに2027年2月へ前倒し。旧目標はそれぞれ3月末と年末でした。',
+                     'The December 17 roadmap moved both targets to February 2027, up from March for asset security and year-end for consensus.']),
         dict(symbol='ETH', url=ETH_DRAFT, reviewed_on='2026-12-18',
              roadmap_url=ETH_CURRENT_ROADMAP,
              short_stage=['検証者の署名方式は草案', 'Validator signatures: draft'],
@@ -57,6 +59,15 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol=None, category='service', state='published', publisher='Binance',
+         url='https://www.binance.com/en/blog/security/768346706624897972',
+         published_at='2026-12-17', date_kind='date', retrieved_at='2026-12-18T03:46:06+00:00', topic=QUANTUM['id'],
+         title=['Binance、保管用アドレスの耐量子対策を公表',
+                'Binance publishes a roadmap for quantum risks in custody'],
+         change=['Binanceは対象のコールドウォレットで単回利用アドレスに切り替える計画を公表しました。',
+                 'Binance announced a plan to switch eligible cold-wallet operations to single-use addresses.'],
+         why=['取引所が預かる資産の運用に関する対策です。利用者が自分で保管する資産の対応は、使用するネットワークとウォレットで確認できます。',
+              'The change addresses custody practices. Self-custody depends separately on the user’s network and wallet.']),
     dict(symbol='ETH', category='protocol', state='published',
          url='https://blog.ethereum.org/en/2026/11/24/pqai-1',
          published_at='2026-11-24', event_date=None, reviewed_at='2026-12-05', topic=QUANTUM['id'],

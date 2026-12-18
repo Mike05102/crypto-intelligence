@@ -5,12 +5,22 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from ci.search_console import Unavailable, collect, performance_export
+from ci.search_console import QUANTUM_QUERY, QUANTUM_URL, Unavailable, collect, performance_export
 
 DAY = date(2026, 12, 15)
 
 
 class SearchConsoleTests(unittest.TestCase):
+    def test_quantum_report_filters_the_canonical_and_exact_query(self):
+        with patch('ci.search_console.access_token', return_value='unused'), \
+                patch('ci.search_console.inspect_urls', return_value={'urls': [], 'error': 'HTTP 403'}) as inspect, \
+                patch('ci.search_console.search_analytics', return_value=[]) as analytics:
+            report = collect(DAY, DAY, quantum=True)
+        inspect.assert_called_once_with('unused', (QUANTUM_URL,))
+        self.assertEqual(analytics.call_args.args[-1], (('page', QUANTUM_URL), ('query', QUANTUM_QUERY)))
+        self.assertEqual(report['errors']['quantum_inspection'], 'HTTP 403')
+        self.assertIsNone(report['quantum']['inspection'])
+
     def test_missing_credentials_are_not_zero_traffic(self):
         with patch('ci.search_console.access_token', side_effect=Unavailable('no access')):
             report = collect(DAY, DAY, inspect=True)

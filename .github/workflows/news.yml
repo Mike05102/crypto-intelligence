@@ -121,6 +121,12 @@ jobs:
           done
           [[ "$edge_ready" == true ]]
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
+          jq -r '"News sources: \(.news_health.retrieved)/\(.news_health.expected)\nNewest time-stamped story: \(.publication.newest_at // "none")\nVerified last 72h: \(.news_health.verified_past_72h)\nFirst retrieved within 2h: \(.news_health.retrieved_within_two_hours)"' \
+            "$target/official-news.json" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $(jq -r '.news_health.retrieved' "$target/official-news.json") == 0 ]]; then
+            echo '::error::News sources were unavailable. The failure is published and the next scheduled slot will retry.'
+            exit 1
+          fi
       - name: Recover a missed six-hour market slot
         if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.watchdog) }}
         env:

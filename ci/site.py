@@ -7,6 +7,7 @@ from html import escape
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, name_map, public_index, spot_symbols, timestamp
+from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
 from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
@@ -220,14 +221,39 @@ def write_quantum_pages(output, origin, public, market):
                    'For example, Binance published a target for moving eligible cold-wallet operations to single-use addresses.')
         custody_source = href('https://www.binance.com/en/blog/security/768346706624897972',
                               'Binanceの12月17日付の発表' if language == 'ja' else 'Binance’s December 17 disclosure')
+        ja = language == 'ja'
+        changes = (
+            (SOL_UPDATE, 'Solanaは2027年2月を目標に前倒し。資産保護と取引の確定が対象です。',
+             'Solana moved its asset security and finality targets to February 2027.'),
+            (ZCASH_NU8, 'ZcashのNU8は本番で有効化。対応ウォレットによる公開アドレスへの資産移行が必要です。',
+             'Zcash activated NU8 on mainnet. Funds must move to a transparent address using a compatible wallet.'),
+            (BASE_QUANTUM, 'Baseは33の参加者で作業部会を発足。2027年の耐量子アカウントに向けた準備です。',
+             'Base formed a group with 33 founding members to prepare for post-quantum accounts in 2027.'),
+        )
+        changes_list = ''.join(f'<li>{escape(jp if ja else en)} {href(url, "一次資料" if ja else "Primary source")}</li>'
+                               for url, jp, en in changes)
+        questions = (
+            ('ビットコインは量子耐性がある？', 'Is Bitcoin quantum-resistant?',
+             '現行の取引署名は耐量子署名へ移行していません。BIP-360は公開鍵の長期露出を抑える提案で、耐量子署名を導入する提案とは役割が異なります。',
+             'Bitcoin has yet to switch its transaction signatures to a post-quantum scheme. BIP-360 reduces long-term public-key exposure and addresses a distinct part of the migration.'),
+            ('対応済みなら、今のウォレットの資産も保護される？', 'Does network support protect funds in my existing wallet?',
+             '対応するウォレットやアドレスの種類を確認します。Suiでは対応鍵への切替が利用者ごとに必要で、ZcashのNU8では対応する公開アドレスへ移す必要があります。',
+             'Check the wallet and address type. Sui users must choose to migrate keys, while Zcash NU8 users must move funds to a compatible transparent address.'),
+        )
+        faq = ''.join(f'<section><h3>{escape(jp if ja else en)}</h3><p>{escape(answer_jp if ja else answer_en)}</p></section>'
+                      for jp, en, answer_jp, answer_en in questions)
+        updates = (f'<section id="quantum-updates"><h2>{"12月17日の主な進展" if ja else "Key changes on December 17"}</h2>'
+                   f'<ul>{changes_list}</ul></section><section id="quantum-questions">'
+                   f'<h2>{"量子耐性を確認するときのよくある質問" if ja else "Questions about evaluating quantum readiness"}</h2>{faq}</section>')
         body = (f'<p class="research-answer">{answer}</p><p>{checked} {timestamp(topic["reviewed_on"], language)}</p>'
-                + comparison + f'<p>{explanation}</p><section><h2>{note_heading}</h2><p>{note}</p><p>'
+                + comparison + updates + f'<p>{explanation}</p><section><h2>{note_heading}</h2><p>{note}</p><p>'
                 + href(evidence_url, '金融庁の公表資料' if language == 'ja' else 'Japan FSA report summary')
                 + f'</p><p>{custody} {custody_source}</p></section>'
                 + research_footer(language, 'ci/market_topics.py', 'quantum-readiness')
                 + quantum_widget(output, origin, public, market, language))
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',
-                   body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False)
+                   body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
+                   breadcrumb_title='仮想通貨の量子耐性' if ja else 'Quantum readiness', updated=topic['reviewed_on'])
     return list(QUANTUM_PAGES.values())
 
 
@@ -318,7 +344,7 @@ def metadata(output, registry=None, *, market=None):
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
             reports = [
-                (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '暗号資産の量子耐性比較'),
+                (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '仮想通貨の量子耐性比較'),
                 (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落前のサイン'),
                 (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
             ]
@@ -343,6 +369,9 @@ def metadata(output, registry=None, *, market=None):
     entry_paths = [*files.values(), *quantum_paths, *search_paths,
                    *write_policies(output, origin, public, analytics=bool(analytics and public))]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
+    if quantum_paths:
+        checked = next(row['reviewed_on'] for row in market['news']['topics'] if row['id'] == 'post-quantum')
+        modified.update(dict.fromkeys(quantum_paths, checked))
     write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries, modified)
     # Publisher verification is independent of loading advertising scripts.
     (output / 'ads.txt').write_text(

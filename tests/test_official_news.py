@@ -9,9 +9,10 @@ from urllib.error import URLError
 from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, strategy_filings
+from ci.news_context import BASE_QUANTUM, SOL_UPDATE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -38,6 +39,28 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_new_feed_facts_use_publication_time_and_original_bilingual_copy(self):
+        now = datetime(2026, 12, 17, 16, 0, tzinfo=timezone.utc)
+        def fetch(url, _):
+            if url in (SOLANA_NEWS, BASE_NEWS):
+                link = SOL_UPDATE if url == SOLANA_NEWS else BASE_QUANTUM
+                date = '15:35:00' if url == SOLANA_NEWS else '00:00:00'
+                return (f'<rss><channel><item><title>Project post-quantum update</title>'
+                        f'<link>{link}?utm_source=feed</link><pubDate>Thu, 17 Dec 2026 {date} GMT</pubDate>'
+                        f'<description>Publisher text</description></item></channel></rss>').encode(), now.isoformat()
+            return payload(url), now.isoformat()
+
+        report = refresh({}, now, fetch, names={'SOL': 'ソラナ'})
+        row, = report['sources']['SOL-BLOG']['items']
+        self.assertEqual(row['url'], SOL_UPDATE)
+        self.assertEqual(row['published_at'], '2026-12-17T15:35:00+00:00')
+        self.assertEqual(row['retrieved_at'], now.isoformat())
+        self.assertIn('2027年2月', row['title_ja'])
+        self.assertIn('February 2027', row['title'])
+        self.assertNotIn('description', row)
+        self.assertEqual(report['sources']['BASE-BLOG']['items'][0]['date_kind'], 'date')
+        self.assertEqual(report['news_health']['retrieved_within_two_hours'], 1)
+
     def test_post_rank_is_retail_wide_and_expired_values_drop_out(self):
         when = datetime(2026, 12, 12, 3, 0, tzinfo=timezone.utc)
         quote = dict(time=(when - timedelta(minutes=15)).isoformat(), retrieved_at=when.isoformat(),

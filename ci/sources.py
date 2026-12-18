@@ -412,6 +412,25 @@ SOURCES[WHALE_ARCHIVE] = dict(
     scope='Free first-party blockchain archive. Publish count aggregates with attribution, excluding wallet identifiers.')
 
 SEC_NEWS = 'https://www.sec.gov/news/pressreleases.rss'
+SEC_STATEMENTS = 'https://www.sec.gov/news/speeches-statements.rss'
+BOE_NEWS = 'https://www.bankofengland.co.uk/rss/news'
+BITBANK_NEWS = 'https://bitbank.cc/blog/feed'
+SOLANA_NEWS = 'https://solana.com/news/rss.xml'
+SUI_NEWS = 'https://www.sui.io/blog/rss.xml'
+ZCASH_NEWS = 'https://zfnd.org/feed/'
+BASE_NEWS = 'https://www.base.org/blog/rss.xml'
+for _feed, _publisher, _page in (
+    (SEC_STATEMENTS, 'U.S. Securities and Exchange Commission', 'https://www.sec.gov/newsroom/speeches-statements'),
+    (BOE_NEWS, 'Bank of England', 'https://www.bankofengland.co.uk/news'),
+    (BITBANK_NEWS, 'bitbank', 'https://bitbank.cc/blog'),
+    (SOLANA_NEWS, 'Solana Foundation', 'https://solana.com/news'),
+    (SUI_NEWS, 'Sui Foundation', 'https://www.sui.io/blog'),
+    (ZCASH_NEWS, 'Zcash Foundation', 'https://zfnd.org/blog/'),
+    (BASE_NEWS, 'Base', 'https://www.base.org/blog'),
+):
+    SOURCES[_feed] = dict(publisher=_publisher, title='Publisher’s official public RSS feed',
+        terms=_page, attribution=_page, license='Public publication facts only', reviewed_at='2026-12-18',
+        scope='Collect announcement URLs, dates and subjects. Publish original bilingual wording; exclude article text, headlines and images.')
 SOURCES[SEC_NEWS] = dict(publisher='U.S. Securities and Exchange Commission', title='SEC Press Releases RSS',
     terms='https://www.sec.gov/about/rss-feeds', license='US government work / factual release metadata',
     reviewed_at='2026-12-04', scope='Official press release titles, URLs and publication dates. No press release text or third-party exhibits.')

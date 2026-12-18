@@ -1,0 +1,121 @@
+"""Original explanations for verified news and conservative labels for new releases."""
+import re
+import unicodedata
+from collections import defaultdict
+
+SOL_UPDATE = 'https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus'
+SUI_PAYMENTS = 'https://www.sui.io/blog/sui-agent-payments-launches-on-sui-in-public-beta'
+SEC_LENDING = 'https://www.sec.gov/newsroom/speeches-statements/corpfin-statement-onchain-lending-pools-121626'
+BITBANK_PASSKEY = 'https://bitbank.cc/blog/articles/504812812'
+BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
+ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
+BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
+
+EXPLAINERS = {
+    SOL_UPDATE: ('protocol',
+        ('Solana、耐量子対策の本番目標を2027年2月に前倒し', 'Solana moves its mainnet post-quantum target to February 2027'),
+        ('Solana財団は取引署名とブロックを確定する仕組みを、2027年2月に本番で耐量子化する目標を公表しました。',
+         'Solana Foundation is targeting February 2027 for post-quantum transaction signatures and block finality on mainnet.'),
+        ('取引を送る側と取引を確定する側の両方に関わります。対応開始は本番の有効化を確認して判断します。',
+         'The roadmap covers both sending transactions and finalizing them. Mainnet activation will determine when the changes apply.')),
+    SUI_PAYMENTS: ('adoption',
+        ('Sui、AIエージェント向け決済を公開ベータで提供', 'Sui launches a public beta for payments by AI agents'),
+        ('Suiはソフトウェアが利用したサービスに支払いを行う仕組みの公開ベータを始めました。',
+         'Sui opened a public beta that lets software pay for the services it uses.'),
+        ('利用者にとっては自動決済を試せる段階です。実際の普及は対応サービスや継続利用で確認できます。',
+         'Users can now try automated payments. Supported services and sustained usage will show whether adoption grows.')),
+    SEC_LENDING: ('regulation',
+        ('米SEC部門、暗号資産の自動貸付に関する見解を公表', 'SEC staff outline their view on automated crypto lending'),
+        ('米SECの企業金融部門は、条件を満たした変更不能の仕組みで非証券の暗号資産を貸す場合の見解を示しました。',
+         'The SEC’s Division of Corporation Finance set out its view on lending non-security crypto assets through eligible immutable pools.'),
+        ('運営者の権限や対象資産で判断が変わります。利用するサービスに同じ見解が適用されるかは個別の確認が必要です。',
+         'Operator control and the assets involved affect the analysis. Application to a particular service depends on its facts.')),
+    BITBANK_PASSKEY: ('service',
+        ('bitbank、暗号資産の出金などにパスキーを必須化', 'bitbank gives a date for requiring passkeys on crypto withdrawals'),
+        ('bitbankは、暗号資産の出金などで端末の認証機能を使うパスキーを必須にする実施日を案内しました。',
+         'bitbank announced when passkeys, which use device-based authentication, will become mandatory for crypto withdrawals and related actions.'),
+        ('利用者は出金前に登録状況と対象サービスを公式案内で確認できます。',
+         'Customers can check their enrollment and which actions are affected before making a withdrawal.')),
+    BITBANK_POLYGON: ('service',
+        ('bitbank、Polygonの入出金再開を案内', 'bitbank reports resumed Polygon deposits and withdrawals'),
+        ('bitbankは一時停止のお知らせを更新し、Polygonネットワークの入出金再開を案内しました。',
+         'bitbank updated its suspension notice to report the resumption of deposits and withdrawals over Polygon.'),
+        ('送金の可否は取引所とネットワークごとに変わります。送金前に取引所の対応状況を確認できます。',
+         'Transfer availability varies by exchange and network. Customers can check the exchange’s status before sending funds.')),
+    ZCASH_NU8: ('protocol',
+        ('Zcash、本番で耐量子署名に対応した公開アドレスを追加', 'Zcash adds transparent post-quantum addresses on mainnet'),
+        ('Zcash財団はブロック3,685,000でNU8が有効になり、耐量子署名を使う公開アドレスが追加されたと発表しました。',
+         'Zcash Foundation reported that NU8 activated at block 3,685,000 and added transparent addresses using post-quantum signatures.'),
+        ('新方式を使うには対応ウォレットで資産を移す必要があります。秘匿送金の仕組みは今回の変更の対象外です。',
+         'Users need a compatible wallet and must move funds to use the new protection. NU8 leaves shielded transfers unchanged.')),
+    BASE_QUANTUM: ('protocol',
+        ('Base、ウォレットなど33の参加者で耐量子化を検討', 'Base forms a post-quantum working group with 33 founding members'),
+        ('Baseはウォレット、取引所、分散型金融などの33の参加者と、2027年の耐量子アカウントに向けた作業部会を設置しました。',
+         'Base formed a working group with 33 founding members from wallets, exchanges, DeFi and infrastructure to prepare for post-quantum accounts in 2027.'),
+        ('ウォレットやサービスが対応して初めて利用者が新方式を使えます。対応状況は実装と稼働の発表で確認できます。',
+         'Users will need support from their wallets and services. Implementation and activation announcements will show when it is available.')),
+}
+
+TOPICS = (
+    (r'量子|post[- ]quantum|quantum[- ]resistan', 'protocol', ('耐量子対策', 'post-quantum work'),
+     ('署名や鍵の移行時期に関わります。発表で対象と実施段階を確認できます。',
+      'This may affect signature or key migration. Check the scope and implementation stage in the announcement.')),
+    (r'廃止|取扱.*終了|delist|上場|取扱.*開始|\bspot listing', 'listing', ('現物取扱の変更', 'a change to spot availability'),
+     ('取引の可否や開始・終了日を、対象地域とあわせて確認できます。',
+      'Check where and when spot trading becomes available or ends.')),
+    (r'出金|入金|入出金|passkey|パスキー|メンテナンス|障害|outage|suspension|security|CVE', 'service',
+     ('サービス・セキュリティ情報', 'a service or security update'),
+     ('入出金や利用条件への影響を確認するための案内です。', 'The notice helps users check whether access or transfers are affected.')),
+    (r'ETF|institutional|treasury|filing|大口|機関投資家', 'adoption', ('機関投資・運用情報', 'an institutional or investment update'),
+     ('資金の動きや提供条件に関わります。対象と規模は公表資料で確認できます。',
+      'The disclosure can help readers assess changes in exposure or product availability.')),
+    (r'価格|価格乖離|market price|price move|liquidations?', 'market', ('価格・取引状況の情報', 'a price or trading update'),
+     ('心当たりのある銘柄は、対象市場と観測時刻を確認できます。', 'Check which market and observation time the report covers.')),
+    (r'upgrade|mainnet|hard fork|ハードフォーク|network update', 'protocol', ('技術更新', 'a technical update'),
+     ('利用環境によって対応時期が異なります。対象バージョンと適用段階を確認できます。',
+      'Check the affected versions and rollout stage for your setup.')),
+    (r'launch|partnership|payments?|提携|導入', 'adoption', ('サービス導入の情報', 'an adoption update'),
+     ('サービスが実際に使える時期や地域を確認できます。', 'Check when and where the announced service is available.')),
+)
+
+
+def explanation(row, source_names, default_category, title):
+    url = row['url'].rstrip('/')
+    if detail := EXPLAINERS.get(url):
+        category, headlines, change, why = detail
+        return dict(category=category, title_ja=headlines[0], title=headlines[1], change=change, why=why)
+    for pattern, category, labels, why in TOPICS:
+        if re.search(pattern, title, re.I):
+            break
+    else:
+        category = default_category
+        labels = ('規制に関する資料', 'regulatory material') if category == 'regulation' else ('活動に関する発表', 'an update')
+        why = ('適用範囲や開始時期を発表元で確認できます。', 'Check the scope and effective dates with the source.')
+    ja, en = source_names
+    return dict(category=category, title_ja=f'{ja}、{labels[0]}を公表', title=f'{en} publishes {labels[1]}', why=why)
+
+
+def asset_matcher(names, alternate_names):
+    aliases = defaultdict(set)
+    for symbol, name in names.items():
+        for alias in (name, alternate_names.get(symbol, '')):
+            # Names such as Gate, Mask, Near and short reused tickers need the
+            # unambiguous parenthesized symbol, or an exact first-party feed.
+            normalized = unicodedata.normalize('NFKC', alias).strip().casefold()
+            if len(normalized) >= 3 and normalized not in {
+                symbol.casefold(), 'near', 'gate', 'mask', 'flow', 'render', 'beam', 'sei', 'core', 'base',
+                'link', 'op', 'one', 'move', 'omni', 'internet computer', 'ethena usde',
+            }:
+                aliases[normalized].add(symbol)
+    owners = {alias: next(iter(values)) for alias, values in aliases.items() if len(values) == 1}
+    words = '|'.join(re.escape(alias) for alias in sorted(owners, key=len, reverse=True))
+    names_pattern = re.compile(r'(?<![a-z0-9])(?:' + words + r')(?![a-z0-9])') if words else None
+
+    def match(title):
+        title = unicodedata.normalize('NFKC', title)
+        explicit = set(re.findall(r'\(([A-Z][A-Z0-9.-]{1,11})\)|\$([A-Z][A-Z0-9.-]{1,11})\b', title))
+        tickers = {code for pair in explicit for code in pair if code in names}
+        if names_pattern:
+            tickers.update(owners[part[0]] for part in names_pattern.finditer(title.casefold()))
+        return sorted(tickers)
+    return match

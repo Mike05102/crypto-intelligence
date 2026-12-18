@@ -7,7 +7,7 @@ import {rankGainers, requestDirectTickers} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
-import {jstDay, recentHeadlines} from './today-news.mjs';
+import {jstDay, newsAvailability, recentHeadlines} from './today-news.mjs';
 
 if (document.documentElement.lang !== t('ja', 'en')) {
   document.documentElement.lang = t('ja', 'en');
@@ -626,6 +626,13 @@ function render(market, openingTickers, initialDirect) {
       const eventLabel = event && t('発生日 ', 'Event ') + event;
       const status = [states[entry.state], eventLabel].filter(Boolean).join(' · ');
       if (status) body.append(node('p', status, 'caption'));
+      if (entry.retrieved_at && Number.isFinite(Date.parse(entry.retrieved_at))) {
+        const acquired = node('time', date(entry.retrieved_at));
+        acquired.dateTime = entry.retrieved_at;
+        const line = node('p', t('取得日時 ', 'Retrieved '), 'caption');
+        line.append(acquired);
+        body.append(line);
+      }
       if (entry.next) body.append(node('p', t(...entry.next)));
       const sources = node('p', null, 'news-links');
       sources.append(link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
@@ -694,13 +701,14 @@ function render(market, openingTickers, initialDirect) {
   let officialProfileHost;
   const officialSources = news.official_feeds ?? [];
   function officialNewsDelayed(now = Date.now()) {
-    if (!officialIndex) return officialIndexFailed;
-    const age = now - Date.parse(officialIndex.checked_at);
-    const hasSuccessfulSource = Object.values(officialIndex.sources).some(feed => {
-      const elapsed = now - Date.parse(feed.last_success);
-      return elapsed >= 0 && elapsed < 2 * 3600000;
-    });
-    return age > 2 * 3600000 || !hasSuccessfulSource;
+    return ['delayed', 'unavailable'].includes(newsAvailability(officialIndex, officialIndexFailed, now));
+  }
+  function newsUpdateNotice(state) {
+    if (state === 'pending') return t('最新ニュースを確認中です。', 'Checking for new stories.');
+    if (state === 'unavailable') return t('ニュースを取得できません。取得済みの記事を表示しています。', 'News sources are unavailable. Previously retrieved stories are shown.');
+    if (state === 'delayed') return t('ニュースの更新が遅れています。', 'The news refresh is delayed.');
+    if (state === 'partial') return t('一部の情報源を取得できていません。', 'Some news sources could not be retrieved.');
+    return '';
   }
   function renderQuantumDiagnostics(host) {
     const assets = officialIndex?.quantum?.assets ?? {};
@@ -754,8 +762,9 @@ function render(market, openingTickers, initialDirect) {
       const card = node('article');
       card.dataset.newsSymbols = [item.symbol, ...(item.symbols ?? [])].filter(Boolean).join(' ');
       card.dataset.published = item.published_at;
-      card.append(node('p', (item.date_kind === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(item.published_at) ? item.published_at.slice(0,10) : date(item.published_at)) +
-        ' · ' + (item.edited ? t('編集記事', 'Editorial') : item.publisher), 'caption'));
+      const metadata = [newsDate(item), item.publisher || (item.edited ? t('編集記事', 'Editorial') : ''),
+        item.retrieved_at && Number.isFinite(Date.parse(item.retrieved_at)) ? t('取得 ', 'Retrieved ') + date(item.retrieved_at) : ''].filter(Boolean);
+      card.append(node('p', metadata.join(' · '), 'caption'));
       const headline = node('h3');
       headline.append(link(item.edited ? t(...item.title) : item.headline, item.url));
       card.append(headline);
@@ -809,7 +818,11 @@ function render(market, openingTickers, initialDirect) {
       row.append(node('div', who || item.publisher || t('市場全体', 'Market-wide'), 'today-asset'), published, heading);
       list.append(row);
     }
-    if (!items.length) list.append(node('p', t('直近24時間に発表された記事は確認できていません。', 'No verified stories published in the past 24 hours.'), 'today-empty'));
+    const health = newsAvailability(officialIndex, officialIndexFailed);
+    if (!items.length || ['delayed','unavailable'].includes(health)) {
+      list.append(node('p', newsUpdateNotice(health) ||
+        t('直近24時間に発表された記事は確認できていません。', 'No verified stories published in the past 24 hours.'), 'today-empty'));
+    }
   }
   function renderOfficialIndex(host, symbol) {
     const expanded = new Set([...host.querySelectorAll('details[open]')].map(item => item.dataset.group));
@@ -982,11 +995,17 @@ function render(market, openingTickers, initialDirect) {
     const asset = $('news-asset').value;
     const category = $('news-category').value;
     const after = $('news-date').value;
-    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at]);
+    const health = newsAvailability(officialIndex, officialIndexFailed);
+    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at, health]);
     if (state === newsDisplay) return;
     newsDisplay = state;
     const entries = mergeAssetNews(asset, news.items, officialSources.flatMap(collectOfficialItems), officialKey)
       .filter(entry => (!category || entry.category === category) && (!after || publicationDay(entry.published_at) >= after));
+    const recent = recentHeadlines(entries.filter(entry => !entry.technical_log), Date.now(), 72);
+    const notice = $('news-status');
+    notice.textContent = newsUpdateNotice(health) || (!recent.length && !(asset || category || after)
+      ? t('確認した情報源では、直近72時間の新着はありません。', 'No new stories were found in the sources checked over the past 72 hours.') : '');
+    notice.hidden = !notice.textContent;
     renderNews($('news-list'), entries, t('条件に合うニュースはありません。', 'No news matches these filters.'));
   }
   topicComparison($('news-themes'), '');

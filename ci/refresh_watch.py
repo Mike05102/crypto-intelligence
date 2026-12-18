@@ -33,6 +33,9 @@ def news_due(index, posts, now):
     checked = timestamp(index.get('checked_at'))
     if not checked or not timedelta(0) <= now - checked < NEWS_MAX_AGE:
         return True
+    health = index.get('news_health') or {}
+    if health.get('expected') and not health.get('retrieved'):
+        return True
     if now - checked < RETRY_DELAY:
         return False
     run = index.get('run') or {}

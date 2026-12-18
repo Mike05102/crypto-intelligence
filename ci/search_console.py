@@ -19,6 +19,8 @@ SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly'
 PROPERTY = 'https://www.googleapis.com/webmasters/v3/sites/' + quote(SITE, safe='')
 INSPECTION = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect'
 REQUEST_LIMIT = 25000
+QUANTUM_URL = SITE + 'quantum-readiness/'
+QUANTUM_QUERY = '仮想通貨 量子耐性'
 
 
 class Unavailable(RuntimeError):
@@ -58,7 +60,7 @@ def request(url, token=None, payload=None):
         raise Unavailable('Network or timeout error') from error
 
 
-def search_analytics(token, start, end, dimensions):
+def search_analytics(token, start, end, dimensions, filters=()):
     rows = []
     while True:
         parameters = {
@@ -66,6 +68,9 @@ def search_analytics(token, start, end, dimensions):
             'dataState': 'final', 'dimensions': dimensions, 'rowLimit': REQUEST_LIMIT,
             'startRow': len(rows),
         }
+        if filters:
+            parameters['dimensionFilterGroups'] = [{'filters': [
+                {'dimension': key, 'operator': 'equals', 'expression': value} for key, value in filters]}]
         result = json.loads(request(PROPERTY + '/searchAnalytics/query', token, parameters))
         chunk = result.get('rows', [])
         rows.extend(chunk)
@@ -73,12 +78,7 @@ def search_analytics(token, start, end, dimensions):
             return rows
 
 
-def inspect_sitemap(token):
-    sitemap = ElementTree.fromstring(request(SITE + 'sitemap.xml'))
-    urls = tuple(dict.fromkeys(loc.text for loc in sitemap.findall('./{*}url/{*}loc')
-                               if loc.text and loc.text.startswith(SITE)))
-    if not urls or len(urls) > 500:
-        raise Unavailable('The production sitemap is empty or exceeds the one-shot inspection budget.')
+def inspect_urls(token, urls):
     rows = []
     error = None
     for url in urls:
@@ -95,6 +95,15 @@ def inspect_sitemap(token):
     verdicts = Counter(row.get('verdict', 'unknown') for row in rows)
     return {'sitemap_urls': len(urls), 'inspected': len(rows), 'indexed_pass_count': verdicts['PASS'],
             'not_inspected': len(urls) - len(rows), 'verdicts': verdicts, 'error': error, 'urls': rows}
+
+
+def inspect_sitemap(token):
+    sitemap = ElementTree.fromstring(request(SITE + 'sitemap.xml'))
+    urls = tuple(dict.fromkeys(loc.text for loc in sitemap.findall('./{*}url/{*}loc')
+                               if loc.text and loc.text.startswith(SITE)))
+    if not urls or len(urls) > 500:
+        raise Unavailable('The production sitemap is empty or exceeds the one-shot inspection budget.')
+    return inspect_urls(token, urls)
 
 
 def indexing_chart(path):
@@ -156,22 +165,25 @@ def performance_export(path, start, end):
     return analytics
 
 
-def collect(start, end, inspect=False, chart=None, exported=None):
+def collect(start, end, inspect=False, chart=None, exported=None, *, quantum=False):
     report = {'site': SITE, 'captured_at': datetime.now(timezone.utc).isoformat(),
               'period': {'start': start.isoformat(), 'end': end.isoformat(), 'timezone': 'America/Los_Angeles'},
               'report_type': 'web', 'analytics': {}, 'property_indexing_export': chart,
               'sitemap_inspection': None, 'google_organic_visitors': None, 'errors': {}}
+    if quantum:
+        report['quantum'] = {'url': QUANTUM_URL, 'query': QUANTUM_QUERY,
+                             'inspection': None, 'page_daily': None, 'target_query_daily': None}
     if exported is not None:
         report['analytics'] = exported
         report['analytics_source'] = 'Search Console web-search CSV export'
-        if not inspect:
+        if not inspect and not quantum:
             return report
     try:
         token = access_token()
     except Unavailable as error:
         report['errors']['authorization'] = str(error)
         return report
-    sections = {} if exported is not None else {'total': [], 'daily': ['date'], 'queries': ['query'], 'pages': ['page']}
+    sections = {} if exported is not None or quantum else {'total': [], 'daily': ['date'], 'queries': ['query'], 'pages': ['page']}
     if sections:
         report['analytics_source'] = 'Search Console API final web-search data'
     for section, dims in sections.items():
@@ -186,6 +198,19 @@ def collect(start, end, inspect=False, chart=None, exported=None):
             report['sitemap_inspection'] = inspect_sitemap(token)
         except Unavailable as error:
             report['errors']['inspection'] = str(error)
+    if quantum:
+        target = report['quantum']
+        inspection = inspect_urls(token, (QUANTUM_URL,))
+        target['inspection'] = next(iter(inspection['urls']), None)
+        if inspection['error']:
+            report['errors']['quantum_inspection'] = inspection['error']
+        page_filter = (('page', QUANTUM_URL),)
+        for key, filters in (('page_daily', page_filter),
+                             ('target_query_daily', (*page_filter, ('query', QUANTUM_QUERY)))):
+            try:
+                target[key] = search_analytics(token, start, end, ['date'], filters)
+            except Unavailable as error:
+                report['errors'][key] = str(error)
     return report
 
 
@@ -194,6 +219,7 @@ def main():
     parser.add_argument('--start', type=date.fromisoformat, required=True)
     parser.add_argument('--end', type=date.fromisoformat, required=True)
     parser.add_argument('--inspect-sitemap', action='store_true')
+    parser.add_argument('--quantum', action='store_true', help='Inspect the Japanese comparison and read its page and exact-query metrics')
     parser.add_argument('--page-indexing-chart', type=Path)
     parser.add_argument('--performance-export', type=Path, help='ZIP exported from the Web Search performance report')
     parser.add_argument('--output', type=Path, required=True)
@@ -205,7 +231,7 @@ def main():
         parser.error('Write private analytics outside the checkout.')
     chart = indexing_chart(args.page_indexing_chart) if args.page_indexing_chart else None
     exported = performance_export(args.performance_export, args.start, args.end) if args.performance_export else None
-    report = collect(args.start, args.end, args.inspect_sitemap, chart, exported)
+    report = collect(args.start, args.end, args.inspect_sitemap, chart, exported, quantum=args.quantum)
     with NamedTemporaryFile(mode='w', dir=target.parent, encoding='utf-8', delete=False) as temporary:
         json.dump(report, temporary, ensure_ascii=False, indent=2)
         temporary.write('\n')

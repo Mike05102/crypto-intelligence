@@ -12,23 +12,38 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 from zipfile import BadZipFile
 
+from ci.asset_pages import CORE_NAMES, catalog as guide_catalog
 from ci.briefing import hourly_post_material, name_map, spot_symbols
 from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
+from ci.news_context import asset_matcher, explanation
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BTC_BULLETINS, CFTC_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS,
-                        RELEASE_FEEDS, RELEASE_REPOSITORIES, SEC_NEWS, SOL_TURNOVER, SOURCES, STRATEGY_FILINGS, ZAIF_NEWS,
+from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BTC_BULLETINS, CFTC_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
+                        FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
+                        RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOL_TURNOVER, SOURCES,
+                        STRATEGY_FILINGS, SUI_NEWS, ZAIF_NEWS, ZCASH_NEWS,
                         require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
 from ci import turnover as turnover_archive
 from ci import listings
 
-ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeniz\w+)\b'
+ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeni[sz]\w+|onchain lending)\b'
+PROJECT_NEWS = re.compile(r'quantum|changelog|launch|upgrade|mainnet|network|payments?|security|partnership', re.I)
+BRIEF_FEEDS = {
+    'SEC-STAT': (SEC_STATEMENTS, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
+    'BOE': (BOE_NEWS, 'www.bankofengland.co.uk', '', ('イングランド銀行', 'Bank of England'), 'regulation', re.compile(ASSETS, re.I)),
+    'BITBANK': (BITBANK_NEWS, 'bitbank.cc', '', ('bitbank', 'bitbank'), 'service',
+                re.compile('パスキー|入出金|出金|上場|取扱|廃止|価格乖離|セキュリティ|障害')),
+    'SOL-BLOG': (SOLANA_NEWS, 'solana.com', 'SOL', ('Solana財団', 'Solana Foundation'), 'protocol', PROJECT_NEWS),
+    'SUI-BLOG': (SUI_NEWS, 'www.sui.io', 'SUI', ('Sui財団', 'Sui Foundation'), 'protocol', PROJECT_NEWS),
+    'ZEC-BLOG': (ZCASH_NEWS, 'zfnd.org', 'ZEC', ('Zcash財団', 'Zcash Foundation'), 'protocol', PROJECT_NEWS),
+    'BASE-BLOG': (BASE_NEWS, 'www.base.org', '', ('Base', 'Base'), 'protocol', PROJECT_NEWS),
+}
 
 FEEDS = {
     'FSA': (FSA_NEWS, 'www.fsa.go.jp', re.compile('暗号資産|仮想通貨|ステーブルコイン'), None),
@@ -52,6 +67,7 @@ LIMIT = 20
 QUANTUM_WORDS = re.compile(r'\b(?:post[- ]quantum|quantum[- ]resistan\w*|ML-DSA|SLH-DSA|Dilithium)\b', re.I)
 PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in HOURLY_RELEASE_ASSETS}
 URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
+        | {name: config[0] for name, config in BRIEF_FEEDS.items()}
         | {name: config[0] for name, config in EXCHANGES.items()} | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS})
 NOTES = {
     'https://coin.z.com/jp/news/2026/12/16867': (
@@ -65,19 +81,28 @@ NOTES = {
         'Strategy、株式売却を原資にビットコインを追加取得',
         'Strategy reports additional bitcoin purchases funded through stock sales'),
 }
+FEED_PUBLISHERS = {
+    'EF': ('ETH', ('イーサリアム財団', 'Ethereum Foundation')),
+    'BTC-BLOG': ('BTC', ('Bitcoin Coreの技術告知', 'Bitcoin Core bulletins')),
+    'FSA': ('', ('金融庁', 'Japan FSA')),
+    'SEC': ('', ('米SEC', 'U.S. SEC')),
+    'OCC': ('', ('米通貨監督庁', 'U.S. OCC')),
+    'CFTC': ('', ('米商品先物取引委員会', 'U.S. CFTC')),
+    'FED': ('', ('米連邦準備制度理事会', 'Federal Reserve')),
+}
 
 
 def catalog():
-    publishers = {'EF': ('ETH', ['イーサリアム財団', 'Ethereum Foundation']),
-                  'BTC-BLOG': ('BTC', ['Bitcoin Coreの技術告知', 'Bitcoin Core bulletins'])}
     feeds = []
     for name, (_, domain, _, _) in FEEDS.items():
-        asset, label = publishers.get(name, ('', [name, name]))
+        asset, label = FEED_PUBLISHERS[name]
         feeds.append(dict(id=name, host=domain, asset=asset, category='protocol' if asset else 'regulation', name=label))
     feeds.extend(dict(id=symbol, host='github.com', asset=symbol, category='protocol',
                       name=[RELEASE_REPOSITORIES[symbol]] * 2) for symbol in PROJECT_FEEDS)
     feeds.extend(dict(id=name, host=host, asset='', category='service', name=[ja, en])
                  for name, (_, host, ja, en) in EXCHANGES.items())
+    feeds.extend(dict(id=name, host=host, asset=asset, category=category, name=labels)
+                 for name, (_, host, asset, labels, category, _) in BRIEF_FEEDS.items())
     feeds.append(dict(id='MSTR', host='www.sec.gov', asset='BTC', category='adoption',
                       name=['Strategy（SEC提出資料）', 'Strategy (SEC filings)']))
     feeds.append(dict(id='OPTECH', host='bitcoinops.org', asset='BTC', category='protocol',
@@ -94,7 +119,7 @@ def item_key(url):
     return parsed._replace(path=parsed.path.rstrip('/') or '/', query=query, fragment='').geturl()
 
 
-def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
+def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, match_assets=None):
     root = ElementTree.fromstring(body)
     channel = root.find('channel')
     if root.tag != 'rss' or channel is None:
@@ -117,13 +142,22 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
             continue
         url = item_key(url)
         row = dict(url=url, published_at=published.astimezone(timezone.utc).isoformat(), retrieved_at=retrieved_at)
-        if feed in EXCHANGES:
+        inferred = match_assets(title) if match_assets else []
+        if inferred:
+            row['symbols'] = inferred
+        if feed in BRIEF_FEEDS:
+            _, _, _, publisher, category, _ = BRIEF_FEEDS[feed]
+            row.update(explanation(row, publisher, category, title))
+            if feed == 'BASE-BLOG':
+                # Base supplies calendar publication dates padded to midnight.
+                row['date_kind'] = 'date'
+        elif feed in EXCHANGES:
             _, _, ja, en = EXCHANGES[feed]
             topic = next((topic for topic in EXCHANGE_TOPICS if topic[0].search(title)), None)
             if topic is None or re.search('キャンペーン|プレゼント', title):
                 continue
             row['category'] = topic[1]
-            row['symbols'] = sorted(set(re.findall(r'[（(]([A-Z][A-Z0-9-]{1,11})[）)]', title))
+            row['symbols'] = sorted(set(inferred) | set(re.findall(r'[（(]([A-Z][A-Z0-9-]{1,11})[）)]', title))
                                     | ({'XYM'} if 'XYMステーキング' in title else set()))
             row['title_ja'], row['title'] = NOTES.get(url, (f'{ja}、{topic[2]}を公表', f'{en} publishes a {topic[3].lower()}'))
             if url == 'https://coin.z.com/jp/news/2026/12/16867':
@@ -141,6 +175,10 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None):
             row['title'] = f'Bitcoin Core publishes a security bulletin ({notice})'
         else:
             row['title'] = title
+            if feed in FEED_PUBLISHERS:
+                _, label = FEED_PUBLISHERS[feed]
+                copy = explanation(row, label, 'protocol' if feed == 'EF' else 'regulation', title)
+                row.update(title_ja=copy['title_ja'], why=copy['why'])
         result[url] = row
     return result
 
@@ -263,8 +301,9 @@ def strategy_filings(body, retrieved_at):
     return result
 
 
-def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
+def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, alternate_names=None):
     cutoff = (now - timedelta(days=45)).isoformat()
+    match_assets = asset_matcher(names or {}, alternate_names or {})
 
     def collect(name):
         earlier = previous.get('sources', {}).get(name, {})
@@ -280,7 +319,10 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
                            for row in parse_releases(body, name, retrieved_at)}
             elif name in EXCHANGES:
                 _, domain, _, _ = EXCHANGES[name]
-                current = entries(body, domain, re.compile(r'\S'), retrieved_at, feed=name)
+                current = entries(body, domain, re.compile(r'\S'), retrieved_at, feed=name, match_assets=match_assets)
+            elif name in BRIEF_FEEDS:
+                _, domain, _, _, _, terms = BRIEF_FEEDS[name]
+                current = entries(body, domain, terms, retrieved_at, feed=name, match_assets=match_assets)
             elif name == 'MSTR':
                 current = strategy_filings(body, retrieved_at)
             elif name == 'ETH-PM':
@@ -289,7 +331,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
                 current = optech_newsletters(body, retrieved_at)
             else:
                 _, domain, terms, categories = FEEDS[name]
-                current = entries(body, domain, terms, retrieved_at, categories, feed=name)
+                current = entries(body, domain, terms, retrieved_at, categories, feed=name, match_assets=match_assets)
             for row in current.values():
                 key = item_key(row['url'])
                 previous_row = articles.get(key)
@@ -306,7 +348,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
         return name, dict(status=status, last_success=last_success, latest_published_at=items[0]['published_at'] if items else None,
-                          items=items[:8 if name in PROJECT_FEEDS else LIMIT])
+                          items=items[:8 if name in PROJECT_FEEDS or name in BRIEF_FEEDS else LIMIT])
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         sources = dict(pool.map(collect, URLS))
@@ -317,6 +359,18 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None):
               and now - timedelta(days=1) <= datetime.fromisoformat(row['published_at']) <= now}
     report = dict(version=1, checked_at=now.isoformat(), sources=sources,
                   publication=dict(newest_at=max(published, default=None), confirmed_past_24h=len(recent)))
+    story_rows = {item_key(item['url']): item for name, source in sources.items()
+                  if name not in PROJECT_FEEDS for item in source['items']
+                  if item.get('date_kind') != 'date'
+                  and now - timedelta(hours=72) <= datetime.fromisoformat(item['published_at']) <= now}
+    on_time = sum(timedelta(0) <= datetime.fromisoformat(item['retrieved_at'])
+                  - datetime.fromisoformat(item['published_at']) <= timedelta(hours=2)
+                  for item in story_rows.values())
+    report['news_health'] = dict(
+        retrieved=sum(source['status'] == 'observed' for name, source in sources.items() if name not in PROJECT_FEEDS),
+        expected=len(sources) - len(PROJECT_FEEDS),
+        verified_past_72h=len(story_rows), retrieved_within_two_hours=on_time,
+        matched_assets=sorted((names or {}).keys()))
     scheduled = previous.get('last_scheduled')
     history = previous.get('scheduled_history', [scheduled] if scheduled else [])
     if trigger in {'schedule', 'workflow_dispatch'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
@@ -411,8 +465,18 @@ def main():
     import sys
     path = Path(sys.argv[1])
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    guides = guide_catalog()
+    alternate_names = dict(CORE_NAMES, **{symbol: row['name'] for symbol, row in guides.items() if 'name' in row})
+    try:
+        source, _ = get(FSA, 3600)
+        _, operators = registry(source)
+        from ci.operators import SUPPLEMENTAL_ASSETS
+        names = name_map(dict(operators=operators, supplemental_assets=SUPPLEMENTAL_ASSETS))
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError, StopIteration, BadZipFile):
+        names = {}
+    names = {symbol: names.get(symbol, symbol) for symbol in guides}
     report = refresh(previous, datetime.now(timezone.utc), fetch=workflow_fetch, trigger=os.getenv('GITHUB_EVENT_NAME'),
-                     run_id=os.getenv('GITHUB_RUN_ID'))
+                     run_id=os.getenv('GITHUB_RUN_ID'), names=names, alternate_names=alternate_names)
     if report.get('run'):
         if os.getenv('CI_MARKET_RECOVERY') == 'true':
             report['run']['requested_by'] = 'scheduled_market_recovery'
