@@ -6,7 +6,7 @@ from html import escape
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
-from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, public_index, spot_symbols, timestamp
+from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, name_map, public_index, spot_symbols, timestamp
 from ci.policy import write_policies
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
 from ci.sources import PUBLIC_NEWS_INDEX
@@ -248,10 +248,14 @@ def metadata(output, registry=None, *, market=None):
     if brief:
         feed = escape(brief['hourly_top3'], quote=True)
         eligible = escape(' '.join(sorted(spot_symbols(market['registry']['venue_notices']))), quote=True)
+        slugs = escape(json.dumps(market.get('ticker_slugs', {}), separators=(',', ':')), quote=True)
+        names = escape(json.dumps(name_map(market['registry']), ensure_ascii=False, separators=(',', ':')), quote=True)
         page = page.replace(PUBLIC_NEWS_INDEX, PUBLIC_NEWS_INDEX + ' ' + feed, 1)
         page = page.replace('<!-- initial-market -->',
-                            f'<link rel="preload" href="{feed}" as="fetch" crossorigin referrerpolicy="no-referrer">')
-        page = page.replace('id="gainers-list"', f'id="gainers-list" data-feed="{feed}" data-eligible="{eligible}"')
+                            f'<link rel="preload" href="{feed}" as="fetch" crossorigin referrerpolicy="no-referrer">\n'
+                            '<link rel="preconnect" href="https://api.alternative.me" crossorigin>')
+        page = page.replace('id="gainers-list"',
+                            f'id="gainers-list" data-feed="{feed}" data-eligible="{eligible}" data-slugs="{slugs}" data-names="{names}"')
     quantum_paths = write_quantum_pages(output, origin, public, market) if market else []
     asset_paths, slugs, modified = (write_pages(output, origin, public, registry, market=market,
         news=linked_news(market, index) if market else None,

@@ -1,4 +1,4 @@
-import {hourlyPostTickers, rankGainers, renderGainers} from './market-gainers.mjs';
+import {hourlyPostTickers, rankGainers, renderGainers, requestDirectTickers} from './market-gainers.mjs';
 import {portraitRenderer} from './portraits.mjs';
 import {$, t, node, link, date} from './app-ui.mjs';
 
@@ -50,17 +50,37 @@ async function firstGainers() {
 
 
 if (onHome) showGainers([], true);
-const openingTickers = firstGainers();
+const opening = firstGainers().then(async tickers => {
+  const host = $('gainers-list');
+  if (!homeRoute() || !host.dataset.slugs || Object.keys(tickers).length >= 3) return {tickers, direct:null};
+  const attemptedAt = Date.now();
+  const request = requestDirectTickers(JSON.parse(host.dataset.slugs));
+  const direct = {request, attemptedAt, rows:null};
+  request.then(rows => {
+    direct.rows = rows;
+    if (!homeRoute() || host.dataset.dashboardReady) return;
+    const eligible = new Set(host.dataset.eligible.split(' '));
+    const combined = {...tickers};
+    for (const [symbol, quote] of Object.entries(rows)) {
+      if (!combined[symbol] || Date.parse(quote.time) >= Date.parse(combined[symbol].time)) combined[symbol] = quote;
+    }
+    const ranked = rankGainers(combined, eligible);
+    showGainers(ranked, !ranked.length, new Map(Object.entries(JSON.parse(host.dataset.names))));
+  });
+  // Give the already-started small request a head start without blocking the dashboard on it.
+  await Promise.race([request, new Promise(resolve => setTimeout(resolve, 650))]);
+  return {tickers, direct};
+});
 
-export const initialMarket = openingTickers.then(async tickers => {
-  const response = await fetch(new URL('market.json', import.meta.url));
+export const initialMarket = opening.then(async ({tickers, direct}) => {
+  const response = await fetch(new URL('market.json', import.meta.url), {priority:homeRoute() ? 'low' : 'auto'});
   if (!response.ok) throw Error(response.status);
-  return {market:await response.json(), tickers};
+  return {market:await response.json(), tickers, direct};
 });
 // The main module owns visible error handling even if its import is still loading.
 initialMarket.catch(() => {});
 
-openingTickers.then(() => import('./app.mjs')).catch(() => {
+opening.then(() => import('./app.mjs')).catch(() => {
   $('load').classList.add('load-error');
   $('load').textContent = t('市場画面を読み込めませんでした。', 'The market dashboard could not be loaded.');
 });

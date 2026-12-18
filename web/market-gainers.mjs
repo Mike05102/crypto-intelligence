@@ -24,6 +24,20 @@ export function directMarketTickers(payload, slugs, now = Date.now()) {
   return result;
 }
 
+export async function requestDirectTickers(slugs) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(GAINERS_SOURCE, {signal:controller.signal, credentials:'omit',
+      referrerPolicy:'no-referrer'});
+    return response.ok ? directMarketTickers(await response.json(), slugs) : {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function rankGainers(tickers, eligible, now = Date.now()) {
   return Object.entries(tickers).filter(([symbol, quote]) => {
     const observed = Date.parse(quote.time);
@@ -80,7 +94,7 @@ export function renderGainers(ranked, loading, {node, $, t, link, date, names, m
     const clock = node('time', date(quote.time));
     clock.dateTime = quote.time;
     clock.title = t('取得 ', 'Retrieved ') + date(quote.retrieved_at);
-    const portrait = makePortrait(symbol, i === 0 ? 'eager' : 'lazy', true);
+    const portrait = makePortrait(symbol, i < 2 ? 'eager' : 'lazy', true);
     card.append(rank, move, node('strong', symbol, 'gainer-ticker'),
       node('span', t(names.get(symbol) ?? symbol, quote.name ?? names.get(symbol) ?? symbol), 'gainer-name'));
     if (portrait) card.append(portrait);

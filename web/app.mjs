@@ -3,7 +3,7 @@ import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
-import {directMarketTickers, GAINERS_SOURCE, rankGainers} from './market-gainers.mjs';
+import {rankGainers, requestDirectTickers} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
@@ -111,7 +111,8 @@ function chartLabels(title, unit, value) {
     day: seconds => axisDay.format(seconds * 1000)};
 }
 
-function render(market, openingTickers) {
+function render(market, openingTickers, initialDirect) {
+  $('gainers-list').dataset.dashboardReady = 'true';
   const {quotes, history, registry, signals} = market;
   const names = new Map(registry.operators.flatMap(operator => Object.entries(operator.assets)));
   const supplemental = registry.supplemental_assets ?? {};
@@ -194,9 +195,21 @@ function render(market, openingTickers) {
   const refreshMarketTable = mountMarketTable({
     node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
   }, hourlyTickers);
-  let directTickers = {};
-  let directRequest = false;
-  let directAttemptedAt = -Infinity;
+  let directTickers = initialDirect?.rows ?? {};
+  let directRequest = Boolean(initialDirect && !initialDirect.rows);
+  let directAttemptedAt = initialDirect?.attemptedAt ?? -Infinity;
+  function applyDirect(request) {
+    request.then(rows => {
+      for (const [symbol, quote] of Object.entries(rows)) {
+        if (!directTickers[symbol] || Date.parse(quote.time) >= Date.parse(directTickers[symbol].time)) directTickers[symbol] = quote;
+      }
+    }).finally(() => {
+      directRequest = false;
+      updateMarketFreshness();
+      refreshGainers();
+    });
+  }
+  if (directRequest) applyDirect(initialDirect.request);
   function refreshGainers() {
     const tickers = hourlyTickers();
     const now = Date.now();
@@ -212,22 +225,7 @@ function render(market, openingTickers) {
     if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {
       directRequest = true;
       directAttemptedAt = now;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      fetch(GAINERS_SOURCE, {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'}).then(response => {
-        if (!response.ok) throw Error('Ticker feed unavailable');
-        return response.json();
-      }).then(payload => {
-        const current = directMarketTickers(payload, market.ticker_slugs ?? {});
-        for (const [symbol, quote] of Object.entries(current)) {
-          if (!directTickers[symbol] || Date.parse(quote.time) >= Date.parse(directTickers[symbol].time)) directTickers[symbol] = quote;
-        }
-      }).catch(() => {}).finally(() => {
-        clearTimeout(timeout);
-        directRequest = false;
-        updateMarketFreshness();
-        refreshGainers();
-      });
+      applyDirect(requestDirectTickers(market.ticker_slugs ?? {}));
     }
     if (!$('home').hidden) showGainers(ranked, directRequest && ranked.length < 3, names);
   }
@@ -1307,8 +1305,8 @@ function render(market, openingTickers) {
 }
 
 $('load').textContent = t('実データを読込中', 'Loading observations');
-initialMarket.then(({market, tickers}) => {
-  render(market, tickers);
+initialMarket.then(({market, tickers, direct}) => {
+  render(market, tickers, direct);
   $('load').textContent = '';
 }).catch(() => {
   $('load').classList.add('load-error');

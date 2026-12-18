@@ -472,20 +472,30 @@ try {
       const postsIndex = newsIndex.replace('official-news.json', 'market-posts.json');
       await page.route(newsIndex, route => route.abort());
       await page.route(alternateNewsIndex, route => route.abort());
-      await page.route(postsIndex, route => state === 'opening' ? route.fulfill({
-        headers:{'access-control-allow-origin':'*'},
-        json:{version:1, generated_at:time, items:symbols.map(symbol => ({
+      // WebKit can consume an early preload before request routing sees the fetch.
+      await page.addInitScript(({address, payload}) => {
+        const fixture = new URL(location.href).searchParams.get('ci_gainer_fixture');
+        if (!fixture) return;
+        const actualFetch = window.fetch.bind(window);
+        window.fetch = (input, options) => String(input) === address
+          ? Promise.resolve(fixture === 'opening'
+            ? new Response(JSON.stringify(payload), {headers:{'content-type':'application/json'}})
+            : new Response(null, {status:503}))
+          : actualFetch(input, options);
+      }, {address:postsIndex, payload:{version:1, generated_at:time, items:symbols.map(symbol => ({
           symbol, name:{ja:symbol,en:symbol}, source:feed, observed_at:time, retrieved_at:time,
           expires_at:new Date((observed + 3600) * 1000).toISOString(), change_24h:quoteRows[symbol].change_24h,
-        }))},
-      }) : route.abort());
+      }))}});
       await page.route('https://api.alternative.me/**', route => state === 'direct' ? route.fulfill({
         headers:{'access-control-allow-origin':'*'}, json:{metadata:{error:null}, data:direct},
       }) : route.abort());
       const base = process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/';
       for (const [fixture, path] of [['opening','/'], ['schedule','/'], ['workflow_dispatch','/en/'], ['direct','/'], ['missing','/']]) {
         state = fixture;
-        await page.goto(new URL(path + (path === '/' ? '?lang=ja' : ''), base).href);
+        const view = new URL(path, base);
+        if (path === '/') view.searchParams.set('lang', 'ja');
+        view.searchParams.set('ci_gainer_fixture', fixture);
+        await page.goto(view.href);
         await page.getByRole('heading', {name:path === '/' ? '24時間上昇率 TOP3' : 'Top 3 24-hour gainers'}).waitFor();
         const cards = page.locator('#gainers-list > a[data-asset]');
         if (state === 'missing') {
@@ -507,7 +517,6 @@ try {
       await page.unroute('**/market.json');
       await page.unroute(newsIndex);
       await page.unroute(alternateNewsIndex);
-      await page.unroute(postsIndex);
       await page.unroute('https://api.alternative.me/**');
       const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},
         last_scheduled:{trigger:'schedule', run_id, checked_at, retrieved:['FSA']}});
