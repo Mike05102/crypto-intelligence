@@ -13,7 +13,7 @@ from ci.asset_pages import SYMBOL
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES
-from ci.site import CORE_GUIDES, QUANTUM_PAGES
+from ci.site import CORE_GUIDES, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -71,14 +71,15 @@ def crawl_file(path, media_type):
     return body
 
 
-def sitemap_urls(body, budget):
+def sitemap_urls(body, budget, *, index=False):
     if len(body) > budget or not body.startswith(b'<?xml version="1.0" encoding="UTF-8"?>'):
         raise ValueError('Unexpected sitemap size or encoding')
     sitemap = ElementTree.fromstring(body)
     namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
-    if sitemap.tag != namespace + 'urlset':
+    if sitemap.tag != namespace + ('sitemapindex' if index else 'urlset'):
         raise ValueError('Unexpected sitemap document')
-    locations = [node.text for node in sitemap.findall(f'{namespace}url/{namespace}loc')]
+    child = 'sitemap' if index else 'url'
+    locations = [node.text for node in sitemap.findall(f'{namespace}{child}/{namespace}loc')]
     if not locations or any(url is None for url in locations) or len(set(locations)) != len(locations):
         raise ValueError('Missing or repeated sitemap URL')
     return set(locations)
@@ -162,6 +163,16 @@ def verify(revision):
     expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
+    index_urls = sitemap_urls(crawl_file('/' + SITEMAP_INDEX, 'application/xml'), CORE_BYTES, index=True)
+    if index_urls != {f'{ORIGIN}/{name}' for name in SITEMAP_GROUPS}:
+        raise ValueError('Sitemap index does not point to the expected files')
+    groups = (expected_routes - guide_paths,
+              {route for route in guide_paths if route.startswith('/assets/')},
+              {route for route in guide_paths if route.startswith('/en/assets/')})
+    for name, paths in zip(SITEMAP_GROUPS, groups):
+        body = get('/' + name, media_type='application/xml', user_agent=GOOGLEBOT)
+        if sitemap_urls(body, SITEMAP_BYTES) != {ORIGIN + route for route in paths}:
+            raise ValueError(f'Unexpected URLs in {name}')
     core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | {
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
@@ -199,8 +210,8 @@ def verify(revision):
                     'class="asset-evidence"' not in page or '<time datetime=' not in page or '#signals/BTC/chart' not in page):
                 raise ValueError(f'BTC observations are missing from initial HTML on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
-    sitemaps = {'sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'}
-    if not all(f'Sitemap: {ORIGIN}/{name}' in robots for name in sitemaps) or re.search(r'^Disallow:', robots, re.M | re.I):
+    if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != [f'{ORIGIN}/{SITEMAP_INDEX}']
+            or re.search(r'^Disallow:', robots, re.M | re.I)):
         raise ValueError('Public crawl rules do not match the sitemap')
     if get('/' + SEARCH_CONSOLE, revision) != (Path('web') / SEARCH_CONSOLE).read_bytes():
         raise ValueError('Search Console verification file differs from the committed file')

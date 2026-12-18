@@ -18,6 +18,8 @@ PUBLISHER = re.compile(r'pub-[0-9]{16}')
 CORE_GUIDES = ('btc', 'eth', 'xrp', 'sol', 'ada', 'doge')
 QUANTUM_PAGES = {'ja': '/quantum-readiness/', 'en': '/en/quantum-readiness/'}
 XML_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
+SITEMAP_INDEX = 'sitemap-index.xml'
+SITEMAP_GROUPS = ('sitemap-pages.xml', 'sitemap-assets-ja.xml', 'sitemap-assets-en.xml')
 AD_SLOT = re.compile(r'[0-9]{10}')
 WEB_ANALYTICS = re.compile(r'[a-f0-9]{32}')
 
@@ -40,20 +42,27 @@ def analytics_tag(page, token):
 
 
 def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
-    urls = [origin + path for path in paths]
     core_paths = set(entry_paths)
     core_paths.update(f'{base}{slug}/' for base in ('/assets/', '/en/assets/')
                       for slug in CORE_GUIDES if slug in slugs)
-    core = [origin + path for path in paths if path in core_paths]
-    for name, members in (('sitemap.xml', urls), ('sitemap-core.xml', core)):
-        def entry(url):
-            date = (modified or {}).get(url.removeprefix(origin))
-            lastmod = f'<lastmod>{escape(date)}</lastmod>' if date else ''
-            return f'  <url><loc>{escape(url)}</loc>{lastmod}</url>\n'
-        entries = ''.join(map(entry, members))
+    guide_paths = tuple({f'{base}{slug}/' for slug in slugs} for base in ('/assets/', '/en/assets/'))
+    groups = (set(paths) - guide_paths[0] - guide_paths[1], *guide_paths)
+
+    def write_xml(name, element, entries):
         (output / name).write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
-            f'<urlset xmlns="{XML_NS}">\n' + entries + '</urlset>\n', encoding='utf-8')
-    (output / 'sitemap.txt').write_text('\n'.join(urls) + '\n', encoding='utf-8')
+            f'<{element} xmlns="{XML_NS}">\n' + ''.join(entries) + f'</{element}>\n', encoding='utf-8')
+
+    def entry(path):
+        date = (modified or {}).get(path)
+        lastmod = f'<lastmod>{escape(date)}</lastmod>' if date else ''
+        return f'  <url><loc>{escape(origin + path)}</loc>{lastmod}</url>\n'
+
+    for name, members in (('sitemap.xml', set(paths)), ('sitemap-core.xml', core_paths), *zip(SITEMAP_GROUPS, groups)):
+        if members:
+            write_xml(name, 'urlset', (entry(path) for path in paths if path in members))
+    write_xml(SITEMAP_INDEX, 'sitemapindex', (f'  <sitemap><loc>{origin}/{name}</loc></sitemap>\n'
+                                             for name, group in zip(SITEMAP_GROUPS, groups) if group))
+    (output / 'sitemap.txt').write_text(''.join(f'{origin}{path}\n' for path in paths), encoding='utf-8')
 
 
 def research_preview(brief, language):
@@ -349,6 +358,8 @@ def metadata(output, registry=None, *, market=None):
                 (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
+            if slugs:
+                reports.append((path + 'assets/', 'All asset guides' if english else '全銘柄の通貨解説'))
             links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))
             links.append((brief['hourly_top3'], 'Hourly TOP3 news and images (JSON)' if english else '毎時TOP3・ニュース・投稿画像（JSON）'))
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
@@ -378,7 +389,6 @@ def metadata(output, registry=None, *, market=None):
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',
         encoding='utf-8')
     (output / 'robots.txt').write_text(
-        ('User-agent: *\nAllow: /\n' + ''.join(f'Sitemap: {origin}/{name}\n'
-           for name in ('sitemap.xml', 'sitemap-core.xml', 'sitemap.txt'))) if public else
+        f'User-agent: *\nAllow: /\nSitemap: {origin}/{SITEMAP_INDEX}\n' if public else
         'User-agent: *\nDisallow: /\n', encoding='utf-8')
     return slugs

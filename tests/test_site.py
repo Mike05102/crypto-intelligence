@@ -83,7 +83,7 @@ class Metadata(unittest.TestCase):
             self.assertNotIn('noindex', english)
             self.assertIn('href="/en/assets/btc/"', (output / 'en/assets/index.html').read_text())
             self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())
-            self.assertIn('Sitemap: https://project.pages.dev/sitemap.xml', (output / 'robots.txt').read_text())
+            self.assertIn('Sitemap: https://project.pages.dev/sitemap-index.xml', (output / 'robots.txt').read_text())
 
     def test_quantum_comparison_links_to_evidence_and_corrections_in_each_language(self):
         market = {'news': {'topics': [QUANTUM]}}
@@ -157,3 +157,11 @@ class Metadata(unittest.TestCase):
             self.assertLess(core, full)
             self.assertIn(domain + '/en/assets/btc/', core)
             self.assertNotIn(domain + '/en/assets/l-btc/', core)
+            children = ('sitemap-pages.xml', 'sitemap-assets-ja.xml', 'sitemap-assets-en.xml')
+            self.assertEqual(urls('sitemap-index.xml'), {f'{domain}/{child}' for child in children})
+            groups = [urls(child) for child in children]
+            self.assertEqual(set.union(*groups), full)
+            self.assertEqual(sum(map(len, groups)), len(full))
+            self.assertEqual(groups[1], {domain + '/assets/btc/', domain + '/assets/l-btc/'})
+            self.assertEqual(groups[2], {domain + '/en/assets/btc/', domain + '/en/assets/l-btc/'})
+            self.assertIn('href="/en/assets/l-btc/">Next asset L-BTC', (output / 'en/assets/btc/index.html').read_text())

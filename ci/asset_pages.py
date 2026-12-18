@@ -113,13 +113,14 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
         records[symbol] = guide
 
     previews = social_previews(output, market, registry, records)
+    symbols = list(records)
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
         lang_index = 0 if language == 'ja' else 1
         base = '/' if language == 'ja' else '/en/'
         directory = routes()[language]
         analysis_label = '銘柄分析を開く' if language == 'ja' else 'Open asset analysis'
         index = []
-        for symbol, guide in records.items():
+        for position, (symbol, guide) in enumerate(records.items()):
             name = names[symbol] if language == 'ja' else guide.get('name', CORE_NAMES.get(symbol, symbol))
             if language == 'ja':
                 name = {'BTC': 'ビットコイン', 'ETH': 'イーサリアム', 'XRP': 'リップル（XRP）', 'SOL': 'ソラナ', 'ADA': 'カルダノ', 'DOGE': 'ドージコイン'}.get(symbol, name)
@@ -222,6 +223,15 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 change = signed(ticker['change_24h'])
                 social_description = (f'{title} USD建て24時間変動率 {change} · {when}観測 · Alternative.me' if language == 'ja' else
                                       f'{title} 24h USD move {change} · observed {when} · Alternative.me')
+            neighbors = []
+            for offset, ja, en in ((-1, '前の銘柄', 'Previous asset'), (1, '次の銘柄', 'Next asset')):
+                adjacent = position + offset
+                if 0 <= adjacent < len(symbols):
+                    neighbor = symbols[adjacent]
+                    neighbors.append(f'<li>{href(directory + neighbor.lower() + "/", (en if lang_index else ja) + " " + neighbor)}</li>')
+            if neighbors:
+                label = 'Browse asset guides' if lang_index else 'ほかの銘柄を読む'
+                body += f'<nav aria-label="{label}"><ul class="search-reports">{"".join(neighbors)}</ul></nav>'
             write_page(output, origin, public, language, routes(slug), heading, description, home_label, body,
                        search=search, image=image if (output / image.lstrip('/')).is_file() else None,
                        actions=actions, social_description=social_description, intro=intro)
