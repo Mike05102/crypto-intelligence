@@ -416,6 +416,13 @@ SEC_STATEMENTS = 'https://www.sec.gov/news/speeches-statements.rss'
 BOE_NEWS = 'https://www.bankofengland.co.uk/rss/news'
 BITBANK_NEWS = 'https://bitbank.cc/blog/feed'
 SOLANA_NEWS = 'https://solana.com/news/rss.xml'
+SOLANA_PROPOSALS_REPO = 'solana-foundation/solana-improvement-documents'
+SOLANA_PROPOSALS = (f'https://api.github.com/repos/{SOLANA_PROPOSALS_REPO}/'
+                    'pulls?state=all&sort=created&direction=desc&per_page=15')
+SOURCES[SOLANA_PROPOSALS] = dict(publisher='Solana Foundation', title='Solana Improvement Documents',
+    terms='https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms',
+    license='Public proposal facts only', reviewed_at='2026-12-18',
+    scope='Dated proposal URLs and technical subjects. Publish original explanations and omit source titles and bodies.')
 SUI_NEWS = 'https://www.sui.io/blog/rss.xml'
 ZCASH_NEWS = 'https://zfnd.org/feed/'
 BASE_NEWS = 'https://www.base.org/blog/rss.xml'

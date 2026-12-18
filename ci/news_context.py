@@ -4,6 +4,7 @@ import unicodedata
 from collections import defaultdict
 
 SOL_UPDATE = 'https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus'
+SOL_FINALITY_PROPOSAL = 'https://github.com/solana-foundation/solana-improvement-documents/pull/772'
 SUI_PAYMENTS = 'https://www.sui.io/blog/sui-agent-payments-launches-on-sui-in-public-beta'
 SEC_LENDING = 'https://www.sec.gov/newsroom/speeches-statements/corpfin-statement-onchain-lending-pools-121626'
 BITBANK_PASSKEY = 'https://bitbank.cc/blog/articles/504812812'
@@ -18,6 +19,13 @@ EXPLAINERS = {
          'Solana Foundation is targeting February 2027 for post-quantum transaction signatures and block finality on mainnet.'),
         ('取引を送る側と取引を確定する側の両方に関わります。対応開始は本番の有効化を確認して判断します。',
          'The roadmap covers both sending transactions and finalizing them. Mainnet activation will determine when the changes apply.')),
+    SOL_FINALITY_PROPOSAL: ('protocol',
+        ('Solana、取引の確定を耐量子化する提案SIMD-0772を公開',
+         'Solana’s SIMD-0772 proposes post-quantum finality'),
+        ('開発者は、Alpenglowでブロックを確定する際に使う署名を耐量子方式で検証できるように提案しました。',
+         'Developers proposed adding verification of post-quantum signatures to Alpenglow’s block finalization process.'),
+        ('合意方式に関する提案です。利用できる時期は採択と本番での有効化で確認します。',
+         'The proposal addresses consensus. Adoption and mainnet activation will determine when the change is available.')),
     SUI_PAYMENTS: ('adoption',
         ('Sui、AIエージェント向け決済を公開ベータで提供', 'Sui launches a public beta for payments by AI agents'),
         ('Suiはソフトウェアが利用したサービスに支払いを行う仕組みの公開ベータを始めました。',

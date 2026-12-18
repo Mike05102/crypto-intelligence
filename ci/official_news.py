@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from xml.etree import ElementTree
 from zipfile import BadZipFile
@@ -25,7 +25,8 @@ from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BTC_BULLETINS, CFTC_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
                         FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
-                        RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOL_TURNOVER, SOURCES,
+                        RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
+                        SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
                         STRATEGY_FILINGS, SUI_NEWS, ZAIF_NEWS, ZCASH_NEWS,
                         require_approved)
 from ci.spectrum import IDENTITIES, collect as collect_quotes
@@ -68,7 +69,8 @@ QUANTUM_WORDS = re.compile(r'\b(?:post[- ]quantum|quantum[- ]resistan\w*|ML-DSA|
 PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in HOURLY_RELEASE_ASSETS}
 URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
         | {name: config[0] for name, config in BRIEF_FEEDS.items()}
-        | {name: config[0] for name, config in EXCHANGES.items()} | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS})
+        | {name: config[0] for name, config in EXCHANGES.items()}
+        | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS, 'SOL-SIMD': SOLANA_PROPOSALS})
 NOTES = {
     'https://coin.z.com/jp/news/2026/12/16867': (
         'GMOコイン、取引サービスの障害を公表し同日復旧', 'GMO Coin reports a trading outage and same-day recovery'),
@@ -109,6 +111,8 @@ def catalog():
                       name=['Bitcoin Optech', 'Bitcoin Optech']))
     feeds.append(dict(id='ETH-PM', host='github.com', asset='ETH', category='protocol',
                       name=['Ethereum開発者会議', 'Ethereum core developers']))
+    feeds.append(dict(id='SOL-SIMD', host='github.com', asset='SOL', category='protocol',
+                      name=['Solana改善提案', 'Solana Improvement Documents']))
     return [dict(row, source=URLS[row['id']], terms=SOURCES[URLS[row['id']]]['terms']) for row in feeds]
 
 
@@ -301,6 +305,31 @@ def strategy_filings(body, retrieved_at):
     return result
 
 
+def solana_proposals(body, retrieved_at):
+    records = json.loads(body)
+    if not isinstance(records, list):
+        raise ValueError('Unexpected Solana proposal response')
+    now = datetime.fromisoformat(retrieved_at)
+    proposals = {}
+    for record in records:
+        title = record.get('title') or ''
+        url = record.get('html_url') or ''
+        number = record.get('number')
+        if (record.get('author_association') not in {'OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR'}
+                or record.get('draft') is True or not isinstance(number, int) or number < 1 or not QUANTUM_WORDS.search(title)
+                or not re.search(r'\bSIMD[ -]?\d+\b', title, re.I)
+                or url != f'https://github.com/{SOLANA_PROPOSALS_REPO}/pull/{number}'):
+            continue
+        published = datetime.fromisoformat(record['created_at'])
+        if published.tzinfo is None or published > now:
+            continue
+        row = dict(url=url, published_at=published.astimezone(timezone.utc).isoformat(),
+                   retrieved_at=retrieved_at, technical_log=False, quantum=True)
+        row.update(explanation(row, ('Solana開発者', 'Solana developers'), 'protocol', title))
+        proposals[url] = row
+    return proposals
+
+
 def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, alternate_names=None):
     cutoff = (now - timedelta(days=45)).isoformat()
     match_assets = asset_matcher(names or {}, alternate_names or {})
@@ -309,6 +338,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
         earlier = previous.get('sources', {}).get(name, {})
         articles = {item_key(row['url']): row for row in earlier.get('items', [])}
         last_success = earlier.get('last_success')
+        error = None
         try:
             body, retrieved_at = fetch(URLS[name], 900)
             if name in PROJECT_FEEDS:
@@ -327,6 +357,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
                 current = strategy_filings(body, retrieved_at)
             elif name == 'ETH-PM':
                 current = ethereum_meetings(body, retrieved_at)
+            elif name == 'SOL-SIMD':
+                current = solana_proposals(body, retrieved_at)
             elif name == 'OPTECH':
                 current = optech_newsletters(body, retrieved_at)
             else:
@@ -343,12 +375,13 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
                     articles[key] = row
             last_success = retrieved_at
             status = 'observed'
-        except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, ElementTree.ParseError):
+        except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, ElementTree.ParseError) as exc:
             status = 'unavailable'
+            error = f'HTTP {exc.code}' if isinstance(exc, HTTPError) else type(exc).__name__
         items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
         return name, dict(status=status, last_success=last_success, latest_published_at=items[0]['published_at'] if items else None,
-                          items=items[:8 if name in PROJECT_FEEDS or name in BRIEF_FEEDS else LIMIT])
+                          items=items[:8 if name in PROJECT_FEEDS or name in BRIEF_FEEDS else LIMIT], **({'error': error} if error else {}))
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         sources = dict(pool.map(collect, URLS))

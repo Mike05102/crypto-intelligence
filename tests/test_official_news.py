@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -8,11 +9,11 @@ from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
-from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, strategy_filings
-from ci.news_context import BASE_QUANTUM, SOL_UPDATE
+from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
+from ci.news_context import BASE_QUANTUM, SOL_FINALITY_PROPOSAL, SOL_UPDATE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -29,7 +30,7 @@ ISSUER = b'''<feed xmlns="http://www.w3.org/2005/Atom"><company-info><cik>000105
 
 
 def payload(url):
-    if url in PROJECT_FEEDS.values() or url == ETH_MEETINGS:
+    if url in PROJECT_FEEDS.values() or url in (ETH_MEETINGS, SOLANA_PROPOSALS):
         return b'[]'
     if url == STRATEGY_FILINGS:
         return ISSUER
@@ -39,6 +40,17 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_solana_proposal_uses_time_first_published_and_verified_repos(self):
+        receipt = '2026-12-17T16:00:00+00:00'
+        record = {'title': 'SIMD 0772: Post Quantum Consensus Safety', 'number': 772,
+                  'html_url': SOL_FINALITY_PROPOSAL, 'created_at': '2026-12-16T22:08:09Z',
+                  'updated_at': '2026-12-17T09:08:09Z', 'author_association': 'CONTRIBUTOR'}
+        foreign = record | {'html_url': 'https://github.com/elsewhere/repo/pull/772'}
+        row, = solana_proposals(json.dumps([record, foreign]), receipt).values()
+        self.assertEqual(row['published_at'], '2026-12-16T22:08:09+00:00')
+        self.assertFalse(row['technical_log'])
+        self.assertIn('SIMD-0772', row['title_ja'])
+
     def test_new_feed_facts_use_publication_time_and_original_bilingual_copy(self):
         now = datetime(2026, 12, 17, 16, 0, tzinfo=timezone.utc)
         def fetch(url, _):

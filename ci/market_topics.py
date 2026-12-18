@@ -1,5 +1,5 @@
 """Editorial summaries and comparison sourced to public project disclosures."""
-from ci.news_context import SOL_UPDATE
+from ci.news_context import EXPLAINERS, SOL_UPDATE
 
 XRP_ROADMAP = 'https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/'
 XRP_PRIORITY = 'https://x.com/bgarlinghouse/status/2128639787938492692'
@@ -59,6 +59,9 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol='SOL', category='protocol', state='published', publisher='Solana Foundation',
+         url=SOL_UPDATE, published_at='2026-12-17T15:35:00+00:00', retrieved_at='2026-12-18T03:46:06+00:00',
+         topic=QUANTUM['id'], title=EXPLAINERS[SOL_UPDATE][1], change=EXPLAINERS[SOL_UPDATE][2], why=EXPLAINERS[SOL_UPDATE][3]),
     dict(symbol=None, category='service', state='published', publisher='Binance',
          url='https://www.binance.com/en/blog/security/768346706624897972',
          published_at='2026-12-17', date_kind='date', retrieved_at='2026-12-18T03:46:06+00:00', topic=QUANTUM['id'],
