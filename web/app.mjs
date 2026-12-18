@@ -809,7 +809,10 @@ function render(market, openingTickers, initialDirect) {
     for (const item of items) {
       const symbols = item.symbol ? [item.symbol] : item.symbols ?? [];
       const who = symbols.map(symbol => (names.get(symbol) && !english ? names.get(symbol) + ' ' : '') + symbol).join(' / ');
-      const headline = link(item.edited ? t(...item.title) : item.headline, item.url);
+      const label = item.edited ? t(...item.title) : item.headline;
+      const headline = link('', item.url);
+      headline.title = label;
+      headline.append(node('span', label));
       const published = node('time', clock.format(item.published) + ' JST');
       published.dateTime = item.published_at;
       const row = node('article', null, 'today-story');
@@ -1004,7 +1007,7 @@ function render(market, openingTickers, initialDirect) {
     const recent = recentHeadlines(entries.filter(entry => !entry.technical_log), Date.now(), 72);
     const notice = $('news-status');
     notice.textContent = newsUpdateNotice(health) || (!recent.length && !(asset || category || after)
-      ? t('確認した情報源では、直近72時間の新着はありません。', 'No new stories were found in the sources checked over the past 72 hours.') : '');
+      ? t('直近72時間に公表された時刻付きの新着は確認できていません。', 'No stories with a verified publication time in the past 72 hours were found.') : '');
     notice.hidden = !notice.textContent;
     renderNews($('news-list'), entries, t('条件に合うニュースはありません。', 'No news matches these filters.'));
   }

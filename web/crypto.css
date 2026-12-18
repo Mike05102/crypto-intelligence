@@ -330,6 +330,7 @@
   .ci-shell .terminal-nav a { min-width:0; font-size:.86rem; }
   #market-freshness { flex-basis:100%; min-block-size:1.55em; }
   .market-overview { grid-template-columns:minmax(0,1fr); grid-template-areas:"news" "markets"; }
+  .today-story h3 a > span { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #today-news { min-block-size:3.75rem; }
   .market-list { padding-right:0; border-right:0; border-top:1px solid var(--line); }
   #market-table:empty { min-block-size:25rem; }
