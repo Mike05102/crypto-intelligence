@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -101,6 +102,25 @@ class Metadata(unittest.TestCase):
                 self.assertEqual(page.count(f'name="google-adsense-account" content="ca-{publisher}"'), 1)
                 self.assertNotIn('adsbygoogle', page)
             self.assertEqual((output / 'ads.txt').read_text(), f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n')
+
+    def test_adsense_home_routes_require_ready_site_and_published_cmp(self):
+        settings = {
+            'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1',
+            'CI_ADSENSE_PUBLISHER': 'pub-1234567890123456', 'CI_ADSENSE_HOME_SLOT': '1234567890',
+            'CI_ADSENSE_SITE_READY': '1', 'CI_ADSENSE_REGIONS': 'jp-europe',
+        }
+        for cmp_is_published, routes in [('0', ['/mcp']), ('1', ['/mcp', '/', '/en/'])]:
+            with self.subTest(cmp_is_published=cmp_is_published), tempfile.TemporaryDirectory() as directory, patch.dict(
+                'os.environ', settings | {'CI_ADSENSE_CMP_PUBLISHED': cmp_is_published}
+            ):
+                output = Path(directory)
+                for file in ('index.html', '_routes.json'):
+                    (output / file).write_bytes(Path('web', file).read_bytes())
+                metadata(output)
+                self.assertEqual(json.loads((output / '_routes.json').read_bytes())['include'], routes)
+                self.assertNotIn('adsbygoogle.js', (output / 'index.html').read_text())
+                self.assertEqual('policies.google.com/technologies/partner-sites' in
+                                 (output / 'en/privacy/index.html').read_text(), cmp_is_published == '1')
 
     def test_static_guides_are_bilingual_and_linked_from_index_and_sitemap(self):
         registry = {'operators': [{'id':'example', 'name':'Example', 'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}],

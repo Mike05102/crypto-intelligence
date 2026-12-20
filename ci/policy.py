@@ -50,6 +50,11 @@ DESCRIPTIONS = {
     },
 }
 
+AD_PRIVACY = {
+    'ja': '対象地域のホームではGoogle AdSenseの広告が表示される場合があります。Googleと広告パートナーは、CookieやIPアドレスなどを広告の配信、不正防止、効果測定に使用する場合があります。欧州経済領域・英国・スイスで広告を提供する場合は、Googleの同意画面にデータ利用の選択肢が表示され、ホーム下部から選択を変更できます。',
+    'en': 'The home page may display Google AdSense ads in supported regions. Google and its advertising partners may use cookies and information such as your IP address to serve and measure ads and prevent fraud. When ads are enabled in the EEA, UK or Switzerland, Google provides consent choices and a way to change them at the bottom of the home page.',
+}
+
 
 def research_policy(language, base):
     ja = language == 'ja'
@@ -79,15 +84,22 @@ def research_policy(language, base):
             f'<a href="{CONTACT}">{history}</a></p></section>')
 
 
-def write_policies(output, origin, public, *, analytics=False):
+def write_policies(output, origin, public, *, analytics=False, ads=False):
     paths = []
     for slug, translations in PAGES.items():
         for language, (title, sections) in translations.items():
             base = '/en/' if language == 'en' else '/'
             path = f'{base}{slug}/'
             alternate = f'/en/{slug}/' if language == 'ja' else f'/{slug}/'
-            headings = ''.join(f'<section class="motion-panel"><h2>{escape(name)}</h2>'
-                               f'<p>{escape(content)}</p></section>' for name, content in sections)
+            headings = ''
+            for name, content in sections:
+                if ads and name in ('広告とCookie', 'Advertising and cookies'):
+                    label = 'Googleによるデータ利用' if language == 'ja' else 'How Google uses data'
+                    content = escape(AD_PRIVACY[language]) + (
+                        f' <a href="https://policies.google.com/technologies/partner-sites">{label}</a>')
+                else:
+                    content = escape(content)
+                headings += f'<section class="motion-panel"><h2>{escape(name)}</h2><p>{content}</p></section>'
             if analytics and slug == 'privacy':
                 label, description = (('アクセス解析', 'Cloudflare Web Analyticsで閲覧と表示速度を集計します。計測に広告Cookieは使用しません。') if language == 'ja' else
                                       ('Site analytics', 'Cloudflare Web Analytics measures visits and page performance without advertising cookies.'))

@@ -301,11 +301,26 @@ def metadata(output, registry=None, *, market=None):
     public = os.getenv('CI_PUBLIC_BUILD') == '1'
     if public:
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
+    serve_ads = (public and origin == PRODUCTION_ORIGIN and bool(publisher)
+                 and os.getenv('CI_ADSENSE_SITE_READY') == '1'
+                 and os.getenv('CI_ADSENSE_CMP_PUBLISHED') == '1'
+                 and os.getenv('CI_ADSENSE_REGIONS') in ('jp', 'jp-europe')
+                 and AD_SLOT.fullmatch(os.getenv('CI_ADSENSE_HOME_SLOT', '')) is not None)
+    if serve_ads:
+        routes_path = output / '_routes.json'
+        routes = json.loads(routes_path.read_text(encoding='utf-8'))
+        routes['include'] = list(dict.fromkeys([*routes['include'], '/', '/en/']))
+        routes_path.write_text(json.dumps(routes) + '\n', encoding='utf-8')
     if analytics and public:
         page = analytics_tag(page, analytics).replace(
             '現在、広告・アクセス解析は無効です。', 'サイト改善のためCloudflare Web Analyticsで集計します。広告は無効です。'
         ).replace('Advertising and analytics are currently disabled.',
                   'Cloudflare Web Analytics measures site usage. Advertising is disabled.')
+    if serve_ads:
+        page = page.replace('現在、広告・アクセス解析は無効です。', '対象地域では広告を表示する場合があります。'
+                            ).replace('Advertising and analytics are currently disabled.', 'Ads may appear in supported regions.'
+                            ).replace('広告は無効です。', '対象地域では広告を表示する場合があります。'
+                            ).replace('Advertising is disabled.', 'Ads may appear in supported regions.')
     if slot:
         page = page.replace('id="guide-ad-slot"', f'id="guide-ad-slot" data-ad-client="ca-{publisher}" data-ad-slot="{slot}"')
     (output / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#11243b"/><path d="M33 19H24a13 13 0 0 0 0 26h9M43 19v26" fill="none" stroke="#65e5df" stroke-width="6" stroke-linecap="round"/></svg>', encoding='utf-8')
@@ -399,7 +414,7 @@ def metadata(output, registry=None, *, market=None):
                 content = content.replace('</head>', verification + '</head>', 1)
             target.write_text(content, encoding='utf-8')
     entry_paths = [*files.values(), *quantum_paths, *search_paths,
-                   *write_policies(output, origin, public, analytics=bool(analytics and public))]
+                   *write_policies(output, origin, public, analytics=bool(analytics and public), ads=serve_ads)]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]
     if quantum_paths:
         checked = next(row['reviewed_on'] for row in market['news']['topics'] if row['id'] == 'post-quantum')

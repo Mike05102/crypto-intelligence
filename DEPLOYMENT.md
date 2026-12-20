@@ -48,8 +48,8 @@ AI検索の取得調査では、検索用のOAI-SearchBot、PerplexityBot、Goog
 
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。
 2. 発行された公開パブリッシャーIDを `CI_ADSENSE_PUBLISHER=pub-…`、確定したURLを `CI_SITE_ORIGIN` に指定すると、日英トップ・主要調査・通貨解説に認証用メタタグが入り、ルートの `ads.txt` とIDが一致する。公開検証では `ads.txt` の応答形式と主要ページの一致を確認する。未発行時は空欄。
-3. Googleが提示するサイト所有権確認を完了し、審査を依頼する。本番の日英ページでインデックス許可を検証済み。別途提供されたSearch Console確認ファイルの公開は確認済みで、AdSenseの所有権確認と審査はアカウントから行う。
-4. 承認後、Googleのプライバシーとメッセージ機能または適合する認定CMPを接続し、同意の適用を確認して広告表示を有効化する。現行のビルドは広告スクリプトを読み込まない。
+3. Googleは、所有権確認方法として広告コード、`ads.txt`、メタタグを受け付ける。審査中は既存のメタタグを使い、所有確認と審査状況はGoogle側で区別する。本番の日英ページはインデックスを許可している。
+4. サイトが `Ready` になり、Googleの「プライバシーとメッセージ」で対象地域の認定CMPを公開済みであることを確認した後、下記の配信設定を使用する。
 
 - [Google AdSenseのサイト接続](https://support.google.com/adsense/answer/7584263)
 - [GoogleのCMP要件](https://support.google.com/adsense/answer/13554116)
@@ -65,13 +65,17 @@ AI検索の取得調査では、検索用のOAI-SearchBot、PerplexityBot、Goog
 - 手動更新は `gh workflow run verify.yml --repo Mike05102/crypto-intelligence --ref main -f refresh=true`。6時間枠で重複抑止し、通常月の定期ビルドは最大124回。現行のFree枠は500ビルド/月（アカウント全体）。追加の手動コードpushと他プロジェクトの消費は別途カウントされる。
 - 公開版照合は `python -m ci.live <Git SHA>`。Cloudflare側のビルド失敗時は直前の公開版が残り、GitHubで照合が失敗する。
 
-AdSense審査後のIDはCloudflare Pages環境変数に登録し、認定CMPと広告表示は別途検証する。未発行のIDは空欄のまま。
-
 公開版が更新されない場合は Cloudflare Pages の **Deployments** で最新 `main` SHA の有無を調べる。SHAの記録がなければ **Settings → Builds & deployments** のproduction branchと自動デプロイを確認する。ビルド記録が失敗なら記録の最初のエラーを診断する。既存のGit連携を使用し、APIトークンの新規発行は不要。公開検証クライアントは[Cloudflare公式ガイド](https://developers.cloudflare.com/pages/platform/known-issues/#browser-integrity-check-on-pages)に合わせてアプリ名を識別する。
 
 権限修復後の初回更新試験では、旧版が未配信のまま残した6時間マーカーと区別するためマーカー形式を `v2:YYYY-MM-DD/N` に変更。既に現行形式で更新済みの枠では書き込みを省略し、チェックアウトした `main` が公開に反映されているか照合する。
 
-紹介タブ末尾の広告予定位置は `CI_ADSENSE_GUIDE_SLOT`（10桁）と既存 `CI_ADSENSE_PUBLISHER` の組み合わせで設定できる。ID未設定または認定CMP未接続の現行構成では枠は非表示で、外部広告スクリプトを読み込まない。
+### 承認後の広告配信
+
+既定は広告停止。配信を開始するときは当該サイトのAdSenseステータス `Ready`、認定CMPメッセージの公開、対象サイトで自動広告がオフであることを確認する。Privacy & messagingで対象サイトのプライバシーポリシーを指定し、欧州向けに配信する場合は同意・拒否・選択変更をGoogleのプレビューで検証する。
+
+Cloudflare PagesのProductionで、ビルドと実行時の両方に既存の `CI_ADSENSE_PUBLISHER`、確認済みの `CI_ADSENSE_SITE_READY=1` と `CI_ADSENSE_CMP_PUBLISHED=1`、管理画面で作成したレスポンシブ広告ユニットの `CI_ADSENSE_HOME_SLOT`（10桁）を設定する。 `CI_ADSENSE_REGIONS=jp` は日本のみ、`jp-europe` は日本・欧州経済領域・英国・スイスを対象とする。広告配信対象かどうかはCloudflareの国コードで判定し、国が不明な場合は配信しない。欧州の同意選択と取り消しはGoogle認定CMPが処理する。
+
+配信対象の日英ホームに、Google公式スクリプトと本文末尾の広告ユニット1枠を追加する。GoogleのCSP仕様に従って応答ごとにnonceを発行し、広告を含むHTMLはキャッシュしない。検証用の `revision` 付きURLは静的HTMLを返す。停止時は `CI_ADSENSE_SITE_READY` を外して再公開するとホームの通常リクエストにFunctionsを使用しない。稼働時はCloudflareの無料Functions枠内で運用し、上限到達時に静的HTMLを配信する設定を使用する。 [GoogleのCSP手順](https://support.google.com/adsense/answer/16283098) · [Googleの欧州メッセージ](https://support.google.com/adsense/answer/10960768) · [Pagesの無料枠と静的配信](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)
 
 ### AdSenseのサイト追加条件の再確認
 
@@ -80,8 +84,6 @@ GoogleはPublic Suffix Listに掲載されるプラットフォームのサブ�
 通貨解説は `/assets/` と `/en/assets/` を入口として、各通貨の静的な本文を固有URLに公開する。サイトマップに両言語を含め、検索ロボットにcanonicalと相互の言語URLを提示する。Search Consoleの認証ファイル `web/google220f539104775fea.html` は編集せず、既存のサイトマップURLを継続使用する。
 
 Search Consoleのサイトマップ取得状態は対象プロパティの最終読み込み日時とエラーの内訳で追跡する。送信済みのXML・テキストは同じURLのまま配信する。Googleはrobots.txtからの発見にも対応し、大きな変更がなければ再送信を求めていない。手動インデックス登録の日次枠はサイトマップ取得と別の機能。 [Googleのサイトマップレポート](https://support.google.com/webmasters/answer/7451001)
-
-申請前に用意できるのは公開ルート、ポリシー、サイト所有確認メタタグと `ads.txt` の生成、紹介タブの広告枠である。所有者のアカウントで受け取った出版社IDを設定し、サイトの確認と審査を行う。EEA・英国・スイス向けの運用では、AdSenseの「プライバシーとメッセージ」にある欧州規制メッセージを設定できる。設定後は対象地域から同意・拒否・変更の各経路を試験してから広告配信を有効にする。
 
 - [Googleのサイト種別の説明](https://support.google.com/adsense/answer/12170421)
 - [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)
