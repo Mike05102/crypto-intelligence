@@ -37,3 +37,22 @@ class LargeTransfers(unittest.TestCase):
         self.assertAlmostEqual(outcomes['both']['btc_mean_difference'], .05)
         self.assertEqual(outcomes['withdrawals']['observed_days'], 1)
         self.assertEqual(outcomes['withdrawals']['count'], 0)
+
+    def test_older_sample_expands_study_without_changing_existing_windows(self):
+        data = b'''time_utc,chain,asset,amount,value_usd,kind,from,to,tx,block,position
+2026-12-03T01:00:00Z,ethereum,ETH,1,100000000,Exchange deposit,,x,new,1,
+2026-10-15T01:00:00Z,ethereum,ETH,1,100000000,Exchange deposit,,x,old,2,
+'''
+        start = int(datetime(2026, 10, 16, tzinfo=timezone.utc).timestamp())
+        histories = {asset: {'rows': [{'end': start, 'close': 100}, {'end': start + 86400, 'close': close}]}
+                     for asset, close in (('ETH', 110), ('BTC', 105))}
+        report = summarize(data, {'ETH'}, datetime(2026, 12, 4, tzinfo=timezone.utc), histories)
+        self.assertEqual(report['next_day_outcomes']['ETH']['deposits']['count'], 0)
+        self.assertEqual(report['windows']['30']['assets']['ETH']['deposits'], 1)
+        periods = report['next_day_study']['periods']
+        self.assertEqual(periods['all']['outcomes']['ETH']['deposits']['observed_days'], 2)
+        early = periods['earlier']['outcomes']['ETH']['deposits']
+        self.assertEqual(early['count'], 1)
+        self.assertAlmostEqual(early['btc_mean_difference'], .05)
+        self.assertAlmostEqual(early['net_scenario'], .095)
+        self.assertEqual(periods['later']['outcomes']['ETH']['deposits']['count'], 0)

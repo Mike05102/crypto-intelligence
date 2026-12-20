@@ -130,6 +130,8 @@ for _metric, _url in KEYHOLE.items():
 
 ECB_FX = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
 FSA_NEWS = 'https://www.fsa.go.jp/fsaNewsListAll_rss2.xml'
+FSA_EN_NEWS = 'https://www.fsa.go.jp/fsaEnNewsList_rss2.xml'
+SESC_ENFORCEMENT = 'https://www.fsa.go.jp/sescReportList_rss2.xml'
 GMO_NEWS = 'https://coin.z.com/jp/news/feed/'
 ZAIF_NEWS = 'https://corp.zaif.jp/info/rss.xml'
 BTC_BULLETINS = 'https://bitcoincore.org/en/rss.xml'
@@ -141,6 +143,11 @@ SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign ex
 SOURCES[FSA_NEWS] = dict(publisher='金融庁 / Japan Financial Services Agency', title='Financial Services Agency news feed',
     terms='https://www.fsa.go.jp/rules/', license='PDL 1.0', reviewed_at='2026-12-02',
     scope='Publication metadata and original bilingual descriptions for crypto-related official notices.')
+SOURCES[FSA_EN_NEWS] = dict(SOURCES[FSA_NEWS], title='Financial Services Agency English news feed',
+    attribution='https://www.fsa.go.jp/en/rss.html')
+SOURCES[SESC_ENFORCEMENT] = dict(SOURCES[FSA_NEWS],
+    publisher='証券取引等監視委員会 / Securities and Exchange Surveillance Commission',
+    title='SESC enforcement recommendations feed', attribution='https://www.fsa.go.jp/sesc/news/rss.html')
 for _feed, _publisher, _listing in (
     (GMO_NEWS, 'GMOコイン / GMO Coin', 'https://coin.z.com/jp/news/'),
     (ZAIF_NEWS, 'Zaif', 'https://corp.zaif.jp/info'),

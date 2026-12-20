@@ -24,8 +24,8 @@ from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
-                        FEDERAL_REGISTER_CRYPTO, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
-                        RELEASE_REPOSITORIES, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
+                        FEDERAL_REGISTER_CRYPTO, FSA, FSA_EN_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
+                        RELEASE_REPOSITORIES, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SESC_ENFORCEMENT, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
                         STRATEGY_FILINGS, SUI_NEWS, ZAIF_NEWS, ZCASH_NEWS,
                         require_approved)
@@ -40,6 +40,9 @@ BRIEF_FEEDS = {
             re.compile(r'^monetary policy decisions$|' + ASSETS, re.I)),
     'SEC-STAT': (SEC_STATEMENTS, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
     'SEC-LITIGATION': (SEC_LITIGATION, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
+    'FSA-EN': (FSA_EN_NEWS, 'www.fsa.go.jp', '', ('金融庁', 'Japan FSA'), 'regulation', re.compile(ASSETS, re.I)),
+    'SESC': (SESC_ENFORCEMENT, 'www.fsa.go.jp', '', ('証券取引等監視委員会', 'Japan SESC'), 'regulation',
+             re.compile('暗号資産|仮想通貨|ステーブルコイン|電子決済手段')),
     'BOE': (BOE_NEWS, 'www.bankofengland.co.uk', '', ('イングランド銀行', 'Bank of England'), 'regulation', re.compile(ASSETS, re.I)),
     'BOJ': (BOJ_NEWS, 'www.boj.or.jp', '', ('日本銀行', 'Bank of Japan'), 'market',
             re.compile(r'^(?:金融市場調節方針の変更|当面の金融政策運営)について$')),
@@ -170,6 +173,10 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
                 continue
             if feed == 'BOJ' and not re.fullmatch(r'/mopo/mpmdeci/mpr_\d{4}/[a-z0-9]+\.pdf', parsed.path):
                 continue
+            if feed == 'FSA-EN' and (not parsed.path.startswith('/en/news/') or re.search(r'\b(?:updated|translation)\b', title, re.I)):
+                continue
+            if feed == 'SESC' and not re.fullmatch(r'/sesc/news/c_\d{4}/\d{4}/\d{8}(?:-\d+)?\.html', parsed.path):
+                continue
             if feed == 'SEC-LITIGATION':
                 if not parsed.path.startswith(('/enforcement-litigation/litigation-releases/', '/litigation/litreleases/')):
                     continue
@@ -179,6 +186,13 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
                                    'The SEC posted a civil proceeding release that refers to crypto assets.'),
                            why=('申立て、和解、裁判所の判断は手続き上の段階が異なります。公表資料で段階と対象を確認できます。',
                                 'A complaint, a settlement and a court decision represent different stages. The linked release documents the stage and scope.'))
+            elif feed == 'SESC':
+                row.update(category=category, title_ja='証券取引等監視委員会、暗号資産に関する勧告を公表',
+                           title='Japan SESC publishes a crypto-related enforcement recommendation',
+                           change=('証券取引等監視委員会が、暗号資産に関連する勧告を公表しました。',
+                                   'Japan’s securities watchdog published a recommendation in a crypto-related matter.'),
+                           why=('勧告は最終処分と区別されます。対象となる行為と勧告の内容は公表資料で確認できます。',
+                                'A recommendation is an enforcement step. The release identifies the conduct and recommended action.'))
             else:
                 row.update(explanation(row, publisher, category, title))
             if feed == 'BASE-BLOG':
@@ -470,6 +484,10 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     observed = [name for name, result in sources.items() if result['status'] == 'observed']
     project_observed = sum(name in PROJECT_FEEDS for name in observed)
     editorial_observed = len(observed) - project_observed
+    unavailable_editorial = sorted(name for name in sources if name not in observed and name not in PROJECT_FEEDS)
+    date_only_recent = {item_key(row['url']) for name, source in sources.items() if name not in PROJECT_FEEDS
+                        for row in source['items'] if row.get('date_kind') == 'date'
+                        and (now - timedelta(days=1)).date() <= datetime.fromisoformat(row['published_at']).date() <= now.date()}
     report['news_health'] = dict(
         retrieved=editorial_observed,
         expected=len(sources) - len(PROJECT_FEEDS),
@@ -478,6 +496,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
             'project_release_feeds': dict(expected=len(PROJECT_FEEDS), retrieved=project_observed),
             'all_feeds': dict(expected=len(sources), retrieved=len(observed)),
         },
+        publication_basis=dict(confirmed_24h=len(recent), date_only_today_or_yesterday=len(date_only_recent),
+                               unavailable_editorial=unavailable_editorial),
         verified_past_72h=len(story_rows), retrieved_within_two_hours=on_time,
         matched_assets=sorted((names or {}).keys()))
     scheduled = previous.get('last_scheduled')

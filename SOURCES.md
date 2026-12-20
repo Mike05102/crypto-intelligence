@@ -116,6 +116,8 @@
 
 大口移転の前週比較は既存のCryptoKeyhole無料公開範囲の1億USD以上に限定する。同一日・資産・分類のトランザクションを重複集計せず、未収録期間から取引ゼロや売買意図を推定しない。
 
-翌日の価格比較は、入出金が観測された銘柄の各UTC日を1標本として、日末から次の日末までの終値を照合する。両方向が記録された日は独立の分類に入れる。価格欠測の観測日数も示す。公開データの事後集計であり、取引の意図や当時の取得可能時刻は推定しない。 [CryptoKeyholeの利用範囲](https://cryptokeyhole.com/large-crypto-transfers/#what-each-plan-sees)
+翌日の価格比較は、直近の確定移転日までの90日間を、全体と重ならない前後45日ずつで集計する。入出金が観測された銘柄の各UTC日を1標本として、日末から次の日末までの終値を照合する。両方向が記録された日は独立の分類に入れる。価格欠測の観測日数、同じUTC日のBTCとの差、往復費用0.50%のシナリオを示す。公開データの事後集計であり、取引の意図や当時の取得可能時刻は推定しない。 [CryptoKeyholeの利用範囲](https://cryptokeyhole.com/large-crypto-transfers/#what-each-plan-sees)
+
+金融庁の英語RSSと証券取引等監視委員会の勧告RSSを追加監視する。暗号資産に直接関係する公表事実を日英の独自表現で記録し、英訳公開や一覧の更新は新規発表に数えない。速報集計では時刻確認済み件数、日付のみの件数、取得できなかった編集対象を区別する。 [金融庁英語RSS](https://www.fsa.go.jp/en/rss.html) · [証券取引等監視委員会RSS](https://www.fsa.go.jp/sesc/news/rss.html) · [利用条件](https://www.fsa.go.jp/rules/)
 
 Strategyの臨時報告書は、定刻実行で403を記録した旧EDGARフィードに代えて、SECが公開する提出履歴APIを取得する。EDGARの受理時刻、提出番号、対象項目、公式リンクを使う。12月14日の購入に関する独自要約は提出書類で確認。 [SECの提出履歴API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

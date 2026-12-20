@@ -124,6 +124,22 @@ class OfficialNews(unittest.TestCase):
         self.assertNotIn('description', row)
         self.assertEqual(report['sources']['BASE-BLOG']['items'][0]['date_kind'], 'date')
         self.assertEqual(report['news_health']['retrieved_within_two_hours'], 1)
+        self.assertEqual(report['news_health']['publication_basis'],
+                         dict(confirmed_24h=1, date_only_today_or_yesterday=1, unavailable_editorial=[]))
+
+    def test_sesc_filters_unrelated_recommendations(self):
+        link = 'https://www.fsa.go.jp/sesc/news/c_2026/2026/20261218-1.html'
+        headline = '暗号資産に関する勧告'
+        feed = f'''<rss><channel><item><title>{headline}</title><link>{link}</link>
+        <pubDate>Fri, 18 Dec 2026 15:30:00 JST</pubDate></item>
+        <item><title>暗号資産の記事</title><link>https://www.fsa.go.jp/sesc/news/index.html</link>
+        <pubDate>Fri, 18 Dec 2026 15:30:00 JST</pubDate></item></channel></rss>'''
+        domain, terms = BRIEF_FEEDS['SESC'][1], BRIEF_FEEDS['SESC'][-1]
+        rows = entries(feed.encode(), domain, terms, '2026-12-18T06:35:00+00:00', feed='SESC')
+        self.assertEqual(list(rows), [link])
+        self.assertEqual(rows[link]['published_at'], '2026-12-18T06:30:00+00:00')
+        self.assertNotEqual(rows[link]['title_ja'], headline)
+        self.assertIn('recommended action', rows[link]['why'][1])
 
     def test_post_rank_is_retail_wide_and_expired_values_drop_out(self):
         when = datetime(2026, 12, 12, 3, 0, tzinfo=timezone.utc)

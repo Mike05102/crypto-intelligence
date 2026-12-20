@@ -193,16 +193,26 @@ def large_transfer_report(tape, source, language):
     outcome_rows = []
     directions = {'deposits': ('入金のみ', 'Deposits only'), 'withdrawals': ('出金のみ', 'Withdrawals only'),
                   'both': ('入金と出金', 'Deposits and withdrawals')}
-    for symbol, outcomes in tape.get('next_day_outcomes', {}).items():
+    study = tape.get('next_day_study')
+    periods = study['periods'] if study else {'all': dict(tape['windows']['30'], outcomes=tape.get('next_day_outcomes', {}))}
+    for symbol, outcomes in sorted(periods['all']['outcomes'].items()):
         for kind, result in outcomes.items():
             relative = result['btc_mean_difference']
             btc = f'{relative * 100:+.2f} ({result["btc_count"]})' if relative is not None else '—'
             average = signed(result['mean']) if result['count'] else '—'
-            outcome_rows.append((f'{escape(symbol)} · {directions[kind][int(not ja)]}',
-                                 f'{result["count"]}/{result["observed_days"]}', average, btc))
+            row = (f'{escape(symbol)} · {directions[kind][int(not ja)]}',
+                   f'{result["count"]}/{result["observed_days"]}', average, btc)
+            if study:
+                split = []
+                for label in ('earlier', 'later'):
+                    sample = periods[label]['outcomes'].get(symbol, {}).get(kind)
+                    split.append(f'{signed(sample["mean"])} ({sample["count"]})' if sample and sample['count'] else '—')
+                net = signed(result['net_scenario']) if result['count'] else '—'
+                row += (net, *split)
+            outcome_rows.append(row)
     follow_through = ''
     if outcome_rows:
-        period = tape['windows']['30']
+        period = periods['all']
         outcome_title = '大口移転が観測された日の翌日リターン' if ja else 'Next-day returns after observed large transfers'
         outcome_labels = ('銘柄・移転', '評価日／観測日', '平均騰落率', 'BTC差（pt）') if ja else (
             'Asset and transfers', 'Priced / observed days', 'Mean return', 'BTC gap (pp)')
@@ -210,8 +220,18 @@ def large_transfer_report(tape, source, language):
                         '価格欠測日は分母に残し、BTC差の括弧には同日比較の件数を示します。事後集計であり、因果や発注可能時刻は検証していません。'
                         if ja else 'Each asset contributes at most once per UTC day. Returns run from the end of that day to the next UTC close. '
                         'Days without prices stay in the denominator. Parentheses count paired BTC days. These retrospective results do not establish causality or signal availability.')
+        dates = f'{period["from_day"]}–{period["through_day"]} UTC'
+        if study:
+            outcome_labels += ('費用控除後', '前半の平均', '後半の平均') if ja else ('After costs', 'Earlier mean', 'Later mean')
+            dates = (f'{dates}（{study["lookback_days"]}日）' if ja else f'{dates} ({study["lookback_days"]} days)')
+            cost = study['outcome_cost_scenario']
+            midpoint = periods['later']['from_day']
+            outcome_note += (f' {midpoint}（UTC）で前後を区切り、括弧は各期間の評価日数です。'
+                             f'費用控除後は往復費用{cost:.2%}の仮定です。予測力は未確立です。'
+                             if ja else f' Periods split on {midpoint} UTC. Parentheses show priced days per period. '
+                             f'The net scenario assumes a {cost:.2%} round-trip cost. Predictive power remains unestablished.')
         follow_through = (f'<h3 id="large-transfer-returns">{outcome_title}</h3>'
-                          f'<p>{period["from_day"]}–{period["through_day"]} UTC</p>'
+                          f'<p>{dates}</p>'
                           f'{table(outcome_labels, outcome_rows)}<p>{outcome_note}</p>')
     return (f'<section>{heading}<p>{dates}</p>{table(labels, rows) if rows else empty}<p>{note}</p>'
             f'{follow_through}{sources([(source["attribution"], "CryptoKeyhole · CC BY 4.0"), ("/market-brief.json", "集計データ（JSON）" if ja else "Aggregated data (JSON)")])}</section>')
