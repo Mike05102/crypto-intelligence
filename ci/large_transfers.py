@@ -45,15 +45,15 @@ def summarize(body, symbols, now):
     if latest is None or latest.date() < now.date() - timedelta(days=3):
         return None
     windows = {}
-    end = latest.date()
-    for days in (7, 30):
+    for label, days, lag in (('7', 7, 0), ('previous_7', 7, 7), ('30', 30, 0)):
+        end = latest.date() - timedelta(days=lag)
         start = end - timedelta(days=days - 1)
         aggregates = {}
         for (day, symbol, kind), transactions in grouped.items():
             if start <= day <= end:
                 totals = aggregates.setdefault(symbol, {})
                 totals[kind] = totals.get(kind, 0) + len(transactions)
-        windows[str(days)] = dict(from_day=start.isoformat(), through_day=end.isoformat(), assets=aggregates)
+        windows[label] = dict(from_day=start.isoformat(), through_day=end.isoformat(), assets=aggregates)
     return dict(last_observed_at=latest.isoformat(), minimum_usd=MINIMUM_USD, windows=windows,
                 latest_by_asset={symbol: observed.isoformat() for symbol, observed in latest_by_asset.items()})
 

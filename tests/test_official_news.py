@@ -9,8 +9,8 @@ from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
-from ci.official_news import PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
-from ci.news_context import BASE_QUANTUM, SOL_FINALITY_PROPOSAL, SOL_UPDATE
+from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
+from ci.news_context import BASE_QUANTUM, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
 from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
@@ -40,6 +40,19 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_ecb_normalizes_official_links_and_excludes_authored_items(self):
+        domain, terms = BRIEF_FEEDS['ECB'][1], BRIEF_FEEDS['ECB'][-1]
+        feed_link = ECB_DECISION.replace('europa.eu/', 'europa.eu//')
+        stamp = 'Thu, 17 Dec 2026 14:15:00 +0100'
+        def item(title, url):
+            return f'<item><title>{title}</title><link>{url}</link><pubDate>{stamp}</pubDate></item>'
+        items = item('Monetary policy decisions', feed_link) + item('Digital assets', f'https://{domain}/press/key/speech')
+        rows = entries(f'<rss><channel>{items}</channel></rss>'.encode(), domain, terms,
+                       '2026-12-17T13:20:00+00:00', feed='ECB')
+        self.assertEqual(list(rows), [ECB_DECISION])
+        self.assertEqual(rows[ECB_DECISION]['published_at'], '2026-12-17T13:15:00+00:00')
+        self.assertIn('2.75%', rows[ECB_DECISION]['change'][0])
+
     def test_solana_proposal_uses_time_first_published_and_verified_repos(self):
         receipt = '2026-12-17T16:00:00+00:00'
         record = {'title': 'SIMD 0772: Post Quantum Consensus Safety', 'number': 772,

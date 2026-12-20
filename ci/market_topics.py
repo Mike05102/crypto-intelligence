@@ -1,5 +1,5 @@
 """Editorial summaries and comparison sourced to public project disclosures."""
-from ci.news_context import EXPLAINERS, SOL_UPDATE
+from ci.news_context import ECB_DECISION, EXPLAINERS, SOL_FINALITY_PROPOSAL, SOL_UPDATE
 
 XRP_ROADMAP = 'https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/'
 XRP_PRIORITY = 'https://x.com/bgarlinghouse/status/2128639787938492692'
@@ -30,11 +30,12 @@ QUANTUM = dict(
              stage=['Rippleが試験網での耐量子署名の検証を報告。', 'Ripple reported post-quantum signature testing on a test network.'],
              target=['2027年の優先事項。確認済みの発表に本番稼働日は記載されていません。',
                      'A 2027 priority. The disclosures previously reviewed did not give a mainnet date.']),
-        dict(symbol='SOL', url=SOL_UPDATE, roadmap_url=SOL_ROADMAP, reviewed_on='2026-12-18', change_on='2026-12-17',
+        dict(symbol='SOL', url=SOL_UPDATE, roadmap_url=SOL_ROADMAP, engineering_url=SOL_FINALITY_PROPOSAL,
+             reviewed_on='2026-12-20', change_on='2026-12-17',
              short_stage=['試験網で検証中', 'Testing on a test network'],
              short_target=['資産保護・取引の確定とも2027年2月が目標', 'Asset security and finality targeted for February 2027'],
-             stage=['試験網で複数の署名方式を検証済み。Squadsの複数人承認に対応した保管機能は、ネットワーク全体の移行とは別の工程です。',
-                    'Several signature schemes have been tested. Squads wallet-level multisignature support is a separate milestone from a network-wide upgrade.'],
+             stage=['試験網で複数の署名方式を検証済み。取引の確定に関するSIMD-0772は審議中。Squadsの複数人承認はウォレット側の対応です。',
+                    'Several signature schemes have been tested. SIMD-0772 on finality is under review. Squads multisignature support is a wallet-level change.'],
              target=['12月17日に資産保護と取引の確定の目標をともに2027年2月へ前倒し。旧目標はそれぞれ3月末と年末でした。',
                      'The December 17 roadmap moved both targets to February 2027, up from March for asset security and year-end for consensus.']),
         dict(symbol='ETH', url=ETH_DRAFT, reviewed_on='2026-12-18',
@@ -59,6 +60,9 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol=None, category='market', state='published', publisher='ECB', price_context='BTC',
+         url=ECB_DECISION, published_at='2026-12-17T13:15:00+00:00', retrieved_at='2026-12-20T04:57:01+00:00',
+         title=EXPLAINERS[ECB_DECISION][1], change=EXPLAINERS[ECB_DECISION][2], why=EXPLAINERS[ECB_DECISION][3]),
     dict(symbol='SOL', category='protocol', state='published', publisher='Solana Foundation',
          url=SOL_UPDATE, published_at='2026-12-17T15:35:00+00:00', retrieved_at='2026-12-18T03:46:06+00:00',
          topic=QUANTUM['id'], title=EXPLAINERS[SOL_UPDATE][1], change=EXPLAINERS[SOL_UPDATE][2], why=EXPLAINERS[SOL_UPDATE][3]),

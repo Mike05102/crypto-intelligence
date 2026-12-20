@@ -47,6 +47,15 @@ class Signals(unittest.TestCase):
         self.assertIsNone(observed_return(event, 1, prices))
         self.assertIsNone(observed_return(event, 72, prices))
 
+    def test_alias_events_share_nonoverlapping_windows_on_the_same_instrument(self):
+        day = 86400
+        history = {'TON': {'rows': [dict(end=day * i, close=100 * i) for i in (2, 3, 4)]}}
+        first = dict(id='CI-S01', symbol='GRAM', price_symbol='TON', time=day, entry=2 * day)
+        later = dict(first, symbol='TON', time=day + 60)
+        result = evaluate([later, first], history, horizons=(24,))['CI-S01'][0]
+        self.assertEqual(result['count'], 1)
+        self.assertAlmostEqual(result['mean'], .5)
+
     def test_recovery_regime_freezes_prior_btc_trend_and_preserves_losses(self):
         day = 86400
         event = dict(id='CI-S06', symbol='ETH', time=8 * day, values={})

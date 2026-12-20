@@ -17,6 +17,7 @@ class LargeTransfers(unittest.TestCase):
         now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
         report = summarize(data, {'BTC', 'ETH'}, now)
         self.assertEqual(report['windows']['7']['assets'], {'BTC': {'deposits': 1, 'internal': 1}})
+        self.assertEqual(report['windows']['previous_7']['assets'], {'ETH': {'withdrawals': 1}})
         self.assertEqual(report['windows']['30']['assets']['ETH'], {'withdrawals': 1})
         self.assertEqual(report['last_observed_at'], '2026-12-03T01:00:00+00:00')
         with self.assertRaises(ValueError):

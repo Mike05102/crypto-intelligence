@@ -455,6 +455,13 @@ SOURCES[FED_NEWS] = dict(publisher='Federal Reserve Board', title='Federal Reser
     reviewed_at='2026-12-04', scope='Public official financial-technology and digital-asset release metadata.')
 
 EF_NEWS = 'https://blog.ethereum.org/en/feed.xml'
+ECB_NEWS = 'https://www.ecb.europa.eu/rss/press.html'
+SOURCES[ECB_NEWS] = dict(publisher='European Central Bank', title='ECB press releases and announcements RSS',
+    terms='https://www.ecb.europa.eu/services/disclaimer/html/index.en.html#c',
+    license='ECB website copyright terms: accurate, attributed redistribution',
+    reviewed_at='2026-12-20', attribution='https://www.ecb.europa.eu/press/html/index.en.html',
+    scope='ECB monetary policy decisions and digital-asset announcements: factual metadata and original bilingual summaries. Excludes named authored works.')
+
 SOURCES[EF_NEWS] = dict(publisher='Ethereum Foundation', title='Ethereum Foundation Blog RSS',
     terms='https://ethereum.org/terms-of-use/', license='CC BY 4.0',
     reviewed_at='2026-12-05', scope='Ethereum Foundation protocol, research and ecosystem announcement metadata.')

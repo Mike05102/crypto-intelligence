@@ -130,12 +130,13 @@ def evaluate(events, histories, *, from_event=0, before_exit=None, rules=RULES, 
     summary = {}
     for rule in rules:
         results = []
-        candidates = [event for event in events if event['id'] == rule and event['time'] >= from_event]
+        candidates = sorted((event for event in events if event['id'] == rule and event['time'] >= from_event),
+                            key=lambda event: (event.get('entry', event['time'] + DAY), event['time'], event['symbol']))
         for hours in horizons:
             outcomes = []
             last_exit = {}
             for event in candidates:
-                symbol = event['symbol']
+                symbol = event.get('price_symbol', event['symbol'])
                 result = observed_return(event, hours, prices, last_exit.get(symbol, 0), before_exit)
                 if result is None:
                     continue

@@ -256,8 +256,10 @@ export function mountSignalDashboard(host, market, ui) {
           rows.map(row => [row.symbol, row.label, formatNumber(row.count)])));
         else content.append(unavailable());
       }
-      for (const days of ['7','30']) {
-        const button = node('button', days + t('日', ' days'));
+      for (const [days, label] of [['7', t('7日', '7 days')], ['previous_7', t('その前の7日', 'Prior 7 days')],
+        ['30', t('30日', '30 days')]]) {
+        if (!tape.windows[days]) continue;
+        const button = node('button', label);
         button.type = 'button';
         button.onclick = () => showWindow(days);
         buttons[days] = button;

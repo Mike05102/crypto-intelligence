@@ -391,3 +391,11 @@ CI-Q07。USD日足、ECB参考JPY、比較を対話型折れ線に統一。主�
 - 2026-12-12 21:48〜21:51 JST、公開前のAI引用確認。日英それぞれの固定質問で、回答に表示された参照先を確認した。
   - ChatGPT検索・Gemini。`Which crypto networks have published post-quantum signature testing or migration targets? Compare XRP, SOL and ETH and cite your sources.` 両回答にRippleとSolanaの公式資料への参照があり、Crypto Intelligenceへの引用は0件。 [Ripple](https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/) · [Solana](https://solana.com/news/solana-is-going-post-quantum)
   - Perplexity。`日本の暗号資産市場で、ネットワーク利用急増後7日間の価格変動を、分割期間と比較群で検証した公開研究はありますか？ 根拠のURLを示してください。` サインアップ要求で回答を取得できず、引用判定は未検証。
+
+### 2026-12-20 統合開発再開・Issue #1 コメント7880606998
+
+- CI-SEO01〜05。公開側ではrobots.txt、サイトマップインデックス、子XML3件の252 URL、旧XML・TXT、認証ファイル、HTML導線を照合。通常の公開応答で取得失敗は再現せず。Search Consoleの閲覧セッションがなく、実取得の成否・検索流入の最新実測は未確認。 [公開サイトマップ](https://crypto-intelligence.pages.dev/sitemap-index.xml)
+- CI-03/04/06/16、CI-S07。登録27業者、届出517組中400組、112銘柄の個人現物取扱根拠に基づく。日英の業者別比較に板取引、販売所、仲介方式の確認銘柄数を追加。無料かつ商用再配布可能な国内時系列・板データが確認できず、国内実測価格とS07の判定は未接続。
+- CI-S01/02/03、CI-AN09/10。日英の研究ページとJSONで実シグナルと価格のみの条件を並べ、概算往復費用0.5%、BTCとの差と前向き評価件数を掲載。同一価格系列を重複評価しない。ローカル生成の分割後7日では利用急増8/41、価格条件17/101が+10%以上。多重比較補正後に同方向で再現した比較は0/73。大口移転の別集計に前週を追加。
+- CI-Q02、CI-OPS01。ECBの公式金利・暗号資産発表を毎時取得対象に追加。Solanaの耐量子化比較でSIMD-0772の審議段階を一次資料に接続。ニュースとTOP3のキャッシュ世代が異なる場合は実行IDを再照合。12月20日13:50 JSTの復旧は手動起動された既存監視モードで成功。定刻成功と区別する。 [既存復旧ジョブ](https://github.com/Mike05102/crypto-intelligence/actions/runs/50582807524)
+- CI-DISC、CI-13。ethereum.org、ApiVault、Bitcoin Quantum Resilienceは公開審査中。既存メールへの返信は重複送信していない。AdSenseの広告配信は、所有者側の公開ID・サイト審査・認定CMPの確認待ち。

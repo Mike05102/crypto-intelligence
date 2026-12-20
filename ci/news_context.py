@@ -11,8 +11,15 @@ BITBANK_PASSKEY = 'https://bitbank.cc/blog/articles/504812812'
 BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
 ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
+ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
 
 EXPLAINERS = {
+    ECB_DECISION: ('market',
+        ('ECBが主要政策金利を0.25ポイント引き上げ', 'ECB raises its key interest rates by 0.25 points'),
+        ('欧州中央銀行（ECB）は12月17日に利上げを決め、預金ファシリティ金利を2.75%に引き上げると発表しました。',
+         'The European Central Bank announced a rate increase on December 17, including a rise in the deposit facility rate to 2.75%.'),
+        ('金利は投資家の資金配分に影響し得ます。BTC価格と発表時刻を照合する際は、同時刻の別の材料も確認します。',
+         'Rates can affect how investors allocate funds. Compare BTC prices around the announcement alongside other events from the same period.')),
     SOL_UPDATE: ('protocol',
         ('Solana、耐量子対策の本番目標を2027年2月に前倒し', 'Solana moves its mainnet post-quantum target to February 2027'),
         ('Solana財団は取引署名とブロックを確定する仕組みを、2027年2月に本番で耐量子化する目標を公表しました。',
@@ -92,6 +99,12 @@ def explanation(row, source_names, default_category, title):
     if detail := EXPLAINERS.get(url):
         category, headlines, change, why = detail
         return dict(category=category, title_ja=headlines[0], title=headlines[1], change=change, why=why)
+    if default_category == 'market' and title.casefold() == 'monetary policy decisions':
+        ja, en = source_names
+        return dict(category=category, title_ja=f'{ja}、政策金利の決定を公表',
+                    title=f'{en} announces an interest-rate decision',
+                    why=('金利の決定は他の資産との資金配分に関わります。変更の有無は公表資料で確認できます。',
+                         'Interest-rate decisions can affect allocations across assets. The release states whether rates changed.'))
     for pattern, category, labels, why in TOPICS:
         if re.search(pattern, title, re.I):
             break

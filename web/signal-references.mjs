@@ -95,7 +95,7 @@ export function signalReferences(host, details, id, row, symbol, market, ui) {
       source(cohort.source_url);
     }
     const transfers = market.large_transfers;
-    const windows = Object.values(transfers?.windows ?? {}).filter(window => window.assets[symbol]);
+    const windows = ['7', 'previous_7', '30'].map(key => transfers?.windows?.[key]).filter(window => window?.assets[symbol]);
     if (windows.length) {
       heading('別集計の大口移転', 'Separately observed large transfers');
       const fields = [

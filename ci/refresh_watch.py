@@ -89,9 +89,14 @@ def observe(now):
         alternate = get_json(RAW + '/news-index/official-news.json', 256 * 1024)
         alternate_time = timestamp(alternate.get('checked_at'))
         current_time = timestamp(news.get('checked_at'))
-        if alternate_time and alternate_time <= now and (not current_time or alternate_time >= current_time):
-            news = alternate
-            posts = get_json(RAW + '/news-index/market-posts.json', 32 * 1024)
+        if alternate_time and alternate_time <= now and (
+                not current_time or current_time > now or alternate_time >= current_time):
+            alternate_posts = get_json(RAW + '/news-index/market-posts.json', 32 * 1024)
+            indexes = (news, alternate) if alternate_time == current_time else (alternate,)
+            news, posts = max(
+                ((index, post) for index in indexes for post in (posts, alternate_posts)),
+                key=lambda pair: (not news_due(*pair, now),
+                                  bool(pair[1].get('run')) and pair[1]['run'] == (pair[0].get('run') or {}).get('run_id')))
     public_market = get_json(SITE + '/snapshot.json', 64 * 1024)
     return dict(checked_at=news.get('checked_at'), scheduled=news.get('last_scheduled', {}).get('checked_at'),
                 retrieved_sources=len(news.get('run', {}).get('retrieved', [])),

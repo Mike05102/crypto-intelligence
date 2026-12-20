@@ -3,7 +3,7 @@ from collections import defaultdict
 from html import escape
 
 from ci.asset_pages import write_page
-from ci.briefing import href, timestamp
+from ci.briefing import href, signed, timestamp
 from ci.policy import SOURCE_LEDGER
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 
@@ -58,6 +58,59 @@ def holdout_chart(study, labels, language):
         return ''
     return (f'<figure class="research-chart" id="holdout-chart"><figcaption><strong>{heading}</strong> · {condition}</figcaption>'
             f'<dl>{"".join(rows)}</dl><p>{note}</p></figure>')
+
+
+def benchmark_tables(study, forward, labels, language):
+    settings = study.get('price_benchmark')
+    if not settings:
+        return ''
+    ja = language == 'ja'
+    periods = ('分割前', '分割後') if ja else ('Before split', 'After split')
+    columns = ('条件と比較方法', '+10%以上', '費用控除後平均', 'BTCとの差（ポイント）') if ja else (
+        'Condition and rule', 'Up ≥10%', 'Mean after costs', 'Gap to BTC (pp)')
+    sections = []
+    for period, label in zip(('early', 'late'), periods):
+        rows = []
+        for pattern in study['patterns']:
+            window = next((row for row in pattern['horizons'] if row['hours'] == 168), None)
+            benchmark = window[period].get('price_benchmark') if window else None
+            if not benchmark or not benchmark['universe']['count']:
+                continue
+            condition = labels[pattern['rules'][0]]
+            for kind, name in (('signal', 'シグナル' if ja else 'Signal'), ('momentum', '価格のみ' if ja else 'Price only')):
+                group = benchmark[kind]
+                size, hits = group['count'], group['gains_10pct']
+                gain = f'{hits}/{size}' if size else '—'
+                net = signed(group['net_scenario']) if size else '—'
+                relative = group['btc_mean_difference']
+                btc = f'{relative * 100:+.2f} ({group["btc_count"]})' if relative is not None else '—'
+                rows.append((escape(f'{condition} · {name}'), gain, net, btc))
+        if rows:
+            sections.append(f'<h3>{label}</h3>' + table(columns, rows))
+    if not sections:
+        return ''
+    days, threshold, fee = settings['lookback_days'], settings['threshold'], settings['round_trip_cost']
+    title = '7日後の値動き · 価格だけの条件と比較' if ja else 'Seven-day outcomes compared with a price-only rule'
+    note = (f'同じ銘柄・同じ時点で判定可能な標本が対象です。価格条件は観測直前の{days}日終値騰落率が'
+            f'+{threshold:.0%}以上。往復費用は{fee:.1%}を仮定し、BTCとの差の括弧内は比較可能な標本数です。'
+            '両条件を満たす標本もあるため、この表だけで予測力の差は判断できません。'
+            if ja else
+            f'Both rules use the same eligible asset and observation windows. The price-only rule requires a {days}-day '
+            f'gain of at least {threshold:.0%} before observation. Costs assume {fee:.1%} round trip. Parentheses give '
+            'the paired BTC sample count. Some windows meet both rules, so this table alone cannot establish predictive superiority.')
+    forward_rows = []
+    for rule in settings['rules']:
+        windows = forward.get('statuses', {}).get(rule, {})
+        status = windows.get(168, windows.get('168'))
+        if status is not None:
+            forward_rows.append((escape(labels[rule]), *(str(status[key]) for key in
+                                ('registered', 'waiting', 'missing_prices', 'evaluated'))))
+    if forward_rows:
+        heading = '登録後の7日成績を評価できた件数' if ja else 'Seven-day results from forward tracking'
+        headers = ('条件', '登録', '観測待ち', '価格欠測', '評価済み') if ja else (
+            'Rule', 'Registered', 'Pending', 'Missing prices', 'Evaluated')
+        sections.append(f'<h3>{heading}</h3>' + table(headers, forward_rows))
+    return f'<details class="source-details" id="price-baseline"><summary>{title}</summary><p>{note}</p>{"".join(sections)}</details>'
 
 
 def price_move_report(market, language):
@@ -140,6 +193,7 @@ def price_move_report(market, language):
             rows.append((escape(conditions), *outcomes))
         if rows:
             result += f'<h3>{label}</h3>' + table(labels, rows)
+    result += benchmark_tables(study, market['signals'].get('forward', {}), rule_labels, language)
     result += (f'<h2>{"検証方法と限界" if ja else "Method and limitations"}</h2>'
                f'<p>{escape(method)}</p><p>{escape(limitation)}</p>')
     return (result + sources(zip(('/spike-research.json', SOURCE_LEDGER), data_labels))
@@ -167,7 +221,7 @@ def japan_listing_report(registry, slugs, language):
         asset_heading = '銘柄別の国内現物取扱'
         operator_heading = '国内登録業者別の取扱件数'
         labels = ('銘柄', '確認業者数', '取扱方式')
-        operator_labels = ('登録業者', '届出銘柄数', '確認銘柄数')
+        operator_labels = ('登録業者', '届出銘柄数', '確認銘柄数', '現物の方式別件数')
         date_label, retrieved_label, source_label = '業者資料の最終確認', '登録一覧の取得', '金融庁 暗号資産交換業者登録一覧'
     else:
         intro = (f'We found official evidence of spot access for individuals in Japan for {documented} crypto assets. '
@@ -180,11 +234,14 @@ def japan_listing_report(registry, slugs, language):
         asset_heading = 'Spot access in Japan by asset'
         operator_heading = 'Reported asset counts by registered operator'
         labels = ('Asset', 'Operators with evidence', 'Documented spot modes')
-        operator_labels = ('Registered operator', 'Reported assets', 'Assets with evidence')
+        operator_labels = ('Registered operator', 'Reported assets', 'Assets with evidence', 'Spot access by mode')
         date_label, retrieved_label, source_label = 'Latest operator evidence check', 'Register retrieved', 'Japan FSA register of crypto operators'
     by_asset = defaultdict(list)
+    by_venue_mode = defaultdict(lambda: defaultdict(set))
     for notice in reviewed:
         by_asset[notice['symbol']].append(notice)
+        for mode in SPOT_MODES.keys() & set(notice['modes']):
+            by_venue_mode[notice['operator_id']][mode].add(notice['symbol'])
     rows = []
     focus_rows = {}
     for slug in slugs:
@@ -197,8 +254,14 @@ def japan_listing_report(registry, slugs, language):
         rows.append((asset_link, str(count) if count else '—', mode_text or '—'))
         if symbol in FOCUS_ASSETS and count:
             focus_rows[symbol] = (asset_link, str(mode_counts['order_book']), str(mode_counts['dealer']))
-    providers = [(href(operator.get('official_url'), operator['name']), str(len(operator['assets'])),
-                  str(by_operator.get(operator['id'], '—'))) for operator in operators]
+    providers = []
+    for operator in operators:
+        identifier = operator['id']
+        evidence_by_mode = by_venue_mode.get(identifier, {})
+        modes = ' · '.join(f'{label[int(not ja)]} {len(evidence_by_mode[mode])}'
+                           for mode, label in SPOT_MODES.items() if evidence_by_mode.get(mode))
+        providers.append((href(operator.get('official_url'), operator['name']), str(len(operator['assets'])),
+                          str(by_operator.get(identifier, '—')), modes or '—'))
     focus_title = '主要銘柄の方式別比較' if ja else 'Spot modes for major assets'
     focus_columns = ('銘柄', '現物板取引', '販売所') if ja else ('Asset', 'Spot order book', 'Dealer')
     focus_note = ('数字は公式資料を確認した業者数です。両方を提供する業者は両列に含まれます。'

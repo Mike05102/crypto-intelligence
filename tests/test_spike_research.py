@@ -1,10 +1,24 @@
 import unittest
 
 from ci.signals import DAY, HOLDOUT_START
-from ci.spike_research import compare, group_summary, research
+from ci.spike_research import compare, group_summary, prior_momentum, research
 
 
 class SpikeResearchTests(unittest.TestCase):
+    def test_price_only_uses_complete_history_strictly_before_signal(self):
+        start = HOLDOUT_START
+        points = {start + i * DAY: 100 for i in range(-8, 0)}
+        points.update({start - DAY: 105, start: 60, start + DAY: 100, start + 2 * DAY: 110})
+        event = dict(time=start, entry=start + DAY, symbol='EX', price_symbol='EX', matched=False)
+        self.assertTrue(prior_momentum(event, points))
+        benchmark = compare([event], {'EX': points}, 24, start=start, stop=start + 3 * DAY,
+                            price_benchmark=True)['price_benchmark']
+        self.assertEqual(benchmark['universe']['count'], 1)
+        self.assertEqual(benchmark['signal']['count'], 0)
+        self.assertEqual(benchmark['momentum']['gains_10pct'], 1)
+        del points[start - 4 * DAY]
+        self.assertIsNone(prior_momentum(event, points))
+
     def test_chronological_groups_share_one_nonoverlap_budget(self):
         start = HOLDOUT_START
         prices = {'EX': {start + i * DAY: close for i,close in enumerate([100,100,99,99,111,125])}}

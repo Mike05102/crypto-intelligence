@@ -15,6 +15,9 @@ SPIKE = .10
 MINIMUM = 10
 PRICE_WEAKNESS = .15
 SUPPLY_CHANGE = .01
+MOMENTUM_DAYS = 7
+MOMENTUM_THRESHOLD = .05
+BENCHMARK_RULES = ('CI-S01', 'CI-S02', 'CI-S03')
 # Two directions, two time periods, two comparison groups per contrast.
 FAMILY_INTERVALS = len(PATTERNS) * sum(map(len, HORIZONS.values())) * 2 * 2 * 2
 ADJUSTED_Z = NormalDist().inv_cdf(1 - .05 / (2 * FAMILY_INTERVALS))
@@ -65,9 +68,26 @@ def group_summary(samples, thresholds):
     return result
 
 
-def compare(candidates, prices, hours, *, start, stop):
+def prior_momentum(event, points):
+    # The signal's availability time can equal a UTC close. Use only closes
+    # strictly before that time, including the same seven-day window each time.
+    latest = ((event['time'] - 1) // DAY) * DAY
+    first = latest - MOMENTUM_DAYS * DAY
+    if any(points.get(day, 0) <= 0 for day in range(first, latest + 1, DAY)):
+        return None
+    return points[latest] / points[first] >= 1 + MOMENTUM_THRESHOLD
+
+
+def benchmark_summary(outcomes):
+    return dict(outcome_summary(outcomes), gains_10pct=sum(row['change'] + 1e-12 >= SPIKE for row in outcomes))
+
+
+def compare(candidates, prices, hours, *, start, stop, price_benchmark=False):
     last_exit = {}
     groups = {True: [], False: []}
+    common = []
+    signal_entries = []
+    price_entries = []
     for event in candidates:
         if not start <= event['time'] < stop:
             continue
@@ -78,6 +98,15 @@ def compare(candidates, prices, hours, *, start, stop):
         # Choose windows chronologically, regardless of match status or outcome.
         last_exit[instrument] = result['end']
         groups[event['matched']].append(result)
+        if price_benchmark:
+            momentum = prior_momentum(event, prices.get(instrument, {}))
+            if momentum is None:
+                continue
+            common.append(result)
+            if event['matched']:
+                signal_entries.append(result)
+            if momentum:
+                price_entries.append(result)
     matched = group_summary(groups[True], HORIZONS[hours])
     comparison = group_summary(groups[False], HORIZONS[hours])
     differences = {}
@@ -94,7 +123,11 @@ def compare(candidates, prices, hours, *, start, stop):
                 risk_ratio=case['rate'] / control['rate'] if control['rate'] else None,
                 difference_adjusted_interval=[low-control_high, high-control_low],
                 ratio_adjusted_interval=[low/control_high, high/control_low if control_low else None])
-    return dict(matched=matched, comparison=comparison, contrasts=differences)
+    report = dict(matched=matched, comparison=comparison, contrasts=differences)
+    if price_benchmark:
+        report['price_benchmark'] = dict(universe=benchmark_summary(common), signal=benchmark_summary(signal_entries),
+                                         momentum=benchmark_summary(price_entries))
+    return report
 
 
 def research(checks, prices, aliases, cutoff, supplies=None):
@@ -136,8 +169,9 @@ def research(checks, prices, aliases, cutoff, supplies=None):
         candidates.sort(key=lambda row: (row['entry'], row['time'], row['symbol'], row['session']))
         horizons = []
         for hours in HORIZONS:
-            early = compare(candidates, prices, hours, start=0, stop=HOLDOUT_START)
-            late = compare(candidates, prices, hours, start=HOLDOUT_START, stop=cutoff + 1)
+            use_benchmark = len(rules) == 1 and rules[0] in BENCHMARK_RULES and hours in (24, 168, 720)
+            early = compare(candidates, prices, hours, start=0, stop=HOLDOUT_START, price_benchmark=use_benchmark)
+            late = compare(candidates, prices, hours, start=HOLDOUT_START, stop=cutoff + 1, price_benchmark=use_benchmark)
             horizons.append(dict(hours=hours, early=early, late=late,
                                  minimum_met=all(period[group]['count'] >= MINIMUM for period in (early,late)
                                                  for group in ('matched','comparison'))))
@@ -149,6 +183,8 @@ def research(checks, prices, aliases, cutoff, supplies=None):
                         for group in ('matched','comparison')} for name in ('early','late')}
     reference['latest_matches'] = reference['periods'] == reproduced
     return dict(version=2, cutoff=cutoff, split=HOLDOUT_START, spike_return=SPIKE, thresholds=HORIZONS,
+                price_benchmark=dict(rules=BENCHMARK_RULES, lookback_days=MOMENTUM_DAYS, threshold=MOMENTUM_THRESHOLD,
+                                     round_trip_cost=OUTCOME_COST_SCENARIO),
                 qualifiers={'price_weakness': PRICE_WEAKNESS, 'stable_supply': SUPPLY_CHANGE},
                 multiple_comparisons=dict(method='bonferroni_wilson', family_intervals=FAMILY_INTERVALS, alpha=.05),
                 minimum_per_group_per_period=MINIMUM, cost_scenario=OUTCOME_COST_SCENARIO, patterns=patterns,

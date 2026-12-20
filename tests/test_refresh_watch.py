@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 import unittest
+from unittest.mock import patch
 
-from ci.refresh_watch import current_slot, market_due, news_due
+from ci.refresh_watch import current_slot, market_due, news_due, observe
 
 
 class RefreshWatchTests(unittest.TestCase):
@@ -32,3 +33,16 @@ class RefreshWatchTests(unittest.TestCase):
         self.assertTrue(market_due(public, due_at, receipt))
         self.assertFalse(market_due(public, due_at, dict(receipt, deployment_attempt=2)))
         self.assertFalse(market_due(dict(refresh=receipt), due_at, receipt))
+
+    def test_uses_matching_news_and_posts_across_cache_aliases(self):
+        index = dict(checked_at=(self.now - timedelta(minutes=30)).isoformat(),
+                     run=dict(run_id='31', retrieved=['FSA']), market=dict(price={'BTC': {}}))
+        posts = dict(run='31', items=[dict(symbol='BTC')])
+        older = dict(index, checked_at=(self.now - timedelta(minutes=55)).isoformat(),
+                     run=dict(run_id='30', retrieved=['FSA']))
+        for reads in ((older, posts, index, dict(run='30'), {}),
+                      (index, dict(run='30'), index, posts, {})):
+            with patch('ci.refresh_watch.get_json', side_effect=reads):
+                report = observe(self.now)
+            self.assertFalse(report['news_due'])
+            self.assertEqual(report['top3'], ['BTC'])

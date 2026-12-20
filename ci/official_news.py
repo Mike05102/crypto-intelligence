@@ -23,7 +23,7 @@ from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BTC_BULLETINS, CFTC_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
+from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
                         FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
                         RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
@@ -36,6 +36,8 @@ from ci import listings
 ASSETS = r'\b(?:crypto[ -]?assets?|cryptocurrenc\w+|crypto|digital assets?|stablecoins?|bitcoin|ethereum|tokeni[sz]\w+|onchain lending)\b'
 PROJECT_NEWS = re.compile(r'quantum|changelog|launch|upgrade|mainnet|network|payments?|security|partnership', re.I)
 BRIEF_FEEDS = {
+    'ECB': (ECB_NEWS, 'www.ecb.europa.eu', '', ('欧州中央銀行（ECB）', 'European Central Bank'), 'market',
+            re.compile(r'^monetary policy decisions$|' + ASSETS, re.I)),
     'SEC-STAT': (SEC_STATEMENTS, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
     'BOE': (BOE_NEWS, 'www.bankofengland.co.uk', '', ('イングランド銀行', 'Bank of England'), 'regulation', re.compile(ASSETS, re.I)),
     'BITBANK': (BITBANK_NEWS, 'bitbank.cc', '', ('bitbank', 'bitbank'), 'service',
@@ -120,7 +122,10 @@ def item_key(url):
     parsed = urlsplit(url)
     query = urlencode(sorted((key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
                              if not key.lower().startswith('utm_')))
-    return parsed._replace(path=parsed.path.rstrip('/') or '/', query=query, fragment='').geturl()
+    path = parsed.path.rstrip('/') or '/'
+    if parsed.netloc == 'www.ecb.europa.eu':
+        path = '/' + path.lstrip('/')
+    return parsed._replace(path=path, query=query, fragment='').geturl()
 
 
 def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, match_assets=None):
@@ -151,6 +156,8 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
             row['symbols'] = inferred
         if feed in BRIEF_FEEDS:
             _, _, _, publisher, category, _ = BRIEF_FEEDS[feed]
+            if feed == 'ECB' and not urlsplit(url).path.startswith('/press/pr/date/'):
+                continue
             row.update(explanation(row, publisher, category, title))
             if feed == 'BASE-BLOG':
                 # Base supplies calendar publication dates padded to midnight.
