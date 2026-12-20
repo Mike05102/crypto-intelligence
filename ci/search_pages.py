@@ -1,14 +1,16 @@
 """Bilingual, crawlable reports generated from the published market datasets."""
 from collections import defaultdict
+from datetime import timedelta
 from html import escape
 
 from ci.asset_pages import write_page
-from ci.briefing import href, signed, timestamp
+from ci.briefing import href, instant, signed, timestamp
 from ci.policy import SOURCE_LEDGER
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 
 PRICE_MOVE_PAGES = {'ja': '/price-move-research/', 'en': '/en/price-move-research/'}
 JAPAN_LISTING_PAGES = {'ja': '/japan-crypto-listings/', 'en': '/en/japan-crypto-listings/'}
+NEWS_PAGES = {'ja': '/news/', 'en': '/en/news/'}
 
 
 def table(headers, rows):
@@ -165,6 +167,13 @@ def price_move_report(market, language):
         data_labels = ('All windows and comparison results (JSON)', 'Data sources and reuse terms')
     result = f'<p class="research-answer" data-replicated="{repeated}">{escape(summary)}</p>'
     result += f'<p>{folio} {timestamp(study["split"], language)} · {cutoff} {timestamp(study["cutoff"], language)}</p>'
+    question = '急騰や急落を予測できる？' if ja else 'Can these crypto signals predict prices?'
+    answer = ('この検証で分かるのは、ある条件の後にどれくらいの頻度で値動きが起きたかです。'
+              '「価格だけの条件と比較」で、過去7日の上昇率を使った単純な方法と比べられます。'
+              if ja else 'These tests estimate how often a move followed an observable condition. '
+              'The price-only comparison shows how the signals performed against a simple seven-day momentum rule, '
+              'with a separate BTC benchmark and a round-trip cost scenario.')
+    result += f'<h2>{question}</h2><p>{answer}</p>'
     result += holdout_chart(study, rule_labels, language)
     rule = market['signals']['rules'].get('CI-S01')
     if rule and len(rule) > 3:
@@ -278,11 +287,61 @@ def japan_listing_report(registry, slugs, language):
             + research_footer(language, 'ci/operators.py', 'japan-crypto-listings'))
 
 
+def write_news_pages(output, origin, public, market, index):
+    now = instant(market['built_at'])
+    records = {}
+    for feed in market['news'].get('official_feeds', []):
+        for row in index.get('sources', {}).get(feed['id'], {}).get('items', []):
+            if row.get('change') and row.get('why') and row.get('title_ja'):
+                records[row['url']] = dict(row, title=[row['title_ja'], row['title']], publisher=feed['name'])
+    for row in market['news']['items']:
+        if row.get('change') and row.get('why') and row.get('date_kind') != 'observed':
+            records[row['url']] = row
+    recent = {}
+    for url, row in records.items():
+        try:
+            date = row['published_at'][:10] if row.get('date_kind') == 'date' else row['published_at']
+            published = instant(date)
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=now.tzinfo)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if now - timedelta(days=14) <= published <= now:
+            recent[url] = (date, published, row)
+    articles = sorted(recent.values(), key=lambda item: item[1], reverse=True)[:12]
+    for language, base in (('ja', '/'), ('en', '/en/')):
+        ja = language == 'ja'
+        lang = int(not ja)
+        title = '仮想通貨ニュース｜公式発表と市場への影響' if ja else 'Crypto News for Japan and Global Markets'
+        description = ('国内取引所の取扱、規制、暗号資産の技術更新を、公式の発表日と出典付きで解説。何が起き、投資家の確認事項がどう変わるかを掲載します。'
+                       if ja else 'Read dated official releases on Japan crypto listings, regulatory moves and global protocol updates, with short explanations and links to the original announcements.')
+        rows = []
+        for date, _, row in articles:
+            label = '公式発表' if ja else 'Original announcement'
+            rows.append(f'<section><h2>{escape(row["title"][lang])}</h2><p>{timestamp(date, language)} · '
+                        f'{href(row["url"], label)}</p><p>{escape(row["change"][lang])} '
+                        f'{escape(row["why"][lang])}</p></section>')
+        if not rows:
+            rows.append('<p>直近14日間に解説を確認できた記事はありません。</p>' if ja else
+                        '<p>No explained announcements were verified for the past 14 days.</p>')
+        links = ((base + '#news', 'ニュース一覧（毎時の公式索引）' if ja else 'News dashboard and hourly official index'),
+                 (JAPAN_LISTING_PAGES[language], '国内取扱の比較' if ja else 'Compare Japan spot listings'),
+                 (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
+                 (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
+        body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])}</p>'
+                + ''.join(rows) + sources(links[1:]))
+        write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
+                   body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
+                   breadcrumb_title='ニュース' if ja else 'Crypto news', page_type='CollectionPage',
+                   updated=articles[0][0] if articles else None)
+    return list(NEWS_PAGES.values())
+
+
 def write_search_pages(output, origin, public, market, slugs):
     registry = market['registry']
     for language in ('ja', 'en'):
         ja = language == 'ja'
-        title = '仮想通貨の急騰・急落前の兆候｜出来高などを検証' if ja else 'Crypto Surge and Crash Signals: A Historical Test'
+        title = '仮想通貨が急騰・急落する前の兆候｜実データ検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
         description = ('出来高急増、ネットワーク利用、回復初動などの条件を、急騰・急落の頻度、標本数、時系列分割で比較します。'
                        if ja else 'Compare crypto volume spikes, network activity and recovery signals with sharp gains and losses, sample counts and an out-of-time comparison.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',

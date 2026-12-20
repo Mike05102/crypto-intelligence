@@ -119,3 +119,9 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 ### サイトマップの独立した配信経路
 
 本番のrobots.txtは、従来のXMLインデックスと、GitHub Rawの一括XML・UTF-8テキスト版を案内する。既存の市場更新ジョブが `dist/sitemap.{xml,txt}` を `data/sitemap-mirror.{xml,txt}` に同期する。手動リリースで公開URLを追加・削除する場合は、生成した両ファイルを同じコミットに含める。GitHub RawのXML応答のContent-Typeは `text/plain; charset=utf-8`。本番検証でXMLの名前空間、重複の有無、正規URL集合、テキスト版の内容を照合する。Googleの定期処理はSearch Console側で確認する。 [Googleの別ホスト配信手順](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap#cross-submit)
+
+### 日本・米国のモバイル検索の比較
+
+既存のSearch Console CLIに `--mobile-targets` を指定すると、対象15語について日本・米国のモバイル検索を、指定期間と直前の同じ長さの期間で比較する。Googleの行が返らない語は未計測。平均掲載順位は期間中の表示に基づく集計値で、検索結果の特定時刻の順位とは異なる。認証・出力は既存の読み取り専用経路を使用し、公開Actionsのログや公開サイトには指標を書き出さない。 [Search Consoleの集計仕様](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+
+既存のリリース検証は `python -m ci.seo_audit dist` で公開ページのタイトル、見出し、説明、canonical、相互hreflang、構造化データ、内部リンクを確認する。検索順位とインデックス登録の測定にはSearch Consoleの権限が必要。

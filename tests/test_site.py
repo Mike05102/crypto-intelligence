@@ -6,11 +6,29 @@ from unittest.mock import patch
 from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
-from ci.search_pages import japan_listing_report, price_move_report
+from ci.search_pages import japan_listing_report, price_move_report, write_news_pages
 from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, metadata, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
+    def test_news_pages_render_dated_original_sources_in_both_languages(self):
+        release = dict(url='https://example.invalid/news', published_at='2026-12-19T12:00:00Z',
+                       title=['新しい公式発表', 'A new official announcement'],
+                       change=['確認した内容', 'What changed'], why=['影響の説明', 'Why it matters'])
+        market = dict(built_at='2026-12-20T00:00:00Z',
+                      news=dict(items=[release, dict(release, url='https://example.invalid/old',
+                                                     published_at='2026-11-01')]))
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_news_pages(output, PRODUCTION_ORIGIN, True, market, {})
+            ja = (output / 'news/index.html').read_text()
+            en = (output / 'en/news/index.html').read_text()
+            self.assertIn('確認した内容', ja)
+            self.assertIn('Why it matters', en)
+            self.assertIn('https://example.invalid/news', en)
+            self.assertNotIn('https://example.invalid/old', en)
+            self.assertIn('"CollectionPage"', en)
+
     def test_only_production_robots_advertises_the_independent_sitemap(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
             'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1',

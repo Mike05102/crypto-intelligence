@@ -3,6 +3,7 @@ import json
 import os
 import re
 from html import escape
+from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
@@ -10,7 +11,7 @@ from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked
 from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
 from ci.research_context import research_footer
-from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES, write_search_pages
+from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import PUBLIC_NEWS_INDEX
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
@@ -201,7 +202,7 @@ def write_quantum_pages(output, origin, public, market):
     for language, title, description in (
         ('ja', '仮想通貨の量子耐性比較｜BTC・ETH・XRP・SOL・SUI',
          'Bitcoin、Ethereum、Solana、XRP Ledger、Suiの耐量子署名を、草案、試験、本番対応、鍵移行に分けて一次資料付きで比較します。'),
-        ('en', 'Crypto Quantum Readiness: BTC, ETH, XRP, SOL and SUI',
+        ('en', 'Quantum-Resistant Crypto: BTC, ETH, XRP, SOL and SUI Compared',
          'Compare Bitcoin, Ethereum, Solana, XRP Ledger and Sui using primary sources, with separate stages for drafts, testing, mainnet support and key migration.'),
     ):
         comparison = quantum_comparison(market, language, as_table=True)
@@ -292,6 +293,10 @@ def metadata(output, registry=None, *, market=None):
     if analytics and not WEB_ANALYTICS.fullmatch(analytics):
         raise ValueError('Expected a Cloudflare Web Analytics site token')
     page = (output / 'index.html').read_text(encoding='utf-8')
+    styles = ('world.css', 'terminal.css', 'crypto.css')
+    (output / 'site.css').write_bytes(b'\n'.join(Path('web', sheet).read_bytes() for sheet in styles))
+    page = page.replace('\n'.join(f'<link rel="stylesheet" href="{sheet}">' for sheet in styles),
+                        '<link rel="stylesheet" href="/site.css">')
     public = os.getenv('CI_PUBLIC_BUILD') == '1'
     if public:
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
@@ -326,6 +331,8 @@ def metadata(output, registry=None, *, market=None):
         listing_report=JAPAN_LISTING_PAGES if market and registry.get('retail_evidence') else None,
         price_report=PRICE_MOVE_PAGES if market else None) if registry is not None else ([], [], {}))
     search_paths = write_search_pages(output, origin, public, market, slugs) if market else []
+    if market:
+        search_paths += write_news_pages(output, origin, public, market, index)
     alternates = ''.join(f'<link rel="alternate" hreflang="{language}" href="{origin}{path}">\n'
                          for language, path in files.items())
     alternates += f'<link rel="alternate" hreflang="x-default" href="{origin}/">\n'
@@ -335,20 +342,17 @@ def metadata(output, registry=None, *, market=None):
         tags = f'<link rel="canonical" href="{url}">\n{alternates}{verification}'
         content = page.replace('<html lang="ja">', f'<html lang="{language}">')
         if language == 'en':
-            # Local resources are resolved from the English route without relying on base tags.
-            content = content.replace('href="world.css"', 'href="/world.css"').replace(
-                'href="terminal.css"', 'href="/terminal.css"').replace('href="crypto.css"', 'href="/crypto.css"')
             content = content.replace('国内暗号資産の現物市場、公式データ出典、観測シグナルの検証。',
                                       'Japanese crypto spot markets, official data sources and signal research.')
             content = content.replace('Crypto Intelligence | 国内暗号資産の市場分析',
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
-        title = ('仮想通貨の価格・市場分析と急騰急落の検証 | Crypto Intelligence' if language == 'ja'
-                 else 'Japan Crypto Market: Prices, Sharp Gains and Losses | Crypto Intelligence')
-        description = ('ビットコイン（BTC）、イーサリアム（ETH）、リップル（XRP）などの価格、出来高、公式ニュース。急騰前の特徴と急落リスクを、観測日・比較群・標本数つきで検証。'
+        title = ('暗号資産の価格・市場分析・公式ニュース | Crypto Intelligence' if language == 'ja'
+                 else 'Japan Crypto Market Intelligence: Prices, Signals and Listings')
+        description = ('ビットコインなどの参考円価格と出来高、国内取引所の取扱、公式ニュースを確認。仮想通貨の急騰・急落前の兆候を過去の実測データで比較。'
                        if language == 'ja' else
-                       'Track prices, volume and official news for Japan-listed crypto assets. Compare historical signals before sharp gains and losses with dates and sample counts.')
+                       'Research Japan-listed crypto assets with reference prices, spot-operator coverage and official news. Compare trading signals with BTC and price-only benchmarks.')
         tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
@@ -366,6 +370,7 @@ def metadata(output, registry=None, *, market=None):
                 (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '仮想通貨の量子耐性比較'),
                 (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落前のサイン'),
                 (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
+                (NEWS_PAGES[language], 'Crypto news and official releases' if english else '仮想通貨ニュース・公式発表'),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
             if slugs:

@@ -3,8 +3,9 @@ import argparse
 import csv
 import json
 import os
+import re
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
@@ -21,6 +22,13 @@ INSPECTION = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspec
 REQUEST_LIMIT = 25000
 QUANTUM_URL = SITE + 'quantum-readiness/'
 QUANTUM_QUERY = '仮想通貨 量子耐性'
+MOBILE_TARGETS = {
+    'jpn': {'暗号資産': '/', '仮想通貨': '/', '暗号資産 分析': '/', '仮想通貨 急騰': '/price-move-research/',
+            '仮想通貨 予測': '/price-move-research/', '仮想通貨 ニュース': '/news/', QUANTUM_QUERY: '/quantum-readiness/'},
+    'usa': {'Crypto': '/en/', 'Cryptocurrency': '/en/', 'Crypto Analysis': '/en/', 'Crypto Signals': '/en/price-move-research/',
+            'Crypto News': '/en/news/', 'Crypto Market Intelligence': '/en/', 'Crypto Price Prediction': '/en/price-move-research/',
+            'Quantum Resistant Crypto': '/en/quantum-readiness/'},
+}
 
 
 class Unavailable(RuntimeError):
@@ -60,7 +68,7 @@ def request(url, token=None, payload=None):
         raise Unavailable('Network or timeout error') from error
 
 
-def search_analytics(token, start, end, dimensions, filters=()):
+def search_analytics(token, start, end, dimensions, filters=(), *, query_pattern=None):
     rows = []
     while True:
         parameters = {
@@ -68,14 +76,55 @@ def search_analytics(token, start, end, dimensions, filters=()):
             'dataState': 'final', 'dimensions': dimensions, 'rowLimit': REQUEST_LIMIT,
             'startRow': len(rows),
         }
-        if filters:
-            parameters['dimensionFilterGroups'] = [{'filters': [
-                {'dimension': key, 'operator': 'equals', 'expression': value} for key, value in filters]}]
+        clauses = [{'dimension': key, 'operator': 'equals', 'expression': value} for key, value in filters]
+        if query_pattern:
+            clauses.append({'dimension': 'query', 'operator': 'includingRegex', 'expression': query_pattern})
+        if clauses:
+            parameters['dimensionFilterGroups'] = [{'filters': clauses}]
         result = json.loads(request(PROPERTY + '/searchAnalytics/query', token, parameters))
         chunk = result.get('rows', [])
         rows.extend(chunk)
         if len(chunk) < REQUEST_LIMIT:
             return rows
+
+
+def mobile_report(token, start, end):
+    days = (end - start).days + 1
+    periods = {'previous': (start - timedelta(days=days), start - timedelta(days=1)), 'current': (start, end)}
+    markets = {}
+    for country, queries in MOBILE_TARGETS.items():
+        pattern = '(?i)^(?:' + '|'.join(re.escape(query.casefold()).replace(r'\ ', ' ') for query in queries) + ')$'
+        filters = (('country', country), ('device', 'mobile'))
+        results = {}
+        for name, (first, last) in periods.items():
+            totals = search_analytics(token, first, last, ['query'], filters, query_pattern=pattern)
+            pages = search_analytics(token, first, last, ['query', 'page'], filters, query_pattern=pattern)
+            totals_by_query = {row['keys'][0].casefold(): row for row in totals}
+            leading = {}
+            for row in sorted(pages, key=lambda row: row['impressions'], reverse=True):
+                query, page = row['keys']
+                leading.setdefault(query.casefold(), page)
+            results[name] = {query: (dict(totals_by_query[query.casefold()],
+                                          leading_page=leading.get(query.casefold()))
+                                     if query.casefold() in totals_by_query else None) for query in queries}
+        summaries = {}
+        for query, path in queries.items():
+            prior, current = results['previous'][query], results['current'][query]
+            change = current['position'] - prior['position'] if current and prior else None
+            expected = SITE.rstrip('/') + path
+            if current is None:
+                follow_up = 'no_search_console_row'
+            elif current['leading_page'] and current['leading_page'] != expected:
+                follow_up = 'review_landing_page'
+            elif change is not None and change > 0:
+                follow_up = 'check_lower_average_position'
+            else:
+                follow_up = 'observe'
+            summaries[query] = dict(canonical_target=expected, prior=prior, current=current,
+                                    average_position_change=change, follow_up=follow_up)
+        markets[country] = summaries
+    return {'device': 'mobile', 'periods': {name: [d.isoformat() for d in span] for name, span in periods.items()},
+            'markets': markets}
 
 
 def inspect_urls(token, urls):
@@ -165,7 +214,7 @@ def performance_export(path, start, end):
     return analytics
 
 
-def collect(start, end, inspect=False, chart=None, exported=None, *, quantum=False):
+def collect(start, end, inspect=False, chart=None, exported=None, *, quantum=False, mobile=False):
     report = {'site': SITE, 'captured_at': datetime.now(timezone.utc).isoformat(),
               'period': {'start': start.isoformat(), 'end': end.isoformat(), 'timezone': 'America/Los_Angeles'},
               'report_type': 'web', 'analytics': {}, 'property_indexing_export': chart,
@@ -173,17 +222,19 @@ def collect(start, end, inspect=False, chart=None, exported=None, *, quantum=Fal
     if quantum:
         report['quantum'] = {'url': QUANTUM_URL, 'query': QUANTUM_QUERY,
                              'inspection': None, 'page_daily': None, 'target_query_daily': None}
+    if mobile:
+        report['mobile_targets'] = None
     if exported is not None:
         report['analytics'] = exported
         report['analytics_source'] = 'Search Console web-search CSV export'
-        if not inspect and not quantum:
+        if not inspect and not quantum and not mobile:
             return report
     try:
         token = access_token()
     except Unavailable as error:
         report['errors']['authorization'] = str(error)
         return report
-    sections = {} if exported is not None or quantum else {'total': [], 'daily': ['date'], 'queries': ['query'], 'pages': ['page']}
+    sections = {} if exported is not None or quantum or mobile else {'total': [], 'daily': ['date'], 'queries': ['query'], 'pages': ['page']}
     if sections:
         report['analytics_source'] = 'Search Console API final web-search data'
     for section, dims in sections.items():
@@ -198,6 +249,11 @@ def collect(start, end, inspect=False, chart=None, exported=None, *, quantum=Fal
             report['sitemap_inspection'] = inspect_sitemap(token)
         except Unavailable as error:
             report['errors']['inspection'] = str(error)
+    if mobile:
+        try:
+            report['mobile_targets'] = mobile_report(token, start, end)
+        except Unavailable as error:
+            report['errors']['mobile_targets'] = str(error)
     if quantum:
         target = report['quantum']
         inspection = inspect_urls(token, (QUANTUM_URL,))
@@ -220,6 +276,7 @@ def main():
     parser.add_argument('--end', type=date.fromisoformat, required=True)
     parser.add_argument('--inspect-sitemap', action='store_true')
     parser.add_argument('--quantum', action='store_true', help='Inspect the Japanese comparison and read its page and exact-query metrics')
+    parser.add_argument('--mobile-targets', action='store_true', help='Compare tracked Japanese and US mobile queries across equal periods')
     parser.add_argument('--page-indexing-chart', type=Path)
     parser.add_argument('--performance-export', type=Path, help='ZIP exported from the Web Search performance report')
     parser.add_argument('--output', type=Path, required=True)
@@ -231,7 +288,8 @@ def main():
         parser.error('Write private analytics outside the checkout.')
     chart = indexing_chart(args.page_indexing_chart) if args.page_indexing_chart else None
     exported = performance_export(args.performance_export, args.start, args.end) if args.performance_export else None
-    report = collect(args.start, args.end, args.inspect_sitemap, chart, exported, quantum=args.quantum)
+    report = collect(args.start, args.end, args.inspect_sitemap, chart, exported,
+                     quantum=args.quantum, mobile=args.mobile_targets)
     with NamedTemporaryFile(mode='w', dir=target.parent, encoding='utf-8', delete=False) as temporary:
         json.dump(report, temporary, ensure_ascii=False, indent=2)
         temporary.write('\n')

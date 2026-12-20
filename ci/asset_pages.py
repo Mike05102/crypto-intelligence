@@ -207,6 +207,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if price_report and market.get('history', {}).get(symbol):
                 label = '仮想通貨の急騰・急落の過去検証' if language == 'ja' else 'Historical research on sharp gains and losses'
                 body += f'<p><a href="{price_report[language]}">{label}</a></p>'
+            if market and (news or {}).get(symbol):
+                body += f'<p>{href(base + "news/", "仮想通貨の公式ニュースと解説" if language == "ja" else "Crypto news from official sources")}</p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{directory}">{index_title}</a></p>')
@@ -247,7 +249,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
                search=None, image=None, actions='', social_description=None, guide_breadcrumb=True,
-               breadcrumb_title=None, intro='', updated=None):
+               breadcrumb_title=None, intro='', updated=None, page_type='WebPage'):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -271,7 +273,7 @@ def write_page(output, origin, public, language, paths, title, description, home
     crumb_nav = (f'<nav class="ci-breadcrumb" aria-label="{crumb_label}"><ol>{crumb_links}'
                  f'<li aria-current="page">{escape(crumbs[-1][0])}</li></ol></nav>')
     crumb_id = origin + path + '#breadcrumb'
-    page = {'@type':'WebPage', '@id':origin + path + '#webpage', 'name':search_title, 'description':description, 'url':origin + path,
+    page = {'@type':page_type, '@id':origin + path + '#webpage', 'name':search_title, 'description':description, 'url':origin + path,
             'inLanguage':language, 'isPartOf':{'@id':origin + '/#website'}, 'breadcrumb':{'@id':crumb_id}}
     if updated:
         page.update(dateModified=updated, publisher={'@type':'Organization', 'name':'Crypto Intelligence', 'url':origin + '/'})
@@ -307,9 +309,7 @@ def write_page(output, origin, public, language, paths, title, description, home
 <link rel="alternate" hreflang="ja" href="{origin}{paths['ja']}">
 <link rel="alternate" hreflang="en" href="{origin}{paths['en']}">
 <link rel="alternate" hreflang="x-default" href="{origin}{paths['ja']}">
-<link rel="stylesheet" href="/world.css">
-<link rel="stylesheet" href="/terminal.css">
-<link rel="stylesheet" href="/crypto.css">
+<link rel="stylesheet" href="/site.css">
 {share_script}
 </head>
 <body>

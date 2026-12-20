@@ -5,12 +5,29 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from ci.search_console import QUANTUM_QUERY, QUANTUM_URL, Unavailable, collect, performance_export
+from ci.search_console import QUANTUM_QUERY, QUANTUM_URL, Unavailable, collect, mobile_report, performance_export
 
 DAY = date(2026, 12, 15)
 
 
 class SearchConsoleTests(unittest.TestCase):
+    def test_mobile_comparison_keeps_missing_rows_distinct_from_zero_clicks(self):
+        def service(_token, start, _end, dims, filters, *, query_pattern):
+            self.assertIn(('device', 'mobile'), filters)
+            if ('country', 'usa') not in filters:
+                return []
+            self.assertIn('crypto news', query_pattern)
+            keys = ['crypto news', 'https://crypto-intelligence.pages.dev/en/'] if 'page' in dims else ['crypto news']
+            return [dict(keys=keys, position=7 if start == DAY else 5, clicks=0, impressions=40)]
+
+        with patch('ci.search_console.search_analytics', side_effect=service):
+            report = mobile_report('unused', DAY, DAY)
+        observed = report['markets']['usa']['Crypto News']
+        self.assertEqual(observed['current']['clicks'], 0)
+        self.assertEqual(observed['average_position_change'], 2)
+        self.assertEqual(observed['follow_up'], 'review_landing_page')
+        self.assertIsNone(report['markets']['jpn']['仮想通貨 ニュース']['current'])
+
     def test_quantum_report_filters_the_canonical_and_exact_query(self):
         with patch('ci.search_console.access_token', return_value='unused'), \
                 patch('ci.search_console.inspect_urls', return_value={'urls': [], 'error': 'HTTP 403'}) as inspect, \

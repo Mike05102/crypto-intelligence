@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 from ci.asset_pages import SYMBOL
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
-from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES
+from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, sitemap_locations)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -177,7 +177,8 @@ def verify(revision):
     guide_paths = {base + slug + '/' for base in base_paths for slug in slugs}
     quantum_routes = set(QUANTUM_PAGES.values())
     research_routes = set(PRICE_MOVE_PAGES.values()) | set(JAPAN_LISTING_PAGES.values())
-    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes
+    news_routes = set(NEWS_PAGES.values())
+    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes | news_routes
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
     index_urls = sitemap_urls(crawl_file('/' + SITEMAP_INDEX, 'application/xml'), CORE_BYTES, index=True)
@@ -190,7 +191,7 @@ def verify(revision):
         body = get('/' + name, media_type='application/xml', user_agent=GOOGLEBOT)
         if sitemap_urls(body, SITEMAP_BYTES) != {ORIGIN + route for route in paths}:
             raise ValueError(f'Unexpected URLs in {name}')
-    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | {
+    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | news_routes | {
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
@@ -217,6 +218,12 @@ def verify(revision):
                     or '<table class="search-report-table">' not in page
                     or f'href="{route}"' not in entry_pages[language]):
                 raise ValueError(f'The research report is incomplete or unlinked on {route}')
+        if route in news_routes:
+            other = 'ja' if language == 'en' else 'en'
+            if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{NEWS_PAGES[other]}"' not in page
+                    or '"CollectionPage"' not in page or f'href="{route}"' not in entry_pages[language]
+                    or '/site.css' not in page):
+                raise ValueError(f'The official news page is incomplete or unlinked on {route}')
         if route in guide_paths:
             counterpart = route[3:] if language == 'en' else '/en' + route
             other = 'ja' if language == 'en' else 'en'
