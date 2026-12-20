@@ -115,6 +115,56 @@ def benchmark_tables(study, forward, labels, language):
     return f'<details class="source-details" id="price-baseline"><summary>{title}</summary><p>{note}</p>{"".join(sections)}</details>'
 
 
+def seven_day_window(study, rule):
+    return next((window for pattern in study['patterns'] if tuple(pattern['rules']) == (rule,)
+                 for window in pattern['horizons'] if window['hours'] == 168), None)
+
+
+def seven_day_evidence(study, rules, language):
+    ja = language == 'ja'
+    volume = seven_day_window(study, 'CI-S01')
+    sections = []
+    if volume and (rule := rules.get('CI-S01')) and len(rule) > 3:
+        heading = '出来高急増は仮想通貨の急騰の前兆になるか' if ja else 'Do crypto volume spikes predict a price surge?'
+        definition = '検証した条件' if ja else 'Rule tested'
+        matched, comparison = (volume['late'][key] for key in ('matched', 'comparison'))
+        if matched['count'] and comparison['count']:
+            def outcome(group):
+                tails = group['tails']
+                hits = tails.get(10, tails.get('10'))['up']['hits']
+                return f'{hits}/{group["count"]} ({hits / group["count"]:.1%})'
+
+            result = (f'分割後の期間で、7日後に10%以上上昇したのは、出来高急増ありで{outcome(matched)}、'
+                      f'同じ条件を判定できた非該当群で{outcome(comparison)}でした。' if ja else
+                      f'In the later period, a gain of at least 10% after seven days occurred in {outcome(matched)} '
+                      f'of qualifying windows and {outcome(comparison)} of eligible windows without the signal.')
+            if min(matched['count'], comparison['count']) < study['minimum_per_group_per_period']:
+                result += ' この期間は再現判定に必要な標本数に達していません。' if ja else ' The sample is too small for the replication test.'
+        else:
+            result = (f'分割後の7日検証は、条件に合う観測が{matched["count"]}件、非該当が{comparison["count"]}件です。'
+                      '比較に必要な標本が揃っていないため、急騰の予測力は未確認です。' if ja else
+                      f'The later seven-day sample has {matched["count"]} qualifying windows and {comparison["count"]} '
+                      'comparison windows. Evidence is insufficient to estimate predictive value.')
+        sections.append(f'<h2 id="volume-surge">{heading}</h2><p>{result}</p>'
+                        f'<p>{definition} · {escape(rule[2 if ja else 3])}</p>')
+
+    recovery = seven_day_window(study, 'CI-S03')
+    benchmark = recovery['late'].get('price_benchmark') if recovery else None
+    if benchmark:
+        signal, momentum = benchmark['signal'], benchmark['momentum']
+        if min(signal['count'], momentum['count']) >= study['minimum_per_group_per_period']:
+            heading = '回復初動シグナルと価格だけの条件を比較' if ja else 'How did the recovery signal compare with price momentum?'
+            signal_result, momentum_result = (f'{row["gains_10pct"]}/{row["count"]} ({row["gains_10pct"] / row["count"]:.1%})'
+                                             for row in (signal, momentum))
+            result = (f'分割後に7日で10%以上上昇したのは、回復初動シグナルで{signal_result}、'
+                      f'過去7日間の価格上昇だけを使った条件で{momentum_result}でした。一部の観測は両方に含まれます。' if ja else
+                      f'In the later period, {signal_result} of recovery signal windows and {momentum_result} of '
+                      'price-only momentum windows gained at least 10% in seven days. Some observations meet both rules.')
+            details = href('#price-baseline', '取引費用を仮定した結果とBTC比較' if ja else 'Cost scenario and BTC comparison')
+            sections.append(f'<h2 id="recovery-vs-momentum">{heading}</h2><p>{result} {details}</p>')
+    return ''.join(sections)
+
+
 def price_move_report(market, language):
     study = market['signals']['spike_research']
     ja = language == 'ja'
@@ -174,12 +224,8 @@ def price_move_report(market, language):
               'The price-only comparison shows how the signals performed against a simple seven-day momentum rule, '
               'with a separate BTC benchmark and a round-trip cost scenario.')
     result += f'<h2>{question}</h2><p>{answer}</p>'
+    result += seven_day_evidence(study, market['signals']['rules'], language)
     result += holdout_chart(study, rule_labels, language)
-    rule = market['signals']['rules'].get('CI-S01')
-    if rule and len(rule) > 3:
-        question = '出来高急増は急騰の前兆になるか' if ja else 'Does a volume surge precede a jump?'
-        definition = ('検証した出来高急増の条件' if ja else 'Volume-surge rule tested')
-        result += f'<h2 id="volume-surge">{question}</h2><p>{definition} · {escape(rule[2 if ja else 3])}</p>'
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
     for period, label in zip(('early', 'late'), periods):
         rows = []
@@ -247,10 +293,19 @@ def japan_listing_report(registry, slugs, language):
         date_label, retrieved_label, source_label = 'Latest operator evidence check', 'Register retrieved', 'Japan FSA register of crypto operators'
     by_asset = defaultdict(list)
     by_venue_mode = defaultdict(lambda: defaultdict(set))
+    asset_modes = defaultdict(set)
     for notice in reviewed:
         by_asset[notice['symbol']].append(notice)
         for mode in SPOT_MODES.keys() & set(notice['modes']):
             by_venue_mode[notice['operator_id']][mode].add(notice['symbol'])
+            asset_modes[mode].add(notice['symbol'])
+    order_book = asset_modes['order_book']
+    dealer = asset_modes['dealer']
+    both = len(order_book & dealer)
+    access_summary = (f'現物板取引を{len(order_book)}銘柄、販売所を{len(dealer)}銘柄で確認し、'
+                      f'{both}銘柄は両方式の根拠が揃っています。方式ごとに業者をまたいで集計しています。' if ja else
+                      f'Official sources document order books for {len(order_book)} assets and dealer quotes for '
+                      f'{len(dealer)}. Both modes are documented for {both} assets across the reviewed operators.')
     rows = []
     focus_rows = {}
     for slug in slugs:
@@ -275,7 +330,7 @@ def japan_listing_report(registry, slugs, language):
     focus_columns = ('銘柄', '現物板取引', '販売所') if ja else ('Asset', 'Spot order book', 'Dealer')
     focus_note = ('数字は公式資料を確認した業者数です。両方を提供する業者は両列に含まれます。'
                   if ja else 'Numbers count operators with official evidence. An operator may appear in both columns.')
-    focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{focus_note}</p>'
+    focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{access_summary}</p><p>{focus_note}</p>'
              + table(focus_columns, [focus_rows[symbol] for symbol in FOCUS_ASSETS if symbol in focus_rows])
              if focus_rows else '')
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{focus}'
@@ -342,15 +397,15 @@ def write_search_pages(output, origin, public, market, slugs):
     for language in ('ja', 'en'):
         ja = language == 'ja'
         title = '仮想通貨が急騰・急落する前の兆候｜実データ検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
-        description = ('出来高急増、ネットワーク利用、回復初動などの条件を、急騰・急落の頻度、標本数、時系列分割で比較します。'
-                       if ja else 'Compare crypto volume spikes, network activity and recovery signals with sharp gains and losses, sample counts and an out-of-time comparison.')
+        description = ('出来高急増後に仮想通貨は上がるのか。7日後の急騰・急落を検証し、標本数、価格だけの条件、BTCとの差、費用控除後の結果を公開します。'
+                       if ja else 'Do crypto volume spikes precede gains? See seven-day surge and crash results, sample sizes, and comparisons against price momentum and Bitcoin with costs.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
             title = '日本で買える仮想通貨は？国内取引所の取扱比較' if ja else 'Which Crypto Assets Can You Buy in Japan?'
-            description = ('金融庁の登録業者と公式資料をもとに、暗号資産の国内取扱、販売所、現物板取引、個人口座の確認状況を銘柄別に比較します。'
-                           if ja else 'Compare Japan’s registered crypto operators, reported listings and documented spot markets for individuals by asset.')
+            description = ('日本の個人口座で買える暗号資産を銘柄別に調べ、販売所と現物板取引を比較。金融庁の登録一覧と業者の公式資料を掲載しています。'
+                           if ja else 'Find which crypto assets have documented spot access for individuals in Japan. Compare order books and dealer quotes using operator sources and the FSA register.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings')

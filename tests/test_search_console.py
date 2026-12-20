@@ -25,8 +25,28 @@ class SearchConsoleTests(unittest.TestCase):
         observed = report['markets']['usa']['Crypto News']
         self.assertEqual(observed['current']['clicks'], 0)
         self.assertEqual(observed['average_position_change'], 2)
+        self.assertEqual(observed['traffic_change'], {'clicks': 0, 'impressions': 0})
         self.assertEqual(observed['follow_up'], 'review_landing_page')
         self.assertIsNone(report['markets']['jpn']['仮想通貨 ニュース']['current'])
+        self.assertIsNone(report['markets']['usa']['crypto volume spike']['traffic_change'])
+
+    def test_fewer_clicks_on_the_expected_page_flags_the_snippet(self):
+        def service(_token, start, _end, dims, filters, *, query_pattern):
+            if ('country', 'usa') not in filters:
+                return []
+            self.assertIn('crypto volume spike', query_pattern)
+            keys = ['crypto volume spike']
+            if 'page' in dims:
+                keys.append('https://crypto-intelligence.pages.dev/en/price-move-research/')
+            clicks = 1 if start == DAY else 5
+            return [dict(keys=keys, position=6, clicks=clicks, impressions=100, ctr=clicks / 100)]
+
+        with patch('ci.search_console.search_analytics', side_effect=service):
+            report = mobile_report('unused', DAY, DAY)
+        result = report['markets']['usa']['crypto volume spike']
+        self.assertEqual(result['traffic_change']['clicks'], -4)
+        self.assertAlmostEqual(result['traffic_change']['ctr'], -0.04)
+        self.assertEqual(result['follow_up'], 'review_snippet_and_search_intent')
 
     def test_quantum_report_filters_the_canonical_and_exact_query(self):
         with patch('ci.search_console.access_token', return_value='unused'), \

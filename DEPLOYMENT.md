@@ -122,6 +122,6 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 日本・米国のモバイル検索の比較
 
-既存のSearch Console CLIに `--mobile-targets` を指定すると、対象15語について日本・米国のモバイル検索を、指定期間と直前の同じ長さの期間で比較する。Googleの行が返らない語は未計測。平均掲載順位は期間中の表示に基づく集計値で、検索結果の特定時刻の順位とは異なる。認証・出力は既存の読み取り専用経路を使用し、公開Actionsのログや公開サイトには指標を書き出さない。 [Search Consoleの集計仕様](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+既存のSearch Console CLIで `--mobile-targets` を指定すると、主要語と出来高・国内取扱の複合語を含む23語について、日本・米国のモバイル検索を同じ長さの2期間で比較する。クリック・表示・CTR・平均掲載順位の差分と、次に確認する施策の候補を出力する。Googleの行が返らない語は未計測。平均掲載順位は期間中の表示に基づく集計値で、検索結果の特定時刻の順位とは異なる。認証・出力は既存の読み取り専用経路を使用し、公開Actionsのログや公開サイトには指標を書き出さない。 [Search Consoleの集計仕様](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
 
 既存のリリース検証は `python -m ci.seo_audit dist` で公開ページのタイトル、見出し、説明、canonical、相互hreflang、構造化データ、内部リンクを確認する。検索順位とインデックス登録の測定にはSearch Consoleの権限が必要。

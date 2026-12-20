@@ -4,6 +4,14 @@
 
 Free bilingual research on crypto assets available in Japan, with dated market observations and a reproducible study of sharp gains and losses. [Research data](https://crypto-intelligence.pages.dev/spike-research.json)
 
+| Research / 調査 | 日本語 | English | Reuse and provenance |
+| --- | --- | --- | --- |
+| Crypto volume and price signals / 出来高と値動き | [7日間の検証](https://crypto-intelligence.pages.dev/price-move-research/#volume-surge) | [Seven-day backtest](https://crypto-intelligence.pages.dev/en/price-move-research/#volume-surge) | [Results JSON](https://crypto-intelligence.pages.dev/spike-research.json) · [Method](ci/spike_research.py) |
+| Japan spot listings / 国内の現物取扱 | [現物板取引と販売所の比較](https://crypto-intelligence.pages.dev/japan-crypto-listings/#spot-modes) | [Order book and dealer coverage](https://crypto-intelligence.pages.dev/en/japan-crypto-listings/#spot-modes) | [Register and operators’ sources](https://crypto-intelligence.pages.dev/en/japan-crypto-listings/) |
+| Post-quantum migration / 量子耐性への移行 | [対応段階の比較](https://crypto-intelligence.pages.dev/quantum-readiness/) | [Deployment stages by network](https://crypto-intelligence.pages.dev/en/quantum-readiness/) | [Primary sources and dates](https://crypto-intelligence.pages.dev/en/quantum-readiness/) |
+
+To cite a result, include the report URL and the data cutoff or evidence review date shown on the page. Source-specific reuse terms are in the [source ledger](SOURCES.md).
+
 ```sh
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v

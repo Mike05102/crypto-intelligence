@@ -24,10 +24,14 @@ QUANTUM_URL = SITE + 'quantum-readiness/'
 QUANTUM_QUERY = '仮想通貨 量子耐性'
 MOBILE_TARGETS = {
     'jpn': {'暗号資産': '/', '仮想通貨': '/', '暗号資産 分析': '/', '仮想通貨 急騰': '/price-move-research/',
-            '仮想通貨 予測': '/price-move-research/', '仮想通貨 ニュース': '/news/', QUANTUM_QUERY: '/quantum-readiness/'},
+            '仮想通貨 予測': '/price-move-research/', '仮想通貨 ニュース': '/news/', QUANTUM_QUERY: '/quantum-readiness/',
+            '仮想通貨 急騰 前兆': '/price-move-research/', '仮想通貨 出来高 急増': '/price-move-research/',
+            '日本で買える仮想通貨': '/japan-crypto-listings/', '国内取引所 取扱銘柄 比較': '/japan-crypto-listings/'},
     'usa': {'Crypto': '/en/', 'Cryptocurrency': '/en/', 'Crypto Analysis': '/en/', 'Crypto Signals': '/en/price-move-research/',
             'Crypto News': '/en/news/', 'Crypto Market Intelligence': '/en/', 'Crypto Price Prediction': '/en/price-move-research/',
-            'Quantum Resistant Crypto': '/en/quantum-readiness/'},
+            'Quantum Resistant Crypto': '/en/quantum-readiness/', 'crypto volume spike': '/en/price-move-research/',
+            'crypto signal backtest': '/en/price-move-research/', 'crypto exchanges in Japan': '/en/japan-crypto-listings/',
+            'which crypto can you buy in Japan': '/en/japan-crypto-listings/'},
 }
 
 
@@ -111,6 +115,8 @@ def mobile_report(token, start, end):
         for query, path in queries.items():
             prior, current = results['previous'][query], results['current'][query]
             change = current['position'] - prior['position'] if current and prior else None
+            traffic_change = ({key: current[key] - prior[key] for key in ('clicks', 'impressions', 'ctr')
+                               if key in prior and key in current} if current and prior else None)
             expected = SITE.rstrip('/') + path
             if current is None:
                 follow_up = 'no_search_console_row'
@@ -118,10 +124,14 @@ def mobile_report(token, start, end):
                 follow_up = 'review_landing_page'
             elif change is not None and change > 0:
                 follow_up = 'check_lower_average_position'
+            elif traffic_change and traffic_change['clicks'] < 0:
+                follow_up = ('check_lost_impressions' if traffic_change['impressions'] < 0
+                             else 'review_snippet_and_search_intent')
             else:
                 follow_up = 'observe'
             summaries[query] = dict(canonical_target=expected, prior=prior, current=current,
-                                    average_position_change=change, follow_up=follow_up)
+                                    average_position_change=change, traffic_change=traffic_change,
+                                    follow_up=follow_up)
         markets[country] = summaries
     return {'device': 'mobile', 'periods': {name: [d.isoformat() for d in span] for name, span in periods.items()},
             'markets': markets}
