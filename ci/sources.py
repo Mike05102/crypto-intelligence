@@ -413,6 +413,11 @@ SOURCES[WHALE_ARCHIVE] = dict(
 SEC_NEWS = 'https://www.sec.gov/news/pressreleases.rss'
 SEC_STATEMENTS = 'https://www.sec.gov/news/speeches-statements.rss'
 BOE_NEWS = 'https://www.bankofengland.co.uk/rss/news'
+BOJ_NEWS = 'https://www.boj.or.jp/rss/whatsnew.xml'
+SOURCES[BOJ_NEWS] = dict(publisher='Bank of Japan', title='Bank of Japan official updates RSS',
+    terms='https://www.boj.or.jp/about/copyright.htm', attribution='https://www.boj.or.jp/',
+    license='Public announcement facts only', reviewed_at='2026-12-20',
+    scope='Official monetary policy release URLs and publication timestamps. Original wording only. No title, text, PDF, chart or image reproduction.')
 BITBANK_NEWS = 'https://bitbank.cc/blog/feed'
 SOLANA_NEWS = 'https://solana.com/news/rss.xml'
 SOLANA_PROPOSALS_REPO = 'solana-foundation/solana-improvement-documents'

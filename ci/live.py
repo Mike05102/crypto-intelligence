@@ -320,6 +320,8 @@ def verify(revision):
         raise ValueError('Citable answers do not match the study’s replication summary')
     if any(not brief['spike_study']['risk_editorial'].get(language) for language in ('ja', 'en')):
         raise ValueError('Published spike briefing lacks a downside comparison')
+    if brief.get('large_transfers') != market.get('large_transfers'):
+        raise ValueError('Large transfer counts differ between the briefing and the market snapshot')
     for rule in market['signals']['rules']:
         for status in forward['statuses'][rule].values():
             if (status['registered'] != status['waiting'] + status['missing_prices'] + status['measured']

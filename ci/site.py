@@ -269,6 +269,7 @@ def write_quantum_pages(output, origin, public, market):
                 + comparison + updates + f'<p>{explanation}</p><section><h2>{note_heading}</h2><p>{note}</p><p>'
                 + href(evidence_url, '金融庁の公表資料' if language == 'ja' else 'Japan FSA report summary')
                 + f'</p><p>{custody} {custody_source}</p></section>'
+                + f'<p>{href("/market-brief.json", "比較の引用用データ（JSONのquantum_readiness）" if ja else "Comparison data for citation (JSON, quantum_readiness)")}</p>'
                 + research_footer(language, 'ci/market_topics.py', 'quantum-readiness')
                 + quantum_widget(output, origin, public, market, language))
         write_page(output, origin, public, language, QUANTUM_PAGES, title, description, 'Crypto Intelligence',

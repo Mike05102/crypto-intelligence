@@ -110,6 +110,8 @@
 
 2026-12-20確認。ECB公式RSSのプレスリリースから、金利決定と暗号資産関連の発表を収録する。ECBを明記し、出典URL、RSSの発表日時、独自の要約を掲載する。署名入り論文・講演、記事本文、画像は収録しない。金利発表と価格推移の照合は、価格変動の原因を測定するものではない。 [ECBの著作権条件](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html#c)
 
+日本銀行の公式RSSから、円建て価格の背景となる金融政策決定の公開時刻と公式リンクを収録する。商用目的の転載には制限があるため、本文・原見出し・PDF・画像を転載せず、公表事実を独自の日英表現で説明する。日銀の資料には直接リンクする。 [日本銀行の著作権条件](https://www.boj.or.jp/about/copyright.htm) · [金融政策決定事項](https://www.boj.or.jp/mopo/mpmdeci/mpr_2026/)
+
 大口移転の前週比較は既存のCryptoKeyhole無料公開範囲の1億USD以上に限定する。同一日・資産・分類のトランザクションを重複集計せず、未収録期間から取引ゼロや売買意図を推定しない。
 
 Strategyの臨時報告書は、定刻実行で403を記録した旧EDGARフィードに代えて、SECが公開する提出履歴APIを取得する。EDGARの受理時刻、提出番号、対象項目、公式リンクを使う。12月14日の購入に関する独自要約は提出書類で確認。 [SECの提出履歴API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

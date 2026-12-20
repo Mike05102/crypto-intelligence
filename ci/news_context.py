@@ -12,10 +12,17 @@ BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
 ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
 ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
+BOJ_DECISION = 'https://www.boj.or.jp/mopo/mpmdeci/mpr_2026/k261218a.pdf'
 STRATEGY_PURCHASE = ('https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/'
                      '0001193125-26-495265-index.htm')
 
 EXPLAINERS = {
+    BOJ_DECISION: ('market',
+        ('日銀、短期金利の誘導目標を1.5%程度に', 'Bank of Japan sets its overnight rate target at around 1.5%'),
+        ('日銀は12月18日、短期金利の誘導目標を1.5%程度とし、21日から適用すると発表しました。',
+         'On December 18, the Bank of Japan announced an overnight rate target of around 1.5%, effective December 21.'),
+        ('円建ての仮想通貨価格を比較するときは、暗号資産のドル価格と円相場の両方を確認できます。',
+         'When comparing crypto prices in yen, check both the dollar price of the asset and the yen exchange rate.')),
     STRATEGY_PURCHASE: ('adoption',
         ('Strategy、株式売却を原資としたビットコインの追加購入を報告',
          'Strategy reports buying more bitcoin with proceeds from stock sales'),
@@ -108,9 +115,9 @@ def explanation(row, source_names, default_category, title):
     if detail := EXPLAINERS.get(url):
         category, headlines, change, why = detail
         return dict(category=category, title_ja=headlines[0], title=headlines[1], change=change, why=why)
-    if default_category == 'market' and title.casefold() == 'monetary policy decisions':
+    if default_category == 'market' and (title.casefold() == 'monetary policy decisions' or source_names[1] == 'Bank of Japan'):
         ja, en = source_names
-        return dict(category=category, title_ja=f'{ja}、政策金利の決定を公表',
+        return dict(category=default_category, title_ja=f'{ja}、政策金利の決定を公表',
                     title=f'{en} announces an interest-rate decision',
                     why=('金利の決定は他の資産との資金配分に関わります。変更の有無は公表資料で確認できます。',
                          'Interest-rate decisions can affect allocations across assets. The release states whether rates changed.'))

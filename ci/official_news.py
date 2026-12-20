@@ -23,7 +23,7 @@ from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
+from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
                         FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
                         RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
@@ -40,6 +40,8 @@ BRIEF_FEEDS = {
             re.compile(r'^monetary policy decisions$|' + ASSETS, re.I)),
     'SEC-STAT': (SEC_STATEMENTS, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
     'BOE': (BOE_NEWS, 'www.bankofengland.co.uk', '', ('イングランド銀行', 'Bank of England'), 'regulation', re.compile(ASSETS, re.I)),
+    'BOJ': (BOJ_NEWS, 'www.boj.or.jp', '', ('日本銀行', 'Bank of Japan'), 'market',
+            re.compile(r'^(?:金融市場調節方針の変更|当面の金融政策運営)について$')),
     'BITBANK': (BITBANK_NEWS, 'bitbank.cc', '', ('bitbank', 'bitbank'), 'service',
                 re.compile('パスキー|入出金|出金|上場|取扱|廃止|価格乖離|セキュリティ|障害')),
     'SOL-BLOG': (SOLANA_NEWS, 'solana.com', 'SOL', ('Solana財団', 'Solana Foundation'), 'protocol', PROJECT_NEWS),
@@ -139,6 +141,9 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
         title = ' '.join((item.findtext('title') or '').split())
         url = (item.findtext('link') or '').strip()
         parsed = urlsplit(url)
+        if feed == 'BOJ' and parsed.netloc == domain and parsed.scheme == 'http':
+            parsed = parsed._replace(scheme='https')
+            url = parsed.geturl()
         if not terms.search(title) or parsed.scheme != 'https' or parsed.netloc != domain:
             continue
         if categories and not categories.intersection(element.text for element in item.findall('category')):
@@ -157,6 +162,8 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
         if feed in BRIEF_FEEDS:
             _, _, _, publisher, category, _ = BRIEF_FEEDS[feed]
             if feed == 'ECB' and not urlsplit(url).path.startswith('/press/pr/date/'):
+                continue
+            if feed == 'BOJ' and not re.fullmatch(r'/mopo/mpmdeci/mpr_\d{4}/[a-z0-9]+\.pdf', parsed.path):
                 continue
             row.update(explanation(row, publisher, category, title))
             if feed == 'BASE-BLOG':

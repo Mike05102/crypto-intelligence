@@ -62,7 +62,7 @@ def holdout_chart(study, labels, language):
             f'<dl>{"".join(rows)}</dl><p>{note}</p></figure>')
 
 
-def benchmark_tables(study, forward, labels, language):
+def benchmark_tables(study, labels, language):
     settings = study.get('price_benchmark')
     if not settings:
         return ''
@@ -100,19 +100,62 @@ def benchmark_tables(study, forward, labels, language):
             f'Both rules use the same eligible asset and observation windows. The price-only rule requires a {days}-day '
             f'gain of at least {threshold:.0%} before observation. Costs assume {fee:.1%} round trip. Parentheses give '
             'the paired BTC sample count. Some windows meet both rules, so this table alone cannot establish predictive superiority.')
-    forward_rows = []
-    for rule in settings['rules']:
-        windows = forward.get('statuses', {}).get(rule, {})
-        status = windows.get(168, windows.get('168'))
-        if status is not None:
-            forward_rows.append((escape(labels[rule]), *(str(status[key]) for key in
-                                ('registered', 'waiting', 'missing_prices', 'evaluated'))))
-    if forward_rows:
-        heading = '登録後の7日成績を評価できた件数' if ja else 'Seven-day results from forward tracking'
-        headers = ('条件', '登録', '観測待ち', '価格欠測', '評価済み') if ja else (
-            'Rule', 'Registered', 'Pending', 'Missing prices', 'Evaluated')
-        sections.append(f'<h3>{heading}</h3>' + table(headers, forward_rows))
     return f'<details class="source-details" id="price-baseline"><summary>{title}</summary><p>{note}</p>{"".join(sections)}</details>'
+
+
+def prospective_results(forward, labels, language):
+    ja = language == 'ja'
+    rows = []
+    for rule, windows in forward.get('statuses', {}).items():
+        status = windows.get(168, windows.get('168'))
+        if not status or not status['registered']:
+            continue
+        result = next(row for row in forward['results'][rule] if row['hours'] == 168)
+        difference = result['btc_mean_difference']
+        paired = f'{difference * 100:+.2f} ({result["btc_count"]})' if difference is not None else '—'
+        costs = signed(result['net_scenario']) if result['count'] else '—'
+        rows.append((escape(labels[rule]), *(str(status[key]) for key in ('registered', 'waiting', 'missing_prices', 'evaluated')),
+                     costs, paired))
+    if not rows:
+        return ''
+    title = '前向き検証 · 登録後7日間の結果' if ja else 'Forward tracking of crypto signals after seven days'
+    note = ('登録の次のUTC日足終値を起点に7日間を評価します。評価済み件数は同じ価格系列の期間重複を除いた数です。'
+            '費用は往復を仮定し、BTC差は同期間で比較できた組の平均です。括弧内はその組数です。'
+            if ja else 'The seven-day return starts at the next UTC daily close after registration. Evaluated windows exclude '
+            'overlaps within the same price series. Costs use a round-trip scenario. The BTC gap is the mean paired difference, '
+            'with the pair count in parentheses.')
+    headers = ('条件', '登録', '待機', '欠測', '評価済み', '費用後平均', 'BTC差（pt）') if ja else (
+        'Rule', 'Registered', 'Pending', 'Missing prices', 'Evaluated', 'Mean after costs', 'BTC gap (pp)')
+    return (f'<section id="forward-results"><h2>{title}</h2><p>{note}</p>{table(headers, rows)}'
+            f'{sources([("/market.json", "前向き検証のデータ（JSON）" if ja else "Forward results data (JSON)")])}</section>')
+
+
+def large_transfer_report(tape, source, language):
+    ja = language == 'ja'
+    title = '暗号資産の大口移転 · 取引所への入出金' if ja else 'Large crypto transfers to and from exchanges'
+    heading = f'<h2 id="large-exchange-transfers">{title}</h2>'
+    if not tape or not source:
+        return heading + ('<p>今回の集計では大口移転データを確認できませんでした。</p>' if ja else
+                          '<p>Large-transfer data was unavailable for this snapshot.</p>')
+    current, prior = (tape['windows'][key] for key in ('7', 'previous_7'))
+    rows = []
+    for symbol in sorted(current['assets'].keys() | prior['assets'].keys()):
+        counts = [period['assets'].get(symbol, {}).get(kind) for period in (current, prior)
+                  for kind in ('deposits', 'withdrawals')]
+        if any(counts):
+            rows.append((escape(symbol), *(f'{count:,}' if count is not None else '—' for count in counts)))
+    labels = ('銘柄', '今期入金', '今期出金', '前期入金', '前期出金') if ja else (
+        'Asset', 'Latest deposits', 'Latest withdrawals', 'Prior deposits', 'Prior withdrawals')
+    threshold = tape['minimum_usd'] // 1_000_000
+    note = (f'Bitcoin・Ethereumの公開資料から、1億USD以上の移転を取引単位で集計しました。'
+            '「—」は公開資料に該当する記録がない欄です。対象範囲外の移転や、売買・純資金流入の有無はこの表では判断できません。'
+            if ja else f'Counts are based on public Bitcoin and Ethereum transfer records worth at least USD {threshold:,} million. '
+            'A dash marks an unobserved category. Smaller transfers, trading activity and net flows fall outside this comparison.')
+    dates = (f'{current["from_day"]}～{current["through_day"]} と {prior["from_day"]}～{prior["through_day"]}（UTC）' if ja else
+             f'{current["from_day"]} to {current["through_day"]} versus {prior["from_day"]} to {prior["through_day"]} (UTC)')
+    empty = '<p>対象期間の該当記録は確認できませんでした。</p>' if ja else '<p>No qualifying records were observed in these windows.</p>'
+    return (f'<section>{heading}<p>{dates}</p>{table(labels, rows) if rows else empty}<p>{note}</p>'
+            f'{sources([(source["attribution"], "CryptoKeyhole · CC BY 4.0"), ("/market-brief.json", "集計データ（JSON）" if ja else "Aggregated data (JSON)")])}</section>')
 
 
 def seven_day_window(study, rule):
@@ -148,20 +191,20 @@ def seven_day_evidence(study, rules, language):
         sections.append(f'<h2 id="volume-surge">{heading}</h2><p>{result}</p>'
                         f'<p>{definition} · {escape(rule[2 if ja else 3])}</p>')
 
-    recovery = seven_day_window(study, 'CI-S03')
-    benchmark = recovery['late'].get('price_benchmark') if recovery else None
+    usage = seven_day_window(study, 'CI-S03')
+    benchmark = usage['late'].get('price_benchmark') if usage else None
     if benchmark:
         signal, momentum = benchmark['signal'], benchmark['momentum']
         if min(signal['count'], momentum['count']) >= study['minimum_per_group_per_period']:
-            heading = '回復初動シグナルと価格だけの条件を比較' if ja else 'How did the recovery signal compare with price momentum?'
+            heading = 'ネットワーク利用急増と価格だけの条件を比較' if ja else 'Network usage surges compared with price momentum'
             signal_result, momentum_result = (f'{row["gains_10pct"]}/{row["count"]} ({row["gains_10pct"] / row["count"]:.1%})'
                                              for row in (signal, momentum))
-            result = (f'分割後に7日で10%以上上昇したのは、回復初動シグナルで{signal_result}、'
+            result = (f'分割後に7日で10%以上上昇したのは、ネットワーク利用急増の条件で{signal_result}、'
                       f'過去7日間の価格上昇だけを使った条件で{momentum_result}でした。一部の観測は両方に含まれます。' if ja else
-                      f'In the later period, {signal_result} of recovery signal windows and {momentum_result} of '
+                      f'In the later period, {signal_result} of network usage surge windows and {momentum_result} of '
                       'price-only momentum windows gained at least 10% in seven days. Some observations meet both rules.')
             details = href('#price-baseline', '取引費用を仮定した結果とBTC比較' if ja else 'Cost scenario and BTC comparison')
-            sections.append(f'<h2 id="recovery-vs-momentum">{heading}</h2><p>{result} {details}</p>')
+            sections.append(f'<span id="recovery-vs-momentum"></span><h2 id="usage-vs-momentum">{heading}</h2><p>{result} {details}</p>')
     return ''.join(sections)
 
 
@@ -248,7 +291,10 @@ def price_move_report(market, language):
             rows.append((escape(conditions), *outcomes))
         if rows:
             result += f'<h3>{label}</h3>' + table(labels, rows)
-    result += benchmark_tables(study, market['signals'].get('forward', {}), rule_labels, language)
+    result += benchmark_tables(study, rule_labels, language)
+    result += prospective_results(market['signals'].get('forward', {}), rule_labels, language)
+    tape = market.get('large_transfers')
+    result += large_transfer_report(tape, market.get('sources', {}).get(tape['source_url']) if tape else None, language)
     result += (f'<h2>{"検証方法と限界" if ja else "Method and limitations"}</h2>'
                f'<p>{escape(method)}</p><p>{escape(limitation)}</p>')
     return (result + sources(zip(('/spike-research.json', SOURCE_LEDGER), data_labels))
@@ -294,18 +340,24 @@ def japan_listing_report(registry, slugs, language):
     by_asset = defaultdict(list)
     by_venue_mode = defaultdict(lambda: defaultdict(set))
     asset_modes = defaultdict(set)
+    same_operator = set()
     for notice in reviewed:
         by_asset[notice['symbol']].append(notice)
-        for mode in SPOT_MODES.keys() & set(notice['modes']):
+        modes = SPOT_MODES.keys() & set(notice['modes'])
+        if {'order_book', 'dealer'} <= modes:
+            same_operator.add(notice['symbol'])
+        for mode in modes:
             by_venue_mode[notice['operator_id']][mode].add(notice['symbol'])
             asset_modes[mode].add(notice['symbol'])
     order_book = asset_modes['order_book']
     dealer = asset_modes['dealer']
     both = len(order_book & dealer)
     access_summary = (f'現物板取引を{len(order_book)}銘柄、販売所を{len(dealer)}銘柄で確認し、'
-                      f'{both}銘柄は両方式の根拠が揃っています。方式ごとに業者をまたいで集計しています。' if ja else
+                      f'{both}銘柄は業者横断で両方式の根拠が揃っています。'
+                      f'同じ業者で両方を確認できたのは{len(same_operator)}銘柄です。' if ja else
                       f'Official sources document order books for {len(order_book)} assets and dealer quotes for '
-                      f'{len(dealer)}. Both modes are documented for {both} assets across the reviewed operators.')
+                      f'{len(dealer)}. Both modes are documented for {both} assets across the reviewed operators. '
+                      f'For {len(same_operator)} assets, at least one operator documents both modes.')
     rows = []
     focus_rows = {}
     for slug in slugs:

@@ -7,10 +7,17 @@ Free bilingual research on crypto assets available in Japan, with dated market o
 | Research / 調査 | 日本語 | English | Reuse and provenance |
 | --- | --- | --- | --- |
 | Crypto volume and price signals / 出来高と値動き | [7日間の検証](https://crypto-intelligence.pages.dev/price-move-research/#volume-surge) | [Seven-day backtest](https://crypto-intelligence.pages.dev/en/price-move-research/#volume-surge) | [Results JSON](https://crypto-intelligence.pages.dev/spike-research.json) · [Method](ci/spike_research.py) |
+| Large exchange transfers / 取引所への大口入出金 | [大口移転の比較](https://crypto-intelligence.pages.dev/price-move-research/#large-exchange-transfers) | [Large transfer counts](https://crypto-intelligence.pages.dev/en/price-move-research/#large-exchange-transfers) | [Market brief JSON](https://crypto-intelligence.pages.dev/market-brief.json) · [Method](ci/large_transfers.py) |
 | Japan spot listings / 国内の現物取扱 | [現物板取引と販売所の比較](https://crypto-intelligence.pages.dev/japan-crypto-listings/#spot-modes) | [Order book and dealer coverage](https://crypto-intelligence.pages.dev/en/japan-crypto-listings/#spot-modes) | [Register and operators’ sources](https://crypto-intelligence.pages.dev/en/japan-crypto-listings/) |
 | Post-quantum migration / 量子耐性への移行 | [対応段階の比較](https://crypto-intelligence.pages.dev/quantum-readiness/) | [Deployment stages by network](https://crypto-intelligence.pages.dev/en/quantum-readiness/) | [Primary sources and dates](https://crypto-intelligence.pages.dev/en/quantum-readiness/) |
 
 To cite a result, include the report URL and the data cutoff or evidence review date shown on the page. Source-specific reuse terms are in the [source ledger](SOURCES.md).
+
+## MCP
+
+Crypto Intelligence runs a free, read-only Model Context Protocol (MCP) server at `https://crypto-intelligence.pages.dev/mcp`. It supports Streamable HTTP without an API key or account. Clients can discover `get_market_brief`, `get_signal_coverage`, and `get_spike_research` with `tools/list`.
+
+AIクライアントから、相場概況、8分析のデータ範囲、急騰・急落の過去検証を参照できます。ツールは公開JSONを読み取ります。 [Server manifest](server.json) · [公開API仕様](https://crypto-intelligence.pages.dev/openapi.json)
 
 ```sh
 python -m pip install -r requirements.txt

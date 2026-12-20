@@ -439,5 +439,7 @@ def export(output, market, origin, index):
     doc['movers_expires_at'] = ((min(instant(row['observed_at']) for row in moves) + timedelta(hours=1)).isoformat()
                                if moves else None)
     doc['movers_kind'] = 'gainers' if moves else 'unavailable'
+    doc['large_transfers'] = market.get('large_transfers')
+    doc['quantum_readiness'] = next((row for row in market['news']['topics'] if row['id'] == 'post-quantum'), None)
     (output / 'market-brief.json').write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n', encoding='utf-8')
     return doc

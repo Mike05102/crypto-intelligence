@@ -10,7 +10,7 @@ from urllib.error import URLError
 from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
-from ci.news_context import BASE_QUANTUM, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
+from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
 from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
@@ -67,6 +67,28 @@ class OfficialNews(unittest.TestCase):
         self.assertEqual(list(rows), [ECB_DECISION])
         self.assertEqual(rows[ECB_DECISION]['published_at'], '2026-12-17T13:15:00+00:00')
         self.assertIn('2.75%', rows[ECB_DECISION]['change'][0])
+
+    def test_boj_uses_official_release_time_and_original_copy(self):
+        old_link = BOJ_DECISION.replace('https:', 'http:')
+        feed = f'''<rss><channel><item><title>金融市場調節方針の変更について</title>
+        <link>{old_link}</link><pubDate>Fri, 18 Dec 2026 12:40:00 +0900</pubDate>
+        <description>BoJ text excluded</description></item><item><title>当面の金融政策運営について</title>
+        <link>http://www.boj.or.jp/about/release/sousaidouga.htm</link>
+        <pubDate>Fri, 18 Dec 2026 16:50:00 +0900</pubDate></item></channel></rss>'''
+        domain, terms = BRIEF_FEEDS['BOJ'][1], BRIEF_FEEDS['BOJ'][-1]
+        rows = entries(feed.encode(), domain, terms, '2026-12-20T12:40:00+00:00', feed='BOJ')
+        self.assertEqual(list(rows), [BOJ_DECISION])
+        self.assertEqual(rows[BOJ_DECISION]['published_at'], '2026-12-18T03:40:00+00:00')
+        self.assertIn('1.5%', rows[BOJ_DECISION]['change'][1])
+        self.assertNotIn('description', rows[BOJ_DECISION])
+
+    def test_uncurated_ecb_decision_uses_the_market_category(self):
+        link = 'https://www.ecb.europa.eu/press/pr/date/2026/html/new-decision.html'
+        feed = f'''<rss><channel><item><title>Monetary policy decisions</title><link>{link}</link>
+        <pubDate>Thu, 17 Dec 2026 14:15:00 +0100</pubDate></item></channel></rss>'''
+        domain, terms = BRIEF_FEEDS['ECB'][1], BRIEF_FEEDS['ECB'][-1]
+        rows = entries(feed.encode(), domain, terms, '2026-12-17T13:20:00+00:00', feed='ECB')
+        self.assertEqual(rows[link]['category'], 'market')
 
     def test_solana_proposal_uses_time_first_published_and_verified_repos(self):
         receipt = '2026-12-17T16:00:00+00:00'

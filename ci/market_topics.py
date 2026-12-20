@@ -1,5 +1,5 @@
 """Editorial summaries and comparison sourced to public project disclosures."""
-from ci.news_context import ECB_DECISION, EXPLAINERS, SOL_FINALITY_PROPOSAL, SOL_UPDATE
+from ci.news_context import BOJ_DECISION, ECB_DECISION, EXPLAINERS, SOL_FINALITY_PROPOSAL, SOL_UPDATE
 
 XRP_ROADMAP = 'https://ripple.com/insights/post-quantum-readiness-on-the-xrp-ledger/'
 XRP_PRIORITY = 'https://x.com/bgarlinghouse/status/2128639787938492692'
@@ -60,6 +60,9 @@ QUANTUM = dict(
 )
 
 NEWS = (
+    dict(symbol=None, category='market', state='published', publisher='Bank of Japan',
+         url=BOJ_DECISION, published_at='2026-12-18T03:40:00+00:00', reviewed_at='2026-12-20',
+         title=EXPLAINERS[BOJ_DECISION][1], change=EXPLAINERS[BOJ_DECISION][2], why=EXPLAINERS[BOJ_DECISION][3]),
     dict(symbol=None, category='market', state='published', publisher='ECB', price_context='BTC',
          url=ECB_DECISION, published_at='2026-12-17T13:15:00+00:00', retrieved_at='2026-12-20T04:57:01+00:00',
          title=EXPLAINERS[ECB_DECISION][1], change=EXPLAINERS[ECB_DECISION][2], why=EXPLAINERS[ECB_DECISION][3]),
