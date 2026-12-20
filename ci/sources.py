@@ -133,8 +133,7 @@ FSA_NEWS = 'https://www.fsa.go.jp/fsaNewsListAll_rss2.xml'
 GMO_NEWS = 'https://coin.z.com/jp/news/feed/'
 ZAIF_NEWS = 'https://corp.zaif.jp/info/rss.xml'
 BTC_BULLETINS = 'https://bitcoincore.org/en/rss.xml'
-STRATEGY_FILINGS = ('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1050446'
-                    '&type=8-K&owner=exclude&count=10&output=atom')
+STRATEGY_FILINGS = 'https://data.sec.gov/submissions/CIK0001050446.json'
 SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign exchange reference rates',
     terms='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html',
     license='ECB public statistics reuse policy', reviewed_at='2026-12-02',
@@ -150,9 +149,9 @@ for _feed, _publisher, _listing in (
         license='Public RSS publication facts only', reviewed_at='2026-12-11',
         scope='Official announcement links and factual publication timestamps from the public feed. Published display text is original; no publisher headlines, body text, images, or trading data are copied.',
         attribution=_listing)
-SOURCES[STRATEGY_FILINGS] = dict(publisher='SEC EDGAR / Strategy Inc', title='Official Strategy Inc filing metadata',
-    terms='https://www.sec.gov/about/developer-resources', license='Public EDGAR filing metadata',
-    reviewed_at='2026-12-11', attribution='https://www.sec.gov/edgar/browse/?CIK=1050446',
+SOURCES[STRATEGY_FILINGS] = dict(publisher='SEC EDGAR / Strategy Inc', title='Official Strategy Inc submission history',
+    terms='https://www.sec.gov/search-filings/edgar-application-programming-interfaces', license='Public EDGAR filing metadata',
+    reviewed_at='2026-12-20', attribution='https://www.sec.gov/edgar/browse/?CIK=1050446',
     scope='Issuer, form number, acceptance time and filing link only, with original descriptions; no filing text or images redistributed.')
 SOURCES[BTC_BULLETINS] = dict(publisher='Bitcoin Core', title='Bitcoin Core development and security bulletins',
     terms='https://github.com/bitcoin-core/bitcoincore.org/blob/master/LICENSE', license='MIT site repository; publication facts only',

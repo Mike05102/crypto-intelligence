@@ -17,7 +17,7 @@ from ci.briefing import hourly_post_material, name_map, spot_symbols
 from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci.news import parse_releases
-from ci.news_context import asset_matcher, explanation
+from ci.news_context import EXPLAINERS, asset_matcher, explanation
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
@@ -284,29 +284,35 @@ def optech_newsletters(body, retrieved_at):
 
 
 def strategy_filings(body, retrieved_at):
-    document = ElementTree.fromstring(body)
-    ns = {'a': 'http://www.w3.org/2005/Atom'}
-    if document.findtext('a:company-info/a:cik', namespaces=ns) != '0001050446':
+    document = json.loads(body)
+    if document['cik'] != '0001050446':
         raise ValueError('Unexpected EDGAR issuer')
+    recent = document['filings']['recent']
+    columns = tuple(recent[key] for key in ('form', 'accessionNumber', 'items', 'acceptanceDateTime'))
+    if not all(isinstance(column, list) for column in columns) or len({len(column) for column in columns}) != 1:
+        raise ValueError('Mismatched EDGAR filing columns')
     result = {}
     cutoff = datetime.fromisoformat(retrieved_at)
-    for entry in document.findall('a:entry', ns):
-        content = entry.find('a:content', ns)
-        if content is None or content.findtext('a:filing-type', namespaces=ns) != '8-K':
+    for form, accession, items, accepted in zip(*columns):
+        if form != '8-K' or not {'7.01', '8.01'} <= set(re.findall(r'\d+\.\d+', items or '')):
             continue
-        accession = content.findtext('a:accession-number', '', ns)
-        items = re.findall(r'\d+\.\d+', content.findtext('a:items-desc', '', ns))
-        if not {'7.01', '8.01'} <= set(items) or not re.fullmatch(r'\d{10}-\d{2}-\d{6}', accession):
+        if not accession or not re.fullmatch(r'[0-9]{10}-[0-9]{2}-[0-9]{6}', accession):
             continue
-        publication = datetime.fromisoformat(entry.findtext('a:updated', '', ns))
+        try:
+            publication = datetime.fromisoformat(accepted)
+        except (TypeError, ValueError):
+            continue
+        if publication.tzinfo is None or publication > cutoff:
+            continue
         url = ('https://www.sec.gov/Archives/edgar/data/1050446/' + accession.replace('-', '')
                + '/' + accession + '-index.htm')
-        if publication.tzinfo is None or publication > cutoff or content.findtext('a:filing-href', '', ns) != url:
-            continue
         ja, en = NOTES.get(url, ('Strategy、重要事象に関する臨時報告書を提出',
                                  'Strategy files a current report on material events'))
-        result[url] = dict(url=url, title=en, title_ja=ja, category='adoption',
-                           published_at=publication.astimezone(timezone.utc).isoformat(), retrieved_at=retrieved_at)
+        row = dict(url=url, title=en, title_ja=ja, category='adoption',
+                   published_at=publication.astimezone(timezone.utc).isoformat(), retrieved_at=retrieved_at)
+        if url in EXPLAINERS:
+            row.update(explanation(row, ('Strategy', 'Strategy'), 'adoption', en))
+        result[url] = row
         if len(result) == LIMIT:
             break
     return result

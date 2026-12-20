@@ -12,8 +12,17 @@ BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
 ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
 ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
+STRATEGY_PURCHASE = ('https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/'
+                     '0001193125-26-495265-index.htm')
 
 EXPLAINERS = {
+    STRATEGY_PURCHASE: ('adoption',
+        ('Strategy、株式売却を原資としたビットコインの追加購入を報告',
+         'Strategy reports buying more bitcoin with proceeds from stock sales'),
+        ('Strategyは12月14日の米SEC提出書類で、前週の普通株の売却代金の一部をビットコインの追加購入に使ったと報告しました。',
+         'In a December 14 SEC filing, Strategy reported using part of the proceeds from its common stock sales to buy more bitcoin the previous week.'),
+        ('上場企業によるBTC購入の実例です。購入期間と公表日は異なるため、公表日に買い注文が出たとは判断できません。',
+         'The filing documents demand from a listed company. The purchases took place before the filing date.')),
     ECB_DECISION: ('market',
         ('ECBが主要政策金利を0.25ポイント引き上げ', 'ECB raises its key interest rates by 0.25 points'),
         ('欧州中央銀行（ECB）は12月17日に利上げを決め、預金ファシリティ金利を2.75%に引き上げると発表しました。',

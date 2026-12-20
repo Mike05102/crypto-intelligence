@@ -10,7 +10,7 @@ from urllib.error import URLError
 from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
-from ci.news_context import BASE_QUANTUM, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE
+from ci.news_context import BASE_QUANTUM, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
 from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
@@ -22,11 +22,10 @@ FEED = """<rss><channel>
 <pubDate>Fri, 04 Dec 2026 09:00:00 -0500</pubDate></item>
 </channel></rss>""".encode()
 EMPTY = b'<rss><channel/></rss>'
-ISSUER = b'''<feed xmlns="http://www.w3.org/2005/Atom"><company-info><cik>0001050446</cik></company-info>
-<entry><content><accession-number>0001193125-26-488929</accession-number><filing-type>8-K</filing-type>
-<items-desc>items 7.01 and 8.01</items-desc>
-<filing-href>https://www.sec.gov/Archives/edgar/data/1050446/000119312526488929/0001193125-26-488929-index.htm</filing-href>
-</content><updated>2026-12-07T08:00:16-05:00</updated></entry></feed>'''
+ISSUER = json.dumps({'cik': '0001050446', 'filings': {'recent': {
+    'form': ['8-K'], 'accessionNumber': ['0001193125-26-488929'],
+    'items': ['7.01,8.01'], 'acceptanceDateTime': ['2026-12-07T13:00:16.000Z'],
+}}}).encode()
 
 
 def payload(url):
@@ -40,6 +39,22 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_strategy_submissions_preserve_acceptance_time_and_exclude_unrelated_filings(self):
+        body = json.loads(ISSUER)
+        body['filings']['recent'] = {
+            'form': ['8-K', '8-K', '8-K'],
+            'accessionNumber': ['0001193125-26-498519', '0001193125-26-495265', '0001193125-26-488929'],
+            'items': ['8.01', '7.01,8.01', '7.01,8.01'],
+            'acceptanceDateTime': ['2026-12-16T13:00:15.000Z', '2026-12-14T13:00:18.000Z', '2027-01-01T13:00:16Z'],
+        }
+        rows = strategy_filings(json.dumps(body), '2026-12-20T00:00:00Z')
+        self.assertEqual(list(rows), [STRATEGY_PURCHASE])
+        self.assertEqual(rows[STRATEGY_PURCHASE]['published_at'], '2026-12-14T13:00:18+00:00')
+        self.assertIn('普通株', rows[STRATEGY_PURCHASE]['change'][0])
+        body['filings']['recent']['items'].pop()
+        with self.assertRaises(ValueError):
+            strategy_filings(json.dumps(body), '2026-12-20T00:00:00Z')
+
     def test_ecb_normalizes_official_links_and_excludes_authored_items(self):
         domain, terms = BRIEF_FEEDS['ECB'][1], BRIEF_FEEDS['ECB'][-1]
         feed_link = ECB_DECISION.replace('europa.eu/', 'europa.eu//')
