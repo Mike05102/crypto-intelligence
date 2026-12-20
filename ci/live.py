@@ -13,11 +13,11 @@ from ci.asset_pages import SYMBOL
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import JAPAN_LISTING_PAGES, PRICE_MOVE_PAGES
-from ci.site import CORE_GUIDES, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX
+from ci.site import CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR, sitemap_locations
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
-ORIGIN = 'https://crypto-intelligence.pages.dev'
+ORIGIN = PRODUCTION_ORIGIN
 MAX_BYTES = 8 * 1024 * 1024
 SEARCH_CONSOLE = 'google220f539104775fea.html'
 SITEMAP_BYTES = 512 * 1024
@@ -95,6 +95,17 @@ def verify_missing_sitemap():
             return
         raise
     raise ValueError('Missing sitemap returned a successful response')
+
+
+def verify_sitemap_mirror(expected):
+    request = Request(SITEMAP_MIRROR, headers={'Accept': 'text/plain'})
+    with urlopen(request, timeout=12) as response:
+        if (response.status != 200 or response.url != SITEMAP_MIRROR
+                or response.headers.get_content_type() != 'text/plain'
+                or response.headers.get_content_charset() != 'utf-8'
+                or response.headers.get('CF-Mitigated') == 'challenge'
+                or response.read(SITEMAP_BYTES + 1) != expected):
+            raise ValueError('The independent text sitemap does not match production')
 
 
 def verify(revision):
@@ -210,9 +221,10 @@ def verify(revision):
                     'class="asset-evidence"' not in page or '<time datetime=' not in page or '#signals/BTC/chart' not in page):
                 raise ValueError(f'BTC observations are missing from initial HTML on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
-    if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != [f'{ORIGIN}/{SITEMAP_INDEX}']
+    if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != sitemap_locations(ORIGIN)
             or re.search(r'^Disallow:', robots, re.M | re.I)):
         raise ValueError('Public crawl rules do not match the sitemap')
+    verify_sitemap_mirror(text)
     if get('/' + SEARCH_CONSOLE, revision) != (Path('web') / SEARCH_CONSOLE).read_bytes():
         raise ValueError('Search Console verification file differs from the committed file')
     verify_missing_sitemap()

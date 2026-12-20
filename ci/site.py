@@ -20,6 +20,8 @@ QUANTUM_PAGES = {'ja': '/quantum-readiness/', 'en': '/en/quantum-readiness/'}
 XML_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 SITEMAP_INDEX = 'sitemap-index.xml'
 SITEMAP_GROUPS = ('sitemap-pages.xml', 'sitemap-assets-ja.xml', 'sitemap-assets-en.xml')
+PRODUCTION_ORIGIN = 'https://crypto-intelligence.pages.dev'
+SITEMAP_MIRROR = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/main/data/sitemap-mirror.txt'
 AD_SLOT = re.compile(r'[0-9]{10}')
 WEB_ANALYTICS = re.compile(r'[a-f0-9]{32}')
 
@@ -63,6 +65,13 @@ def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
     write_xml(SITEMAP_INDEX, 'sitemapindex', (f'  <sitemap><loc>{origin}/{name}</loc></sitemap>\n'
                                              for name, group in zip(SITEMAP_GROUPS, groups) if group))
     (output / 'sitemap.txt').write_text(''.join(f'{origin}{path}\n' for path in paths), encoding='utf-8')
+
+
+def sitemap_locations(origin):
+    locations = [f'{origin}/{SITEMAP_INDEX}']
+    if origin == PRODUCTION_ORIGIN:
+        locations.append(SITEMAP_MIRROR)
+    return locations
 
 
 def research_preview(brief, language):
@@ -388,7 +397,8 @@ def metadata(output, registry=None, *, market=None):
     (output / 'ads.txt').write_text(
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',
         encoding='utf-8')
-    (output / 'robots.txt').write_text(
-        f'User-agent: *\nAllow: /\nSitemap: {origin}/{SITEMAP_INDEX}\n' if public else
-        'User-agent: *\nDisallow: /\n', encoding='utf-8')
+    robots = 'User-agent: *\nDisallow: /\n'
+    if public:
+        robots = 'User-agent: *\nAllow: /\n' + ''.join(f'Sitemap: {url}\n' for url in sitemap_locations(origin))
+    (output / 'robots.txt').write_text(robots, encoding='utf-8')
     return slugs

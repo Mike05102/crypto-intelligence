@@ -7,10 +7,26 @@ from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
 from ci.search_pages import japan_listing_report, price_move_report
-from ci.site import metadata, write_quantum_pages
+from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, metadata, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
+    def test_only_production_robots_advertises_the_independent_sitemap(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1',
+            'CI_ADSENSE_PUBLISHER': '', 'CI_ADSENSE_GUIDE_SLOT': '', 'CI_CF_WEB_ANALYTICS_TOKEN': ''
+        }):
+            output = Path(directory)
+            home = Path('web/index.html').read_bytes()
+            (output / 'index.html').write_bytes(home)
+            metadata(output)
+            self.assertIn(f'Sitemap: {PRODUCTION_ORIGIN}/sitemap-index.xml\n', (output / 'robots.txt').read_text())
+            self.assertIn(f'Sitemap: {SITEMAP_MIRROR}\n', (output / 'robots.txt').read_text())
+            (output / 'index.html').write_bytes(home)
+            with patch.dict('os.environ', {'CI_PUBLIC_BUILD':'0'}):
+                metadata(output)
+            self.assertEqual((output / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n')
+
     def test_search_reports_distinguish_missing_spot_evidence_and_price_event_rates(self):
         registry = {
             'operators': [{'id': 'operator', 'name': 'Example', 'assets': {'BTC': 'Bitcoin', 'ETH': 'Ether'}}],
@@ -84,6 +100,7 @@ class Metadata(unittest.TestCase):
             self.assertIn('href="/en/assets/btc/"', (output / 'en/assets/index.html').read_text())
             self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())
             self.assertIn('Sitemap: https://project.pages.dev/sitemap-index.xml', (output / 'robots.txt').read_text())
+            self.assertNotIn(SITEMAP_MIRROR, (output / 'robots.txt').read_text())
 
     def test_quantum_comparison_links_to_evidence_and_corrections_in_each_language(self):
         market = {'news': {'topics': [QUANTUM]}}
