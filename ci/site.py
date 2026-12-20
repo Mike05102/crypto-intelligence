@@ -389,10 +389,15 @@ def metadata(output, registry=None, *, market=None):
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')
-    if analytics and public:
+    if public and (analytics or verification):
         for path in asset_paths + quantum_paths + search_paths:
             target = output / path.strip('/') / 'index.html'
-            target.write_text(analytics_tag(target.read_text(encoding='utf-8'), analytics), encoding='utf-8')
+            content = target.read_text(encoding='utf-8')
+            if analytics:
+                content = analytics_tag(content, analytics)
+            if verification:
+                content = content.replace('</head>', verification + '</head>', 1)
+            target.write_text(content, encoding='utf-8')
     entry_paths = [*files.values(), *quantum_paths, *search_paths,
                    *write_policies(output, origin, public, analytics=bool(analytics and public))]
     core_entries = [*entry_paths, *(path for path in asset_paths if path in ('/assets/', '/en/assets/'))]

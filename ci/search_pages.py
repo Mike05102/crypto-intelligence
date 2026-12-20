@@ -7,6 +7,7 @@ from ci.asset_pages import write_page
 from ci.briefing import href, instant, signed, timestamp
 from ci.policy import SOURCE_LEDGER
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
+from ci.spike_research import COMPONENT_COMPARISON
 
 PRICE_MOVE_PAGES = {'ja': '/price-move-research/', 'en': '/en/price-move-research/'}
 JAPAN_LISTING_PAGES = {'ja': '/japan-crypto-listings/', 'en': '/en/japan-crypto-listings/'}
@@ -130,6 +131,41 @@ def prospective_results(forward, labels, language):
             f'{sources([("/market.json", "前向き検証のデータ（JSON）" if ja else "Forward results data (JSON)")])}</section>')
 
 
+def component_comparison(study, language):
+    ja = language == 'ja'
+    window = next((horizon for pattern in study['patterns'] if tuple(pattern['rules']) == COMPONENT_COMPARISON
+                   for horizon in pattern['horizons'] if horizon['hours'] == 168), None)
+    if not window or 'components' not in window['late']:
+        return ''
+    names = ('両条件', '利用急増のみ', '回復のみ', 'どちらもなし') if ja else (
+        'Both rules', 'Usage surge only', 'Recovery only', 'Neither')
+    headings = ('期間・条件', '観測数', '+10%以上', '−20%以下', '費用後平均', 'BTC差（pt）') if ja else (
+        'Period and rule', 'Windows', 'Up ≥10%', 'Down ≥20%', 'Mean after costs', 'BTC gap (pp)')
+    rows = []
+    for period, label in zip(('early', 'late'), ('分割前', '分割後') if ja else ('Before split', 'After split')):
+        groups = window[period]['components']
+        for group, name in zip(('both', 'usage_only', 'recovery_only', 'neither'), names):
+            result = groups[group]
+            count = result['count']
+            outcomes = [f'{result[key]}/{count}' if count else '—' for key in ('gains_10pct', 'losses_20pct')]
+            relative = result['btc_mean_difference']
+            btc = f'{relative * 100:+.2f} ({result["btc_count"]})' if relative is not None else '—'
+            rows.append((f'{label} · {name}', str(count), *outcomes, signed(result['net_scenario']) if count else '—', btc))
+    minimum = study['minimum_per_group_per_period']
+    sparse = any(window[period]['components'][group]['count'] < minimum for period in ('early', 'late')
+                 for group in ('both', 'usage_only', 'recovery_only'))
+    title = '利用急増と価格回復を組み合わせると7日後はどうなるか' if ja else 'Seven-day outcomes for combined usage and recovery signals'
+    fee = study['cost_scenario']
+    note = (f'両条件を判定できた同じ観測を4群に分け、7日後の上昇・下落を集計します。往復費用は{fee:.1%}の仮定です。'
+            'BTC差は同期間の比較で、括弧内は比較可能な件数です。' if ja else
+            f'The four groups partition the same eligible observations. Returns use a {fee:.1%} round-trip cost scenario. '
+            'The BTC gap uses the same holding dates, with the paired sample count in parentheses.')
+    if sparse:
+        note += (f' 一部の群は片方の期間で{minimum}件未満です。複合条件による予測精度の改善は未確認です。' if ja else
+                 f' Some groups have fewer than {minimum} observations in one period. Predictive improvement remains unverified.')
+    return f'<section id="combined-signals"><h2>{title}</h2><p>{note}</p>{table(headings, rows)}</section>'
+
+
 def large_transfer_report(tape, source, language):
     ja = language == 'ja'
     title = '暗号資産の大口移転 · 取引所への入出金' if ja else 'Large crypto transfers to and from exchanges'
@@ -154,13 +190,57 @@ def large_transfer_report(tape, source, language):
     dates = (f'{current["from_day"]}～{current["through_day"]} と {prior["from_day"]}～{prior["through_day"]}（UTC）' if ja else
              f'{current["from_day"]} to {current["through_day"]} versus {prior["from_day"]} to {prior["through_day"]} (UTC)')
     empty = '<p>対象期間の該当記録は確認できませんでした。</p>' if ja else '<p>No qualifying records were observed in these windows.</p>'
+    outcome_rows = []
+    directions = {'deposits': ('入金のみ', 'Deposits only'), 'withdrawals': ('出金のみ', 'Withdrawals only'),
+                  'both': ('入金と出金', 'Deposits and withdrawals')}
+    for symbol, outcomes in tape.get('next_day_outcomes', {}).items():
+        for kind, result in outcomes.items():
+            relative = result['btc_mean_difference']
+            btc = f'{relative * 100:+.2f} ({result["btc_count"]})' if relative is not None else '—'
+            average = signed(result['mean']) if result['count'] else '—'
+            outcome_rows.append((f'{escape(symbol)} · {directions[kind][int(not ja)]}',
+                                 f'{result["count"]}/{result["observed_days"]}', average, btc))
+    follow_through = ''
+    if outcome_rows:
+        period = tape['windows']['30']
+        outcome_title = '大口移転が観測された日の翌日リターン' if ja else 'Next-day returns after observed large transfers'
+        outcome_labels = ('銘柄・移転', '評価日／観測日', '平均騰落率', 'BTC差（pt）') if ja else (
+            'Asset and transfers', 'Priced / observed days', 'Mean return', 'BTC gap (pp)')
+        outcome_note = ('同日・同銘柄の移転を1日として数え、その日の終了時点から次のUTC終値までを比較。'
+                        '価格欠測日は分母に残し、BTC差の括弧には同日比較の件数を示します。事後集計であり、因果や発注可能時刻は検証していません。'
+                        if ja else 'Each asset contributes at most once per UTC day. Returns run from the end of that day to the next UTC close. '
+                        'Days without prices stay in the denominator. Parentheses count paired BTC days. These retrospective results do not establish causality or signal availability.')
+        follow_through = (f'<h3 id="large-transfer-returns">{outcome_title}</h3>'
+                          f'<p>{period["from_day"]}–{period["through_day"]} UTC</p>'
+                          f'{table(outcome_labels, outcome_rows)}<p>{outcome_note}</p>')
     return (f'<section>{heading}<p>{dates}</p>{table(labels, rows) if rows else empty}<p>{note}</p>'
-            f'{sources([(source["attribution"], "CryptoKeyhole · CC BY 4.0"), ("/market-brief.json", "集計データ（JSON）" if ja else "Aggregated data (JSON)")])}</section>')
+            f'{follow_through}{sources([(source["attribution"], "CryptoKeyhole · CC BY 4.0"), ("/market-brief.json", "集計データ（JSON）" if ja else "Aggregated data (JSON)")])}</section>')
 
 
 def seven_day_window(study, rule):
     return next((window for pattern in study['patterns'] if tuple(pattern['rules']) == (rule,)
                  for window in pattern['horizons'] if window['hours'] == 168), None)
+
+
+def valuation_evidence(study, language):
+    ja = language == 'ja'
+    window = seven_day_window(study, 'CI-S04')
+    if not window:
+        return ''
+    title = '利用実績に対して割安に見える銘柄の7日後' if ja else 'Seven-day outcomes for crypto with low valuation relative to usage'
+    note = ('時価総額を利用実績で割った値が同種5銘柄以上の中央値の半分以下を目安にしています。'
+            '利用指標が比較できる範囲の結果です。適正価値を算定したり、値上がりを予測したりする指標ではありません。' if ja else
+            'The rule flags market cap per usage unit at or below half the median of at least five comparable peers. '
+            'Observed results cover comparable activity measures. The ratio does not estimate fair value or establish future gains.')
+    labels = ('時系列分割後の条件', '標本数', '費用後平均', 'BTC差（pt）') if ja else (
+        'Later-period rule', 'Windows', 'Mean after costs', 'BTC gap (pp)')
+    rows = []
+    for key, label in zip(('matched', 'comparison'), ('該当', '非該当') if ja else ('Matched', 'Comparison')):
+        row = window['late'][key]
+        relative = row['btc_mean_difference']
+        btc = f'{relative * 100:+.2f} ({row["btc_count"]})' if relative is not None else '—'
+        rows.append((label, str(row['count']), signed(row['net_scenario']) if row['count'] else '—', btc))
+    return f'<section id="crypto-valuation-evidence"><h2>{title}</h2><p>{note}</p>{table(labels, rows)}</section>'
 
 
 def seven_day_evidence(study, rules, language):
@@ -292,6 +372,8 @@ def price_move_report(market, language):
         if rows:
             result += f'<h3>{label}</h3>' + table(labels, rows)
     result += benchmark_tables(study, rule_labels, language)
+    result += component_comparison(study, language)
+    result += valuation_evidence(study, language)
     result += prospective_results(market['signals'].get('forward', {}), rule_labels, language)
     tape = market.get('large_transfers')
     result += large_transfer_report(tape, market.get('sources', {}).get(tape['source_url']) if tape else None, language)

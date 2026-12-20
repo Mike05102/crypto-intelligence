@@ -30,6 +30,20 @@ class SpikeResearchTests(unittest.TestCase):
         self.assertEqual(result['matched']['spikes'], 1)
         self.assertAlmostEqual(result['matched']['net_scenario'], 111/99 - 1.005)
 
+    def test_component_comparison_partitions_the_same_windows(self):
+        start = HOLDOUT_START
+        combinations = ((True, True), (True, False), (False, True), (False, False))
+        candidates = [dict(time=start, entry=start + DAY, symbol=symbol, price_symbol=symbol,
+                           matched=all(flags), components=flags)
+                      for symbol, flags in zip(('AA', 'BB', 'CC', 'DD'), combinations)]
+        prices = {row['symbol']: {start + DAY: 100, start + 2 * DAY: end}
+                  for row, end in zip(candidates, (120, 80, 104, 95))}
+        report = compare(candidates, prices, 24, start=start, stop=start + 3 * DAY, compare_components=True)
+        groups = report['components']
+        self.assertEqual(sum(group['count'] for group in groups.values()), 4)
+        self.assertEqual(groups['both']['gains_10pct'], 1)
+        self.assertEqual(groups['usage_only']['losses_20pct'], 1)
+
     def test_joint_checks_wait_until_both_conditions_are_known(self):
         start = HOLDOUT_START
         checks = {('LEGACY', 1): {'CI-S03': (start,start + DAY + 60,True)},

@@ -85,6 +85,23 @@ class Metadata(unittest.TestCase):
             self.assertIn('Cloudflare Web Analytics', (output / 'en/privacy/index.html').read_text())
             self.assertNotIn('pagead2', page)
 
+    def test_adsense_verification_matches_ads_txt_without_loading_ads(self):
+        registry = {'operators': [{'id': 'example', 'name': 'Example', 'assets': {'BTC': 'Bitcoin'}}],
+                    'venue_notices': []}
+        publisher = 'pub-1234567890123456'
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1', 'CI_ADSENSE_PUBLISHER': publisher,
+            'CI_ADSENSE_GUIDE_SLOT': '', 'CI_CF_WEB_ANALYTICS_TOKEN': ''
+        }):
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            metadata(output, registry)
+            for route in ('index.html', 'en/index.html', 'assets/btc/index.html', 'en/assets/btc/index.html'):
+                page = (output / route).read_text()
+                self.assertEqual(page.count(f'name="google-adsense-account" content="ca-{publisher}"'), 1)
+                self.assertNotIn('adsbygoogle', page)
+            self.assertEqual((output / 'ads.txt').read_text(), f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n')
+
     def test_static_guides_are_bilingual_and_linked_from_index_and_sitemap(self):
         registry = {'operators': [{'id':'example', 'name':'Example', 'assets': {'BTC': 'ビットコイン', 'L-BTC': 'リキッドビットコイン'}}],
                     'venue_notices': [{'symbol':'BTC', 'operator_id':'example', 'source_url':'https://example.invalid/spot',

@@ -239,6 +239,6 @@ def collect():
                     'CI-S03': activity_inputs, 'CI-S04': [*peer_inputs, *token_inputs], 'CI-S08': listing_inputs,
                     'CI-S05': token_releases.collect(symbols, '2026-12-03T03:15:00+00:00')},
                 vesting_disclosures=token_releases.disclosures(symbols),
-                large_transfers=collect_large_transfers(symbols, now),
+                large_transfers=collect_large_transfers(symbols, now, history),
                 spreads=dict(eligible=0, candidates=book_candidates, compared=[], observations=[], events=[], books={}),
                 sources=SOURCES, onchain=onchain, samples=collect_samples(), supply=collect_supply(), built_at=datetime.now(timezone.utc).isoformat())

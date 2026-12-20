@@ -120,10 +120,12 @@ def verify(revision):
         raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
     if snapshot.get('refresh') != read_refresh_receipt():
         raise ValueError('Published refresh attribution differs from the committed record')
-    ads = get('/ads.txt', revision).decode()
+    ads = get('/ads.txt', revision, media_type='text/plain').decode()
     publisher = re.fullmatch(r'google\.com, (pub-[0-9]{16}), DIRECT, f08c47fec0942fa0\n', ads)
     if not (ads == '# No authorized sellers configured.\n' or publisher):
         raise ValueError('Invalid ads.txt')
+    account_tag = re.compile(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">')
+    expected_account = [publisher[1]] if publisher else []
     entry_pages = {}
     for route, language in (('/', 'ja'), ('/en/', 'en')):
         page = get(route, revision).decode('utf-8')
@@ -151,8 +153,7 @@ def verify(revision):
         if (dataset['distribution']['contentUrl'] != ORIGIN + '/spike-research.json'
                 or dataset['url'] != ORIGIN + PRICE_MOVE_PAGES[language]):
             raise ValueError(f'Structured dataset does not match the cited study on {route}')
-        account = re.findall(r'<meta name="google-adsense-account" content="ca-(pub-[0-9]{16})">', page)
-        if account != ([publisher[1]] if publisher else []):
+        if account_tag.findall(page) != expected_account:
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
         if re.search(r'<script[^>]+(?:adsbygoogle|googleadservices|googlesyndication|fundingchoices)', page, re.I):
             raise ValueError(f'Unexpected live advertising integration on {route}')
@@ -202,6 +203,8 @@ def verify(revision):
             raise ValueError(f'Policy language/canonical mismatch on {route}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
+        if route not in policies and account_tag.findall(page) != expected_account:
+            raise ValueError(f'Publisher verification differs from ads.txt on {route}')
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
         if route in quantum_routes:

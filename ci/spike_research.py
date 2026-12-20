@@ -18,6 +18,9 @@ SUPPLY_CHANGE = .01
 MOMENTUM_DAYS = 7
 MOMENTUM_THRESHOLD = .05
 BENCHMARK_RULES = ('CI-S01', 'CI-S02', 'CI-S03')
+COMPONENT_COMPARISON = ('CI-S03', 'CI-S06')
+COMPONENT_GROUPS = {(True, True): 'both', (True, False): 'usage_only',
+                    (False, True): 'recovery_only', (False, False): 'neither'}
 # Two directions, two time periods, two comparison groups per contrast.
 FAMILY_INTERVALS = len(PATTERNS) * sum(map(len, HORIZONS.values())) * 2 * 2 * 2
 ADJUSTED_Z = NormalDist().inv_cdf(1 - .05 / (2 * FAMILY_INTERVALS))
@@ -82,12 +85,13 @@ def benchmark_summary(outcomes):
     return dict(outcome_summary(outcomes), gains_10pct=sum(row['change'] + 1e-12 >= SPIKE for row in outcomes))
 
 
-def compare(candidates, prices, hours, *, start, stop, price_benchmark=False):
+def compare(candidates, prices, hours, *, start, stop, price_benchmark=False, compare_components=False):
     last_exit = {}
     groups = {True: [], False: []}
     common = []
     signal_entries = []
     price_entries = []
+    components = {label: [] for label in COMPONENT_GROUPS.values()} if compare_components else {}
     for event in candidates:
         if not start <= event['time'] < stop:
             continue
@@ -98,6 +102,8 @@ def compare(candidates, prices, hours, *, start, stop, price_benchmark=False):
         # Choose windows chronologically, regardless of match status or outcome.
         last_exit[instrument] = result['end']
         groups[event['matched']].append(result)
+        if compare_components:
+            components[COMPONENT_GROUPS[event['components']]].append(result)
         if price_benchmark:
             momentum = prior_momentum(event, prices.get(instrument, {}))
             if momentum is None:
@@ -127,6 +133,11 @@ def compare(candidates, prices, hours, *, start, stop, price_benchmark=False):
     if price_benchmark:
         report['price_benchmark'] = dict(universe=benchmark_summary(common), signal=benchmark_summary(signal_entries),
                                          momentum=benchmark_summary(price_entries))
+    if compare_components:
+        report['components'] = {label: dict(outcome_summary(rows),
+            gains_10pct=sum(row['change'] >= SPIKE - 1e-12 for row in rows),
+            losses_20pct=sum(row['change'] <= -.20 + 1e-12 for row in rows))
+            for label, rows in components.items()}
     return report
 
 
@@ -165,13 +176,17 @@ def research(checks, prices, aliases, cutoff, supplies=None):
                 continue
             candidates.append(dict(symbol=symbol, session=session, time=available,
                 entry=(available // DAY + 1) * DAY, price_symbol=symbol,
-                matched=all(by_rule[rule][2] for rule in rules)))
+                matched=all(by_rule[rule][2] for rule in rules),
+                components=tuple(bool(by_rule[rule][2]) for rule in rules)))
         candidates.sort(key=lambda row: (row['entry'], row['time'], row['symbol'], row['session']))
         horizons = []
         for hours in HORIZONS:
             use_benchmark = len(rules) == 1 and rules[0] in BENCHMARK_RULES and hours in (24, 168, 720)
-            early = compare(candidates, prices, hours, start=0, stop=HOLDOUT_START, price_benchmark=use_benchmark)
-            late = compare(candidates, prices, hours, start=HOLDOUT_START, stop=cutoff + 1, price_benchmark=use_benchmark)
+            use_components = rules == COMPONENT_COMPARISON and hours == 168
+            early = compare(candidates, prices, hours, start=0, stop=HOLDOUT_START,
+                            price_benchmark=use_benchmark, compare_components=use_components)
+            late = compare(candidates, prices, hours, start=HOLDOUT_START, stop=cutoff + 1,
+                           price_benchmark=use_benchmark, compare_components=use_components)
             horizons.append(dict(hours=hours, early=early, late=late,
                                  minimum_met=all(period[group]['count'] >= MINIMUM for period in (early,late)
                                                  for group in ('matched','comparison'))))

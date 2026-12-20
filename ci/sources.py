@@ -412,6 +412,17 @@ SOURCES[WHALE_ARCHIVE] = dict(
 
 SEC_NEWS = 'https://www.sec.gov/news/pressreleases.rss'
 SEC_STATEMENTS = 'https://www.sec.gov/news/speeches-statements.rss'
+SEC_LITIGATION = 'https://www.sec.gov/enforcement-litigation/litigation-releases/rss'
+SOURCES[SEC_LITIGATION] = dict(publisher='U.S. Securities and Exchange Commission', title='SEC Litigation Releases RSS',
+    terms='https://www.sec.gov/about/rss-feeds', license='US government work / factual release metadata',
+    reviewed_at='2026-12-20', attribution='https://www.sec.gov/enforcement-litigation/litigation-releases',
+    scope='Official links and publication timestamps for crypto-related SEC civil proceedings. No article text or court attachments.')
+FEDERAL_REGISTER_CRYPTO = ('https://www.federalregister.gov/api/v1/documents.json?'
+                           'conditions%5Bterm%5D=digital+asset&per_page=20&order=newest')
+SOURCES[FEDERAL_REGISTER_CRYPTO] = dict(publisher='Office of the Federal Register', title='Federal Register digital-asset documents API',
+    terms='https://www.federalregister.gov/developers/documentation/api/v1', license='US government publication metadata',
+    reviewed_at='2026-12-20', attribution='https://www.federalregister.gov/',
+    scope='Official document paths, calendar publication date and document type for named digital-asset rules and notices. No agency text or third-party material.')
 BOE_NEWS = 'https://www.bankofengland.co.uk/rss/news'
 BOJ_NEWS = 'https://www.boj.or.jp/rss/whatsnew.xml'
 SOURCES[BOJ_NEWS] = dict(publisher='Bank of Japan', title='Bank of Japan official updates RSS',

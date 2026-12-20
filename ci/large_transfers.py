@@ -1,9 +1,10 @@
 """Summarize licensed large on-chain transfer observations, without wallet attribution."""
 import csv
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.error import URLError
 
 from ci.market import get, numeric
+from ci.signals import DAY, close_prices, observed_return, outcome_summary
 from ci.sources import WHALE_ARCHIVE
 
 ASSET_CHAINS = {
@@ -17,7 +18,23 @@ KINDS = {'Exchange deposit': 'deposits', 'Exchange withdrawal': 'withdrawals',
 MINIMUM_USD = 100_000_000
 
 
-def summarize(body, symbols, now):
+def price_follow_through(grouped, window, histories):
+    prices = close_prices(histories)
+    directions = {}
+    for day, symbol, kind in grouped:
+        if kind in ('deposits', 'withdrawals') and window['from_day'] <= day.isoformat() <= window['through_day']:
+            directions.setdefault((symbol, day), set()).add(kind)
+    samples = {}
+    for (symbol, day), kinds in sorted(directions.items()):
+        kind = 'both' if len(kinds) == 2 else next(iter(kinds))
+        rows = samples.setdefault(symbol, {}).setdefault(kind, [])
+        start = int(datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc).timestamp()) + DAY
+        rows.append(observed_return({'symbol': symbol, 'entry': start, 'time': start - DAY}, 24, prices))
+    return {symbol: {kind: dict(observed_days=len(rows), **outcome_summary([row for row in rows if row]))
+                     for kind, rows in kinds.items()} for symbol, kinds in samples.items()}
+
+
+def summarize(body, symbols, now, histories=None):
     rows = csv.DictReader(body.decode('utf-8-sig').splitlines())
     if rows.fieldnames != ['time_utc', 'chain', 'asset', 'amount', 'value_usd', 'kind',
                            'from', 'to', 'tx', 'block', 'position']:
@@ -55,13 +72,14 @@ def summarize(body, symbols, now):
                 totals[kind] = totals.get(kind, 0) + len(transactions)
         windows[label] = dict(from_day=start.isoformat(), through_day=end.isoformat(), assets=aggregates)
     return dict(last_observed_at=latest.isoformat(), minimum_usd=MINIMUM_USD, windows=windows,
-                latest_by_asset={symbol: observed.isoformat() for symbol, observed in latest_by_asset.items()})
+                latest_by_asset={symbol: observed.isoformat() for symbol, observed in latest_by_asset.items()},
+                next_day_outcomes=price_follow_through(grouped, windows['30'], histories) if histories is not None else {})
 
 
-def collect(symbols, now):
+def collect(symbols, now, histories=None):
     try:
         body, retrieved = get(WHALE_ARCHIVE, 21600)
-        if snapshot := summarize(body, symbols, now):
+        if snapshot := summarize(body, symbols, now, histories):
             return dict(snapshot, source_url=WHALE_ARCHIVE, retrieved_at=retrieved)
     except (csv.Error, KeyError, TypeError, ValueError, URLError, TimeoutError):
         pass

@@ -13,7 +13,7 @@ from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries,
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import BASE_NEWS, ETH_MEETINGS, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -29,6 +29,8 @@ ISSUER = json.dumps({'cik': '0001050446', 'filings': {'recent': {
 
 
 def payload(url):
+    if url == FEDERAL_REGISTER_CRYPTO:
+        return b'{"results":[]}'
     if url in PROJECT_FEEDS.values() or url in (ETH_MEETINGS, SOLANA_PROPOSALS):
         return b'[]'
     if url == STRATEGY_FILINGS:
@@ -203,11 +205,25 @@ class OfficialNews(unittest.TestCase):
         first = refresh({}, now, lambda url, _: (payload(url), now.isoformat()))
         latest = first['sources']['SEC']['latest_published_at']
         self.assertEqual(first['publication'], dict(newest_at=latest, confirmed_past_24h=1))
+        counts = first['news_health']['source_breakdown']
+        self.assertEqual(counts['all_feeds']['retrieved'], counts['editorial_feeds']['retrieved'] + counts['project_release_feeds']['retrieved'])
+        self.assertEqual(counts['all_feeds']['expected'], len(URLS))
         later = now + timedelta(days=2)
         changed = FEED.replace(b'Fri, 04 Dec 2026', b'Sun, 06 Dec 2026')
         second = refresh(first, later, lambda url, _: (changed if url == SEC_NEWS else payload(url), later.isoformat()))
         self.assertEqual(second['sources']['SEC']['last_success'], later.isoformat())
         self.assertEqual(second['publication'], dict(newest_at=latest, confirmed_past_24h=0))
+
+    def test_federal_register_does_not_invent_publication_time(self):
+        now = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)
+        doc = {'title': 'Approval for payment stablecoins', 'type': 'Proposed Rule', 'publication_date': '2026-12-04',
+               'html_url': 'https://www.federalregister.gov/documents/2026/12/04/2026-123/stablecoins'}
+        body = json.dumps({'results': [doc, dict(doc, title='Aircraft safety')]})
+        report = refresh({}, now, lambda url, _: (body if url == FEDERAL_REGISTER_CRYPTO else payload(url), now.isoformat()))
+        item, = report['sources']['FEDERAL-REGISTER']['items']
+        self.assertEqual(item['date_kind'], 'date')
+        self.assertIn('Proposed rule', item['title'])
+        self.assertEqual(report['publication']['confirmed_past_24h'], 1)
 
     def test_stale_sources_retain_first_receipt_and_visible_failure(self):
         when = datetime(2026, 12, 4, 14, 30, tzinfo=timezone.utc)

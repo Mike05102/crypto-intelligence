@@ -13,10 +13,18 @@ ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcas
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
 ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
 BOJ_DECISION = 'https://www.boj.or.jp/mopo/mpmdeci/mpr_2026/k261218a.pdf'
+SEC_BROKER_PROPOSAL = ('https://www.federalregister.gov/documents/2026/12/17/2026-25711/'
+                       'broker-dealer-financial-responsibility-rules-as-applied-to-tokenized-securities-and-non-security')
 STRATEGY_PURCHASE = ('https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/'
                      '0001193125-26-495265-index.htm')
 
 EXPLAINERS = {
+    SEC_BROKER_PROPOSAL: ('regulation',
+        ('米SEC、暗号資産を扱う証券業者の顧客保護ルール案', 'SEC proposes crypto customer-protection rules for broker-dealers'),
+        ('米SECは、トークン化証券や暗号資産を扱う証券業者に適用する財務・顧客保護ルールの改正案を公表しました。',
+         'The SEC proposed changes to broker-dealer financial and customer-protection rules covering tokenized securities and crypto assets.'),
+        ('採択されれば、対象業者が顧客の資産をどう管理するかに関わります。意見募集は2027年2月16日までです。',
+         'If adopted, the proposal could change how covered firms handle customer assets. The comment period ends February 16, 2027.')),
     BOJ_DECISION: ('market',
         ('日銀、短期金利の誘導目標を1.5%程度に', 'Bank of Japan sets its overnight rate target at around 1.5%'),
         ('日銀は12月18日、短期金利の誘導目標を1.5%程度とし、21日から適用すると発表しました。',

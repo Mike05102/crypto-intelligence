@@ -112,6 +112,10 @@
 
 日本銀行の公式RSSから、円建て価格の背景となる金融政策決定の公開時刻と公式リンクを収録する。商用目的の転載には制限があるため、本文・原見出し・PDF・画像を転載せず、公表事実を独自の日英表現で説明する。日銀の資料には直接リンクする。 [日本銀行の著作権条件](https://www.boj.or.jp/about/copyright.htm) · [金融政策決定事項](https://www.boj.or.jp/mopo/mpmdeci/mpr_2026/)
 
+米SECの民事手続きRSSと米連邦官報の公開APIから、暗号資産に関連する公式発表を収録する。公表日、リンク、文書種別を保存し、記事本文や裁判資料は転載しない。官報はカレンダー日付で表示し、時刻がないため24時間・72時間の速報集計には含めない。 [米SEC RSS](https://www.sec.gov/about/rss-feeds) · [米連邦官報API](https://www.federalregister.gov/developers/documentation/api/v1)
+
 大口移転の前週比較は既存のCryptoKeyhole無料公開範囲の1億USD以上に限定する。同一日・資産・分類のトランザクションを重複集計せず、未収録期間から取引ゼロや売買意図を推定しない。
+
+翌日の価格比較は、入出金が観測された銘柄の各UTC日を1標本として、日末から次の日末までの終値を照合する。両方向が記録された日は独立の分類に入れる。価格欠測の観測日数も示す。公開データの事後集計であり、取引の意図や当時の取得可能時刻は推定しない。 [CryptoKeyholeの利用範囲](https://cryptokeyhole.com/large-crypto-transfers/#what-each-plan-sees)
 
 Strategyの臨時報告書は、定刻実行で403を記録した旧EDGARフィードに代えて、SECが公開する提出履歴APIを取得する。EDGARの受理時刻、提出番号、対象項目、公式リンクを使う。12月14日の購入に関する独自要約は提出書類で確認。 [SECの提出履歴API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

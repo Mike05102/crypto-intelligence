@@ -24,8 +24,8 @@ from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
-                        FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
-                        RELEASE_REPOSITORIES, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
+                        FEDERAL_REGISTER_CRYPTO, FSA, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
+                        RELEASE_REPOSITORIES, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
                         STRATEGY_FILINGS, SUI_NEWS, ZAIF_NEWS, ZCASH_NEWS,
                         require_approved)
@@ -39,6 +39,7 @@ BRIEF_FEEDS = {
     'ECB': (ECB_NEWS, 'www.ecb.europa.eu', '', ('欧州中央銀行（ECB）', 'European Central Bank'), 'market',
             re.compile(r'^monetary policy decisions$|' + ASSETS, re.I)),
     'SEC-STAT': (SEC_STATEMENTS, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
+    'SEC-LITIGATION': (SEC_LITIGATION, 'www.sec.gov', '', ('米SEC', 'SEC'), 'regulation', re.compile(ASSETS, re.I)),
     'BOE': (BOE_NEWS, 'www.bankofengland.co.uk', '', ('イングランド銀行', 'Bank of England'), 'regulation', re.compile(ASSETS, re.I)),
     'BOJ': (BOJ_NEWS, 'www.boj.or.jp', '', ('日本銀行', 'Bank of Japan'), 'market',
             re.compile(r'^(?:金融市場調節方針の変更|当面の金融政策運営)について$')),
@@ -74,7 +75,8 @@ PROJECT_FEEDS = {symbol: RELEASE_FEEDS[symbol] for symbol in HOURLY_RELEASE_ASSE
 URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
         | {name: config[0] for name, config in BRIEF_FEEDS.items()}
         | {name: config[0] for name, config in EXCHANGES.items()}
-        | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS, 'SOL-SIMD': SOLANA_PROPOSALS})
+        | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS, 'SOL-SIMD': SOLANA_PROPOSALS,
+           'FEDERAL-REGISTER': FEDERAL_REGISTER_CRYPTO})
 NOTES = {
     'https://coin.z.com/jp/news/2026/12/16867': (
         'GMOコイン、取引サービスの障害を公表し同日復旧', 'GMO Coin reports a trading outage and same-day recovery'),
@@ -117,6 +119,8 @@ def catalog():
                       name=['Ethereum開発者会議', 'Ethereum core developers']))
     feeds.append(dict(id='SOL-SIMD', host='github.com', asset='SOL', category='protocol',
                       name=['Solana改善提案', 'Solana Improvement Documents']))
+    feeds.append(dict(id='FEDERAL-REGISTER', host='www.federalregister.gov', asset='', category='regulation',
+                      name=['米連邦官報', 'U.S. Federal Register']))
     return [dict(row, source=URLS[row['id']], terms=SOURCES[URLS[row['id']]]['terms']) for row in feeds]
 
 
@@ -144,7 +148,8 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
         if feed == 'BOJ' and parsed.netloc == domain and parsed.scheme == 'http':
             parsed = parsed._replace(scheme='https')
             url = parsed.geturl()
-        if not terms.search(title) or parsed.scheme != 'https' or parsed.netloc != domain:
+        subject = title + ' ' + (item.findtext('description') or '') if feed == 'SEC-LITIGATION' else title
+        if not terms.search(subject) or parsed.scheme != 'https' or parsed.netloc != domain:
             continue
         if categories and not categories.intersection(element.text for element in item.findall('category')):
             continue
@@ -165,7 +170,17 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
                 continue
             if feed == 'BOJ' and not re.fullmatch(r'/mopo/mpmdeci/mpr_\d{4}/[a-z0-9]+\.pdf', parsed.path):
                 continue
-            row.update(explanation(row, publisher, category, title))
+            if feed == 'SEC-LITIGATION':
+                if not parsed.path.startswith(('/enforcement-litigation/litigation-releases/', '/litigation/litreleases/')):
+                    continue
+                row.update(category=category, title_ja='米SEC、暗号資産に関連する民事手続きの資料を公表',
+                           title='SEC publishes materials on a crypto-related civil proceeding',
+                           change=('米SECの民事手続き一覧に、暗号資産に言及する公表資料が掲載されました。',
+                                   'The SEC posted a civil proceeding release that refers to crypto assets.'),
+                           why=('申立て、和解、裁判所の判断は手続き上の段階が異なります。公表資料で段階と対象を確認できます。',
+                                'A complaint, a settlement and a court decision represent different stages. The linked release documents the stage and scope.'))
+            else:
+                row.update(explanation(row, publisher, category, title))
             if feed == 'BASE-BLOG':
                 # Base supplies calendar publication dates padded to midnight.
                 row['date_kind'] = 'date'
@@ -198,6 +213,37 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
                 copy = explanation(row, label, 'protocol' if feed == 'EF' else 'regulation', title)
                 row.update(title_ja=copy['title_ja'], why=copy['why'])
         result[url] = row
+    return result
+
+
+def federal_register(body, retrieved_at):
+    entries = json.loads(body)['results']
+    if not isinstance(entries, list):
+        raise ValueError('Unexpected Federal Register API results')
+    result = {}
+    today = retrieved_at[:10]
+    kinds = {'Rule': ('規則', 'Rule'), 'Proposed Rule': ('規則案', 'Proposed rule'), 'Notice': ('通知', 'Notice')}
+    for entry in entries:
+        title = entry.get('title') or ''
+        url = entry.get('html_url') or ''
+        published = entry.get('publication_date') or ''
+        parsed = urlsplit(url)
+        kind = kinds.get(entry.get('type'))
+        if (not kind or not re.search(ASSETS, title, re.I) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', published)
+                or published > today or parsed.scheme != 'https' or parsed.netloc != 'www.federalregister.gov'
+                or not parsed.path.startswith('/documents/' + published.replace('-', '/') + '/')):
+            continue
+        date = datetime.fromisoformat(published).replace(tzinfo=timezone.utc).isoformat()
+        url = item_key(url)
+        result[url] = dict(url=url, published_at=date, retrieved_at=retrieved_at, date_kind='date', category='regulation',
+                           title_ja=f'米連邦官報、暗号資産に関する{kind[0]}を掲載',
+                           title=f'{kind[1]} related to crypto assets published in the U.S. Federal Register',
+                           change=('暗号資産に関する文書が米連邦官報に掲載されました。',
+                                   'The U.S. Federal Register published a document covering digital assets.'),
+                           why=('文書の種類、対象、発効日や意見募集期限は公式資料で確認できます。',
+                                'The official document identifies the scope, effective dates and any comment period.'))
+        if url in EXPLAINERS:
+            result[url].update(explanation(result[url], ('米連邦官報', 'U.S. Federal Register'), 'regulation', title))
     return result
 
 
@@ -381,6 +427,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
                 current = solana_proposals(body, retrieved_at)
             elif name == 'OPTECH':
                 current = optech_newsletters(body, retrieved_at)
+            elif name == 'FEDERAL-REGISTER':
+                current = federal_register(body, retrieved_at)
             else:
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name, match_assets=match_assets)
@@ -419,16 +467,24 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     on_time = sum(timedelta(0) <= datetime.fromisoformat(item['retrieved_at'])
                   - datetime.fromisoformat(item['published_at']) <= timedelta(hours=2)
                   for item in story_rows.values())
+    observed = [name for name, result in sources.items() if result['status'] == 'observed']
+    project_observed = sum(name in PROJECT_FEEDS for name in observed)
+    editorial_observed = len(observed) - project_observed
     report['news_health'] = dict(
-        retrieved=sum(source['status'] == 'observed' for name, source in sources.items() if name not in PROJECT_FEEDS),
+        retrieved=editorial_observed,
         expected=len(sources) - len(PROJECT_FEEDS),
+        source_breakdown={
+            'editorial_feeds': dict(expected=len(sources) - len(PROJECT_FEEDS), retrieved=editorial_observed),
+            'project_release_feeds': dict(expected=len(PROJECT_FEEDS), retrieved=project_observed),
+            'all_feeds': dict(expected=len(sources), retrieved=len(observed)),
+        },
         verified_past_72h=len(story_rows), retrieved_within_two_hours=on_time,
         matched_assets=sorted((names or {}).keys()))
     scheduled = previous.get('last_scheduled')
     history = previous.get('scheduled_history', [scheduled] if scheduled else [])
     if trigger in {'schedule', 'workflow_dispatch'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
         receipt = dict(trigger=trigger, run_id=run_id, checked_at=now.isoformat(), source_count=len(sources),
-                       retrieved=[name for name, result in sources.items() if result['status'] == 'observed'])
+                       retrieved=observed)
         report['run'] = receipt
         if trigger == 'schedule':
             scheduled = receipt
