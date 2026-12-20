@@ -118,4 +118,4 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### サイトマップの独立した配信経路
 
-本番のrobots.txtは従来のXMLインデックスに加え、同じ正規URLを収録するUTF-8テキスト版をGitHubの公開rawホストから案内する。既存の市場更新ジョブが生成済みの `dist/sitemap.txt` を `data/sitemap-mirror.txt` にコピーして公開する。手動リリースで公開URLを追加・削除する場合は、生成したテキスト版を同じコミットに含める。本番検証は独立ホストのテキストと本番のテキストを照合する。Googleの定期処理はSearch Console側で確認する。 [Googleの別ホスト配信手順](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap#cross-submit)
+本番のrobots.txtは、従来のXMLインデックスと、GitHub Rawの一括XML・UTF-8テキスト版を案内する。既存の市場更新ジョブが `dist/sitemap.{xml,txt}` を `data/sitemap-mirror.{xml,txt}` に同期する。手動リリースで公開URLを追加・削除する場合は、生成した両ファイルを同じコミットに含める。GitHub RawのXML応答のContent-Typeは `text/plain; charset=utf-8`。本番検証でXMLの名前空間、重複の有無、正規URL集合、テキスト版の内容を照合する。Googleの定期処理はSearch Console側で確認する。 [Googleの別ホスト配信手順](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap#cross-submit)

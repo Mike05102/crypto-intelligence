@@ -7,7 +7,7 @@ from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
 from ci.search_pages import japan_listing_report, price_move_report
-from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, metadata, write_quantum_pages
+from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, metadata, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
@@ -21,6 +21,7 @@ class Metadata(unittest.TestCase):
             (output / 'index.html').write_bytes(home)
             metadata(output)
             self.assertIn(f'Sitemap: {PRODUCTION_ORIGIN}/sitemap-index.xml\n', (output / 'robots.txt').read_text())
+            self.assertIn(f'Sitemap: {SITEMAP_XML_MIRROR}\n', (output / 'robots.txt').read_text())
             self.assertIn(f'Sitemap: {SITEMAP_MIRROR}\n', (output / 'robots.txt').read_text())
             (output / 'index.html').write_bytes(home)
             with patch.dict('os.environ', {'CI_PUBLIC_BUILD':'0'}):
@@ -101,6 +102,7 @@ class Metadata(unittest.TestCase):
             self.assertIn('https://project.pages.dev/en/assets/l-btc/', (output / 'sitemap.xml').read_text())
             self.assertIn('Sitemap: https://project.pages.dev/sitemap-index.xml', (output / 'robots.txt').read_text())
             self.assertNotIn(SITEMAP_MIRROR, (output / 'robots.txt').read_text())
+            self.assertNotIn(SITEMAP_XML_MIRROR, (output / 'robots.txt').read_text())
 
     def test_quantum_comparison_links_to_evidence_and_corrections_in_each_language(self):
         market = {'news': {'topics': [QUANTUM]}}

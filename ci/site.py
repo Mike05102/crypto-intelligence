@@ -22,6 +22,7 @@ SITEMAP_INDEX = 'sitemap-index.xml'
 SITEMAP_GROUPS = ('sitemap-pages.xml', 'sitemap-assets-ja.xml', 'sitemap-assets-en.xml')
 PRODUCTION_ORIGIN = 'https://crypto-intelligence.pages.dev'
 SITEMAP_MIRROR = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/main/data/sitemap-mirror.txt'
+SITEMAP_XML_MIRROR = SITEMAP_MIRROR.removesuffix('.txt') + '.xml'
 AD_SLOT = re.compile(r'[0-9]{10}')
 WEB_ANALYTICS = re.compile(r'[a-f0-9]{32}')
 
@@ -70,7 +71,7 @@ def write_sitemaps(output, origin, paths, slugs, entry_paths, modified=None):
 def sitemap_locations(origin):
     locations = [f'{origin}/{SITEMAP_INDEX}']
     if origin == PRODUCTION_ORIGIN:
-        locations.append(SITEMAP_MIRROR)
+        locations.extend((SITEMAP_XML_MIRROR, SITEMAP_MIRROR))
     return locations
 
 

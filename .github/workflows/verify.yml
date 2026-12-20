@@ -154,6 +154,7 @@ jobs:
           python -m ci.ton_balances
           python -m ci.build
           cp dist/sitemap.txt data/sitemap-mirror.txt
+          cp dist/sitemap.xml data/sitemap-mirror.xml
           python -m ci.forward
           python -m ci.reference_archive
           python -m ci.sol_turnover
@@ -170,7 +171,7 @@ jobs:
           mkdir -p data
           archives=(data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json
                     data/reference-observations.json data/turnover-observations.json data/registry-observations.json
-                    data/official-release-archive.json data/sitemap-mirror.txt)
+                    data/official-release-archive.json data/sitemap-mirror.txt data/sitemap-mirror.xml)
           if [[ -f data/sol-turnover.json ]]; then archives+=(data/sol-turnover.json); fi
           for directory in data/turnover-daily data/timed-signal-inputs data/forward-history; do
             if [[ -d "$directory" ]]; then archives+=("$directory"); fi
