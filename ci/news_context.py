@@ -10,6 +10,8 @@ SEC_LENDING = 'https://www.sec.gov/newsroom/speeches-statements/corpfin-statemen
 BITBANK_PASSKEY = 'https://bitbank.cc/blog/articles/504812812'
 BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
 BITBANK_KUCOIN = 'https://bitbank.cc/blog/articles/276066890'
+BITBANK_ETH_SUSPENSION = 'https://bitbank.cc/blog/articles/606720354'
+BITBANK_HOLIDAYS = 'https://bitbank.cc/blog/articles/544215134'
 ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
 ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
@@ -22,6 +24,18 @@ SEC_EQUINITI = ('https://www.sec.gov/rules-regulations/no-action-interpretive-ex
                 'division-corporation-finance-no-action/equiniti-tokenization-program-121826')
 
 EXPLAINERS = {
+    BITBANK_ETH_SUSPENSION: ('service',
+        ('bitbank、Ethereumネットワークの入出金を一時停止', 'bitbank temporarily suspends Ethereum-network deposits and withdrawals'),
+        ('bitbankは12月21日13:00（日本時間）から、Ethereumネットワーク経由の対象銘柄の入出金を停止したと発表しました。',
+         'bitbank announced that it suspended deposits and withdrawals of affected assets on the Ethereum network from 04:00 UTC on December 21.'),
+        ('送金前に対象銘柄と再開状況を確認してください。取引所の入出金停止に関する告知です。',
+         'Check affected assets and the resumption status before transferring funds. The notice concerns transfers at the exchange.')),
+    BITBANK_HOLIDAYS: ('service',
+        ('bitbank、年末年始の入出金とサポート日程を公表', 'bitbank publishes its year-end transfer and support schedule'),
+        ('bitbankは12月29日から1月3日までの入出金や問い合わせ対応の予定を公表しました。',
+         'bitbank published its schedule for transfers and customer support from December 29 through January 3.'),
+        ('円と暗号資産で取扱時間が異なる場合があります。年末の振込や送金はサービスごとの日程を確認できます。',
+         'JPY and crypto services can follow different schedules. Check the relevant service before transferring funds over the holidays.')),
     SEC_EQUINITI: ('regulation',
         ('米SECスタッフ、Equinitiの株式トークン化に関する見解を公表',
          'SEC staff issues a letter on Equiniti’s stock tokenization program'),
