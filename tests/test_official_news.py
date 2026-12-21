@@ -12,10 +12,10 @@ from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.news_timing import on_publication, prepare, verify
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
-from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
+from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SEC_EQUINITI, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import BASE_NEWS, BITMINER_ENFORCEMENT, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, BITMINER_ENFORCEMENT, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_CRYPTO, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -31,6 +31,8 @@ ISSUER = json.dumps({'cik': '0001050446', 'filings': {'recent': {
 
 
 def payload(url):
+    if url == SEC_CRYPTO:
+        return b'<table><tr><th>Date</th><th>Speaker/Division</th><th>Statement</th></tr></table>'
     if url == FEDERAL_REGISTER_CRYPTO:
         return b'{"results":[]}'
     if url == BITMINER_ENFORCEMENT:
@@ -45,6 +47,23 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_curated_and_classified_sources_reach_the_bilingual_edition(self):
+        now = datetime(2026, 12, 21, 2, tzinfo=timezone.utc)
+        sec = (f'<table><tr><th>Date</th><th>Speaker/Division</th><th>Statement</th></tr>'
+               f'<tr><td>12/18/26</td><td>Division of Corporation Finance</td><td>'
+               f'<a href="{SEC_EQUINITI.removeprefix("https://www.sec.gov")}">No Action Letter - Equiniti</a></td>'
+               f'<td>Source wording must not be republished</td></tr></table>').encode()
+        rss = FEED.replace(b'digital assets notice', b'stablecoin ETF notice').replace(b'Fri, 04 Dec 2026', b'Sun, 20 Dec 2026')
+        inputs = {SEC_CRYPTO: sec, SEC_NEWS: rss}
+        report = refresh({}, now, lambda url, _: (inputs.get(url, payload(url)), now.isoformat()))
+        stories = {story['url']: story for story in report['edition']}
+        action = stories[SEC_EQUINITI]
+        self.assertEqual(action['date'], '2026-12-18')
+        self.assertIn('Equiniti', action['title'][0])
+        self.assertNotIn('Source wording', json.dumps(action))
+        self.assertEqual(stories['https://www.sec.gov/abc']['date'], '2026-12-20T14:00:00+00:00')
+        self.assertEqual(report['publication']['confirmed_past_24h'], 1)
+
     def test_unverified_priority_delivery_survives_next_edition(self):
         story = dict(url='https://example.invalid/notice', date='2026-12-21T00:00:00Z', priority=True)
         current = {'edition': [story], 'checked_at': '2026-12-21T00:09:00Z'}

@@ -116,7 +116,7 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-毎時17分は `verify.yml` から、47分は `news.yml` の定刻実行から同じ取得処理を起動する。定刻実行では既存索引が25分以上経過している場合や全出典の取得に失敗した場合に再取得する。GitHub側の起動遅延に備える既存監視 `python -m ci.refresh_watch recover` は、ニュースが45分以上古い場合などに、標準の認証済みGitHub CLIから既存ジョブを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+毎時17分は `verify.yml` から、37分と57分は `news.yml` の定刻実行から同じ取得処理を起動する。定刻実行では既存索引が15分以上経過している場合や全出典の取得に失敗した場合に再取得する。GitHub側の起動遅延に備える既存監視 `python -m ci.refresh_watch recover` は、ニュースが45分以上古い場合などに、標準の認証済みGitHub CLIから既存ジョブを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 重要記事の日英反映が確認できない場合は、キャッシュ更新を待って25秒後とさらに50秒後に再確認する。確認できない記事は `news-index` の `news-delivery-pending.json` に残し、次の定刻取得で、引き続きニュースページの掲載対象となっている記事を再確認する。発表時刻付きの60分達成件数は日英両ページの掲載を初めて確認した時刻で集計し、日付のみの記事は別集計とする。
 

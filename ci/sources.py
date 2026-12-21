@@ -483,6 +483,10 @@ SOURCES[FED_NEWS] = dict(publisher='Federal Reserve Board', title='Federal Reser
     reviewed_at='2026-12-04', scope='Public official financial-technology and digital-asset release metadata.')
 
 EF_NEWS = 'https://blog.ethereum.org/en/feed.xml'
+SEC_CRYPTO = 'https://www.sec.gov/featured-topics/crypto-task-force/cryptosec'
+SOURCES[SEC_CRYPTO] = dict(publisher='U.S. Securities and Exchange Commission', title='Crypto@SEC staff actions',
+    terms='https://www.law.cornell.edu/uscode/text/17/105', license='US government work / factual announcement metadata',
+    reviewed_at='2026-12-21', scope='Staff no-action letter dates and official links. No text or third-party exhibits.')
 ECB_NEWS = 'https://www.ecb.europa.eu/rss/press.html'
 SOURCES[ECB_NEWS] = dict(publisher='European Central Bank', title='ECB press releases and announcements RSS',
     terms='https://www.ecb.europa.eu/services/disclaimer/html/index.en.html#c',

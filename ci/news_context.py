@@ -18,8 +18,17 @@ SEC_BROKER_PROPOSAL = ('https://www.federalregister.gov/documents/2026/12/17/202
                        'broker-dealer-financial-responsibility-rules-as-applied-to-tokenized-securities-and-non-security')
 STRATEGY_PURCHASE = ('https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/'
                      '0001193125-26-495265-index.htm')
+SEC_EQUINITI = ('https://www.sec.gov/rules-regulations/no-action-interpretive-exemptive-letters/'
+                'division-corporation-finance-no-action/equiniti-tokenization-program-121826')
 
 EXPLAINERS = {
+    SEC_EQUINITI: ('regulation',
+        ('米SECスタッフ、Equinitiの株式トークン化に関する見解を公表',
+         'SEC staff issues a letter on Equiniti’s stock tokenization program'),
+        ('米SECスタッフは、文書に記載された条件で発行企業が対象証券をトークン化しても、執行措置を勧告しないと回答しました。',
+         'SEC staff said it would not recommend enforcement action when participating issuers tokenize eligible securities under the conditions described in the letter.'),
+        ('対象は文書に記載されたプログラムです。ほかのトークン化事業への適用は個別に確認が必要です。',
+         'The position covers the program described in the letter. Other tokenization programs need their own assessment.')),
     SEC_BROKER_PROPOSAL: ('regulation',
         ('米SEC、暗号資産を扱う証券業者の顧客保護ルール案', 'SEC proposes crypto customer-protection rules for broker-dealers'),
         ('米SECは、トークン化証券や暗号資産を扱う証券業者に適用する財務・顧客保護ルールの改正案を公表しました。',
@@ -134,17 +143,17 @@ def explanation(row, source_names, default_category, title):
         ja, en = source_names
         return dict(category=default_category, title_ja=f'{ja}、政策金利の決定を公表',
                     title=f'{en} announces an interest-rate decision',
+                    change=(f'{ja}が、金融政策会合の決定を公表しました。', f'{en} published its monetary policy decision.'),
                     why=('金利の決定は他の資産との資金配分に関わります。変更の有無は公表資料で確認できます。',
                          'Interest-rate decisions can affect allocations across assets. The release states whether rates changed.'))
+    ja, en = source_names
     for pattern, category, labels, why in TOPICS:
         if re.search(pattern, title, re.I):
-            break
-    else:
-        category = default_category
-        labels = ('規制に関する資料', 'regulatory material') if category == 'regulation' else ('活動に関する発表', 'an update')
-        why = ('適用範囲や開始時期を発表元で確認できます。', 'Check the scope and effective dates with the source.')
-    ja, en = source_names
-    return dict(category=category, title_ja=f'{ja}、{labels[0]}を公表', title=f'{en} publishes {labels[1]}', why=why)
+            return dict(category=category, title_ja=f'{ja}、{labels[0]}を公表', title=f'{en} publishes {labels[1]}', why=why,
+                        change=(f'{ja}が{labels[0]}に関する告知を公開しました。', f'{en} published {labels[1]}.'))
+    labels = ('規制に関する資料', 'regulatory material') if default_category == 'regulation' else ('活動に関する発表', 'an update')
+    return dict(category=default_category, title_ja=f'{ja}、{labels[0]}を公表', title=f'{en} publishes {labels[1]}',
+                why=('適用範囲や開始時期を発表元で確認できます。', 'Check the scope and effective dates with the source.'))
 
 
 def asset_matcher(names, alternate_names):

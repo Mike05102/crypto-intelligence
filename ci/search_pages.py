@@ -538,7 +538,9 @@ def write_news_pages(output, origin, public, market, index):
             rows.append('<p>直近14日間に解説を確認できた記事はありません。</p>' if ja else
                         '<p>No explained announcements were verified for the past 14 days.</p>')
         links = ((base + '#news', '銘柄別のニュース一覧' if ja else 'Browse news by asset'),
+                 (base + 'assets/', '暗号資産の銘柄一覧・解説' if ja else 'Cryptocurrency directory and asset guides'),
                  (JAPAN_LISTING_PAGES[language], '国内取扱の比較' if ja else 'Compare Japan spot listings'),
+                 (base + 'quantum-readiness/', '仮想通貨の量子耐性比較' if ja else 'Compare crypto quantum readiness'),
                  (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
         body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])}</p>'

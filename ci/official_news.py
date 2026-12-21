@@ -6,9 +6,10 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from html import unescape
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 from xml.etree import ElementTree
 from zipfile import BadZipFile
 
@@ -25,7 +26,7 @@ from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
 from ci.sources import (BASE_NEWS, BITBANK_NEWS, BITMINER_CREDIT, BITMINER_ENFORCEMENT, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
                         FEDERAL_REGISTER_CRYPTO, FSA, FSA_EN_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
-                        RELEASE_REPOSITORIES, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SESC_ENFORCEMENT, SOLANA_NEWS, SOLANA_PROPOSALS,
+                        RELEASE_REPOSITORIES, SEC_CRYPTO, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SESC_ENFORCEMENT, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
                         STRATEGY_FILINGS, SUI_NEWS, ZAIF_NEWS, ZCASH_NEWS,
                         require_approved)
@@ -79,7 +80,7 @@ URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
         | {name: config[0] for name, config in BRIEF_FEEDS.items()}
         | {name: config[0] for name, config in EXCHANGES.items()}
         | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS, 'SOL-SIMD': SOLANA_PROPOSALS,
-           'FEDERAL-REGISTER': FEDERAL_REGISTER_CRYPTO, 'BITMINER': BITMINER_ENFORCEMENT})
+           'FEDERAL-REGISTER': FEDERAL_REGISTER_CRYPTO, 'BITMINER': BITMINER_ENFORCEMENT, 'SEC-CRYPTO': SEC_CRYPTO})
 NOTES = {
     'https://coin.z.com/jp/news/2026/12/16867': (
         'GMOコイン、取引サービスの障害を公表し同日復旧', 'GMO Coin reports a trading outage and same-day recovery'),
@@ -126,6 +127,7 @@ def catalog():
                       name=['米連邦官報', 'U.S. Federal Register']))
     feeds.append(dict(id='BITMINER', host='www.justice.gov', asset='', category='regulation',
                       name=['米司法省（Bitminer.io収録）', 'U.S. Justice Department (indexed by Bitminer.io)']))
+    feeds.append(dict(id='SEC-CRYPTO', host='www.sec.gov', asset='', category='regulation', name=['米SEC', 'U.S. SEC']))
     return [dict(row, source=URLS[row['id']], terms=SOURCES[URLS[row['id']]]['terms']) for row in feeds]
 
 
@@ -227,7 +229,39 @@ def entries(body, domain, terms, retrieved_at, categories=None, *, feed=None, ma
             if feed in FEED_PUBLISHERS:
                 _, label = FEED_PUBLISHERS[feed]
                 copy = explanation(row, label, 'protocol' if feed == 'EF' else 'regulation', title)
-                row.update(title_ja=copy['title_ja'], why=copy['why'])
+                row.update({key: value for key, value in copy.items() if key != 'title'})
+        result[url] = row
+    return result
+
+
+def sec_crypto_actions(body, retrieved_at):
+    html = body.decode('utf-8')
+    if not re.search(r'<th>Date</th>\s*<th>Speaker/Division</th>\s*<th>Statement</th>', html, re.I):
+        raise ValueError('Crypto@SEC action table is missing')
+    today = datetime.fromisoformat(retrieved_at).date()
+    result = {}
+    for date, link, title in re.findall(
+            r'<tr>\s*<td>(\d{1,2}/\d{1,2}/\d{2})</td>\s*<td>[^<]+</td>\s*'
+            r'<td>\s*<a href="([^"]+)"[^>]*>([^<]+)</a>\s*</td>', html, re.I):
+        if not link.startswith('/rules-regulations/no-action-interpretive-exemptive-letters/'):
+            continue
+        if not re.search(r'\bno[ -]action\b', title, re.I):
+            continue
+        published = datetime.strptime(date, '%m/%d/%y').date()
+        if not today - timedelta(days=45) <= published <= today:
+            continue
+        url = urljoin(SEC_CRYPTO, unescape(link))
+        row = dict(url=url, published_at=published.isoformat() + 'T00:00:00+00:00',
+                   retrieved_at=retrieved_at, date_kind='date', category='regulation')
+        if url in EXPLAINERS:
+            row.update(explanation(row, ('米SEC', 'U.S. SEC'), 'regulation', title))
+        else:
+            row.update(title_ja='米SECスタッフ、暗号資産関連の見解を文書で公表',
+                       title='SEC staff publishes a crypto-related no-action letter',
+                       change=('米SECの暗号資産ページに、スタッフのノーアクションレターが掲載されました。',
+                               'The SEC crypto hub lists a staff no-action letter.'),
+                       why=('スタッフの見解が適用される取引や前提条件は、原文で確認できます。',
+                            'The letter identifies the transactions and conditions covered by the staff position.'))
         result[url] = row
     return result
 
@@ -408,7 +442,8 @@ def news_edition(sources, now):
                            title=[row['title_ja'], row['title']], change=row['change'], why=row['why'],
                            symbols=sorted(set(row.get('symbols', ())) | ({feed['asset']} if feed['asset'] else set())),
                            priority=row.get('priority', True), credit=row.get('credit'))
-            if url not in articles or (articles[url]['credit'] and not article['credit']):
+            prior = articles.get(url)
+            if not prior or (len(date) > 10, not article['credit']) > (len(prior['date']) > 10, not prior['credit']):
                 articles[url] = article
     return sorted(articles.values(), key=lambda row: (row['date'], row['priority'], row['url']), reverse=True)[:12]
 
@@ -508,6 +543,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
                 current = federal_register(body, retrieved_at)
             elif name == 'BITMINER':
                 current = bitminer_enforcement(body, retrieved_at)
+            elif name == 'SEC-CRYPTO':
+                current = sec_crypto_actions(body, retrieved_at)
             else:
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name, match_assets=match_assets)

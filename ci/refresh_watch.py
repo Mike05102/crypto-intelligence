@@ -13,6 +13,7 @@ REPO = 'Mike05102/crypto-intelligence'
 SITE = 'https://crypto-intelligence.pages.dev'
 RAW = f'https://raw.githubusercontent.com/{REPO}'
 NEWS_MAX_AGE = timedelta(minutes=45)
+SCHEDULED_NEWS_MAX_AGE = timedelta(minutes=15)
 RETRY_DELAY = timedelta(minutes=25)
 POST_EXPIRY_MARGIN = timedelta(minutes=15)
 
@@ -119,7 +120,7 @@ def main():
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.mode == 'news':
-        max_age = RETRY_DELAY if args.scheduled else NEWS_MAX_AGE
+        max_age = SCHEDULED_NEWS_MAX_AGE if args.scheduled else NEWS_MAX_AGE
         print(str(news_due(read_file(args.index), read_file(args.posts), now, max_age=max_age)).lower())
     elif args.mode == 'market':
         snapshot = get_json(SITE + '/snapshot.json', 64 * 1024)

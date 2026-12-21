@@ -207,7 +207,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if price_report and market.get('history', {}).get(symbol):
                 label = '仮想通貨の急騰・急落の過去検証' if language == 'ja' else 'Historical research on sharp gains and losses'
                 body += f'<p><a href="{price_report[language]}">{label}</a></p>'
-            if market and (news or {}).get(symbol):
+            if market:
                 body += f'<p>{href(base + "news/", "仮想通貨の公式ニュースと解説" if language == "ja" else "Crypto news from official sources")}</p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '

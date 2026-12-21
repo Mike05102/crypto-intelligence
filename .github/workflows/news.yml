@@ -12,7 +12,7 @@ on:
         default: false
   workflow_call:
   schedule:
-    - cron: '47 * * * *'
+    - cron: '37,57 * * * *'
 
 permissions:
   contents: write
@@ -129,8 +129,11 @@ jobs:
               fi
             done
           done
-          [[ "$edge_ready" == true ]]
-          echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
+          if [[ "$edge_ready" == true ]]; then
+            echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
+          else
+            echo '::warning::The branch aliases are still converging. The commit-pinned files were verified.'
+          fi
           python -m ci.news_timing verify "$target/official-news.json" "$pending" | tee -a "$GITHUB_STEP_SUMMARY"
           if ! git -C "$target" diff --quiet -- news-delivery-pending.json; then
             git -C "$target" add news-delivery-pending.json

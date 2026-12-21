@@ -1,6 +1,7 @@
 """Static, crawlable publisher policy pages in both supported languages."""
 import json
 from html import escape
+from urllib.parse import urlencode
 
 CONTACT = 'https://github.com/Mike05102/crypto-intelligence/issues'
 RESEARCH_CORRECTIONS = CONTACT + '/new?template=research-correction.md'
@@ -61,8 +62,8 @@ def research_policy(language, base):
     heading = 'データ出典・編集・訂正方針' if ja else 'Data sources, editorial methods and corrections'
     methods = ('価格・出来高・オンチェーン指標は、出典ごとの利用許諾を確認できた系列を収録します。参考円価格の換算値、現物市場で観測した価格、同種の利用指標は、指標名と観測時点を添えて掲載します。金額や日時が揃わない項目は欠測として扱います。'
                if ja else 'Price, turnover and on-chain series are included when reuse terms have been checked. Indicative JPY conversions, observed spot prices and comparable usage metrics retain their units and observation times. Missing values and dates remain missing.')
-    schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは毎時、量子関連の一次情報は日次で確認します。各出典の公表時刻や取得障害により欠測や遅延が生じます。過去検証は時系列分割と評価窓の重複除外を行い、前向き検証は別集計です。'
-                if ja else 'Market observations and signal results use six-hour refresh slots. Official news is checked hourly and primary sources on quantum readiness are checked daily. Publisher schedules and retrieval failures can produce gaps. Historical studies split observations by time and exclude overlapping windows. Prospective results are reported separately.')
+    schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは約20分間隔、量子関連の一次情報は日次で確認します。出典や実行基盤の状況により遅延・欠測が生じます。過去検証は時系列で分割して評価期間の重複を除き、前向き検証は別に集計します。'
+                if ja else 'Market observations and signals use six-hour refresh slots. News checks are scheduled about every 20 minutes, and primary sources on quantum readiness are checked daily. Source and runner delays can produce gaps. Historical studies split by time and exclude overlapping windows. Prospective results are reported separately.')
     authors = ('BTC、SOL、XRP、SUI、ETHの量子耐性比較は、Mike05102が運営するCrypto Intelligenceの編集資料です。日英の要約作成と一次資料の照合にAI支援を使用しています。独立査読は実施していません。'
                if ja else 'Crypto Intelligence, operated by Mike05102, publishes the BTC, SOL, XRP, SUI and ETH quantum-readiness comparison. Its Japanese and English summaries and primary-source checks use AI assistance. The comparison has not been independently peer reviewed.')
     verification = ('仕様草案やプロジェクト公式発表の記述を照合し、草案、試験、本番での機能対応、利用者の鍵移行を区別します。公表日と目標時期を分け、日程の確定や稼働を資料で確認できない場合はその旨を記載します。自動取得は新着資料の確認に使い、要約の正確性を保証するものではありません。'
@@ -106,6 +107,17 @@ def write_policies(output, origin, public, *, analytics=False, ads=False):
                 headings += f'<section class="motion-panel"><h2>{label}</h2><p>{description}</p></section>'
             if slug == 'terms':
                 headings += research_policy(language, base)
+                if public:
+                    ja = language == 'ja'
+                    title = 'サイト協賛のお問い合わせ' if ja else 'Website sponsorship inquiries'
+                    prompt = ('企業・団体名、公式サイト、掲載したい内容の概要をご記入ください。メールアドレス、個人情報、支払い情報は記入しないでください。'
+                              if ja else 'Provide your organization name, official website and a short description of the proposed sponsorship. Leave out email addresses, personal information and payment details.')
+                    url = CONTACT + '/new?' + urlencode({'title': title, 'body': prompt})
+                    policy = ('サイトの運営を支援する協賛のご相談を受け付けます。掲載する場合は広告・協賛と明示し、協賛先は編集内容や分析結果に関与しません。'
+                              if ja else 'We accept inquiries about sponsorship to support the site. Any placement will be labeled as sponsored. Sponsors have no role in editorial decisions or analysis results.')
+                    label = '協賛の相談を投稿する（公開GitHub）' if ja else 'Start a sponsorship inquiry (public GitHub)'
+                    headings += (f'<section class="motion-panel" id="sponsorship"><h2>{title}</h2>'
+                                 f'<p>{policy}</p><p>{prompt}</p><p><a href="{escape(url, quote=True)}">{label}</a></p></section>')
             noindex = '' if public else '<meta name="robots" content="noindex,nofollow">'
             localized_contact = 'Contact and corrections (public GitHub)' if language == 'en' else '問い合わせ・訂正窓口（公開GitHub）'
             description = DESCRIPTIONS[slug][language]

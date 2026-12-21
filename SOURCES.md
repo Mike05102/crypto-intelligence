@@ -2,6 +2,8 @@
 
 確認日 2026-12-02。取得・分析・公開の対象は `ci/sources.py` に登録した完全一致のHTTPSエンドポイント。入力ごとの許可条件を変更した場合は、同じ台帳と試験を更新する。
 
+- CI-NEWS01。Crypto@SECのスタッフ文書一覧からノーアクションレターの公表日と原文リンクを確認し、本文・第三者資料を転載せず独自の日英要約を掲載する。公表時刻がない資料は日付のまま保持する。 [Crypto@SEC](https://www.sec.gov/featured-topics/crypto-task-force/cryptosec) · [米政府著作物の条件](https://www.law.cornell.edu/uscode/text/17/105)
+
 | ソース | 根拠と帰属 | 対象・限界 |
 | --- | --- | --- |
 | 金融庁 暗号資産交換業者登録一覧 | [金融庁ウェブサイト利用ルール](https://www.fsa.go.jp/rules/)、PDL 1.0。金融庁の資料をもとに当サイトが記号・業者情報を抽出・整形。 | [登録一覧Excel](https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx)。登録上の取扱記載。現在の購入可否や価格の裏付けには使わない。 |
