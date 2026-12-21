@@ -20,6 +20,13 @@ def new_priority_stories(previous, current):
     return [row for row in current.get('edition', []) if row['priority'] and row['url'] not in existing]
 
 
+def pending_stories(previous, current, pending):
+    awaiting = {row['url'] for row in pending} | {
+        row['url'] for row in new_priority_stories(previous, current)
+    }
+    return [row for row in current.get('edition', []) if row['priority'] and row['url'] in awaiting]
+
+
 def on_publication(previous, current, verified_at):
     dated = [datetime.fromisoformat(row['date']) for row in new_priority_stories(previous, current)]
     timed = [stamp for stamp in dated if stamp.tzinfo and timedelta(0) <= verified_at - stamp <= timedelta(days=3)]
@@ -68,26 +75,51 @@ def notify_indexnow(paths):
         return 'unavailable'
 
 
-if __name__ == '__main__':
-    previous, current = map(Path, sys.argv[1:])
-    prior = json.loads(previous.read_bytes()) if previous.is_file() else {}
-    current = json.loads(current.read_bytes())
+def read_state(path, default):
+    return json.loads(path.read_bytes()) if path.is_file() else default
+
+
+def prepare(previous, current, delivery):
+    prior = read_state(previous, {})
     if not prior.get('edition'):
         for source in prior.get('sources', {}).values():
             prior.setdefault('edition', []).extend(source['items'])
+    rows = pending_stories(prior, current, read_state(delivery, []))
+    pending = [{key: row[key] for key in ('url', 'date', 'priority')} for row in rows]
+    delivery.write_text(json.dumps(pending, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+def verify(current, delivery):
+    stories = read_state(delivery, [])
+    edition = {'edition': stories}
     print('Priority stories, verified on the public feed')
-    print(json.dumps(on_publication(prior, current, datetime.now(timezone.utc))))
-    stories = new_priority_stories(prior, current)
+    print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
     receipts = canonical_receipts(current['checked_at'], stories)
-    if stories and not all(receipts.values()):
-        # The fallback HTML and the new edition can coexist briefly in cache.
-        sleep(35)
+    for delay in (25, 50):
+        if not stories or all(receipts.values()):
+            break
+        sleep(delay)
         receipts = canonical_receipts(current['checked_at'], stories)
     print('Hourly news edition on both canonical pages')
     print(json.dumps(receipts))
-    if all(receipts.values()):
-        print('Priority stories, verified on both canonical pages')
-        summary = on_publication(prior, current, datetime.now(timezone.utc))
-        print(json.dumps(summary))
-        if stories:
-            print('IndexNow:', notify_indexnow(receipts))
+    if not all(receipts.values()):
+        print('::warning::The latest edition or its priority headlines could not be verified on both canonical pages. Pending stories stay queued.')
+        return
+    print('Priority stories, verified on both canonical pages')
+    print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
+    if stories:
+        print('IndexNow:', notify_indexnow(receipts))
+        delivery.write_text('[]\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    action, path, pending, *extras = sys.argv[1:]
+    current = json.loads(Path(path).read_bytes())
+    delivery = Path(pending)
+    if action == 'prepare':
+        previous, = extras
+        prepare(Path(previous), current, delivery)
+    elif action == 'verify':
+        verify(current, delivery)
+    else:
+        raise SystemExit('Expected prepare or verify')

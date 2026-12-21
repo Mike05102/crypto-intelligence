@@ -42,9 +42,11 @@
 
 `image.url` は3枠の横並びPNG。`expires_at`、`observation_ids`、`sha256` は素材と同じ観測を使っていることの照合に使用する。`image` が空または期限切れの場合は個別の適格データまたは研究素材を使用する。公開ブランチに保持するPNGは最大8件、1枚96 KiB以下。`post` の価格と出来高の観測時刻は個別に記載し、公式発表が確認できた銘柄には `news_post` の日英追記を添える。
 
-IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLをIndexNowへ通知する。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
+IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLを参加検索エンジンへ通知する。Googleへの直接通知には使わない。Google向けには日英の初期HTML、内部リンク、canonical・hreflang、既存サイトマップと通常の自動クロールを使う。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
 
 既存のニュース定刻実行は2系統で約30分間隔の取得を目指し、25分未満の重複実行を省く。日英のcanonicalニュースページは同じ公開索引の短い記事一覧から初期HTMLを組み立て、取得できない場合はビルド時の掲載分を返す。定刻ジョブは重要記事の公表から公開確認までの60分達成件数を記録する。時刻不明と記事未検出は別集計とし、未検出の重要ニュース全体に対する捕捉率は推定しない。新規の重要記事を日英両ページで確認できた場合にのみ、2 URLをIndexNowへ通知する。
+
+定期運用では、ニュースページの新着と公開確認時刻を確認する。検索改善の判断には、取得可能なSearch Consoleの日本・米国モバイル向け表示回数、クリック、掲載順位と、別途測定した訪問数を使う。未取得の値やIndexNowの受付を順位・流入実績として記録しない。
 
 AI検索の取得調査では、検索用のOAI-SearchBot、PerplexityBot、Googlebot、Bingbotと、回答時の取得に使われるChatGPT-User・Perplexity-Userを確認する。robots.txtの公開指定と、Cloudflare側の管理ルール・チャレンジ、実際のAI回答の引用先を個別に確認する。公開ページの応答試験には検索用UAを使い、真正ボットの判定はCloudflareのAI Crawl Controlやイベント記録で確認する。学習用エージェントの設定やサイト全体の保護はこの確認で変更しない。 [OpenAIのクローラー](https://platform.openai.com/docs/bots) · [GoogleのAI検索](https://developers.google.com/search/docs/appearance/ai-features) · [Perplexityのクローラー](https://docs.perplexity.ai/docs/resources/perplexity-crawlers) · [Cloudflare AI Crawl Control](https://developers.cloudflare.com/ai-crawl-control/)
 
@@ -79,6 +81,8 @@ Cloudflare PagesのProductionで、ビルドと実行時の両方に既存の `C
 
 配信対象の日英ホームに、Google公式スクリプトと本文末尾の広告ユニット1枠を追加する。GoogleのCSP仕様に従って応答ごとにnonceを発行し、広告を含むHTMLはキャッシュしない。検証用の `revision` 付きURLは静的HTMLを返す。停止時は `CI_ADSENSE_SITE_READY` を外して再公開するとホームの通常リクエストにFunctionsを使用しない。稼働時はCloudflareの無料Functions枠内で運用し、上限到達時に静的HTMLを配信する設定を使用する。 [GoogleのCSP手順](https://support.google.com/adsense/answer/16283098) · [Googleの欧州メッセージ](https://support.google.com/adsense/answer/10960768) · [Pagesの無料枠と静的配信](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)
 
+承認後の確認順序は、まず `node tests/adsense.mjs` で承認・CMP・地域の制御を確認し、日本限定で配信を始める。通常URLの日英ホームで広告枠1つ、地域外の応答で広告スクリプトが配信されないこと、プライバシー表示を確認する。欧州向けに広げる場合はGoogleのプレビューで同意・拒否・選択変更を確認する。配信開始はAdSenseの広告表示回数、収益発生はAdSenseの収益レポートで個別に判定する。検証で表示や同意に問題が見つかった場合はProductionの `CI_ADSENSE_SITE_READY` を外して配信を停止する。
+
 ### AdSenseのサイト追加条件の再確認
 
 GoogleはPublic Suffix Listに掲載されるプラットフォームのサブドメインを「サイト」の対象に挙げている。2026年12月3日に公式リストで `pages.dev` の掲載を再確認した。したがって `crypto-intelligence.pages.dev` は公開されているホスト名の条件を満たす。アカウント上の追加受付、所有確認、コンテンツ審査は別の段階となる。
@@ -112,7 +116,9 @@ Search Consoleのサイトマップ取得状態は対象プロパティの最終
 
 ### 公式ニュースの独立更新
 
-毎時17分は `verify.yml` から、47分は `news.yml` の定刻実行から同じ取得処理を起動する。公開確認から45分が経過した場合、または前回確認から25分以上経過し、取得成功元・速報価格・TOP3の配信に欠落があるか、画像の有効期限が15分以内に迫っている場合に取得する。GitHubの定刻実行が起動しない場合の監視は `python -m ci.refresh_watch recover` で、公開JSONが古いときだけ標準の認証済みGitHub CLIから `news.yml` の鮮度監視モードを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+毎時17分は `verify.yml` から、47分は `news.yml` の定刻実行から同じ取得処理を起動する。定刻実行では既存索引が25分以上経過している場合や全出典の取得に失敗した場合に再取得する。GitHub側の起動遅延に備える既存監視 `python -m ci.refresh_watch recover` は、ニュースが45分以上古い場合などに、標準の認証済みGitHub CLIから既存ジョブを起動する。公開状態の読み取りは `python -m ci.refresh_watch check`。定刻実行、監視、6時間枠からの復旧は公開実行IDと受付理由で区別する。 [GitHubの定刻実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+重要記事の日英反映が確認できない場合は、キャッシュ更新を待って25秒後とさらに50秒後に再確認する。確認できない記事は `news-index` の `news-delivery-pending.json` に残し、次の定刻取得で、引き続きニュースページの掲載対象となっている記事を再確認する。発表時刻付きの60分達成件数は日英両ページの掲載を初めて確認した時刻で集計し、日付のみの記事は別集計とする。
 
 公式索引、量子耐性の日次確認、投稿素材、出来高の6時間枠を `news-index` に保存する。公式索引は256 KiB、6時間履歴は90日・2 MiBを上限とし、更新コミットには `[CF-Pages-Skip]` を付ける。公開検証はコミット固定URLと公開ブランチのニュース・TOP3を照合する。公開ブランチの一方のURLに古い内容が残る場合は、ブラウザと監視がもう一方のURLの公開時刻を照合する。市場の6時間更新では未収録枠を取り込み、日次基準枠と取得時点付きネットワーク観測を年別に保存する。市場の復旧判定はGitHub上の記録と公開スナップショットの実行IDを照合する。記録から25分たって公開が確認できない場合は枠内で1回再デプロイする。 [Cloudflareのデプロイ省略設定](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
 

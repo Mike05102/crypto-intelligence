@@ -83,9 +83,11 @@ jobs:
           branch='refs/heads/news-index'
           target="$RUNNER_TEMP/news-index"
           previous="$RUNNER_TEMP/prior-news.json"
+          pending="$target/news-delivery-pending.json"
           if [[ -f "$target/official-news.json" ]]; then cp "$target/official-news.json" "$previous"; fi
           python -m ci.official_news "$target/official-news.json"
-          git -C "$target" add official-news.json news-edition.json turnover-observations.json official-listings.json market-posts.json
+          python -m ci.news_timing prepare "$target/official-news.json" "$pending" "$previous"
+          git -C "$target" add official-news.json news-edition.json news-delivery-pending.json turnover-observations.json official-listings.json market-posts.json
           if [[ -d "$target/market-post-art" ]]; then
             git -C "$target" add -A market-post-art
           fi
@@ -129,7 +131,12 @@ jobs:
           done
           [[ "$edge_ready" == true ]]
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
-          python -m ci.news_timing "$previous" "$target/official-news.json" >> "$GITHUB_STEP_SUMMARY"
+          python -m ci.news_timing verify "$target/official-news.json" "$pending" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! git -C "$target" diff --quiet -- news-delivery-pending.json; then
+            git -C "$target" add news-delivery-pending.json
+            git -C "$target" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '[CF-Pages-Skip] Record verified news delivery'
+            git -C "$target" push origin "HEAD:$branch"
+          fi
           jq -r '"News sources: \(.news_health.retrieved)/\(.news_health.expected)\nNewest time-stamped story: \(.publication.newest_at // "none")\nVerified last 72h: \(.news_health.verified_past_72h)\nFirst retrieved within 2h: \(.news_health.retrieved_within_two_hours)"' \
             "$target/official-news.json" >> "$GITHUB_STEP_SUMMARY"
           if [[ $(jq -r '.news_health.retrieved' "$target/official-news.json") == 0 ]]; then

@@ -5,11 +5,12 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
-from ci.news_timing import on_publication
+from ci.news_timing import on_publication, prepare, verify
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
@@ -44,6 +45,27 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_unverified_priority_delivery_survives_next_edition(self):
+        story = dict(url='https://example.invalid/notice', date='2026-12-21T00:00:00Z', priority=True)
+        current = {'edition': [story], 'checked_at': '2026-12-21T00:09:00Z'}
+        with TemporaryDirectory() as directory:
+            previous, pending = (Path(directory) / name for name in ('previous.json', 'pending.json'))
+            prepare(previous, current, pending)
+            previous.write_text(json.dumps(current))
+            with patch('ci.news_timing.canonical_receipts', return_value={'/news/': True, '/en/news/': False}) as receipts, \
+                 patch('ci.news_timing.sleep'), patch('ci.news_timing.notify_indexnow') as notify, patch('builtins.print'):
+                verify(current, pending)
+                self.assertEqual(receipts.call_count, 3)
+                notify.assert_not_called()
+            prepare(previous, current, pending)
+            self.assertEqual(json.loads(pending.read_text()), [story])
+            with patch('ci.news_timing.canonical_receipts', return_value={'/news/': True, '/en/news/': True}), \
+                 patch('ci.news_timing.notify_indexnow') as notify, patch('builtins.print'):
+                verify(current, pending)
+                verify(current, pending)
+                notify.assert_called_once()
+            self.assertEqual(json.loads(pending.read_text()), [])
+
     def test_licensed_enforcement_retains_reporting_date_and_source_credit(self):
         now = datetime(2026, 12, 18, 13, tzinfo=timezone.utc)
         link = 'https://www.justice.gov/usao-sdny/pr/cash-app-operator-block-charged-violating-bank-secrecy-act'
