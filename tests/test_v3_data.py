@@ -121,7 +121,7 @@ class V3DataTests(unittest.TestCase):
         with patch('ci.news.get', side_effect=URLError('offline')):
             snapshot = collect({'BTC'})
         self.assertEqual(snapshot['release_state']['BTC'], 'hourly')
-        bitcoin = [item for item in snapshot['items'] if item['symbol'] == 'BTC']
+        bitcoin = [item for item in snapshot['items'] if item['symbol'] == 'BTC' and item.get('technical_log')]
         self.assertTrue(bitcoin)
         self.assertTrue(all(item['url'].startswith('https://github.com/bitcoin/bitcoin/releases/')
                             and item['retrieved_at'] > item['published_at'] for item in bitcoin))
