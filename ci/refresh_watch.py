@@ -29,9 +29,9 @@ def current_slot(now):
     return f'v2:{now:%Y-%m-%d}/{now.hour // 6}'
 
 
-def news_due(index, posts, now):
+def news_due(index, posts, now, *, max_age=NEWS_MAX_AGE):
     checked = timestamp(index.get('checked_at'))
-    if not checked or not timedelta(0) <= now - checked < NEWS_MAX_AGE:
+    if not checked or not timedelta(0) <= now - checked < max_age:
         return True
     health = index.get('news_health') or {}
     if health.get('expected') and not health.get('retrieved'):
@@ -111,6 +111,7 @@ def main():
     local = commands.add_parser('news')
     local.add_argument('index')
     local.add_argument('posts')
+    local.add_argument('--scheduled', action='store_true')
     market = commands.add_parser('market')
     market.add_argument('receipt')
     commands.add_parser('check')
@@ -118,7 +119,8 @@ def main():
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.mode == 'news':
-        print(str(news_due(read_file(args.index), read_file(args.posts), now)).lower())
+        max_age = RETRY_DELAY if args.scheduled else NEWS_MAX_AGE
+        print(str(news_due(read_file(args.index), read_file(args.posts), now, max_age=max_age)).lower())
     elif args.mode == 'market':
         snapshot = get_json(SITE + '/snapshot.json', 64 * 1024)
         print(str(market_due(snapshot, now, committed=read_file(args.receipt))).lower())

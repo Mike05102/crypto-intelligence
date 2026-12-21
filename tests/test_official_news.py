@@ -9,11 +9,12 @@ from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
+from ci.news_timing import on_publication
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import BASE_NEWS, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, BITMINER_ENFORCEMENT, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -31,6 +32,8 @@ ISSUER = json.dumps({'cik': '0001050446', 'filings': {'recent': {
 def payload(url):
     if url == FEDERAL_REGISTER_CRYPTO:
         return b'{"results":[]}'
+    if url == BITMINER_ENFORCEMENT:
+        return b'{"license":{"url":"https://creativecommons.org/licenses/by/4.0/"},"fields":["date","agency","document"],"rows":[]}'
     if url in PROJECT_FEEDS.values() or url in (ETH_MEETINGS, SOLANA_PROPOSALS):
         return b'[]'
     if url == STRATEGY_FILINGS:
@@ -41,6 +44,32 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_licensed_enforcement_retains_reporting_date_and_source_credit(self):
+        now = datetime(2026, 12, 18, 13, tzinfo=timezone.utc)
+        link = 'https://www.justice.gov/usao-sdny/pr/cash-app-operator-block-charged-violating-bank-secrecy-act'
+        ledger = {'license': {'url': 'https://creativecommons.org/licenses/by/4.0/'},
+                  'fields': ['date', 'agency', 'document'],
+                  'rows': [['2026-12-17', 'DOJ', link], ['2026-12-19', 'DOJ', link],
+                           ['2026-12-18', 'DOJ', 'https://example.invalid/announcement']]}
+        def fetch(url, _):
+            return (json.dumps(ledger).encode() if url == BITMINER_ENFORCEMENT else payload(url), now.isoformat())
+        report = refresh({}, now, fetch)
+        self.assertEqual(report['publication']['confirmed_past_24h'], 0)
+        story, = report['edition']
+        self.assertEqual((story['url'], story['date']), (link, '2026-12-17'))
+        self.assertIn('Bitminer.io', story['publisher'][1])
+        self.assertIn('964 million', story['change'][1])
+        self.assertEqual(on_publication({}, report, now)['priority_new_date_only'], 1)
+
+    def test_speed_uses_first_verified_publication_and_excludes_date_only(self):
+        now = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
+        rows = [dict(url=str(i), date=stamp, priority=True) for i, stamp in enumerate(
+            ('2026-12-21T11:00:00+00:00', '2026-12-21T10:59:00+00:00', '2026-12-21',
+             '2026-12-21T11:30:00+00:00'))]
+        result = on_publication({'edition': rows[-1:]}, {'edition': rows}, now)
+        self.assertEqual(result, dict(priority_new_timed_past_72h=2, public_within_60m=1,
+                                      slowest_minutes=61, priority_new_date_only=1))
+
     def test_strategy_submissions_preserve_acceptance_time_and_exclude_unrelated_filings(self):
         body = json.loads(ISSUER)
         body['filings']['recent'] = {

@@ -44,6 +44,8 @@
 
 IndexNowの公開認証キーは `web/c299903fff1c97381b6cec5dc4f45e9e.txt`。本番でキー本文を照合してから、更新した本番canonical URLをIndexNowへ通知する。受理と検索への掲載は別に確認する。 [IndexNow仕様](https://www.indexnow.org/documentation)
 
+既存のニュース定刻実行は2系統で約30分間隔の取得を目指し、25分未満の重複実行を省く。日英のcanonicalニュースページは同じ公開索引の短い記事一覧から初期HTMLを組み立て、取得できない場合はビルド時の掲載分を返す。定刻ジョブは重要記事の公表から公開確認までの60分達成件数を記録する。時刻不明と記事未検出は別集計とし、未検出の重要ニュース全体に対する捕捉率は推定しない。新規の重要記事を日英両ページで確認できた場合にのみ、2 URLをIndexNowへ通知する。
+
 AI検索の取得調査では、検索用のOAI-SearchBot、PerplexityBot、Googlebot、Bingbotと、回答時の取得に使われるChatGPT-User・Perplexity-Userを確認する。robots.txtの公開指定と、Cloudflare側の管理ルール・チャレンジ、実際のAI回答の引用先を個別に確認する。公開ページの応答試験には検索用UAを使い、真正ボットの判定はCloudflareのAI Crawl Controlやイベント記録で確認する。学習用エージェントの設定やサイト全体の保護はこの確認で変更しない。 [OpenAIのクローラー](https://platform.openai.com/docs/bots) · [GoogleのAI検索](https://developers.google.com/search/docs/appearance/ai-features) · [Perplexityのクローラー](https://docs.perplexity.ai/docs/resources/perplexity-crawlers) · [Cloudflare AI Crawl Control](https://developers.cloudflare.com/ai-crawl-control/)
 
 1. Google AdSenseにログインし、本番 `crypto-intelligence.pages.dev` を追加する。Googleが求める認証、運営者・支払い・本人情報の登録を行う。

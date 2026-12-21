@@ -23,7 +23,7 @@ from ci.share_art import POST_ART_DIR, save_top3_image
 from ci.quantum import watch as watch_quantum
 from ci.reference import collect as collect_rate, quote_conversion
 from ci.sol_turnover import collect as collect_sol
-from ci.sources import (BASE_NEWS, BITBANK_NEWS, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
+from ci.sources import (BASE_NEWS, BITBANK_NEWS, BITMINER_CREDIT, BITMINER_ENFORCEMENT, BOE_NEWS, BOJ_NEWS, BTC_BULLETINS, CFTC_NEWS, ECB_NEWS, EF_NEWS, ETH_MEETINGS, FED_NEWS,
                         FEDERAL_REGISTER_CRYPTO, FSA, FSA_EN_NEWS, FSA_NEWS, GMO_NEWS, HOURLY_RELEASE_ASSETS, OCC_NEWS, OPTECH_NEWS, RELEASE_FEEDS,
                         RELEASE_REPOSITORIES, SEC_LITIGATION, SEC_NEWS, SEC_STATEMENTS, SESC_ENFORCEMENT, SOLANA_NEWS, SOLANA_PROPOSALS,
                         SOLANA_PROPOSALS_REPO, SOL_TURNOVER, SOURCES,
@@ -79,7 +79,7 @@ URLS = ({name: config[0] for name, config in FEEDS.items()} | PROJECT_FEEDS
         | {name: config[0] for name, config in BRIEF_FEEDS.items()}
         | {name: config[0] for name, config in EXCHANGES.items()}
         | {'MSTR': STRATEGY_FILINGS, 'OPTECH': OPTECH_NEWS, 'ETH-PM': ETH_MEETINGS, 'SOL-SIMD': SOLANA_PROPOSALS,
-           'FEDERAL-REGISTER': FEDERAL_REGISTER_CRYPTO})
+           'FEDERAL-REGISTER': FEDERAL_REGISTER_CRYPTO, 'BITMINER': BITMINER_ENFORCEMENT})
 NOTES = {
     'https://coin.z.com/jp/news/2026/12/16867': (
         'GMOコイン、取引サービスの障害を公表し同日復旧', 'GMO Coin reports a trading outage and same-day recovery'),
@@ -124,6 +124,8 @@ def catalog():
                       name=['Solana改善提案', 'Solana Improvement Documents']))
     feeds.append(dict(id='FEDERAL-REGISTER', host='www.federalregister.gov', asset='', category='regulation',
                       name=['米連邦官報', 'U.S. Federal Register']))
+    feeds.append(dict(id='BITMINER', host='www.justice.gov', asset='', category='regulation',
+                      name=['米司法省（Bitminer.io収録）', 'U.S. Justice Department (indexed by Bitminer.io)']))
     return [dict(row, source=URLS[row['id']], terms=SOURCES[URLS[row['id']]]['terms']) for row in feeds]
 
 
@@ -309,6 +311,13 @@ def ethereum_meetings(body, retrieved_at):
 
 
 OPTECH_EDITORIAL = {
+    '436': (
+        ('Bitcoin Optechが2026年の技術動向を振り返る', 'Bitcoin Optech reviews Bitcoin development in 2026'),
+        ('Bitcoin Optechがビットコインとライトニングの技術動向をまとめた年次特集を公開しました。',
+         'Bitcoin Optech published its annual review of Bitcoin and Lightning development.'),
+        ('稼働中の機能と提案段階の変更を分けて確認できます。',
+         'It helps readers distinguish features already in use from proposals still under discussion.'),
+    ),
     '435': (
         ('ビットコインの署名を更新する新しい提案', 'A proposal to upgrade Bitcoin signatures'),
         ('開発者グループは、既存の署名とは別に、ハッシュ関数を使う耐量子署名で資金を移せる設計を示しました。',
@@ -327,7 +336,7 @@ def optech_newsletters(body, retrieved_at):
     result = {}
     for entry in root.findall('{*}entry'):
         title = entry.findtext('{*}title', '')
-        issue = re.fullmatch(r'Bitcoin Optech Newsletter #(\d+)', title)
+        issue = re.fullmatch(r'Bitcoin Optech Newsletter #(\d+)(?:: .+)?', title)
         if not issue:
             continue
         url = next((link.get('href', '') for link in entry.findall('{*}link') if link.get('rel') == 'alternate'), '')
@@ -348,6 +357,60 @@ def optech_newsletters(body, retrieved_at):
             row['title_ja'], row['title'] = headline
         result[url] = row
     return result
+
+
+def bitminer_enforcement(body, retrieved_at):
+    ledger = json.loads(body)
+    if ledger['license']['url'] != 'https://creativecommons.org/licenses/by/4.0/':
+        raise ValueError('Unexpected Bitminer ledger licence')
+    fields = ledger['fields']
+    columns = [fields.index(key) for key in ('date', 'agency', 'document')]
+    today = datetime.fromisoformat(retrieved_at).date()
+    result = {}
+    for row in ledger['rows']:
+        day, agency, url = (row[index] for index in columns)
+        if agency != 'DOJ' or not re.fullmatch(r'https://www\.justice\.gov/(?:opa|usao-[a-z]+?)/pr/[a-z0-9-]+', url):
+            continue
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) or not today - timedelta(days=14) <= datetime.fromisoformat(day).date() <= today:
+            continue
+        if url.endswith('/cash-app-operator-block-charged-violating-bank-secrecy-act'):
+            title = ('米司法省、Cash App運営会社の資金洗浄対策を巡る合意を発表', 'U.S. Justice Department announces agreement with Cash App operator')
+            change = ('Blockは資金洗浄対策の不備を巡り、9億6400万ドル超の支払いと対策の見直しを含む訴追延期合意を結びました。',
+                      'Block entered a deferred prosecution agreement involving more than $964 million and changes to its anti-money-laundering program.')
+            why = ('暗号資産にも対応する決済サービスの管理体制に関わる事例です。',
+                   'The case concerns compliance at a payment service that also supports crypto.')
+        else:
+            title = ('米司法省が暗号資産関連の事件を公表', 'U.S. Justice Department publishes a crypto-related case')
+            change = ('暗号資産に関連する米司法省の公表資料が、Bitminer.ioの台帳に登録されました。',
+                      'Bitminer.io indexed a U.S. Justice Department release on a crypto-related case.')
+            why = ('訴追、合意、判決では手続きの意味が異なります。現在の段階は一次資料で確認できます。',
+                   'Charges, agreements, and judgments are different procedural steps. Check the primary document for the stage.')
+        result[url] = dict(url=url, published_at=day, retrieved_at=retrieved_at, date_kind='date',
+                           title_ja=title[0], title=title[1], category='regulation', change=change, why=why,
+                           credit=BITMINER_CREDIT, priority=title[0].startswith('米司法省、Cash App'))
+    return result
+
+
+def news_edition(sources, now):
+    articles = {}
+    for feed in catalog():
+        for row in sources.get(feed['id'], {}).get('items', []):
+            if not row.get('change') or not row.get('why') or row.get('technical_log'):
+                continue
+            date = row['published_at'][:10] if row.get('date_kind') == 'date' else row['published_at']
+            published = datetime.fromisoformat(date)
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            if not now - timedelta(days=14) <= published <= now:
+                continue
+            url = item_key(row['url'])
+            article = dict(url=url, date=date, publisher=feed['name'],
+                           title=[row['title_ja'], row['title']], change=row['change'], why=row['why'],
+                           symbols=sorted(set(row.get('symbols', ())) | ({feed['asset']} if feed['asset'] else set())),
+                           priority=row.get('priority', True), credit=row.get('credit'))
+            if url not in articles or (articles[url]['credit'] and not article['credit']):
+                articles[url] = article
+    return sorted(articles.values(), key=lambda row: (row['date'], row['priority'], row['url']), reverse=True)[:12]
 
 
 def strategy_filings(body, retrieved_at):
@@ -443,6 +506,8 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
                 current = optech_newsletters(body, retrieved_at)
             elif name == 'FEDERAL-REGISTER':
                 current = federal_register(body, retrieved_at)
+            elif name == 'BITMINER':
+                current = bitminer_enforcement(body, retrieved_at)
             else:
                 _, domain, terms, categories = FEEDS[name]
                 current = entries(body, domain, terms, retrieved_at, categories, feed=name, match_assets=match_assets)
@@ -472,7 +537,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     recent = {item_key(row['url']) for name, source in sources.items() if name not in PROJECT_FEEDS
               for row in source['items'] if row.get('date_kind') != 'date'
               and now - timedelta(days=1) <= datetime.fromisoformat(row['published_at']) <= now}
-    report = dict(version=1, checked_at=now.isoformat(), sources=sources,
+    report = dict(version=1, checked_at=now.isoformat(), sources=sources, edition=news_edition(sources, now),
                   publication=dict(newest_at=max(published, default=None), confirmed_past_24h=len(recent)))
     story_rows = {item_key(item['url']): item for name, source in sources.items()
                   if name not in PROJECT_FEEDS for item in source['items']
@@ -627,6 +692,9 @@ def main():
     temp = path.with_suffix('.tmp')
     temp.write_text(body, encoding='utf-8')
     temp.replace(path)
+    edition = {key: report[key] for key in ('checked_at', 'edition')}
+    path.with_name('news-edition.json').write_text(
+        json.dumps(edition, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     print('Checked at', report['checked_at'], 'publication', report['publication'])
     print({name: dict(status=source['status'], items=len(source['items']), last_success=source['last_success'])
            for name, source in report['sources'].items()})

@@ -35,6 +35,7 @@ jobs:
         id: prepare
         env:
           CHECK_FRESHNESS: ${{ github.event_name == 'schedule' || inputs.watchdog }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
           set -euo pipefail
           branch='refs/heads/news-index'
@@ -48,7 +49,9 @@ jobs:
                 for file in official-news.json market-posts.json; do
                   git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file" || rm -f "$RUNNER_TEMP/$file"
                 done
-                if [[ $(python -m ci.refresh_watch news "$RUNNER_TEMP/official-news.json" "$RUNNER_TEMP/market-posts.json") == false ]]; then
+                args=()
+                if [[ "$SCHEDULED" == true ]]; then args+=(--scheduled); fi
+                if [[ $(python -m ci.refresh_watch news "$RUNNER_TEMP/official-news.json" "$RUNNER_TEMP/market-posts.json" "${args[@]}") == false ]]; then
                   echo 'The news, price and TOP3 files are recent.'
                   exit 0
                 fi
@@ -79,8 +82,10 @@ jobs:
           started=$(date -u +%s)
           branch='refs/heads/news-index'
           target="$RUNNER_TEMP/news-index"
+          previous="$RUNNER_TEMP/prior-news.json"
+          if [[ -f "$target/official-news.json" ]]; then cp "$target/official-news.json" "$previous"; fi
           python -m ci.official_news "$target/official-news.json"
-          git -C "$target" add official-news.json turnover-observations.json official-listings.json market-posts.json
+          git -C "$target" add official-news.json news-edition.json turnover-observations.json official-listings.json market-posts.json
           if [[ -d "$target/market-post-art" ]]; then
             git -C "$target" add -A market-post-art
           fi
@@ -112,7 +117,10 @@ jobs:
                  cmp -s "$target/official-news.json" "$RUNNER_TEMP/public-edge-news.json" &&
                  curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' \
                    "$root/market-posts.json" -o "$RUNNER_TEMP/public-edge-posts.json" &&
-                 cmp -s "$target/market-posts.json" "$RUNNER_TEMP/public-edge-posts.json"; then
+                 cmp -s "$target/market-posts.json" "$RUNNER_TEMP/public-edge-posts.json" &&
+                 curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' \
+                   "$root/news-edition.json" -o "$RUNNER_TEMP/public-edge-edition.json" &&
+                 cmp -s "$target/news-edition.json" "$RUNNER_TEMP/public-edge-edition.json"; then
                 echo "Verified the public $alias news and TOP3 files."
                 edge_ready=true
                 break 2
@@ -121,6 +129,7 @@ jobs:
           done
           [[ "$edge_ready" == true ]]
           echo "Verified $revision at $(date -u +%FT%TZ), $(( $(date -u +%s) - started )) seconds after the refresh step started."
+          python -m ci.news_timing "$previous" "$target/official-news.json" >> "$GITHUB_STEP_SUMMARY"
           jq -r '"News sources: \(.news_health.retrieved)/\(.news_health.expected)\nNewest time-stamped story: \(.publication.newest_at // "none")\nVerified last 72h: \(.news_health.verified_past_72h)\nFirst retrieved within 2h: \(.news_health.retrieved_within_two_hours)"' \
             "$target/official-news.json" >> "$GITHUB_STEP_SUMMARY"
           if [[ $(jq -r '.news_health.retrieved' "$target/official-news.json") == 0 ]]; then

@@ -136,6 +136,8 @@ GMO_NEWS = 'https://coin.z.com/jp/news/feed/'
 ZAIF_NEWS = 'https://corp.zaif.jp/info/rss.xml'
 BTC_BULLETINS = 'https://bitcoincore.org/en/rss.xml'
 STRATEGY_FILINGS = 'https://data.sec.gov/submissions/CIK0001050446.json'
+BITMINER_ENFORCEMENT = 'https://bitminer.io/data/enforcement.json'
+BITMINER_CREDIT = 'https://bitminer.io/ledger/enforcement/'
 SOURCES[ECB_FX] = dict(publisher='European Central Bank', title='Euro foreign exchange reference rates',
     terms='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html',
     license='ECB public statistics reuse policy', reviewed_at='2026-12-02',
@@ -160,6 +162,10 @@ SOURCES[STRATEGY_FILINGS] = dict(publisher='SEC EDGAR / Strategy Inc', title='Of
     terms='https://www.sec.gov/search-filings/edgar-application-programming-interfaces', license='Public EDGAR filing metadata',
     reviewed_at='2026-12-20', attribution='https://www.sec.gov/edgar/browse/?CIK=1050446',
     scope='Issuer, form number, acceptance time and filing link only, with original descriptions; no filing text or images redistributed.')
+SOURCES[BITMINER_ENFORCEMENT] = dict(publisher='Bitminer.io', title='Bitminer.io enforcement ledger',
+    terms='https://bitminer.io/standards/', license='CC BY 4.0 compilation and classifications',
+    reviewed_at='2026-12-21', attribution=BITMINER_CREDIT,
+    scope='Dates, classifications and links to US DOJ announcements only, with credit. Ledger dates do not establish an hour of publication.')
 SOURCES[BTC_BULLETINS] = dict(publisher='Bitcoin Core', title='Bitcoin Core development and security bulletins',
     terms='https://github.com/bitcoin-core/bitcoincore.org/blob/master/LICENSE', license='MIT site repository; publication facts only',
     reviewed_at='2026-12-11', attribution='https://bitcoincore.org/en/',

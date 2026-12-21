@@ -1,7 +1,11 @@
 {
   "version": 1,
   "include": [
-    "/mcp"
+    "/mcp",
+    "/news",
+    "/news/",
+    "/en/news",
+    "/en/news/"
   ],
   "exclude": []
 }

@@ -120,4 +120,6 @@
 
 金融庁の英語RSSと証券取引等監視委員会の勧告RSSを追加監視する。暗号資産に直接関係する公表事実を日英の独自表現で記録し、英訳公開や一覧の更新は新規発表に数えない。速報集計では時刻確認済み件数、日付のみの件数、取得できなかった編集対象を区別する。 [金融庁英語RSS](https://www.fsa.go.jp/en/rss.html) · [証券取引等監視委員会RSS](https://www.fsa.go.jp/sesc/news/rss.html) · [利用条件](https://www.fsa.go.jp/rules/)
 
+Bitminer.ioのCC BY 4.0の執行記録から、米司法省の公表日と一次資料へのリンクを取得する。日英ニュースでは公表日と出典を表示し、Bitminer.ioをリンク付きで明示する。カレンダー日付は時刻付き速報や60分指標に含めない。Bitcoin Optechの特別号は既存のMITライセンスのフィードから収録し、技術報告の公表日を表示する。 [Bitminer.ioの利用条件](https://bitminer.io/standards/) · [Bitcoin Optech](https://bitcoinops.org/en/about/)
+
 Strategyの臨時報告書は、定刻実行で403を記録した旧EDGARフィードに代えて、SECが公開する提出履歴APIを取得する。EDGARの受理時刻、提出番号、対象項目、公式リンクを使う。12月14日の購入に関する独自要約は提出書類で確認。 [SECの提出履歴API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

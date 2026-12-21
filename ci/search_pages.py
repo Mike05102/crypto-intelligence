@@ -502,7 +502,8 @@ def write_news_pages(output, origin, public, market, index):
     for feed in market['news'].get('official_feeds', []):
         for row in index.get('sources', {}).get(feed['id'], {}).get('items', []):
             if row.get('change') and row.get('why') and row.get('title_ja'):
-                records[row['url']] = dict(row, title=[row['title_ja'], row['title']], publisher=feed['name'])
+                records[row['url']] = dict(row, title=[row['title_ja'], row['title']], publisher=feed['name'],
+                                           symbols=[*row.get('symbols', []), *([feed['asset']] if feed['asset'] else [])])
     for row in market['news']['items']:
         if row.get('change') and row.get('why') and row.get('date_kind') != 'observed':
             records[row['url']] = row
@@ -521,24 +522,27 @@ def write_news_pages(output, origin, public, market, index):
     for language, base in (('ja', '/'), ('en', '/en/')):
         ja = language == 'ja'
         lang = int(not ja)
-        title = '仮想通貨ニュース｜公式発表と市場への影響' if ja else 'Crypto News for Japan and Global Markets'
-        description = ('国内取引所の取扱、規制、暗号資産の技術更新を、公式の発表日と出典付きで解説。何が起き、投資家の確認事項がどう変わるかを掲載します。'
-                       if ja else 'Read dated official releases on Japan crypto listings, regulatory moves and global protocol updates, with short explanations and links to the original announcements.')
+        title = '仮想通貨ニュース｜国内取引所・規制・市場の動き' if ja else 'Crypto News: Japan Exchanges, Regulation and Markets'
+        description = ('国内取引所の取扱や送金制限、海外の規制、暗号資産の技術更新を、発表日時と一次資料付きで解説。投資家への影響を簡潔に確認できます。'
+                       if ja else 'Follow crypto transfer restrictions, Japan exchange listings, global regulation and network updates, with publication dates, investor context and primary sources.')
         rows = []
         for date, _, row in articles:
             label = '公式発表' if ja else 'Original announcement'
-            rows.append(f'<section><h2>{escape(row["title"][lang])}</h2><p>{timestamp(date, language)} · '
-                        f'{href(row["url"], label)}</p><p>{escape(row["change"][lang])} '
+            credit = f' · {href(row["credit"], "Bitminer.io")}' if row.get('credit') else ''
+            symbols = ' · ' + escape(' / '.join(sorted(set(row['symbols'])))) if row.get('symbols') else ''
+            rows.append(f'<section data-news-date="{escape(date)}" data-news-url="{escape(row["url"])}">'
+                        f'<h2>{escape(row["title"][lang])}</h2><p>{timestamp(date, language)}{symbols} · '
+                        f'{href(row["url"], label)}{credit}</p><p>{escape(row["change"][lang])} '
                         f'{escape(row["why"][lang])}</p></section>')
         if not rows:
             rows.append('<p>直近14日間に解説を確認できた記事はありません。</p>' if ja else
                         '<p>No explained announcements were verified for the past 14 days.</p>')
-        links = ((base + '#news', 'ニュース一覧（毎時の公式索引）' if ja else 'News dashboard and hourly official index'),
+        links = ((base + '#news', '銘柄別のニュース一覧' if ja else 'Browse news by asset'),
                  (JAPAN_LISTING_PAGES[language], '国内取扱の比較' if ja else 'Compare Japan spot listings'),
                  (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
         body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])}</p>'
-                + ''.join(rows) + sources(links[1:]))
+                + '<!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
         write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='ニュース' if ja else 'Crypto news', page_type='CollectionPage',

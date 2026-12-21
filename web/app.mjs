@@ -636,6 +636,7 @@ function render(market, openingTickers, initialDirect) {
       if (entry.next) body.append(node('p', t(...entry.next)));
       const sources = node('p', null, 'news-links');
       sources.append(link(t('公式資料・出典（外部）', 'Official sources (external)'), entry.url));
+      if (entry.credit === 'https://bitminer.io/ledger/enforcement/') sources.append(' · ', link('Bitminer.io', entry.credit));
       if (names.has(entry.price_context)) sources.append(' · ', link(
         entry.price_context + t('の価格チャート', ' price chart'), '#signals/' + encodeURIComponent(entry.price_context) + '/chart'));
       for (const reference of entry.references ?? []) sources.append(' · ', link(reference.label, reference.url));

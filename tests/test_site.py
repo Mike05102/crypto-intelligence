@@ -109,7 +109,8 @@ class Metadata(unittest.TestCase):
             'CI_ADSENSE_PUBLISHER': 'pub-1234567890123456', 'CI_ADSENSE_HOME_SLOT': '1234567890',
             'CI_ADSENSE_SITE_READY': '1', 'CI_ADSENSE_REGIONS': 'jp-europe',
         }
-        for cmp_is_published, routes in [('0', ['/mcp']), ('1', ['/mcp', '/', '/en/'])]:
+        base_routes = json.loads(Path('web/_routes.json').read_bytes())['include']
+        for cmp_is_published, routes in [('0', base_routes), ('1', [*base_routes, '/', '/en/'])]:
             with self.subTest(cmp_is_published=cmp_is_published), tempfile.TemporaryDirectory() as directory, patch.dict(
                 'os.environ', settings | {'CI_ADSENSE_CMP_PUBLISHED': cmp_is_published}
             ):

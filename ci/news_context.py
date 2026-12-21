@@ -9,6 +9,7 @@ SUI_PAYMENTS = 'https://www.sui.io/blog/sui-agent-payments-launches-on-sui-in-pu
 SEC_LENDING = 'https://www.sec.gov/newsroom/speeches-statements/corpfin-statement-onchain-lending-pools-121626'
 BITBANK_PASSKEY = 'https://bitbank.cc/blog/articles/504812812'
 BITBANK_POLYGON = 'https://bitbank.cc/blog/articles/943731231'
+BITBANK_KUCOIN = 'https://bitbank.cc/blog/articles/276066890'
 ZCASH_NU8 = 'https://zfnd.org/nu8-is-live-post-quantum-signatures-arrive-on-zcash-mainnet'
 BASE_QUANTUM = 'https://www.base.org/blog/post-quantum-working-group'
 ECB_DECISION = 'https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html'
@@ -75,6 +76,12 @@ EXPLAINERS = {
          'bitbank announced when passkeys, which use device-based authentication, will become mandatory for crypto withdrawals and related actions.'),
         ('利用者は出金前に登録状況と対象サービスを公式案内で確認できます。',
          'Customers can check their enrollment and which actions are affected before making a withdrawal.')),
+    BITBANK_KUCOIN: ('service',
+        ('bitbankがKuCoinとの暗号資産の入出金を制限', 'bitbank restricts crypto transfers to and from KuCoin'),
+        ('bitbankはEUの措置を受け、KuCoinへの送金を停止し、KuCoinからの入金も制限しています。',
+         'Citing EU measures, bitbank stopped outgoing transfers to KuCoin and restricted incoming transfers from it.'),
+        ('対象の入金は残高への反映が保留される場合があります。送金前に取引所が示す対象範囲を確認できます。',
+         'Affected deposits may be held before they appear in the account balance. Check the exchange’s notice before transferring.')),
     BITBANK_POLYGON: ('service',
         ('bitbank、Polygonの入出金再開を案内', 'bitbank reports resumed Polygon deposits and withdrawals'),
         ('bitbankは一時停止のお知らせを更新し、Polygonネットワークの入出金再開を案内しました。',
