@@ -62,8 +62,8 @@ def research_policy(language, base):
     heading = 'データ出典・編集・訂正方針' if ja else 'Data sources, editorial methods and corrections'
     methods = ('価格・出来高・オンチェーン指標は、出典ごとの利用許諾を確認できた系列を収録します。参考円価格の換算値、現物市場で観測した価格、同種の利用指標は、指標名と観測時点を添えて掲載します。金額や日時が揃わない項目は欠測として扱います。'
                if ja else 'Price, turnover and on-chain series are included when reuse terms have been checked. Indicative JPY conversions, observed spot prices and comparable usage metrics retain their units and observation times. Missing values and dates remain missing.')
-    schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは約20分間隔、量子関連の一次情報は日次で確認します。出典や実行基盤の状況により遅延・欠測が生じます。過去検証は時系列で分割して評価期間の重複を除き、前向き検証は別に集計します。'
-                if ja else 'Market observations and signals use six-hour refresh slots. News checks are scheduled about every 20 minutes, and primary sources on quantum readiness are checked daily. Source and runner delays can produce gaps. Historical studies split by time and exclude overlapping windows. Prospective results are reported separately.')
+    schedule = ('市場データと判定は6時間枠で更新し、公式ニュースは原則毎時、量子関連の一次情報は日次で確認します。出典や実行基盤の状況により遅延・欠測が生じます。過去検証は時系列で分割して評価期間の重複を除き、前向き検証は別に集計します。'
+                if ja else 'Market observations and signals use six-hour refresh slots. News checks are scheduled hourly, and primary sources on quantum readiness are checked daily. Source and runner delays can produce gaps. Historical studies split by time and exclude overlapping windows. Prospective results are reported separately.')
     authors = ('BTC、SOL、XRP、SUI、ETHの量子耐性比較は、Mike05102が運営するCrypto Intelligenceの編集資料です。日英の要約作成と一次資料の照合にAI支援を使用しています。独立査読は実施していません。'
                if ja else 'Crypto Intelligence, operated by Mike05102, publishes the BTC, SOL, XRP, SUI and ETH quantum-readiness comparison. Its Japanese and English summaries and primary-source checks use AI assistance. The comparison has not been independently peer reviewed.')
     verification = ('仕様草案やプロジェクト公式発表の記述を照合し、草案、試験、本番での機能対応、利用者の鍵移行を区別します。公表日と目標時期を分け、日程の確定や稼働を資料で確認できない場合はその旨を記載します。自動取得は新着資料の確認に使い、要約の正確性を保証するものではありません。'

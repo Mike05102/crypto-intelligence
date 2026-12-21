@@ -701,6 +701,8 @@ function render(market, openingTickers, initialDirect) {
   }
   let officialIndexRequest;
   let officialIndexAttemptedAt = 0;
+  let publicEdition;
+  let editionAttemptedAt = 0;
   let officialAssetHost;
   let officialProfileHost;
   const officialSources = news.official_feeds ?? [];
@@ -973,6 +975,7 @@ function render(market, openingTickers, initialDirect) {
   }
   function refreshVisibleNews() {
     if (document.hidden) return;
+    if (!$('home').hidden || !$('news').hidden) loadNewsEdition();
     if (!$('home').hidden) {
       updateMarketFreshness();
       refreshGainers();
@@ -994,10 +997,32 @@ function render(market, openingTickers, initialDirect) {
     return jstDay(timestamp);
   }
   function latestNews() {
-    const published = officialIndex?.edition;
-    if (!Array.isArray(published)) return mergeAssetNews('', news.items, [], officialKey);
+    const edition = editionItems();
+    return edition ?? mergeAssetNews('', news.items, [], officialKey);
+  }
+  function editionItems() {
+    const published = publicEdition?.edition ?? officialIndex?.edition;
+    if (!Array.isArray(published)) return null;
     return published.map(article => ({...article, published_at:article.date, edited:true,
       date_kind:article.date_kind ?? (article.date.length === 10 ? 'date' : undefined), publisher:t(...article.publisher)}));
+  }
+  async function loadNewsEdition() {
+    const now = Date.now();
+    if (now - editionAttemptedAt < 300000) return;
+    editionAttemptedAt = now;
+    try {
+      const response = await fetch('/news/?format=edition', {signal:AbortSignal.timeout(5000)});
+      if (!response.ok) return;
+      const edition = await response.json();
+      const checked = Date.parse(edition?.checked_at);
+      if (!Number.isFinite(checked) || checked > Date.now() || !Array.isArray(edition.edition)
+          || (publicEdition && checked <= Date.parse(publicEdition.checked_at))) return;
+      publicEdition = edition;
+      renderToday();
+      if (!$('news').hidden) renderNewsList();
+    } catch {
+      // Keep the last served edition or the local snapshot while the endpoint recovers.
+    }
   }
   let newsDisplay;
   function renderNewsList() {
@@ -1005,10 +1030,10 @@ function render(market, openingTickers, initialDirect) {
     const category = $('news-category').value;
     const after = $('news-date').value;
     const health = newsAvailability(officialIndex, officialIndexFailed);
-    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at, health]);
+    const state = JSON.stringify([asset, category, after, officialIndex?.checked_at, publicEdition?.checked_at, health]);
     if (state === newsDisplay) return;
     newsDisplay = state;
-    const entries = mergeAssetNews(asset, news.items, officialSources.flatMap(collectOfficialItems), officialKey)
+    const entries = mergeAssetNews(asset, [...news.items, ...(editionItems() ?? [])], officialSources.flatMap(collectOfficialItems), officialKey)
       .filter(entry => (!category || entry.category === category) && (!after || publicationDay(entry.published_at) >= after));
     const recent = recentHeadlines(entries.filter(entry => !entry.technical_log), Date.now(), 72);
     const notice = $('news-status');
@@ -1025,7 +1050,10 @@ function render(market, openingTickers, initialDirect) {
   };
   function filterNews() {
     renderNewsList();
-    if (!$('news').hidden) loadOfficialIndex();
+    if (!$('news').hidden) {
+      loadOfficialIndex();
+      loadNewsEdition();
+    }
   }
   for (const id of ['news-asset', 'news-category', 'news-date']) $(id).addEventListener('input', filterNews);
   filterNews();

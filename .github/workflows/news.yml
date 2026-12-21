@@ -11,8 +11,12 @@ on:
         type: boolean
         default: false
   workflow_call:
+    inputs:
+      scheduled_recovery:
+        type: boolean
+        default: false
   schedule:
-    - cron: '37,57 * * * *'
+    - cron: '37 * * * *'
 
 permissions:
   contents: write
@@ -34,8 +38,8 @@ jobs:
       - name: Open the hourly index only when a refresh is due
         id: prepare
         env:
-          CHECK_FRESHNESS: ${{ github.event_name == 'schedule' || inputs.watchdog }}
-          SCHEDULED: ${{ github.event_name == 'schedule' }}
+          CHECK_FRESHNESS: ${{ github.event_name == 'schedule' || inputs.watchdog || inputs.scheduled_recovery }}
+          REFRESH_DUE: ${{ (github.event_name == 'schedule' && !inputs.scheduled_recovery) || github.event_name == 'workflow_run' }}
         run: |
           set -euo pipefail
           branch='refs/heads/news-index'
@@ -50,7 +54,7 @@ jobs:
                   git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/$file" || rm -f "$RUNNER_TEMP/$file"
                 done
                 args=()
-                if [[ "$SCHEDULED" == true ]]; then args+=(--scheduled); fi
+                if [[ "$REFRESH_DUE" == true ]]; then args+=(--scheduled); fi
                 if [[ $(python -m ci.refresh_watch news "$RUNNER_TEMP/official-news.json" "$RUNNER_TEMP/market-posts.json" "${args[@]}") == false ]]; then
                   echo 'The news, price and TOP3 files are recent.'
                   exit 0
@@ -77,6 +81,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_MARKET_RECOVERY: ${{ inputs.market_recovery }}
           CI_FRESHNESS_WATCHDOG: ${{ inputs.watchdog }}
+          CI_NEWS_RECOVERY: ${{ inputs.scheduled_recovery }}
+          CI_NEWS_SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
           started=$(date -u +%s)
@@ -85,7 +91,11 @@ jobs:
           previous="$RUNNER_TEMP/prior-news.json"
           pending="$target/news-delivery-pending.json"
           if [[ -f "$target/official-news.json" ]]; then cp "$target/official-news.json" "$previous"; fi
-          python -m ci.official_news "$target/official-news.json"
+          if ! python -m ci.official_news "$target/official-news.json"; then
+            echo '::warning::The news collector failed. Retrying once before publication.'
+            sleep 15
+            python -m ci.official_news "$target/official-news.json"
+          fi
           python -m ci.news_timing prepare "$target/official-news.json" "$pending" "$previous"
           git -C "$target" add official-news.json news-edition.json news-delivery-pending.json turnover-observations.json official-listings.json market-posts.json
           if [[ -d "$target/market-post-art" ]]; then

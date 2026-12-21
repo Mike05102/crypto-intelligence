@@ -93,7 +93,7 @@ class OfficialNews(unittest.TestCase):
             with patch('ci.news_timing.canonical_receipts', return_value={'/news/': True, '/en/news/': False}) as receipts, \
                  patch('ci.news_timing.sleep'), patch('ci.news_timing.notify_indexnow') as notify, patch('builtins.print'):
                 verify(current, pending)
-                self.assertEqual(receipts.call_count, 3)
+                self.assertEqual(receipts.call_count, 4)
                 notify.assert_not_called()
             prepare(previous, current, pending)
             self.assertEqual(json.loads(pending.read_text()), [story])

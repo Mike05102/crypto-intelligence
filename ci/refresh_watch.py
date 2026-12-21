@@ -12,8 +12,8 @@ from urllib.request import Request, urlopen
 REPO = 'Mike05102/crypto-intelligence'
 SITE = 'https://crypto-intelligence.pages.dev'
 RAW = f'https://raw.githubusercontent.com/{REPO}'
-NEWS_MAX_AGE = timedelta(minutes=45)
-SCHEDULED_NEWS_MAX_AGE = timedelta(minutes=15)
+NEWS_MAX_AGE = timedelta(minutes=65)
+SCHEDULED_NEWS_MAX_AGE = timedelta(minutes=45)
 RETRY_DELAY = timedelta(minutes=25)
 POST_EXPIRY_MARGIN = timedelta(minutes=15)
 

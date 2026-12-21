@@ -1,6 +1,5 @@
 const upstream = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/';
 const section = /<!-- news-edition -->([\s\S]*?)<!-- \/news-edition -->/;
-const card = /<section data-news-date="([^"]+)" data-news-url="([^"]+)">[\s\S]*?<\/section>/g;
 const credit = 'https://bitminer.io/ledger/enforcement/';
 const entities = {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#x27;'};
 const escape = value => value.replace(/[&<>"']/g, char => entities[char]);
@@ -15,7 +14,7 @@ export function mergeEdition(html, edition, language, now) {
   const block = section.exec(html);
   if (!block) return html;
   const lang = language === 'ja' ? 0 : 1;
-  const items = new Map([...block[1].matchAll(card)].map(([html, date, url]) => [url, {date, html}]));
+  const items = new Map();
   for (const row of edition) {
     const date = row?.date;
     const publishedAt = Date.parse(date);
@@ -64,13 +63,21 @@ async function latestEdition(now) {
 }
 
 export async function onRequest({request, next}) {
+  const url = new URL(request.url);
+  if (request.method === 'GET' && url.searchParams.get('format') === 'edition') {
+    const edition = await latestEdition(Date.now());
+    return Response.json(edition ?? {}, {status:edition ? 200 : 503, headers:{
+      'Cache-Control':edition ? 'public, max-age=60' : 'no-store',
+      'X-Robots-Tag':'noindex', ...(edition ? {'X-CI-News-Checked':edition.checked_at} : {}),
+    }});
+  }
   const response = await next();
   if (request.method !== 'GET' || response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
   const now = Date.now();
   const edition = await latestEdition(now);
   if (!edition) return response;
   const page = await response.clone().text();
-  const language = new URL(request.url).pathname.startsWith('/en/') ? 'en' : 'ja';
+  const language = url.pathname.startsWith('/en/') ? 'en' : 'ja';
   const html = mergeEdition(page, edition.edition, language, now);
   const headers = new Headers(response.headers);
   for (const name of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(name);

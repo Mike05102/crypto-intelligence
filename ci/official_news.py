@@ -447,7 +447,8 @@ def news_edition(sources, now, editorial=()):
             article = dict(url=url, date=date, publisher=feed['name'],
                            title=[row['title_ja'], row['title']], change=row['change'], why=row['why'],
                            symbols=sorted(set(row.get('symbols', ())) | ({feed['asset']} if feed['asset'] else set())),
-                           priority=row.get('priority', True), credit=row.get('credit'))
+                           priority=row.get('priority', True), credit=row.get('credit'),
+                           category=row.get('category', feed['category']))
             prior = articles.get(url)
             if not prior or (len(date) > 10, not article['credit']) > (len(prior['date']) > 10, not prior['credit']):
                 articles[url] = article
@@ -632,7 +633,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
         matched_assets=sorted((names or {}).keys()))
     scheduled = previous.get('last_scheduled')
     history = previous.get('scheduled_history', [scheduled] if scheduled else [])
-    if trigger in {'schedule', 'workflow_dispatch'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
+    if trigger in {'schedule', 'workflow_dispatch', 'workflow_run'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
         receipt = dict(trigger=trigger, run_id=run_id, checked_at=now.isoformat(), source_count=len(sources),
                        retrieved=observed)
         report['run'] = receipt
@@ -738,7 +739,12 @@ def main():
                      run_id=os.getenv('GITHUB_RUN_ID'), names=names, alternate_names=alternate_names,
                      editorial=MARKET_BRIEFINGS)
     if report.get('run'):
-        if os.getenv('CI_MARKET_RECOVERY') == 'true':
+        if os.getenv('CI_NEWS_SCHEDULE'):
+            report['run']['schedule'] = os.environ['CI_NEWS_SCHEDULE']
+        if os.getenv('CI_NEWS_RECOVERY') == 'true':
+            report['run']['requested_by'] = ('scheduled_news_recovery' if report['run']['trigger'] == 'schedule'
+                                             else 'failed_schedule_recovery')
+        elif os.getenv('CI_MARKET_RECOVERY') == 'true':
             report['run']['requested_by'] = 'scheduled_market_recovery'
         elif os.getenv('CI_FRESHNESS_WATCHDOG') == 'true':
             report['run']['requested_by'] = 'freshness_watchdog'

@@ -53,8 +53,23 @@ def canonical_receipts(checked_at, stories=()):
         except (URLError, TimeoutError):
             return False
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        return dict(zip(NEWS_PAGES, pool.map(read, NEWS_PAGES)))
+    def shared_edition():
+        url = SITE + '/news/?format=edition'
+        request = Request(url, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
+        try:
+            with urlopen(request, timeout=5) as response:
+                body = json.loads(response.read(48 * 1024))
+                return (response.url == url and body.get('checked_at') == checked_at
+                        and {row['url'] for row in stories} <= {row['url'] for row in body['edition']})
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError, AttributeError):
+            return False
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        shared = pool.submit(shared_edition)
+        pages = dict(zip(NEWS_PAGES, pool.map(read, NEWS_PAGES)))
+        if not shared.result():
+            return dict.fromkeys(NEWS_PAGES, False)
+        return pages
 
 
 def notify_indexnow(paths):
@@ -99,8 +114,8 @@ def verify(current, delivery):
     print('Priority stories, verified on the public feed')
     print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
     receipts = canonical_receipts(current['checked_at'], stories)
-    for delay in (25, 50):
-        if not stories or all(receipts.values()):
+    for delay in (25, 50, 60):
+        if all(receipts.values()):
             break
         sleep(delay)
         receipts = canonical_receipts(current['checked_at'], stories)

@@ -13,25 +13,35 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '17 * * * *'
+    - cron: '53 * * * *'
     - cron: '43 0,6,12,18 * * *'
+  workflow_run:
+    workflows: [Official news refresh]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  hourly:
-    if: github.event_name == 'schedule' && github.event.schedule == '17 * * * *'
+  news-recovery:
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '53 * * * *') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       contains(fromJSON('["failure", "timed_out"]'), github.event.workflow_run.conclusion))
     permissions:
       contents: write
       actions: write
     uses: ./.github/workflows/news.yml
+    with:
+      scheduled_recovery: true
 
   verify:
     if: >-
       github.repository == 'Mike05102/crypto-intelligence' &&
       github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
-      github.event_name != 'schedule' && inputs.refresh != true
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.refresh != true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
