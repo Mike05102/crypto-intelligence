@@ -5,6 +5,7 @@ from html import escape
 
 from ci.asset_pages import write_page
 from ci.briefing import href, instant, signed, timestamp
+from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 from ci.spike_research import COMPONENT_COMPARISON
@@ -367,6 +368,9 @@ def price_move_report(market, language):
               'The price-only comparison shows how the signals performed against a simple seven-day momentum rule, '
               'with a separate BTC benchmark and a round-trip cost scenario.')
     result += f'<h2>{question}</h2><p>{answer}</p>'
+    live_link = guide_link(language, 0, '実際の出来高急増を見分ける3ステップ' if ja else 'three checks for an observed volume spike')
+    live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
+    result += f'<p>{live_lead}{live_link}{("から。" if ja else ".")}</p>'
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += holdout_chart(study, rule_labels, language)
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
@@ -492,6 +496,7 @@ def japan_listing_report(registry, slugs, language):
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
+    result += crosslinks(language, (2, 1), '取扱を調べたら、次は価格の見方' if ja else 'Once you find a venue, read its prices')
     return (result + sources([(registry['source_url'], source_label)])
             + research_footer(language, 'ci/operators.py', 'japan-crypto-listings'))
 
@@ -548,6 +553,7 @@ def write_news_pages(output, origin, public, market, index):
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
         body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])}</p>'
                 + '<!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
+        body += crosslinks(language, (0, 2), '公式発表の後に価格を見るとき' if ja else 'When a release moves the market')
         write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='ニュース' if ja else 'Crypto news', page_type='CollectionPage',
@@ -572,4 +578,6 @@ def write_search_pages(output, origin, public, market, slugs):
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings')
-    return [*PRICE_MOVE_PAGES.values(), *(JAPAN_LISTING_PAGES.values() if registry.get('retail_evidence') else ())]
+    return [*PRICE_MOVE_PAGES.values(), *(JAPAN_LISTING_PAGES.values() if registry.get('retail_evidence') else ()),
+            *write_explainers(output, origin, public, bool(registry.get('retail_evidence')),
+                              turnover=market.get('rolling_turnover'), slugs=slugs)]

@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
+from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES
@@ -179,7 +180,7 @@ def verify(revision):
     quantum_routes = set(QUANTUM_PAGES.values())
     research_routes = set(PRICE_MOVE_PAGES.values()) | set(JAPAN_LISTING_PAGES.values())
     news_routes = set(NEWS_PAGES.values())
-    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes | news_routes
+    expected_routes = {'/', '/en/'} | policies | base_paths | guide_paths | quantum_routes | research_routes | news_routes | GUIDE_ROUTES
     if urls != {ORIGIN + route for route in expected_routes}:
         raise ValueError('Sitemap language URLs mismatch')
     index_urls = sitemap_urls(crawl_file('/' + SITEMAP_INDEX, 'application/xml'), CORE_BYTES, index=True)
@@ -192,7 +193,7 @@ def verify(revision):
         body = get('/' + name, media_type='application/xml', user_agent=GOOGLEBOT)
         if sitemap_urls(body, SITEMAP_BYTES) != {ORIGIN + route for route in paths}:
             raise ValueError(f'Unexpected URLs in {name}')
-    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | news_routes | {
+    core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | news_routes | GUIDE_ROUTES | {
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
@@ -221,6 +222,17 @@ def verify(revision):
                     or '<table class="search-report-table">' not in page
                     or f'href="{route}"' not in entry_pages[language]):
                 raise ValueError(f'The research report is incomplete or unlinked on {route}')
+        if route in GUIDE_ROUTES:
+            counterpart = route[3:] if language == 'en' else '/en' + route
+            parent = ('/en' if language == 'en' else '') + (
+                '/price-move-research/' if route.endswith('/crypto-volume-spike/') else '/japan-crypto-listings/')
+            if route.endswith('/crypto-order-book-liquidity/'):
+                parent = EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]
+            other = 'ja' if language == 'en' else 'en'
+            if (f'href="{route}"' not in entry_pages[language]
+                    or f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page
+                    or not any(f'href="{parent}{suffix}"' in page for suffix in ('', '#volume-surge', '#spot-modes'))):
+                raise ValueError(f'Editorial guide is missing a reciprocal or contextual link on {route}')
         if route in news_routes:
             other = 'ja' if language == 'en' else 'en'
             if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{NEWS_PAGES[other]}"' not in page

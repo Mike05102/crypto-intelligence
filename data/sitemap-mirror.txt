@@ -6,6 +6,12 @@ https://crypto-intelligence.pages.dev/price-move-research/
 https://crypto-intelligence.pages.dev/en/price-move-research/
 https://crypto-intelligence.pages.dev/japan-crypto-listings/
 https://crypto-intelligence.pages.dev/en/japan-crypto-listings/
+https://crypto-intelligence.pages.dev/guides/crypto-volume-spike/
+https://crypto-intelligence.pages.dev/en/guides/crypto-volume-spike/
+https://crypto-intelligence.pages.dev/guides/crypto-order-book-liquidity/
+https://crypto-intelligence.pages.dev/en/guides/crypto-order-book-liquidity/
+https://crypto-intelligence.pages.dev/guides/japan-crypto-spot-check/
+https://crypto-intelligence.pages.dev/en/guides/japan-crypto-spot-check/
 https://crypto-intelligence.pages.dev/news/
 https://crypto-intelligence.pages.dev/en/news/
 https://crypto-intelligence.pages.dev/privacy/

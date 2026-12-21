@@ -1,0 +1,222 @@
+"""Editorial field guides, linked to research and market reference pages."""
+from html import escape
+
+from ci.asset_pages import write_page
+from ci.briefing import timestamp
+
+SLUGS = ('crypto-volume-spike', 'crypto-order-book-liquidity', 'japan-crypto-spot-check')
+PATHS = {slug: {'ja': f'/guides/{slug}/', 'en': f'/en/guides/{slug}/'} for slug in SLUGS}
+GUIDE_ROUTES = {url for paths in PATHS.values() for url in paths.values()}
+
+REFERENCE = {
+    'order_book': 'https://api.coin.z.com/docs/en/',
+    'dealer': 'https://bitflyer.com/ja-jp/faq/4-2',
+    'register': 'https://www.fsa.go.jp/policy/virtual_currency/',
+}
+TITLES = (
+    ('仮想通貨の出来高急増をどう読む？価格と取引所で確かめる3ステップ',
+     'How to Read a Crypto Volume Spike: Price, Venue and Follow-Through'),
+    ('仮想通貨の板が薄いとは？スプレッド・板の厚さ・約定価格の見方',
+     'What Is a Thin Crypto Order Book? Spread, Depth and Execution'),
+    ('日本円の暗号資産価格を確認する手順｜販売所・現物板・受付状況',
+     'How to Verify a Japanese Crypto Quote: JPY Spot, Dealer and Exchange Status'),
+)
+DESCRIPTIONS = (
+    ('出来高5倍の意味は取引規模や終値で変わります。同じペア・同じ時間で比べ、次の確定足と別の現物市場で見直す手順を、3つの架空例と過去検証へのリンクで解説。',
+     'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
+    ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
+     'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
+    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内取扱の公式資料と見分け方を整理します。',
+     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Distinguish an indicative reference from a dealer or spot quote.'),
+)
+LABELS = (
+    ('出来高急増を読む', 'Read a volume spike'),
+    ('板とスプレッドを読む', 'Read depth and spread'),
+    ('国内の円価格を確認', 'Verify a Japan spot quote'),
+)
+
+
+def local(language, path):
+    return ('/en' if language == 'en' else '') + path
+
+
+def link(url, label):
+    return f'<a href="{escape(url, quote=True)}">{escape(label)}</a>'
+
+
+def guide_link(language, index, label=None):
+    return link(PATHS[SLUGS[index]][language], label or LABELS[index][language == 'en'])
+
+
+def crosslinks(language, indices, heading=None):
+    title = heading or ('数字の見方を深掘り' if language == 'ja' else 'Read the market data in context')
+    entries = ''.join(f'<li>{guide_link(language, i)}</li>' for i in indices)
+    return f'<aside class="editorial-links"><h2>{escape(title)}</h2><ul>{entries}</ul></aside>'
+
+
+def table(head, rows, caption):
+    def cell(v):
+        return escape(str(v))
+    headers = ''.join(f'<th scope="col">{cell(h)}</th>' for h in head)
+    body = ''.join('<tr>' + f'<th scope="row">{cell(row[0])}</th>' +
+                   ''.join(f'<td>{cell(v)}</td>' for v in row[1:]) + '</tr>' for row in rows)
+    return (f'<table class="search-report-table"><caption>{escape(caption)}</caption>'
+            f'<thead><tr>{headers}</tr></thead><tbody>{body}</tbody></table>')
+
+
+def wrap(heading, paragraphs):
+    return f'<h2>{escape(heading)}</h2>' + ''.join(f'<p>{paragraph}</p>' for paragraph in paragraphs)
+
+
+def volume(language, listing_available):
+    ja = language == 'ja'
+    board = guide_link(language, 1, '出来高と板の厚さの違い' if ja else 'the difference between volume and depth')
+    jp = guide_link(language, 2)
+    study = link(local(language, '/price-move-research/#volume-surge'),
+                 '出来高急増の過去検証' if ja else 'the historical volume-spike test')
+    start = ('出来高が増えたという事実だけでは、上がる方向は分かりません。'
+             '「何と比べて増えたか」「終値がどこに残ったか」「別市場でも起きたか」の順に見ます。' if ja else
+             'More volume means more trading took place. It does not show which direction price will go. '
+             'Start with the comparison window, then check where the price closed and whether the move appeared elsewhere.')
+    comparison = ('出来高を金額で表示する場合は、同じ現物の取引ペア・市場・表示通貨・期間で比べます。'
+                  '例として24時間の取引額を、過去の同じ長さの期間の中央値と比較します。'
+                  '20万円→100万円も、2億円→10億円も5倍ですが、成立した取引額の大きさは違います。' if ja else
+                  'Compare the same spot pair, venue, quote currency and window. For example, compare 24-hour turnover in quote currency to '
+                  'the median of comparable periods. ¥200,000→¥1 million and ¥200 million→¥1 billion are both fivefold changes, but very different amounts traded.')
+    what = ('サイトの24時間出来高倍率は提供元の30日中央値との比較です。単一取引所の足や、過去検証の判定とは別の数字です。'
+            '集計の締め時刻や対象が違うデータを、そのまま横並びにしません。' if ja else
+            'The site’s 24-hour multiple uses its provider’s 30-day median. That is distinct from single-venue candles and the historical study’s rules. '
+            'Do not compare measures as though their cutoffs and coverage were identical.')
+    observations = (
+        ('直前レンジの上で引けた', '上で終えた事実。次の確定足でも同水準を保つかを見る。'),
+        ('一時上に出てレンジ内で引けた', '高値だけで判断すると上抜けに見える。終値では抜けていない。'),
+        ('レンジの下で引けた', '大きな売買を伴う下落でも、同じ出来高急増の数字は出る。'),
+    ) if ja else (
+        ('Close above prior range', 'Price held above the range at the close. Check the next completed bar.'),
+        ('Pushed above but closed inside', 'A breakout appears if you look at the high alone, but did not hold into the close.'),
+        ('Close below prior range', 'Heavy trading can accompany a drop and generate the same volume spike.'),
+    )
+    follow = (f'未確定の足は更新されます。次の確定足と別の同種の現物市場で同じ現象があるか確認し、公式の上場・停止・障害情報を照らします。'
+              f'単独市場だけなら、その市場の観測として残します。円の現物データを確認する方法は {jp} へ。' if ja else
+              f'An open candle can change. Recheck the next complete bar, another comparable spot market and official listing or outage notices. '
+              f'A move isolated to one venue stays a venue-specific observation. For JPY checks, see {jp}.')
+    evidence = (f'今見えている事実を記述するのと、その後を予測できるかを調べるのは別です。'
+                f'{study} では、価格変化だけの条件や比較群に対して何が残ったかを確認できます。'
+                f'なお、取引が多くても直近の価格で希望量が約定するとは限りません。{board} も参照してください。' if ja else
+                f'Describing the present is different from predicting what follows. See {study} for benchmarks and comparison groups. '
+                f'High turnover also does not guarantee that an intended size could execute near the last trade; see {board}.')
+    return (f'<p class="research-answer">{start}</p>' +
+            wrap('1. 同じ条件で倍率と金額を見る' if ja else '1. Match the comparison window', (comparison, what)) +
+            wrap('2. 終値を直前の値幅と比べる' if ja else '2. Compare the close with the prior range', ()) +
+            table(('同じ出来高5倍でも', '確認する事実') if ja else ('Same fivefold spike', 'What to check'), observations,
+                  '架空の3ケース。売買のサインではありません。' if ja else 'Three hypothetical scenarios, not trade signals.') +
+            wrap('3. 次の確定足と別の市場で照合する' if ja else '3. Check follow-through and another venue', (follow,)) +
+            wrap('過去の検証とどうつながる？' if ja else 'How this connects to the backtest', (evidence,)))
+
+
+def order_book(language, listing_available):
+    ja = language == 'ja'
+    volume_link = guide_link(language, 0)
+    jp = guide_link(language, 2)
+    rows = (('売り（2枚）', '102円'), ('売り（3枚）', '104円'), ('最良の買い', '100円')) if ja else (
+        ('Ask: 2 units', '¥102'), ('Ask: 3 units', '¥104'), ('Best bid', '¥100'))
+    initial = ('出来高は「すでに成立した量」。板の厚さは「今見えている、価格ごとの未約定注文の量」です。'
+               '前日よく取引された銘柄でも、今の最良価格に少量しかないことはあります。' if ja else
+               'Volume describes completed trades. Depth describes the resting quantity now visible at different prices. '
+               'A heavily traded asset yesterday may still have little quantity at the best quote today.')
+    example = ('最良買い100円と最良売り102円の差がスプレッド2円。仲値101円を基準にすれば約1.98%です。'
+               '表示どおりに5枚を買う架空例では、102円で2枚、104円で3枚。平均は (102×2＋104×3) ÷ 5 = 103.2円です。'
+               '102円は最良値で、5枚すべての値段ではありません。' if ja else
+               'The bid–ask spread is ¥2; divided by the ¥101 midpoint, that is about 1.98%. '
+               'If a hypothetical market buy filled against these unchanged asks for all five units, the average would be (¥102×2 + ¥104×3) ÷ 5 = ¥103.2. '
+               'The best ask is not the price for all five units.')
+    caution = ('これは約定手数料を除いた架空の計算です。実際の板は注文の変更や取消で動き、指値は約定しないこともあります。'
+               '注文サイズ、表示時刻、手数料を同じ条件にして比較します。' if ja else
+               'The example excludes fees. Resting orders may change or be cancelled. A limit order may not fill. '
+               'Compare timing, size and fees under the same conditions.')
+    source = link(REFERENCE['order_book'], 'GMOコインの板情報・約定履歴の仕様' if ja else 'GMO Coin’s order-book and trade reference')
+    next_ja = f'実際に成立した値段を確かめるなら、板とは別に約定履歴（歩み値）を確認します。データ項目の違いは {source}。観測の入口は {volume_link}、国内の価格確認は {jp} へ。'
+    next_en = f'To see prices that actually traded, inspect the trade history separately from the book. See {source} for the distinction, {volume_link} for observations, and {jp} for JPY quotes.'
+    return (f'<p class="research-answer">{initial}</p>' +
+            wrap('架空の板で、5枚分の価格を追う' if ja else 'Follow a five-unit fill through a sample book', ()) +
+            table(('表示されている注文', '1枚の価格') if ja else ('Resting order', 'Price per unit'),
+                  rows, '架空の現物板。実際の銘柄・価格ではありません。' if ja else 'Hypothetical example, not a live market.') +
+            f'<p>{example}</p><p>{caution}</p>' +
+            wrap('板と歩み値を使い分ける' if ja else 'Separate the order book from the trade tape', (next_ja if ja else next_en,)))
+
+
+def spot(language, listing_available):
+    ja = language == 'ja'
+    volume_link = guide_link(language, 0)
+    book = guide_link(language, 1)
+    fsa = link(REFERENCE['register'], '金融庁の暗号資産交換業者の登録情報' if ja else 'the Japan FSA’s registry and notices')
+    dealer = link(REFERENCE['dealer'], 'bitFlyerの方式説明' if ja else 'bitFlyer’s description of dealer and exchange trading')
+    news = link(local(language, '/news/'), '公式発表をまとめたニュース' if ja else 'the official-announcements news page')
+    listings = link(local(language, '/japan-crypto-listings/#spot-modes'),
+                    '国内取扱の比較表' if ja else 'the Japan listings comparison') if listing_available else fsa
+    intro = ('円で表示されていても、世界の価格を円換算した参考値、国内現物の板にある注文、販売所の提示価格は別の数字です。'
+             '先に「どの市場で、どの時点の、どちら側の価格か」を揃えます。' if ja else
+             'A converted reference price, a quote in a Japanese spot order book and a dealer’s quote can all be shown in yen. '
+             'First identify the market, observation time and whether the quote is for buying or selling.')
+    rows = (('世界価格の円換算', '参考値', '換算元・為替・時刻'), ('円建ての現物板', '市場参加者の注文', '最良買い／売り・価格別数量'),
+            ('販売所', '提供業者の提示値', '買う価格／売る価格・数量・有効時刻')) if ja else (
+        ('Global reference, converted to JPY', 'Indicative', 'Source, FX rate and timestamp'),
+        ('JPY spot order book', 'Resting market orders', 'Bid, ask and size by level'),
+        ('Dealer', 'Operator quote', 'Buy/sell price, size and validity'))
+    first = (f'まず正式名称とティッカーを照合し、現物の「銘柄／JPY」ペアか確かめます。'
+             f'業者の登録は {fsa}、取扱方式は {listings}。登録と、そのペアで今注文できることは別です。' if ja else
+             f'Match the full asset name, ticker and spot pair. Check the operator against {fsa}, and coverage against {listings}. '
+             'Registration is not evidence that a particular pair is accepting orders now.')
+    second = (f'販売所と現物板の定義は {dealer} も参照。比較するときは同時刻・同じ数量を使い、両側の価格と手数料を分けます。'
+              f'最良気配にその数量がないときは {book} の例で平均約定価格を確認できます。' if ja else
+              f'See {dealer} for the distinction. Match timestamp and size, record both sides and examine fees separately. '
+              f'If the best displayed price does not cover the size in question, see {book}.')
+    third = (f'上場直後やメンテナンス中に表示が残っていても、受付中とは限りません。業者の公式告知や稼働状況を優先し、'
+             f'確認できなければ「未確認」とします。{news} とあわせて、値段が動いたときは {volume_link} を参照してください。' if ja else
+             f'A price may still be visible around a launch or maintenance break. Check the operator’s current notice and service status; '
+             f'keep the result unverified if you cannot confirm it. See {news} and {volume_link} for changes you observe.')
+    return (f'<p class="research-answer">{intro}</p>' +
+            wrap('1. 銘柄、円ペア、現物の別を確認' if ja else '1. Verify the asset, pair and market', (first,)) +
+            wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
+            table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
+                  rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
+            f'<p>{second}</p>' +
+            wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
+
+
+def published_example(language, turnover, slugs):
+    """Use the same published reference as the asset pages; no new feed or trading rule."""
+    ja = language == 'ja'
+    for symbol in ('BTC', 'ETH', 'XRP', 'SOL'):
+        row = turnover.get(symbol) or {}
+        median = row.get('volume_median_usd_30d')
+        volume = row.get('volume_usd_24h')
+        when = row.get('time')
+        source = row.get('source_url', '')
+        if (not median or median <= 0 or volume is None or not when
+                or not source.startswith('https://') or symbol.lower() not in slugs):
+            continue
+        parsed = timestamp(when, language)
+        detail = link(local(language, f'/assets/{symbol.lower()}/#turnover'),
+                      f'{symbol}の観測値' if ja else f'{symbol} observations')
+        figures = (f'{symbol}の参考24時間取引額は ${volume:,.0f}、提供元の30日中央値は ${median:,.0f}、比は {volume/median:.2f} 倍。'
+                   if ja else f'{symbol}: reference 24-hour turnover ${volume:,.0f}, provider 30-day median ${median:,.0f}, ratio {volume/median:.2f}×.')
+        fact = f'{escape(figures)} {parsed} · {link(source, "CoinSpectrum · CC BY 4.0")} · {detail}'
+        qualifier = ('倍率の読み方の例です。急増の判定や国内の円建て板の観測ではありません。' if ja else
+                     'An example of how to read the ratio, not a spike classification or a Japanese order-book quote.')
+        return wrap('公表データで倍率を読む' if ja else 'Read a published ratio', (fact, qualifier))
+    return ''
+
+
+def write_explainers(output, origin, public, listing_available, *, turnover=None, slugs=()):
+    for n, page in enumerate((volume, order_book, spot)):
+        slug = SLUGS[n]
+        for language in ('ja', 'en'):
+            i = language == 'en'
+            title, description = TITLES[n][i], DESCRIPTIONS[n][i]
+            write_page(output, origin, public, language, PATHS[slug], title, description,
+                       'Crypto Intelligence', page(language, listing_available) +
+                       (published_example(language, turnover or {}, slugs) if n == 0 else ''),
+                       search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-21', page_type='Article')
+    return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]

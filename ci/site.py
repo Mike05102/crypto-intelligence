@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
+from ci.explainer_guides import LABELS as EXPLAINER_LABELS, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, name_map, public_index, spot_symbols, timestamp
 from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
@@ -387,6 +388,8 @@ def metadata(output, registry=None, *, market=None):
                 (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落前のサイン'),
                 (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
                 (NEWS_PAGES[language], 'Crypto news and official releases' if english else '仮想通貨ニュース・公式発表'),
+                *((EXPLAINER_PATHS[slug][language], EXPLAINER_LABELS[i][english])
+                  for i, slug in enumerate(EXPLAINER_SLUGS)),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
             if slugs:

@@ -423,3 +423,14 @@
   font-variant-numeric:tabular-nums; }
 .research-chart meter { flex:1 1 5.5rem; min-width:0; height:.8rem; }
 .research-footer { border-top:1px solid var(--line); margin-top:1rem; color:var(--muted); }
+
+.editorial-links {
+  border-inline-start: 3px solid var(--line);
+  padding: .15rem 0 .25rem 1rem;
+  margin: 1.35rem 0;
+}
+.search-report-table caption {
+  text-align: start;
+  font-size: .875rem;
+  margin: 0 0 .55rem;
+}
