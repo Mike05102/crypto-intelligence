@@ -7,7 +7,7 @@ import {rankGainers, requestDirectTickers} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
-import {jstDay, newsAvailability, recentHeadlines} from './today-news.mjs';
+import {featuredHeadlines, jstDay, newsAvailability, recentHeadlines} from './today-news.mjs';
 
 if (document.documentElement.lang !== t('ja', 'en')) {
   document.documentElement.lang = t('ja', 'en');
@@ -603,6 +603,7 @@ function render(market, openingTickers, initialDirect) {
       published.dateTime = entry.date_kind === 'date' ? entry.published_at.slice(0,10) : entry.published_at;
       const meta = node('span', null, 'caption news-byline');
       if (entry.date_kind === 'observed') meta.append(t('確認 ', 'Observed '));
+      if (entry.date_kind === 'reported') meta.append(t('報道 ', 'Reported '));
       meta.append(published);
       const publisher = entry.publisher || entry.symbol || entry.symbols?.join(' / ');
       if (publisher) meta.append(' · ' + publisher);
@@ -804,9 +805,8 @@ function render(market, openingTickers, initialDirect) {
   }
   function renderToday() {
     if ($('home').hidden) return;
-    const clock = new Intl.DateTimeFormat(locale, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',
-      hourCycle:'h23',timeZone:'Asia/Tokyo'});
-    const items = latestNews().slice(0, 8);
+    const now = Date.now();
+    const items = featuredHeadlines(latestNews(), now).slice(0, 8);
     const list = $('today-news');
     list.replaceChildren();
     for (const item of items) {
@@ -816,8 +816,9 @@ function render(market, openingTickers, initialDirect) {
       const headline = link('', item.url);
       headline.title = label;
       headline.append(node('span', label));
-      const published = node('time', clock.format(item.published) + ' JST');
-      published.dateTime = item.published_at;
+      const dateLabel = item.date_kind === 'reported' ? t('報道 ', 'Reported ') : '';
+      const published = node('time', dateLabel + newsDate(item));
+      published.dateTime = item.date_kind === 'date' ? item.published_at.slice(0,10) : item.published_at;
       const row = node('article', null, 'today-story');
       const heading = node('h3');
       heading.append(headline);
@@ -825,9 +826,9 @@ function render(market, openingTickers, initialDirect) {
       list.append(row);
     }
     const health = newsAvailability(officialIndex, officialIndexFailed);
-    if (!items.length || ['delayed','unavailable'].includes(health)) {
+    if (!items.length || !recentHeadlines(items, now).length || ['delayed','unavailable'].includes(health)) {
       list.append(node('p', newsUpdateNotice(health) ||
-        t('直近24時間に発表された記事は確認できていません。', 'No verified stories published in the past 24 hours.'), 'today-empty'));
+        t('直近24時間に発表時刻を確認できた記事はありません。', 'No stories with verified release times in the past 24 hours.'), 'today-empty'));
     }
   }
   function renderOfficialIndex(host, symbol) {
@@ -945,7 +946,7 @@ function render(market, openingTickers, initialDirect) {
     officialIndexRequest = (async () => {
       const primary = await readIndex('refs/heads/news-index');
       const received = Date.parse(primary?.checked_at);
-      if (primary && Date.now() - received < 50 * 60 * 1000) return primary;
+      if (primary && Date.now() - received < 15 * 60 * 1000) return primary;
       const alternate = await readIndex('news-index');
       return alternate && (!primary || Date.parse(alternate.checked_at) > received) ? alternate : primary;
     })().then(data => {
@@ -993,8 +994,10 @@ function render(market, openingTickers, initialDirect) {
     return jstDay(timestamp);
   }
   function latestNews() {
-    const items = mergeAssetNews('', news.items, officialSources.flatMap(collectOfficialItems), officialKey);
-    return recentHeadlines(items.filter(item => !item.technical_log), Date.now());
+    const published = officialIndex?.edition;
+    if (!Array.isArray(published)) return mergeAssetNews('', news.items, [], officialKey);
+    return published.map(article => ({...article, published_at:article.date, edited:true,
+      date_kind:article.date_kind ?? (article.date.length === 10 ? 'date' : undefined), publisher:t(...article.publisher)}));
   }
   let newsDisplay;
   function renderNewsList() {

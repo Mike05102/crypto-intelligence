@@ -527,12 +527,15 @@ def write_news_pages(output, origin, public, market, index):
                        if ja else 'Follow crypto transfer restrictions, Japan exchange listings, global regulation and network updates, with publication dates, investor context and primary sources.')
         rows = []
         for date, _, row in articles:
-            label = '公式発表' if ja else 'Original announcement'
+            reported = row.get('date_kind') == 'reported'
+            label = ('データ・公式資料' if ja else 'Data and official sources') if reported else ('公式発表' if ja else 'Original announcement')
+            date_label = ('報道 ' if ja else 'Reported ') if reported else ''
             credit = f' · {href(row["credit"], "Bitminer.io")}' if row.get('credit') else ''
+            references = ''.join(' · ' + href(ref['url'], ref['label']) for ref in row.get('references', []))
             symbols = ' · ' + escape(' / '.join(sorted(set(row['symbols'])))) if row.get('symbols') else ''
             rows.append(f'<section data-news-date="{escape(date)}" data-news-url="{escape(row["url"])}">'
-                        f'<h2>{escape(row["title"][lang])}</h2><p>{timestamp(date, language)}{symbols} · '
-                        f'{href(row["url"], label)}{credit}</p><p>{escape(row["change"][lang])} '
+                        f'<h2>{escape(row["title"][lang])}</h2><p>{date_label}{timestamp(date, language)}{symbols} · '
+                        f'{href(row["url"], label)}{credit}{references}</p><p>{escape(row["change"][lang])} '
                         f'{escape(row["why"][lang])}</p></section>')
         if not rows:
             rows.append('<p>直近14日間に解説を確認できた記事はありません。</p>' if ja else

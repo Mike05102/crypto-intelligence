@@ -27,11 +27,19 @@ export function mergeEdition(html, edition, language, now) {
     const url = escape(source.href);
     const label = lang ? 'Original announcement' : '公式発表';
     const attribution = row.credit === credit ? ` · <a href="${credit}">Bitminer.io</a>` : '';
+    const references = (Array.isArray(row.references) ? row.references : []).flatMap(reference => {
+      if (typeof reference?.label !== 'string') return [];
+      let address;
+      try { address = new URL(reference.url); } catch { return []; }
+      if (address.protocol !== 'https:' || address.username || address.password) return [];
+      return [` · <a href="${escape(address.href)}">${escape(reference.label)}</a>`];
+    }).join('');
     const symbols = Array.isArray(row.symbols) ? row.symbols.filter(s => typeof s === 'string' && /^[A-Z0-9.-]{1,12}$/.test(s)) : [];
     const affected = symbols.length ? ` · ${symbols.join(' / ')}` : '';
     const published = date.length === 10 ? date : clocks[lang].format(publishedAt) + (lang ? ' UTC' : ' JST');
+    const dateLabel = row.date_kind === 'reported' ? (lang ? 'Reported ' : '報道 ') : '';
     items.set(url, {date, html:`<section data-news-date="${date}" data-news-url="${url}"><h2>${escape(row.title[lang])}</h2>
-<p><time datetime="${date}">${published}</time>${affected} · <a href="${url}">${label}</a>${attribution}</p>
+<p>${dateLabel}<time datetime="${date}">${published}</time>${affected} · <a href="${url}">${row.date_kind === 'reported' ? (lang ? 'Data and official sources' : 'データ・公式資料') : label}</a>${attribution}${references}</p>
 <p>${escape(row.change[lang])} ${escape(row.why[lang])}</p></section>`});
   }
   const fresh = [...items.values()].filter(row => Date.parse(row.date) >= now - 14 * day)

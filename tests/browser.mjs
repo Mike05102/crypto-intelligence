@@ -125,8 +125,11 @@ try {
     assert(await page.locator('#market-table time:visible').count() > 0);
     await provenance.click();
     assert(await page.locator('#today-news time').evaluateAll(items => items.every(item => {
-      const age = Date.now() - Date.parse(item.dateTime);
-      return age >= 0 && age <= 24 * 3600000;
+      const now = Date.now();
+      const day = time => new Date(time + 9 * 3600000).toISOString().slice(0,10);
+      const stamp = Date.parse(item.dateTime);
+      if (item.dateTime.length === 10) return item.dateTime >= day(now - 48 * 3600000) && item.dateTime <= day(now);
+      return stamp <= now && day(stamp) >= day(now - 48 * 3600000);
     })));
     const priced = market.home_market.rows.find(row => row.price.length > 1 && market.history[row.symbol]?.row_count > 40);
     if (priced) {

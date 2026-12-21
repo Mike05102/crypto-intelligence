@@ -74,7 +74,7 @@ def public_index():
             checked = instant(data['checked_at'])
             if data['version'] == 1 and isinstance(data['sources'], dict) and latest_time < checked <= now:
                 latest, latest_time = data, checked
-                if now - checked < timedelta(minutes=50):
+                if now - checked < timedelta(minutes=15):
                     break
         except (KeyError, ValueError, TypeError, URLError, TimeoutError):
             continue

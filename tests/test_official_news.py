@@ -11,6 +11,7 @@ from urllib.error import URLError
 from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.news_timing import on_publication, prepare, verify
+from ci.news import MARKET_BRIEFINGS
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SEC_EQUINITI, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
@@ -47,6 +48,24 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_news_edition_surfaces_stable_security_releases_and_labels_market_reporting(self):
+        now = datetime(2026, 12, 21, 3, tzinfo=timezone.utc)
+        url = 'https://github.com/near/nearcore/releases/tag/2.15.3'
+        release = dict(tag_name='2.15.3', html_url=url, published_at='2026-12-20T11:39:03Z',
+                       body='SECURITY_UPGRADE: TRUE\nThis detail is not reproduced.')
+        preview = dict(release, tag_name='2.15.4', html_url=url.replace('2.15.3', '2.15.4'), prerelease=True)
+        feed = json.dumps([release, preview]).encode()
+        def fetch(endpoint, _):
+            return (feed if endpoint == PROJECT_FEEDS['NEAR'] else payload(endpoint), now.isoformat())
+        report = refresh({}, now, fetch, editorial=MARKET_BRIEFINGS)
+        stories = {row['url']: row for row in report['edition']}
+        self.assertIn(url, stories)
+        self.assertNotIn(preview['html_url'], stories)
+        self.assertNotIn('not reproduced', str(stories[url]))
+        self.assertEqual(report['publication']['confirmed_past_24h'], 1)
+        self.assertEqual(stories['https://farside.co.uk/bitcoin-etf-flow-all-data/']['date_kind'], 'reported')
+        self.assertEqual(on_publication({}, report, now)['priority_new_timed_past_72h'], 2)
+
     def test_curated_and_classified_sources_reach_the_bilingual_edition(self):
         now = datetime(2026, 12, 21, 2, tzinfo=timezone.utc)
         sec = (f'<table><tr><th>Date</th><th>Speaker/Division</th><th>Statement</th></tr>'

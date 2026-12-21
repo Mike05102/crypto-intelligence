@@ -8,10 +8,22 @@ export function jstDay(stamp) {
 export function recentHeadlines(rows, now, hours = 24) {
   return rows.flatMap(row => {
     // A date or retrieval time alone cannot prove publication in the past 24 hours.
-    if (['date', 'observed'].includes(row.date_kind) || !/(?:Z|[+-]\d\d:\d\d)$/.test(row.published_at ?? '')) return [];
+    if (['date', 'observed', 'reported'].includes(row.date_kind) || !/(?:Z|[+-]\d\d:\d\d)$/.test(row.published_at ?? '')) return [];
     const published = Date.parse(row.published_at);
     return Number.isFinite(published) && published <= now && published >= now - hours * DAY / 24 ? [{...row, published}] : [];
   }).sort((a,b) => b.published - a.published);
+}
+
+export function featuredHeadlines(rows, now) {
+  const since = jstDay(now - 2 * DAY);
+  const today = jstDay(now);
+  return rows.filter(row => {
+    if (row.technical_log || row.date_kind === 'observed') return false;
+    const date = row.published_at;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date >= since && date <= today;
+    const published = Date.parse(date);
+    return Number.isFinite(published) && published <= now && jstDay(published) >= since;
+  }).sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
 }
 
 export function newsAvailability(index, failed, now = Date.now()) {

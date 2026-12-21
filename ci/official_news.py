@@ -17,7 +17,7 @@ from ci.asset_pages import CORE_NAMES, catalog as guide_catalog
 from ci.briefing import hourly_post_material, name_map, spot_symbols
 from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
-from ci.news import parse_releases
+from ci.news import MARKET_BRIEFINGS, parse_releases
 from ci.news_context import EXPLAINERS, asset_matcher, explanation
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_DIR, save_top3_image
@@ -298,6 +298,9 @@ def federal_register(body, retrieved_at):
 
 
 MEETING_TOPICS = (
+    (r'All Core Devs - Execution \(ACDE\) #\d+', 'Ethereumの実行層開発会議', 'Ethereum’s core execution-layer development call',
+     ('実行層の更新に向け、実装や試験の進み具合を確認する会議です。',
+      'The call tracks implementation and testing for execution-layer upgrades.')),
     (r'RPC Standards #\d+', 'Ethereumの取引照会ルール', 'Ethereum’s node API standards meeting',
      ('取引や手数料をアプリが取得するための共通ルールを議論します。',
       'The meeting covers the shared rules apps use to query transactions and fees.')),
@@ -320,7 +323,10 @@ def ethereum_meetings(body, retrieved_at):
         url = row.get('html_url', '')
         if 'pull_request' in row or not re.fullmatch(r'https://github.com/ethereum/pm/issues/[0-9]+', url):
             continue
-        if row.get('author_association') not in {'OWNER', 'MEMBER', 'COLLABORATOR'}:
+        labels = {label.get('name') for label in row.get('labels', [])}
+        project_calendar = (row.get('user', {}).get('login') == 'github-actions[bot]'
+                            and {'protocol-call', 'ACD', 'Execution'} <= labels)
+        if row.get('author_association') not in {'OWNER', 'MEMBER', 'COLLABORATOR'} and not project_calendar:
             continue
         topic = next((topic for topic in MEETING_TOPICS if re.match(topic[0], row.get('title', ''))), None)
         if topic is None:
@@ -425,7 +431,7 @@ def bitminer_enforcement(body, retrieved_at):
     return result
 
 
-def news_edition(sources, now):
+def news_edition(sources, now, editorial=()):
     articles = {}
     for feed in catalog():
         for row in sources.get(feed['id'], {}).get('items', []):
@@ -445,6 +451,15 @@ def news_edition(sources, now):
             prior = articles.get(url)
             if not prior or (len(date) > 10, not article['credit']) > (len(prior['date']) > 10, not prior['credit']):
                 articles[url] = article
+    for row in editorial:
+        date = row['published_at']
+        if not now - timedelta(days=14) <= datetime.fromisoformat(date) <= now:
+            continue
+        url = item_key(row['url'])
+        articles[url] = dict(url=row['url'], date=date, date_kind=row.get('date_kind'),
+                             publisher=['Crypto Intelligence', 'Crypto Intelligence'], title=row['title'],
+                             change=row['change'], why=row['why'], symbols=[row['symbol']], priority=True,
+                             category=row['category'], event_date=row.get('event_date'), references=row.get('references', []))
     return sorted(articles.values(), key=lambda row: (row['date'], row['priority'], row['url']), reverse=True)[:12]
 
 
@@ -508,7 +523,7 @@ def solana_proposals(body, retrieved_at):
     return proposals
 
 
-def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, alternate_names=None):
+def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, alternate_names=None, editorial=()):
     cutoff = (now - timedelta(days=45)).isoformat()
     match_assets = asset_matcher(names or {}, alternate_names or {})
 
@@ -520,11 +535,26 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
         try:
             body, retrieved_at = fetch(URLS[name], 900)
             if name in PROJECT_FEEDS:
-                relevant = {row.get('html_url') for row in json.loads(body)
+                releases = json.loads(body)
+                relevant = {row.get('html_url') for row in releases
                             if QUANTUM_WORDS.search((row.get('name') or '') + ' ' + (row.get('body') or ''))}
                 current = {item_key(row['url']): dict(url=row['url'], title=row['title'][1], title_ja=row['title'][0],
                            published_at=row['published_at'], retrieved_at=row['retrieved_at'], quantum=row['url'] in relevant)
                            for row in parse_releases(body, name, retrieved_at)}
+                if name == 'NEAR':
+                    for release in releases:
+                        row = current.get(release.get('html_url'))
+                        if row and re.search(r'^SECURITY_UPGRADE:\s*TRUE\s*$', release.get('body') or '', re.M | re.I):
+                            version = release.get('tag_name', '')
+                            if not re.fullmatch(r'v?\d+\.\d+\.\d+', version):
+                                continue
+                            row.update(technical_log=False, category='protocol',
+                                title_ja=f'NEAR、ノードのセキュリティ更新 {version} を公開',
+                                title=f'NEAR publishes node security update {version}',
+                                change=('NEARはノード向けソフトウェアのセキュリティ修正版を公式リリースとして公開しました。',
+                                        'NEAR released a security update for its node software.'),
+                                why=('ノード運用者は公式の更新案内を確認できます。ネットワーク全体の停止が確認されたという発表ではありません。',
+                                     'Node operators can consult the official upgrade guidance. The release does not announce a network-wide outage.'))
             elif name in EXCHANGES:
                 _, domain, _, _ = EXCHANGES[name]
                 current = entries(body, domain, re.compile(r'\S'), retrieved_at, feed=name, match_assets=match_assets)
@@ -569,17 +599,15 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         sources = dict(pool.map(collect, URLS))
-    published = [row['published_at'] for name, source in sources.items() if name not in PROJECT_FEEDS
-                 for row in source['items'] if row.get('date_kind') != 'date']
-    recent = {item_key(row['url']) for name, source in sources.items() if name not in PROJECT_FEEDS
-              for row in source['items'] if row.get('date_kind') != 'date'
-              and now - timedelta(days=1) <= datetime.fromisoformat(row['published_at']) <= now}
-    report = dict(version=1, checked_at=now.isoformat(), sources=sources, edition=news_edition(sources, now),
-                  publication=dict(newest_at=max(published, default=None), confirmed_past_24h=len(recent)))
-    story_rows = {item_key(item['url']): item for name, source in sources.items()
-                  if name not in PROJECT_FEEDS for item in source['items']
-                  if item.get('date_kind') != 'date'
-                  and now - timedelta(hours=72) <= datetime.fromisoformat(item['published_at']) <= now}
+    timed_rows = {item_key(row['url']): row for name, source in sources.items() for row in source['items']
+                  if (name not in PROJECT_FEEDS or row.get('technical_log') is False) and row.get('date_kind') != 'date'}
+    recent = {url for url, row in timed_rows.items()
+              if now - timedelta(days=1) <= datetime.fromisoformat(row['published_at']) <= now}
+    report = dict(version=1, checked_at=now.isoformat(), sources=sources, edition=news_edition(sources, now, editorial),
+                  publication=dict(newest_at=max((row['published_at'] for row in timed_rows.values()), default=None),
+                                   confirmed_past_24h=len(recent)))
+    story_rows = {url: item for url, item in timed_rows.items()
+                  if now - timedelta(hours=72) <= datetime.fromisoformat(item['published_at']) <= now}
     on_time = sum(timedelta(0) <= datetime.fromisoformat(item['retrieved_at'])
                   - datetime.fromisoformat(item['published_at']) <= timedelta(hours=2)
                   for item in story_rows.values())
@@ -707,7 +735,8 @@ def main():
         names = {}
     names = {symbol: names.get(symbol, symbol) for symbol in guides}
     report = refresh(previous, datetime.now(timezone.utc), fetch=workflow_fetch, trigger=os.getenv('GITHUB_EVENT_NAME'),
-                     run_id=os.getenv('GITHUB_RUN_ID'), names=names, alternate_names=alternate_names)
+                     run_id=os.getenv('GITHUB_RUN_ID'), names=names, alternate_names=alternate_names,
+                     editorial=MARKET_BRIEFINGS)
     if report.get('run'):
         if os.getenv('CI_MARKET_RECOVERY') == 'true':
             report['run']['requested_by'] = 'scheduled_market_recovery'

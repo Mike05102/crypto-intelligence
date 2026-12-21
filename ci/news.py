@@ -38,6 +38,39 @@ XRP = {
 }
 
 
+MARKET_BRIEFINGS = (
+    dict(symbol='ETH', category='protocol', state='scheduled',
+         url='https://github.com/ethereum/pm/issues/2353',
+         published_at='2026-12-19T09:10:14+00:00', event_date='2026-12-29',
+         title=['Ethereum、次回の実行層開発会議の議題を公開', 'Ethereum posts its next execution-layer developer agenda'],
+         change=['開発チームは12月29日の次回会議を案内しました。12月17日の会議記録では、次期更新Hegotáでアカウントの耐量子化に向けた変更を取り上げる方針が示されました。',
+                 'Developers posted the agenda for the December 29 call. The December 17 meeting record shows that Hegotá is scheduled to include work on migration to post-quantum accounts.'],
+         why=['会議での採用方針と本番稼働は別の段階です。ウォレットの対応時期は今後の試験と正式発表で確認できます。',
+              'Scheduling a change is one step toward rollout. Tests and activation announcements will clarify when wallets can support it.'],
+         references=[dict(label='Ethereum development calendar', url='https://pq.ethereum.org/calendar/')]),
+    dict(symbol='BTC', category='market', date_kind='reported',
+         url='https://farside.co.uk/bitcoin-etf-flow-all-data/',
+         published_at='2026-12-20T11:12:00+00:00', event_date='2026-12-18',
+         title=['米国の現物ビットコインETF、12月18日は小幅な資金流入', 'U.S. spot Bitcoin ETFs had a small net inflow on December 18'],
+         change=['12月20日の報道が取り上げた12月18日の米国取引分について、Farsideの全銘柄集計では純流入が1,260万ドルでした。',
+                 'Farside’s full table shows a net inflow of $12.6 million for the December 18 U.S. session, as covered on December 20.'],
+         why=['ETFへの資金の出入りは投資家需要の一つの目安です。週末の取引やビットコイン価格の方向とは区別して見ます。',
+              'ETF flows are one measure of investor demand. The figure covers Friday’s fund flows and does not establish a direction for Bitcoin prices.'],
+         references=[dict(label='iShares IBIT', url='https://www.ishares.com/us/products/333011/ishares-spot-bitcoin-trust-etf'),
+                     dict(label='CryptoSlate', url='https://cryptoslate.com/blackrocks-bitcoin-etf-drew-19-million-the-other-11-had-6-million-in-net-outflows/')]),
+    dict(symbol='BTC', category='market', date_kind='reported', state='scheduled',
+         url='https://www.cmegroup.com/markets/cryptocurrencies/bitcoin/bitcoin/calendar/options',
+         published_at='2026-12-19T17:34:00+00:00', event_date='2026-12-24',
+         title=['BTCオプション、年末の満期日はCMEとDeribitで異なる', 'CME and Deribit Bitcoin options have different Christmas expiries'],
+         change=['取引所の契約日程では、CMEの12月限は12月24日、Deribitの12月25日限は25日17:00（日本時間）に満期を迎えます。',
+                 'CME lists December 24 for its December contract. Deribit’s December 25 series expires on December 25 at 08:00 UTC.'],
+         why=['両市場のポジションやヘッジ調整の締切が異なります。満期の日程から価格の上昇・下落は判断できません。',
+              'Positions and hedges have different deadlines across the two venues. The expiry dates alone do not indicate a price direction.'],
+         references=[dict(label='Deribit settlement', url='https://support.deribit.com/hc/en-us/articles/29734325712413-Settlement'),
+                     dict(label='TokenPost', url='https://www.tokenpost.com/news/investing/78909')]),
+)
+
+
 EDITORIAL_RELEASES = (
     dict(symbol='FIL', category='protocol', state='published',
          url='https://github.com/filecoin-project/lotus/releases/tag/v1.39.2',
@@ -430,7 +463,7 @@ def collect(symbols):
                  'The confirmation anchors a historical analysis of the domestic listing.'],
             next=['上場前後の価格推移には、別途時刻付きの許諾済み取引データが必要。',
                   'Price changes around the listing require separate licensed trade observations.']))
-    for article in (*EDITORIAL_RELEASES, *TOPIC_NEWS, *listing_news(symbols)):
+    for article in (*MARKET_BRIEFINGS, *EDITORIAL_RELEASES, *TOPIC_NEWS, *listing_news(symbols)):
         if article['symbol'] is None or article['symbol'] in symbols:
             url = article['url']
             entries = [entry for entry in entries

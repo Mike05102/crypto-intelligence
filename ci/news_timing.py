@@ -28,7 +28,8 @@ def pending_stories(previous, current, pending):
 
 
 def on_publication(previous, current, verified_at):
-    dated = [datetime.fromisoformat(row['date']) for row in new_priority_stories(previous, current)]
+    dated = [datetime.fromisoformat(row['date']) for row in new_priority_stories(previous, current)
+             if row.get('date_kind') != 'reported']
     timed = [stamp for stamp in dated if stamp.tzinfo and timedelta(0) <= verified_at - stamp <= timedelta(days=3)]
     minutes = [(verified_at - stamp).total_seconds() / 60 for stamp in timed]
     return dict(priority_new_timed_past_72h=len(minutes), public_within_60m=sum(n <= 60 for n in minutes),
@@ -86,6 +87,9 @@ def prepare(previous, current, delivery):
             prior.setdefault('edition', []).extend(source['items'])
     rows = pending_stories(prior, current, read_state(delivery, []))
     pending = [{key: row[key] for key in ('url', 'date', 'priority')} for row in rows]
+    for receipt, row in zip(pending, rows):
+        if row.get('date_kind'):
+            receipt['date_kind'] = row['date_kind']
     delivery.write_text(json.dumps(pending, ensure_ascii=False) + '\n', encoding='utf-8')
 
 

@@ -3,6 +3,8 @@
 確認日 2026-12-02。取得・分析・公開の対象は `ci/sources.py` に登録した完全一致のHTTPSエンドポイント。入力ごとの許可条件を変更した場合は、同じ台帳と試験を更新する。
 
 - CI-NEWS01。Crypto@SECのスタッフ文書一覧からノーアクションレターの公表日と原文リンクを確認し、本文・第三者資料を転載せず独自の日英要約を掲載する。公表時刻がない資料は日付のまま保持する。 [Crypto@SEC](https://www.sec.gov/featured-topics/crypto-task-force/cryptosec) · [米政府著作物の条件](https://www.law.cornell.edu/uscode/text/17/105)
+- CI-NEWS01。NEARの公式リリースでセキュリティ更新と明示された安定版は、通常の開発ログからニュース欄に昇格させる。公開時刻と版を使用し、告知の文章や障害の技術詳細は転載しない。Ethereum開発者会議は既存の公式リポジトリで、公式ボットと議題のラベルが一致する回も確認する。 [NEARの公開リリース](https://github.com/near/nearcore/releases) · [Ethereumの公式議題](https://github.com/ethereum/pm/issues)
+- CI-NEWS01。BTC ETFは報道を起点に、Farsideの全銘柄表にある単日合計と発行元資料を照合。オプションは取引所の満期日程を照合した独自解説。表や時系列、Deribitの建玉・想定元本は自動収集・再配信しない。各記事では報道日時と取引・満期の日付を分ける。 [Farsideの全銘柄表](https://farside.co.uk/bitcoin-etf-flow-all-data/) · [CME公式日程](https://www.cmegroup.com/markets/cryptocurrencies/bitcoin/bitcoin/calendar/options) · [Deribitの利用条件](https://statics.deribit.com/files/TermsofServiceDeribit.pdf)
 
 | ソース | 根拠と帰属 | 対象・限界 |
 | --- | --- | --- |
