@@ -120,8 +120,11 @@ def main():
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.mode == 'news':
+        index = read_file(args.index)
         max_age = SCHEDULED_NEWS_MAX_AGE if args.scheduled else NEWS_MAX_AGE
-        print(str(news_due(read_file(args.index), read_file(args.posts), now, max_age=max_age)).lower())
+        run = index.get('run') or {}
+        manual_edition = run.get('trigger') == 'workflow_dispatch' and not run.get('requested_by')
+        print(str((args.scheduled and manual_edition) or news_due(index, read_file(args.posts), now, max_age=max_age)).lower())
     elif args.mode == 'market':
         snapshot = get_json(SITE + '/snapshot.json', 64 * 1024)
         print(str(market_due(snapshot, now, committed=read_file(args.receipt))).lower())
