@@ -527,7 +527,7 @@ def write_news_pages(output, origin, public, market, index):
     for language, base in (('ja', '/'), ('en', '/en/')):
         ja = language == 'ja'
         lang = int(not ja)
-        title = '仮想通貨ニュース｜国内取引所・規制・市場の動き' if ja else 'Crypto News: Japan Exchanges, Regulation and Markets'
+        title = '暗号資産ニュース｜仮想通貨の規制・取引所・市場動向' if ja else 'Crypto News: Japan Exchanges, Regulation and Markets'
         description = ('国内取引所の取扱や送金制限、海外の規制、暗号資産の技術更新を、発表日時と一次資料付きで解説。投資家への影響を簡潔に確認できます。'
                        if ja else 'Follow crypto transfer restrictions, Japan exchange listings, global regulation and network updates, with publication dates, investor context and primary sources.')
         rows = []
@@ -547,6 +547,7 @@ def write_news_pages(output, origin, public, market, index):
                         '<p>No explained announcements were verified for the past 14 days.</p>')
         links = ((base + '#news', '銘柄別のニュース一覧' if ja else 'Browse news by asset'),
                  (base + 'assets/', '暗号資産の銘柄一覧・解説' if ja else 'Cryptocurrency directory and asset guides'),
+                 (base + '#market-table', '仮想通貨の参考円価格一覧' if ja else 'Indicative JPY crypto price list'),
                  (JAPAN_LISTING_PAGES[language], '国内取扱の比較' if ja else 'Compare Japan spot listings'),
                  (base + 'quantum-readiness/', '仮想通貨の量子耐性比較' if ja else 'Compare crypto quantum readiness'),
                  (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
@@ -565,14 +566,14 @@ def write_search_pages(output, origin, public, market, slugs):
     registry = market['registry']
     for language in ('ja', 'en'):
         ja = language == 'ja'
-        title = '仮想通貨が急騰・急落する前の兆候｜実データ検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
+        title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
         description = ('出来高急増後に仮想通貨は上がるのか。7日後の急騰・急落を検証し、標本数、価格だけの条件、BTCとの差、費用控除後の結果を公開します。'
                        if ja else 'Do crypto volume spikes precede gains? See seven-day surge and crash results, sample sizes, and comparisons against price momentum and Bitcoin with costs.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
-            title = '日本で買える仮想通貨は？国内取引所の取扱比較' if ja else 'Which Crypto Assets Can You Buy in Japan?'
+            title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Which Crypto Assets Can You Buy in Japan?'
             description = ('日本の個人口座で買える暗号資産を銘柄別に調べ、販売所と現物板取引を比較。金融庁の登録一覧と業者の公式資料を掲載しています。'
                            if ja else 'Find which crypto assets have documented spot access for individuals in Japan. Compare order books and dealer quotes using operator sources and the FSA register.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',

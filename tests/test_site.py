@@ -8,10 +8,31 @@ from ci.answers import quantum_comparison
 from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
 from ci.search_pages import japan_listing_report, price_move_report, write_news_pages
-from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, metadata, write_quantum_pages
+from ci.sources import MARKET_TICKERS
+from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, metadata, price_fallback, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
+    def test_saved_price_fallback_has_dated_eligible_provider_quotes_only(self):
+        quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', source_url=MARKET_TICKERS)
+        eligibility = dict(state='spot_modes_listed', modes=['dealer'], retail_account_source_url='https://example.invalid/')
+        market = dict(registry={'venue_notices': [dict(eligibility, symbol=symbol)
+                                                for symbol in ('BTC', 'XRP', 'SOL')]},
+                      latest_tickers=dict(BTC=quote, ETH=quote,
+                                         XRP=dict(quote, source_url='https://example.invalid/'),
+                                         SOL=dict(quote, value=float('nan'))))
+        for language, path, stamp in (('ja', '/assets/btc/', '2026-12-22 15:00 JST'),
+                                      ('en', '/en/assets/btc/', '2026-12-22 06:00 UTC')):
+            result = price_fallback(market, language, ['btc', 'eth', 'xrp', 'sol'])
+            self.assertIn('<noscript>', result)
+            self.assertIn(path, result)
+            self.assertIn('¥12,345,700', result)
+            self.assertIn(stamp, result)
+            self.assertNotIn('>ETH<', result)
+            self.assertNotIn('>XRP<', result)
+            self.assertNotIn('>SOL<', result)
+        self.assertEqual(price_fallback(market, 'ja', ['xrp']), '')
+
     def test_news_pages_render_dated_original_sources_in_both_languages(self):
         release = dict(url='https://example.invalid/news', published_at='2026-12-19T12:00:00Z',
                        title=['新しい公式発表', 'A new official announcement'],

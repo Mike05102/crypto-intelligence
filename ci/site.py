@@ -3,6 +3,8 @@ import json
 import os
 import re
 from html import escape
+from math import isfinite
+from decimal import Decimal
 from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
@@ -13,7 +15,7 @@ from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
 from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
-from ci.sources import PUBLIC_NEWS_INDEX
+from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -120,6 +122,45 @@ def research_preview(brief, language):
             f'<ul>{"".join(summary)}</ul><p><a href="/spike-research.json">'
             f'{"全条件・比較群・データ（JSON）" if ja else "All rules, comparison groups and data (JSON)"}</a> · '
             f'{href(("/" if ja else "/en/") + "terms/#research-policy", "出典と編集方針" if ja else "Sources and editorial policy")}</p></section>')
+
+
+def price_fallback(market, language, slugs):
+    """Saved provider observations for browsers without JavaScript.
+
+    This is deliberately not a substitute for the dynamically updated market
+    table: only verified reference JPY quotes are shown, each with its time.
+    """
+    ja = language == 'ja'
+    base = '/' if ja else '/en/'
+    eligible = spot_symbols(market['registry']['venue_notices'])
+    rows = []
+    for slug in CORE_GUIDES:
+        symbol = slug.upper()
+        quote = market.get('latest_tickers', {}).get(symbol, {})
+        amount = quote.get('value')
+        if (slug not in slugs or symbol not in eligible or type(amount) not in (int, float)
+                or not isfinite(amount) or amount <= 0 or not quote.get('time')
+                or quote.get('source_url') != MARKET_TICKERS):
+            continue
+        try:
+            stamp = timestamp(quote['time'], language)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        price = format(Decimal(format(amount, '.6g')), ',f')
+        rows.append(f'<tr><th scope="row">{href(base + "assets/" + slug + "/", symbol)}</th>'
+                    f'<td>¥{price}</td><td>{stamp}</td></tr>')
+    if not rows:
+        return ''
+    note = ('保存済みの参考円価格（海外配信の円換算値）。最新値や国内取引所の約定価格ではありません。'
+            'JavaScriptを有効にすると市場一覧を更新できます。' if ja else
+            'Saved indicative JPY prices from international quotes, not current executable prices in Japan. '
+            'Enable JavaScript for the updating market table.')
+    labels = ('銘柄', '参考円価格', '観測時点') if ja else ('Asset', 'Indicative JPY price', 'Observed')
+    return ('<noscript><p class="market-meta">' + note + '</p><table><thead><tr>'
+            + ''.join(f'<th scope="col">{label}</th>' for label in labels)
+            + '</tr></thead><tbody>' + ''.join(rows)
+            + '</tbody></table><p class="market-meta">'
+            + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p></noscript>')
 
 
 def home_schema(origin, path, language, title, description, brief):
@@ -365,11 +406,11 @@ def metadata(output, registry=None, *, market=None):
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
-        title = ('暗号資産の価格・市場分析・公式ニュース | Crypto Intelligence' if language == 'ja'
-                 else 'Japan Crypto Market Intelligence: Prices, Signals and Listings')
-        description = ('ビットコインなどの参考円価格と出来高、国内取引所の取扱、公式ニュースを確認。仮想通貨の急騰・急落前の兆候を過去の実測データで比較。'
+        title = ('暗号資産・仮想通貨の価格一覧とニュース | Crypto Intelligence' if language == 'ja'
+                 else 'Crypto Prices, News and Market Research in Japan | Crypto Intelligence')
+        description = ('ビットコインなどの参考円価格、24時間騰落率、時価総額、出来高を一覧で確認。国内取引所の取扱比較、公式ニュース、急騰・急落前の兆候の過去検証も掲載。'
                        if language == 'ja' else
-                       'Research Japan-listed crypto assets with reference prices, spot-operator coverage and official news. Compare trading signals with BTC and price-only benchmarks.')
+                       'Browse indicative JPY prices, 24-hour changes, market caps and trading volumes for crypto assets available in Japan, with official news, spot listings and historical signal research.')
         tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
@@ -380,18 +421,35 @@ def metadata(output, registry=None, *, market=None):
         tags += '<meta name="twitter:card" content="summary">\n<link rel="icon" type="image/svg+xml" href="/favicon.svg">\n'
         if market:
             english = language == 'en'
+            content = content.replace('<div id="market-table"></div>',
+                '<div id="market-table">' + price_fallback(market, language, slugs) + '</div>')
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
             reports = [
                 (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '仮想通貨の量子耐性比較'),
-                (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落前のサイン'),
-                (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所・販売所の取扱銘柄'),
-                (NEWS_PAGES[language], 'Crypto news and official releases' if english else '仮想通貨ニュース・公式発表'),
+                (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落の前兆を検証'),
+                (JAPAN_LISTING_PAGES[language], 'Crypto listings in Japan' if english else '国内取引所の取扱銘柄比較'),
+                (NEWS_PAGES[language], 'Crypto news and official releases' if english else '暗号資産ニュース・公式発表'),
                 *((EXPLAINER_PATHS[slug][language], EXPLAINER_LABELS[i][english])
                   for i, slug in enumerate(EXPLAINER_SLUGS)),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
+            # Put existing, crawlable articles where their answers are needed;
+            # keep the interactive news tab in the top-level navigation.
+            if NEWS_PAGES[language] in search_paths:
+                content = re.sub(r'<!-- news-report-link -->.*?<!-- /news-report-link -->',
+                    lambda _: href(NEWS_PAGES[language], 'News archive' if english else 'ニュース一覧・公式発表'),
+                    content, count=1)
+            reading = [(JAPAN_LISTING_PAGES[language],
+                        'Compare Japan exchange listings' if english else '国内取引所の取扱銘柄比較'),
+                       (EXPLAINER_PATHS['japan-crypto-spot-check'][language],
+                        'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
+            reading = [(url, label) for url, label in reading if url in search_paths]
+            if reading:
+                content = content.replace('<!-- market-reading-links -->',
+                    '<p class="market-meta">' + ' · '.join(href(url, label) for url, label in reading) + '</p>')
+
             if slugs:
                 reports.append((path + 'assets/', 'All asset guides' if english else '全銘柄の通貨解説'))
             links.append(('/market-brief.json', 'Market data for sharing and citation' if english else '共有・引用用の市場データ'))

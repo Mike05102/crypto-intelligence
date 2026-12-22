@@ -32,7 +32,7 @@
 <main class="world-main">
   <p id="load" role="status"></p>
   <section id="home">
-    <div class="market-heading"><h1 data-ja="国内暗号資産市場" data-en="Japan crypto markets">国内暗号資産市場</h1>
+    <div class="market-heading"><h1 data-ja="暗号資産の価格・市場情報" data-en="Japan crypto markets">暗号資産の価格・市場情報</h1>
       <div id="market-freshness"><time id="observed" hidden></time><p id="market-refresh-alert" hidden></p></div></div>
     <section id="market-gainers" aria-labelledby="gainers-title">
       <header class="market-section-heading"><h2 id="gainers-title" data-ja="24時間上昇率 TOP3" data-en="Top 3 24-hour gainers">24時間上昇率 TOP3</h2></header>
@@ -42,11 +42,12 @@
     </section>
     <script type="module" src="/home-opening.mjs" async></script>
     <div class="market-overview">
-      <section class="market-news"><header class="market-section-heading"><h2 data-ja="最新ニュース" data-en="Latest news">最新ニュース</h2><a href="#news" data-ja="ニュース一覧" data-en="All news">ニュース一覧</a></header>
+      <section class="market-news"><header class="market-section-heading"><h2 data-ja="暗号資産ニュース" data-en="Latest crypto news">暗号資産ニュース</h2><!-- news-report-link --><a href="#news" data-ja="ニュース一覧" data-en="All news">ニュース一覧</a><!-- /news-report-link --></header>
         <div id="today-news"></div></section>
-      <section class="market-list"><header class="market-section-heading"><h2 data-ja="市場一覧" data-en="Market overview">市場一覧</h2></header>
+      <section class="market-list"><header class="market-section-heading"><h2 data-ja="仮想通貨の価格一覧" data-en="Crypto prices">仮想通貨の価格一覧</h2></header>
         <div id="market-table"></div>
         <button id="market-expand" type="button" aria-controls="market-table" aria-expanded="false"></button>
+        <!-- market-reading-links -->
         <details class="home-disclosure"><summary data-ja="時点・出典" data-en="Timing and sources"></summary>
           <p data-ja="銘柄ごとの最新適格時価総額を同一の為替基準で参考円換算。円価格は海外配信の参考換算値です。24時間騰落はAlternative.meの公表USD騰落率で、円価格とは別配信の場合があります。市場一覧とTOP3に日本時間の観測時点を表示しています。"
              data-en="Each asset uses its latest eligible valuation, converted at a common reference exchange rate. JPY prices are indicative. The 24-hour USD change comes from Alternative.me and may use a different feed from the JPY price. Observation times are in JST."></p>
