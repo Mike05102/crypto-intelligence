@@ -1,8 +1,16 @@
 {
-  "slot": "v2:2026-12-22/2",
-  "trigger": "schedule",
-  "run_id": "51084796746",
-  "recorded_at": "2026-12-22T14:40:22.921000+00:00",
+  "slot": "v2:2026-12-22/3",
+  "trigger": "workflow_dispatch",
+  "run_id": "51132855558",
+  "recorded_at": "2026-12-22T18:14:02.923730+00:00",
   "deployment_attempt": 1,
-  "cron": "43 0,6,12,18 * * *"
+  "requested_by": "hourly_market_recovery",
+  "last_scheduled": {
+    "slot": "v2:2026-12-22/2",
+    "trigger": "schedule",
+    "run_id": "51084796746",
+    "recorded_at": "2026-12-22T14:40:22.921000+00:00",
+    "deployment_attempt": 1,
+    "cron": "43 0,6,12,18 * * *"
+  }
 }
