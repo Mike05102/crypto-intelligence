@@ -71,12 +71,20 @@ try {
     assert(!(await page.locator('#home-quotes').innerText()).includes('為替欠測'));
     await page.locator('#home-quotes .compact-reading').filter({hasText:'参考円価格'}).first().waitFor();
     const accents = await page.locator('#home .market-section-heading h2').evaluateAll(headings =>
-      headings.map(heading => {
+      headings.filter(heading => !heading.closest('#market-basics')).map(heading => {
         const style = getComputedStyle(heading);
         return [style.color, style.borderInlineStartWidth];
       }));
     assert.equal(new Set(accents.map(([color]) => color)).size, 4);
     assert(accents.every(([, marker]) => marker === '2px'));
+    // The additional SEO primer is a separate editorial section, not a market dashboard accent.
+    const basics = page.locator('#market-basics');
+    assert(await basics.getByRole('heading', {name:'暗号資産（仮想通貨）とは？価格一覧の見方'}).isVisible());
+    assert.equal(await basics.locator('dl dt').count(), 4);
+    assert(await basics.locator('a[href^="https://www.boj.or.jp/"]').isVisible());
+    assert(await basics.locator('a[href^="https://www.fsa.go.jp/"]').isVisible());
+    assert.equal(await basics.locator('h2').count(), 1);
+    assert(await basics.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
     const clock = page.locator('#home #market-freshness time');
     await clock.waitFor();
     assert.equal(await page.locator('#market-freshness time').count(), 1);
