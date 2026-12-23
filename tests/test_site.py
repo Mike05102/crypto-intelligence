@@ -211,6 +211,11 @@ class Metadata(unittest.TestCase):
         self.assertNotIn('data-listing-operators="ETH"', listing)
         ja_listing = japan_listing_report(registry, ['btc', 'eth'], 'ja')
         self.assertIn('BTCを取り扱う確認済み業者', ja_listing)
+        self.assertIn('id="listing-filter" hidden', ja_listing)
+        self.assertIn('src="/listing-filter.mjs"', ja_listing)
+        self.assertIn('data-listing-search-text="BTC Bitcoin"', listing)
+        self.assertIn('id="listing-assets"', listing)
+
 
         groups = {'matched': {'count': 5, 'tails': {10: {'up': {'hits': 2}}, 20: {'down': {'hits': 1}}}},
                   'comparison': {'count': 0, 'tails': {}}}

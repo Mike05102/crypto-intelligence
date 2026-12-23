@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {matchesListing} from '../web/listing-filter.mjs';
+assert(matchesListing('ＢＴＣ コインチェック','BTC ビットコイン コインチェック'));
+assert(!matchesListing('ETH','BTC ビットコイン'));
+assert(matchesListing('', 'anything'));
+
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
@@ -342,10 +347,21 @@ try {
       assert((await selected.innerText()).includes(market.large_transfers.windows['30'].from_day));
     }
     await rules.selectOption('CI-S04');
-    await selected.getByRole('button', {name:'APE', exact:true}).click();
-    assert.match(await selected.locator('output').first().innerText(), /APE.*アドレス/);
-    await selected.getByRole('heading', {name:'APE · 同種銘柄との比較推移'}).waitFor();
-    await selected.locator('.plot-threshold').waitFor({state:'attached'});
+    if (market.token_valuation?.rows?.length) {
+      const chosen = market.token_valuation.rows.find(row => market.token_valuation.history?.[row.symbol]?.length > 1);
+      assert.equal(await selected.locator('.signal-scatter-key button').count(), market.token_valuation.rows.length);
+      if (chosen) {
+        await selected.getByRole('button', {name:chosen.symbol, exact:true}).click();
+        assert((await selected.locator('output').first().innerText()).includes(chosen.symbol + ' · '));
+        await selected.getByRole('heading', {name:chosen.symbol + ' · 同種銘柄との比較推移'}).waitFor();
+        await selected.locator('.plot-threshold').waitFor({state:'attached'});
+      }
+    } else {
+      // A complete six-token cohort is required; do not expect a fixed symbol when source observations are absent.
+      await selected.getByText('検証できる観測値がまだ揃っていません。', {exact:true}).waitFor();
+      assert.equal(await selected.locator('.signal-scatter').count(), 0);
+      assert(await selected.locator('.signal-coverage-reasons').isVisible());
+    }
     await rules.selectOption('CI-S06');
     await selected.locator('.plot-threshold').waitFor({state:'attached'});
     assert(await selected.locator('.plot-detection').count());
@@ -447,6 +463,19 @@ try {
     await page.locator('a[lang="ja"]').click();
     await page.waitForURL(url => url.pathname === '/privacy/');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+    await page.goto(new URL('/japan-crypto-listings/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+    const lookup = page.locator('#listing-query');
+    await lookup.waitFor();
+    const listingRows = page.locator('#listing-assets tbody tr');
+    const listingTotal = await listingRows.count();
+    assert(listingTotal > 100);
+    await lookup.fill('ＢＴＣ');
+    assert(await listingRows.filter({has:page.getByRole('link', {name:'BTC', exact:true})}).isVisible());
+    assert((await page.locator('#listing-count').textContent() ?? '').includes('/'));
+    await lookup.fill('zzzz-no-such-asset-12345');
+    assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), 0);
+    await lookup.fill('');
+    assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), listingTotal);
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     await page.locator('#cite > summary').click();

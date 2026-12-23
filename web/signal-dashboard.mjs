@@ -287,7 +287,18 @@ export function mountSignalDashboard(host, market, ui) {
     }
     if (id === 'CI-S04') {
       const valuation = market.token_valuation;
-      if (!valuation?.rows?.length) { target.append(unavailable()); return; }
+      if (!valuation?.rows?.length) {
+        target.append(unavailable());
+        const peers = ['APE', 'AXS', 'GALA', 'IMX', 'MANA', 'SAND'];
+        const missingCaps = peers.filter(symbol => !market.market_caps?.[symbol]);
+        const missingNetwork = peers.filter(symbol => market.network_activities?.[symbol]?.scope !== 'ethereum_token_transfers');
+        const reasons = node('ul', null, 'signal-coverage-reasons');
+        if (missingCaps.length) reasons.append(node('li', t('評価額の確定資料が不足：', 'Missing confirmed valuation observations: ') + missingCaps.join('、')));
+        if (missingNetwork.length) reasons.append(node('li', t('同一条件の利用実績が不足：', 'Missing comparable network observations: ') + missingNetwork.join('、')));
+        if (!missingCaps.length && !missingNetwork.length) reasons.append(node('li', t('6銘柄の共通観測日が確定していません。', 'No verified common observation day for all six assets.')));
+        target.append(reasons, node('p', t('6銘柄の条件を揃えるまで割安・割高の判定は行いません。', 'No under- or overvaluation conclusion until comparable evidence for all six assets is available.'), 'caption'));
+        return;
+      }
       const points = valuation.rows;
       const maxX = Math.ceil(Math.max(...points.map(row => row.addresses)) / 100) * 100;
       const maxY = Math.ceil(Math.max(...points.map(row => row.cap_usd)) / 1e7) * 1e7;

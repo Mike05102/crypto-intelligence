@@ -450,3 +450,9 @@
 /* Hidden app panels retain their former visual titles while the public landing document has one primary heading. */
 .tab-heading { font-size:2em; font-weight:700; }
 #about > .tab-heading { font-size:clamp(1.8rem,4vw,3.1rem); line-height:1.2; }
+
+
+/* Optional filtering leaves the full, static report available before JavaScript. */
+#listing-filter label { display:block; font-weight:600; margin-block:.4rem; }
+#listing-filter input { width:min(100%,30rem); box-sizing:border-box; padding:.7rem; font:inherit; }
+#listing-assets tr[hidden] { display:none !important; }

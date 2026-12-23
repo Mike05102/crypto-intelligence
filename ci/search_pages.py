@@ -453,6 +453,24 @@ def listing_dataset(registry, language, origin):
             'distribution':{'@type':'DataDownload','contentUrl':origin+LISTING_CSV,'encodingFormat':'text/csv'}}
 
 
+def searchable_listing_table(headers, rows, language):
+    ja = language == 'ja'
+    # All rows remain static HTML; the filter is an optional convenience on mobile.
+    columns = ''.join(f'<th scope="col">{escape(label)}</th>' for label in headers)
+    body = ''.join(f'<tr data-listing-search-text="{escape(text, quote=True)}"><th scope="row">{first}</th>'
+                   + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>'
+                   for text, first, *cells in rows)
+    label = '銘柄名・ティッカー・業者名で絞り込む' if ja else 'Filter by asset name, ticker or operator'
+    placeholder = '例：ビットコイン、BTC、Coincheck' if ja else 'e.g. Bitcoin, BTC, Coincheck'
+    note = ('一致しない場合も、取引ができないことを示すわけではありません。'
+            if ja else 'No matches does not prove an asset is unavailable.')
+    return (f'<section id="listing-filter" hidden><label for="listing-query">{escape(label)}</label>'
+            f'<input id="listing-query" type="search" autocomplete="off" placeholder="{escape(placeholder, quote=True)}">'
+            f'<p id="listing-count" role="status" aria-live="polite"></p><p>{escape(note)}</p></section>'
+            f'<table id="listing-assets" class="search-report-table"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table>'
+            '<script type="module" src="/listing-filter.mjs"></script>')
+
+
 def documented_operator_details(entries, operators, symbol, language):
     """Show which registered operators have the same evidence used for the counts."""
     ja = language == 'ja'
@@ -541,6 +559,7 @@ def japan_listing_report(registry, slugs, language):
                       f'For {len(same_operator)} assets, at least one operator documents both modes.')
     rows = []
     focus_rows = {}
+    asset_names = {symbol: name for operator in operators for symbol, name in operator['assets'].items()}
     for slug in slugs:
         symbol = slug.upper()
         entries = by_asset[symbol]
@@ -549,7 +568,7 @@ def japan_listing_report(registry, slugs, language):
         asset_link = href(f'{base}assets/{slug}/#spot-access', symbol)
         mode_text = ' · '.join(f'{SPOT_MODES[mode][int(not ja)]} {n}' for mode, n in mode_counts.items() if n)
         details = documented_operator_details(entries, operators, symbol, language)
-        rows.append((asset_link, str(count) if count else '—', (mode_text or '—') + details))
+        rows.append((symbol + ' ' + asset_names.get(symbol, ''), asset_link, str(count) if count else '—', (mode_text or '—') + details))
         if symbol in FOCUS_ASSETS and count:
             focus_rows[symbol] = (asset_link, str(mode_counts['order_book']), str(mode_counts['dealer']))
     providers = []
@@ -573,7 +592,7 @@ def japan_listing_report(registry, slugs, language):
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{download}{focus}'
-              f'<h2 id="assets-in-japan">{asset_heading}</h2>{table(labels, rows)}'
+              f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
