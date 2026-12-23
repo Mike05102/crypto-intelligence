@@ -164,6 +164,72 @@ def price_fallback(market, language, slugs):
             + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p></noscript>')
 
 
+def market_basics(language, available):
+    """Answer common market-intent questions in the initial, visible HTML."""
+    ja = language == 'ja'
+    boj = href('https://www.boj.or.jp/about/education/oshiete/money/c27.htm',
+               '日本銀行：暗号資産（仮想通貨）とは' if ja else 'Bank of Japan: what crypto-assets are (Japanese)')
+    fsa = href('https://www.fsa.go.jp/policy/virtual_currency/index.html',
+               '金融庁：暗号資産の利用者のみなさまへ' if ja else 'Japan FSA: information for crypto-asset users (Japanese)')
+    guide = EXPLAINER_PATHS['japan-crypto-spot-check'][language]
+    detail = (' ' + href(guide, '円価格の確認手順' if ja else 'How to check a JPY quote') + '。' if ja else
+              ' ' + href(guide, 'How to check a JPY quote') + '.') if guide in available else ''
+    deeper = (
+        (EXPLAINER_PATHS['crypto-order-book-liquidity'][language], '板・スプレッドの見方' if ja else 'Order-book depth and spread'),
+        (EXPLAINER_PATHS['crypto-volume-spike'][language], '出来高急増の見方' if ja else 'How to read a volume spike'),
+        (PRICE_MOVE_PAGES[language], '急騰・急落前の特徴の検証' if ja else 'Research on gains and losses'),
+        (JAPAN_LISTING_PAGES[language], '国内取引所の取扱銘柄比較' if ja else 'Compare Japanese exchange listings'),
+    )
+    links = ''.join(f'<li>{href(url, label)}</li>' for url, label in deeper if url in available)
+    if ja:
+        title = '暗号資産（仮想通貨）とは？価格一覧の見方'
+        definition = ('暗号資産は、インターネットを通じて移転・交換できる財産的価値です。'
+                      '日本円のように国が価値を保証する法定通貨とは異なり、価格が大きく変動することがあります。'
+                      '日本では2020年5月の法改正施行で、法令上の「仮想通貨」という呼称が「暗号資産」に変わりました。')
+        heading = '価格・騰落率・時価総額・出来高はどう違う？'
+        rows = (
+            ('価格（JPY）', '1単位当たりの参考円価格。国内販売所の購入価格や現物板の約定価格とは異なります。'),
+            ('24時間騰落率', '提供元が公表するUSD建て価格の24時間変化。円の為替変動を含めた損益とは別です。'),
+            ('時価総額', '価格と流通量を掛けた評価額。全保有者がその価格で売却できる金額でも、市場への累計流入額でもありません。'),
+            ('出来高', '期間中に成立した取引の規模。買い注文の多さや将来の上昇を単独で示すわけではありません。'),
+        )
+        example_heading = 'なぜ円価格とUSD騰落率が一致しないのか'
+        example = ('架空例：ドル価格が100ドル→105ドル（+5%）、為替が1ドル150円→145円となった場合、'
+                   '参考円換算は15,000円→15,225円（+1.5%）です。USD騰落率が同じでも、円換算では異なります。'
+                   '実際の国内取引価格の確認には対象ペア、売買側、時刻、数量、手数料が必要です。')
+        note = 'これは計算例であり、現行価格や投資収益の予測ではありません。'
+        guide_heading = 'さらに市場の数字を読み解く'
+        sources = '公的な説明・登録に関する資料'
+    else:
+        title = 'What are crypto-assets? How to read the cryptocurrency price table'
+        definition = ('Crypto-assets are items of economic value that can be transferred and exchanged electronically. Unlike legal tender such as the yen, '
+                      'their value is not guaranteed by the state and their prices can be volatile. '
+                      'In May 2020, Japan’s amended law changed the statutory Japanese term from virtual currency to crypto-asset.')
+        heading = 'What do price, 24-hour change, market cap and volume mean?'
+        rows = (
+            ('Price (JPY)', 'Indicative yen price per unit, distinct from an executable quote on a Japanese exchange or a dealer’s buying price.'),
+            ('24-hour change', 'The provider’s reported 24-hour USD price change, not the return in JPY including foreign-exchange movement.'),
+            ('Market capitalisation', 'Price times circulating supply. It is neither the amount all holders could sell for nor cumulative money invested.'),
+            ('Volume', 'Completed trading activity over a defined period. It does not by itself show buying pressure or predict future gains.'),
+        )
+        example_heading = 'Why JPY prices and USD returns can differ'
+        example = ('Hypothetical example: if a USD price rises from $100 to $105 (+5%) while the exchange rate changes from ¥150 to ¥145 per dollar, '
+                   'the indicative converted price moves from ¥15,000 to ¥15,225 (+1.5%). The JPY change differs from the USD change. '
+                   'An executable Japanese quote requires the pair, trade side, timestamp, quantity and fees.')
+        note = 'This is a calculation example, not a current price or a forecast of investment returns.'
+        guide_heading = 'Explore the market data in more depth'
+        sources = 'Public guidance and registration information'
+    items = ''.join(f'<dt>{escape(term)}</dt><dd>{escape(description)}</dd>' for term, description in rows)
+    return (f'<section id="market-basics" aria-labelledby="market-basics-title">'
+            f'<header class="market-section-heading"><h2 id="market-basics-title">{escape(title)}</h2></header>'
+            f'<p>{escape(definition)}</p><p>{escape(sources)}：{boj} · {fsa}</p>'
+            f'<h3>{escape(heading)}</h3><dl class="market-basics-terms">{items}</dl>'
+            f'<h3>{escape(example_heading)}</h3><p>{escape(example)}{detail}</p>'
+            f'<p class="market-meta">{escape(note)}</p>'
+            + (f'<h3>{escape(guide_heading)}</h3><ul class="search-reports">{links}</ul>' if links else '')
+            + '</section>')
+
+
 def home_schema(origin, path, language, title, description, brief):
     website = origin + '/#website'
     url = origin + path
@@ -419,9 +485,12 @@ def metadata(output, registry=None, *, market=None):
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
         for key, value in (('og:title', title), ('og:description', description), ('og:url', url),
                            ('og:type', 'website'), ('og:site_name', 'Crypto Intelligence'),
-                           ('og:locale', 'ja_JP' if language == 'ja' else 'en_US')):
+                           ('og:locale', 'ja_JP' if language == 'ja' else 'en_US'),
+                           ('og:image', origin + '/og-' + language + '.jpg'),
+                           ('og:image:width', '1200'), ('og:image:height', '630'),
+                           ('og:image:alt', 'Crypto Intelligence — ' + ('暗号資産の価格・市場情報' if language == 'ja' else 'Crypto price and market research'))):
             tags += f'<meta property="{key}" content="{escape(value, quote=True)}">\n'
-        tags += '<meta name="twitter:card" content="summary">\n<link rel="icon" type="image/x-icon" sizes="64x64" href="/favicon.ico">\n'
+        tags += '<meta name="twitter:card" content="summary_large_image">\n<link rel="icon" type="image/x-icon" sizes="64x64" href="/favicon.ico">\n'
         if market:
             english = language == 'en'
             content = content.replace('<div id="market-table"></div>',
@@ -449,6 +518,7 @@ def metadata(output, registry=None, *, market=None):
                        (EXPLAINER_PATHS['japan-crypto-spot-check'][language],
                         'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
             reading = [(url, label) for url, label in reading if url in search_paths]
+            reading.insert(0, ('#market-basics', 'How to read the price table' if english else '価格一覧の見方・用語'))
             if reading:
                 content = content.replace('<!-- market-reading-links -->',
                     '<p class="market-meta">' + ' · '.join(href(url, label) for url, label in reading) + '</p>')
@@ -460,6 +530,7 @@ def metadata(output, registry=None, *, market=None):
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and data' if english else '分析レポートとデータ'
             content = content.replace('<!-- research-links -->',
+                market_basics(language, search_paths) +
                 f'<section id="research-links"><ul class="search-reports" aria-label="{heading}">'
                 + ''.join(f'<li>{href(url, label)}</li>' for url, label in reports) + '</ul>'
                 f'{quantum_comparison(market, language)}'

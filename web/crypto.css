@@ -210,7 +210,7 @@
 @media(max-width:680px) { .signal-overview { grid-template-columns:minmax(0,1fr); } }
 
 #signals { --line:#303d4b; --muted:#afbdc9; --cyan:#84d2d7; }
-#signals h1 { font-size:clamp(1.55rem,4.5vw,2.15rem); font-weight:650; letter-spacing:-.025em; }
+#signals > .tab-heading { font-size:clamp(1.55rem,4.5vw,2.15rem); font-weight:650; letter-spacing:-.025em; }
 .analysis-views { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--line);
   margin:.2rem 0 .55rem; }
 .analysis-views a { display:grid; place-content:center; min-height:44px; border-bottom:2px solid transparent; padding:.18rem .2rem;
@@ -244,6 +244,18 @@
   .news-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(18rem, .65fr); gap:1.5rem; align-items:start; }
   #news-themes:not(:empty) { margin:0; }
   #news #news-quantum-jump { display:none; }
+}
+#market-basics { margin-block:1.3rem .75rem; border-block-start:1px solid var(--line); padding-block-start:.85rem; }
+#market-basics > p, #market-basics > h3 { margin-block:.55rem; }
+#market-basics > h3 { font-size:1.05rem; line-height:1.4; }
+.market-basics-terms { display:grid; grid-template-columns:minmax(7rem, 24%) minmax(0, 1fr); gap:0 .8rem; margin:.5rem 0; }
+.market-basics-terms > * { margin:0; padding-block:.45rem; border-block-end:1px solid var(--line); }
+.market-basics-terms dt { font-weight:650; }
+#market-basics a { overflow-wrap:anywhere; }
+@media(max-width:540px) {
+  .market-basics-terms { display:block; }
+  .market-basics-terms dt { border:0; padding-block-end:.1rem; }
+  .market-basics-terms dd { padding-block-start:0; }
 }
 #research-links { margin-top:.75rem; }
 #about > section { background:none; border:0; border-top:1px solid var(--line); border-radius:0; padding:.55rem 0; }
@@ -434,3 +446,7 @@
   font-size: .875rem;
   margin: 0 0 .55rem;
 }
+
+/* Hidden app panels retain their former visual titles while the public landing document has one primary heading. */
+.tab-heading { font-size:2em; font-weight:700; }
+#about > .tab-heading { font-size:clamp(1.8rem,4vw,3.1rem); line-height:1.2; }

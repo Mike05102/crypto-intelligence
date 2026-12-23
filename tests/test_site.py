@@ -9,10 +9,49 @@ from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
 from ci.search_pages import japan_listing_report, price_move_report, write_news_pages
 from ci.sources import MARKET_TICKERS
-from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, metadata, price_fallback, write_quantum_pages
+from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, market_basics, metadata, price_fallback, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
+    def test_public_home_has_one_primary_heading_and_localized_panel_headings(self):
+        from html.parser import HTMLParser
+        import re
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_PUBLIC_BUILD':'1', 'CI_SITE_ORIGIN':PRODUCTION_ORIGIN,
+            'CI_ADSENSE_PUBLISHER':'', 'CI_CF_WEB_ANALYTICS_TOKEN':''
+        }):
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            metadata(output)
+            for language, file in (('ja','index.html'), ('en','en/index.html')):
+                page=(output/file).read_text()
+                h1=re.findall(r'<h1(?:\s[^>]*)?>([^<]+)</h1>',page)
+                self.assertEqual(h1,['暗号資産の価格・市場情報' if language=='ja' else 'Japan crypto markets'])
+                for id, ja, en in [('directory','銘柄一覧','Assets'),('signals','市場分析','Market analysis'),('profiles','通貨紹介','Asset guide'),('news','ニュース','News'),('about','出典・利用条件','Sources and terms')]:
+                    self.assertIn(f'aria-labelledby="{id}-heading"',page)
+                    self.assertIn(f'id="{id}-heading" class="tab-heading" data-ja="{ja}" data-en="{en}">{ja if language=="ja" else en}</h2>',page)
+
+    def test_initial_market_basics_uses_official_sources_and_live_guide_paths(self):
+        from ci.explainer_guides import PATHS
+        for language, base in (('ja', '/'), ('en', '/en/')):
+            guide = PATHS['japan-crypto-spot-check'][language]
+            rows = (guide, base + 'price-move-research/')
+            section = market_basics(language, rows)
+            self.assertIn('id="market-basics"', section)
+            self.assertNotIn('<details', section)
+            self.assertNotIn('<script', section)
+            self.assertEqual(section.count('<dt>'), 4)
+            self.assertIn('https://www.boj.or.jp/about/education/oshiete/money/c27.htm', section)
+            self.assertIn('https://www.fsa.go.jp/policy/virtual_currency/index.html', section)
+            self.assertIn(f'href="{guide}"', section)
+            self.assertIn(f'href="{base}price-move-research/"', section)
+            self.assertNotIn('japan-crypto-listings/', section)
+            self.assertNotIn('crypto-volume-spike/', section)
+            self.assertIn('15,225', section)
+            self.assertIn('+1.5%', section)
+            self.assertIn('架空例' if language == 'ja' else 'Hypothetical example', section)
+            self.assertNotIn('href="' + guide + '"', market_basics(language, ()))
+
     def test_saved_price_fallback_has_dated_eligible_provider_quotes_only(self):
         quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', source_url=MARKET_TICKERS)
         eligibility = dict(state='spot_modes_listed', modes=['dealer'], retail_account_source_url='https://example.invalid/')
@@ -51,6 +90,22 @@ class Metadata(unittest.TestCase):
             self.assertNotIn('https://example.invalid/old', en)
             self.assertIn('"CollectionPage"', en)
 
+    def test_home_social_preview_is_bilingual_and_has_a_real_image(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
+            'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1',
+            'CI_ADSENSE_PUBLISHER': '', 'CI_ADSENSE_GUIDE_SLOT': ''
+        }):
+            output = Path(directory)
+            (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
+            metadata(output)
+            for lang, path in [('ja', 'index.html'), ('en', 'en/index.html')]:
+                page = (output / path).read_text()
+                self.assertIn(f'property="og:image" content="{PRODUCTION_ORIGIN}/og-{lang}.jpg"', page)
+                self.assertIn('name="twitter:card" content="summary_large_image"', page)
+                with Image.open(Path('web') / f'og-{lang}.jpg') as img:
+                    self.assertEqual(img.size, (1200, 630))
+
     def test_only_production_robots_advertises_the_independent_sitemap(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
             'CI_SITE_ORIGIN': PRODUCTION_ORIGIN, 'CI_PUBLIC_BUILD': '1',
@@ -60,6 +115,10 @@ class Metadata(unittest.TestCase):
             home = Path('web/index.html').read_bytes()
             (output / 'index.html').write_bytes(home)
             metadata(output)
+            from PIL import Image
+            with Image.open(output / 'favicon.ico') as icon:
+                self.assertEqual(icon.size, (64, 64))
+            self.assertIn('href="/favicon.ico"', (output / 'index.html').read_text())
             self.assertIn(f'Sitemap: {PRODUCTION_ORIGIN}/sitemap-index.xml\n', (output / 'robots.txt').read_text())
             self.assertIn(f'Sitemap: {SITEMAP_XML_MIRROR}\n', (output / 'robots.txt').read_text())
             self.assertIn(f'Sitemap: {SITEMAP_MIRROR}\n', (output / 'robots.txt').read_text())
@@ -67,6 +126,37 @@ class Metadata(unittest.TestCase):
             with patch.dict('os.environ', {'CI_PUBLIC_BUILD':'0'}):
                 metadata(output)
             self.assertEqual((output / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n')
+
+    def test_listing_dataset_uses_same_deduped_evidence_and_real_download(self):
+        import csv
+        from ci.search_pages import (listing_evidence_rows, write_listing_evidence_csv,
+                                     listing_dataset, LISTING_FIELDS)
+        reg={'source_url':'https://example.test/fsa','retrieved_at':'2026-12-22T00:00:00+00:00',
+             'venue_notices':[
+                 {'symbol':'BTC','operator_id':'a','modes':['order_book','dealer'],
+                  'reviewed_at':'2026-12-21','retail_account_reviewed_at':'2026-12-22',
+                  'source_url':'https://example.test/list','retail_account_source_url':'https://example.test/account'},
+                 {'symbol':'BTC','operator_id':'a','modes':['order_book'],
+                  'reviewed_at':'2026-12-20','retail_account_reviewed_at':'2026-12-22',
+                  'retail_account_source_url':'https://example.test/account'},
+                 {'symbol':'ETH','operator_id':'b','modes':['order_book'],
+                  'reviewed_at':'2026-12-22'}]}
+        rows=list(listing_evidence_rows(reg,['btc','eth'],PRODUCTION_ORIGIN))
+        self.assertEqual(rows[0][:7],('BTC','documented',1,1,1,0,'2026-12-22'))
+        self.assertEqual(rows[1][:7],('ETH','not_documented','','','','',''))
+        self.assertIn('https://example.test/list',rows[0][-2])
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)
+            write_listing_evidence_csv(output,reg,['btc','eth'],PRODUCTION_ORIGIN)
+            with (output/'japan-spot-evidence.csv').open(encoding='utf-8-sig') as fp:
+                read=list(csv.DictReader(fp))
+            self.assertEqual(tuple(read[0]),LISTING_FIELDS)
+            self.assertEqual(read[0]['documented_operator_count'],'1')
+            self.assertEqual(read[1]['documented_operator_count'],'')
+        for lang in ['ja','en']:
+            schema=listing_dataset(reg,lang,PRODUCTION_ORIGIN)
+            self.assertEqual(schema['distribution']['contentUrl'],PRODUCTION_ORIGIN+'/japan-spot-evidence.csv')
+            self.assertEqual(schema['@id'],PRODUCTION_ORIGIN+'/japan-crypto-listings/#dataset')
 
     def test_search_reports_distinguish_missing_spot_evidence_and_price_event_rates(self):
         registry = {

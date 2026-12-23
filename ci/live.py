@@ -1,4 +1,6 @@
 """Check the connected Pages production revision, index routes and data."""
+import csv
+import io
 import json
 import re
 import sys
@@ -13,7 +15,8 @@ from ci.asset_pages import SYMBOL
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
-from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES
+from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
+                             LISTING_FIELDS, listing_evidence_rows)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, sitemap_locations)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -141,6 +144,11 @@ def verify(revision):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
         if 'id="research-links"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' not in page:
             raise ValueError(f'Market research and ranking links are missing on {route}')
+        if ('id="market-basics"' not in page or 'href="#market-basics"' not in page
+                or 'https://www.boj.or.jp/about/education/oshiete/money/c27.htm' not in page
+                or '15,225' not in page or '+1.5%' not in page
+                or f'href="{EXPLAINER_PATHS["japan-crypto-spot-check"][language]}"' not in page):
+            raise ValueError(f'The bilingual market basics and pricing explanation are missing on {route}')
         if ('id="spike-study"' not in page or 'href="/spike-research.json"' not in page
                 or 'href="/market-brief.json"' not in page):
             raise ValueError(f'Spike study is missing from initial HTML on {route}')
@@ -222,6 +230,13 @@ def verify(revision):
                     or '<table class="search-report-table">' not in page
                     or f'href="{route}"' not in entry_pages[language]):
                 raise ValueError(f'The research report is incomplete or unlinked on {route}')
+        if route in JAPAN_LISTING_PAGES.values():
+            match=re.search(r'<script type="application/ld\+json">(.*?)</script>',page,re.S)
+            graph=json.loads(match[1])['@graph'] if match else []
+            evidence=next((item for item in graph if item['@type']=='Dataset'),{})
+            if (f'href="{LISTING_CSV}" download' not in page
+                    or evidence.get('distribution',{}).get('contentUrl')!=ORIGIN+LISTING_CSV):
+                raise ValueError(f'Missing documented spot-access CSV or Dataset on {route}')
         if route in GUIDE_ROUTES:
             counterpart = route[3:] if language == 'en' else '/en' + route
             parent = ('/en' if language == 'en' else '') + (
@@ -264,6 +279,10 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    table=csv.reader(io.StringIO(get(LISTING_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
+    if tuple(next(table,[]))!=LISTING_FIELDS or list(table)!=[
+            [str(value) for value in row] for row in listing_evidence_rows(market['registry'],slugs,ORIGIN)]:
+        raise ValueError('Published listing evidence CSV differs from the market registry')
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
             or brief.get('hourly_post_material') != {'url':brief['latest_hourly_index'], 'field':'post_material'}

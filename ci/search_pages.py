@@ -1,4 +1,5 @@
 """Bilingual, crawlable reports generated from the published market datasets."""
+import csv
 from collections import defaultdict
 from datetime import timedelta
 from html import escape
@@ -407,6 +408,51 @@ def price_move_report(market, language):
             + research_footer(language, 'ci/spike_research.py', 'price-move-research'))
 
 
+LISTING_CSV='/japan-spot-evidence.csv'
+LISTING_FIELDS=('symbol','evidence_status','documented_operator_count','documented_order_book_count',
+                'documented_dealer_count','documented_brokered_dealer_count','latest_evidence_review',
+                'register_retrieved_at','register_source','evidence_source_urls','asset_guide')
+
+
+def listing_evidence_rows(registry, slugs, origin):
+    # Same qualifying individual-account evidence as the human-readable listing
+    # report. A missing record is not evidence of unavailable trading.
+    reviewed = defaultdict(list)
+    for notice in registry['venue_notices']:
+        if notice.get('retail_account_source_url'):
+            reviewed[notice['symbol']].append(notice)
+    for slug in slugs:
+        symbol=slug.upper()
+        entries=reviewed[symbol]
+        modes=spot_mode_counts(entries)
+        reviews=[max(n['reviewed_at'],n['retail_account_reviewed_at']) for n in entries]
+        urls=sorted({n[k] for n in entries for k in ('source_url','retail_account_source_url') if n.get(k)})
+        yield (symbol,'documented' if entries else 'not_documented',
+               len({n['operator_id'] for n in entries}) if entries else '',
+               *(modes[m] if entries else '' for m in ('order_book','dealer','brokered_dealer')),
+               max(reviews,default=''),registry.get('retrieved_at',''),registry['source_url'],
+               ' | '.join(urls),origin+'/assets/'+slug+'/')
+
+
+def write_listing_evidence_csv(output, registry, slugs, origin):
+    with (output / LISTING_CSV.lstrip('/')).open('w',encoding='utf-8-sig',newline='') as f:
+        writer=csv.writer(f,lineterminator='\n')
+        writer.writerow(LISTING_FIELDS)
+        writer.writerows(listing_evidence_rows(registry,slugs,origin))
+
+
+def listing_dataset(registry, language, origin):
+    ja=language=='ja'
+    name='日本の暗号資産・現物取扱資料の確認データ' if ja else 'Documented crypto spot access in Japan'
+    description=('金融庁登録一覧と業者の公式資料から個人口座の現物取扱を確認した銘柄別集計。未確認は取引不可を意味しません。'
+                 if ja else 'Asset-level counts of official spot-access evidence for individual accounts in Japan. Missing documentation does not mean unavailable trading.')
+    return {'@type':'Dataset','@id':origin+JAPAN_LISTING_PAGES['ja']+'#dataset','name':name,'description':description,
+            'url':origin+JAPAN_LISTING_PAGES[language],
+            'creator':{'@type':'Organization','name':'Crypto Intelligence','url':origin+'/'},
+            'isBasedOn':registry['source_url'],'isAccessibleForFree':True,
+            'distribution':{'@type':'DataDownload','contentUrl':origin+LISTING_CSV,'encodingFormat':'text/csv'}}
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -491,7 +537,12 @@ def japan_listing_report(registry, slugs, language):
     focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{access_summary}</p><p>{focus_note}</p>'
              + table(focus_columns, [focus_rows[symbol] for symbol in FOCUS_ASSETS if symbol in focus_rows])
              if focus_rows else '')
-    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{focus}'
+    download_label='銘柄別の確認データ（無料CSV）' if ja else 'Download the spot-access evidence (CSV)'
+    download_note=('銘柄ごとの確認業者数、方式別件数、資料の確認日と公式資料へのリンクを収録。未確認の件数は空欄です。現在価格・注文可否・手数料は収録していません。'
+                   if ja else 'Includes documented operator and mode counts, review dates and original source links. Empty counts mark missing evidence. Does not contain current prices, execution status or fee quotes.')
+    download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
+              f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
+    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{download}{focus}'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{table(labels, rows)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
@@ -564,6 +615,8 @@ def write_news_pages(output, origin, public, market, index):
 
 def write_search_pages(output, origin, public, market, slugs):
     registry = market['registry']
+    if registry.get('retail_evidence'):
+        write_listing_evidence_csv(output,registry,slugs,origin)
     for language in ('ja', 'en'):
         ja = language == 'ja'
         title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
@@ -578,7 +631,8 @@ def write_search_pages(output, origin, public, market, slugs):
                            if ja else 'Find which crypto assets have documented spot access for individuals in Japan. Compare order books and dealer quotes using operator sources and the FSA register.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
-                       guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings')
+                       guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',
+                       extra_schema=(listing_dataset(registry,language,origin),))
     return [*PRICE_MOVE_PAGES.values(), *(JAPAN_LISTING_PAGES.values() if registry.get('retail_evidence') else ()),
             *write_explainers(output, origin, public, bool(registry.get('retail_evidence')),
                               turnover=market.get('rolling_turnover'), slugs=slugs)]

@@ -61,13 +61,13 @@
     </section>
     <!-- research-links -->
   </section>
-  <section id="directory" hidden>
-    <h1 data-ja="銘柄一覧" data-en="Assets"></h1>
+  <section id="directory" aria-labelledby="directory-heading" hidden>
+    <h2 id="directory-heading" class="tab-heading" data-ja="銘柄一覧" data-en="Assets">銘柄一覧</h2>
     <label class="directory-picker"><span data-ja="銘柄を選択" data-en="Select an asset"></span> <select id="directory-asset"></select></label>
     <div class="directory-overview"><div id="quotes"></div><div id="directory-portrait"></div></div>
   </section>
-  <section id="signals" hidden>
-    <h1 data-ja="市場分析" data-en="Market analysis"></h1>
+  <section id="signals" aria-labelledby="signals-heading" hidden>
+    <h2 id="signals-heading" class="tab-heading" data-ja="市場分析" data-en="Market analysis">市場分析</h2>
     <nav id="analysis-views" class="analysis-views"><a href="#signals" data-ja="銘柄別" data-en="By asset"></a><a href="#signals/market" data-ja="市場全体" data-en="Across assets"></a><a href="#signals/compare" data-ja="銘柄比較" data-en="Compare assets"></a></nav>
     <div id="asset-view">
       <div class="world-controls"><label><span data-ja="銘柄" data-en="Asset"></span> <select id="signal-asset"></select></label>
@@ -86,10 +86,10 @@
     <section id="analysis-market" hidden><div id="signal-lead"></div></section>
     <details id="signal-methods" class="signal-evidence-method"><summary data-ja="全シグナルの検証資料" data-en="Research for all signals"></summary><div id="rule-list"></div></details>
   </section>
-  <section id="profiles" hidden><h1 data-ja="通貨紹介" data-en="Asset guide"></h1><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-list"></div><div id="profile-news"></div><aside id="guide-ad-slot" hidden></aside>
+  <section id="profiles" aria-labelledby="profiles-heading" hidden><h2 id="profiles-heading" class="tab-heading" data-ja="通貨紹介" data-en="Asset guide">通貨紹介</h2><div class="world-controls"><label><span data-ja="通貨を選択" data-en="Select an asset"></span> <select id="profile-asset"></select></label></div><div id="profile-list"></div><div id="profile-news"></div><aside id="guide-ad-slot" hidden></aside>
     <a href="#about/onchain" data-ja="オンチェーンの観測資料" data-en="On-chain observation sources"></a></section>
-  <section id="news" hidden>
-    <h1 data-ja="ニュース" data-en="News"></h1>
+  <section id="news" aria-labelledby="news-heading" hidden>
+    <h2 id="news-heading" class="tab-heading" data-ja="ニュース" data-en="News">ニュース</h2>
     <div class="world-controls news-filters">
       <label><span data-ja="通貨" data-en="Asset"></span> <select id="news-asset"></select></label>
       <label><span data-ja="分類" data-en="Category"></span> <select id="news-category"><option value="" data-ja="すべて" data-en="All"></option><option value="regulation" data-ja="規制" data-en="Regulation"></option><option value="protocol" data-ja="技術" data-en="Protocol"></option><option value="adoption" data-ja="採用・提携" data-en="Adoption"></option><option value="listing" data-ja="上場" data-en="Listings"></option><option value="service" data-ja="サービス・障害" data-en="Service updates"></option><option value="market" data-ja="価格・取引" data-en="Prices and trading"></option></select></label>
@@ -99,7 +99,7 @@
     <p id="news-status" class="caption" role="status" hidden></p>
     <div class="news-layout"><div id="news-list"></div><aside id="news-themes" tabindex="-1"></aside></div>
   </section>
-  <section id="about" hidden class="world-article"><h1 data-ja="出典・利用条件" data-en="Sources and terms"></h1>
+  <section id="about" aria-labelledby="about-heading" hidden class="world-article"><h2 id="about-heading" class="tab-heading" data-ja="出典・利用条件" data-en="Sources and terms">出典・利用条件</h2>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>
     <details id="data-coverage" class="motion-panel"><summary data-ja="データ取得率と欠測" data-en="Market data coverage and gaps"></summary><div id="data-coverage-body"></div></details>
     <p><a href="/market-brief.json" data-ja="引用・配信用データ（JSON）" data-en="Market briefing data (JSON)"></a></p>

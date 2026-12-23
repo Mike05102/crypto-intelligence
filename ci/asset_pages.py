@@ -249,7 +249,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
 
 def write_page(output, origin, public, language, paths, title, description, home_label, body, *,
                search=None, image=None, actions='', social_description=None, guide_breadcrumb=True,
-               breadcrumb_title=None, intro='', updated=None, page_type='WebPage'):
+               breadcrumb_title=None, intro='', updated=None, page_type='WebPage', extra_schema=()):
     path = paths[language]
     alternate = 'en' if language == 'ja' else 'ja'
     base = '/' if language == 'ja' else '/en/'
@@ -280,7 +280,7 @@ def write_page(output, origin, public, language, paths, title, description, home
     breadcrumb = {'@type':'BreadcrumbList', '@id':crumb_id, 'itemListElement':[
         {'@type':'ListItem', 'position':number, 'name':name, 'item':origin + item}
         for number,(name,item) in enumerate(crumbs, 1)]}
-    schema = json.dumps({'@context':'https://schema.org','@graph':[page,breadcrumb]},
+    schema = json.dumps({'@context':'https://schema.org','@graph':[page,breadcrumb,*extra_schema]},
                         ensure_ascii=True).replace('<', '\\u003c')
     social = escape(social_description or description, quote=True)
     share_script = '<script type="module" src="/asset-share.mjs"></script>' if actions else ''
@@ -293,7 +293,7 @@ def write_page(output, origin, public, language, paths, title, description, home
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="{escape(description, quote=True)}">
 <title>{escape(search_title)}</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" sizes="64x64" href="/favicon.ico">
 <meta property="og:title" content="{escape(search_title, quote=True)}">
 <meta property="og:description" content="{social}">
 <meta property="og:type" content="website">
