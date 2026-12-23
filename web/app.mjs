@@ -269,7 +269,7 @@ function render(market, openingTickers, initialDirect) {
   const priceSeriesSymbol = symbol => market.price_series_aliases?.[symbol]?.symbol ?? symbol;
   function loadHistory(symbol) {
     symbol = priceSeriesSymbol(symbol);
-    const entry = history[symbol];
+    const entry = history[symbol] ?? market.chart_history?.[symbol];
     if (!entry?.history_path) return Promise.resolve(entry?.rows ?? []);
     if (!fullHistory.has(symbol)) {
       fullHistory.set(symbol, fetch(new URL(entry.history_path, import.meta.url)).then(response => {

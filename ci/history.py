@@ -1,10 +1,11 @@
 """Commercially licensed historical candles with explicit currency and coverage."""
 import csv
-from datetime import date, datetime, time, timezone
+import json
+from datetime import date, datetime, time, timedelta, timezone
 from io import StringIO
 from urllib.error import URLError
 
-from ci.sources import MAKETO
+from ci.sources import BTC_CHART_FALLBACK, MAKETO
 
 
 def parse_maketo(body, now, *, window=None):
@@ -40,3 +41,50 @@ def collect_history(now, *, outcome_window=None):
     return dict(BTC=dict(currency='USD', venue=None, source_url=MAKETO,
                          attribution='https://maketo.com/bitcoin/historical-returns', license='CC BY 4.0',
                          fetched_at=retrieved, retrieved_at=retrieved, rows=rows[-730:], outcome_rows=rows[:-730]))
+
+
+def parse_btc_chart_fallback(body, now):
+    """Read the provider's complete UTC tape, excluding explicitly filled days."""
+    from ci.market import numeric
+    document = json.loads(body)
+    first = date.fromisoformat(document['first_date'])
+    last = date.fromisoformat(document['last_date'])
+    values = document['prices_usd']
+    page = document['page']
+    filled = document['forward_filled_indices']
+    count = (last - first).days + 1
+    if (document['window_first_date'] != document['first_date'] or
+            document['window_last_date'] != document['last_date'] or
+            type(count) is not int or count < 35 or count > 20000 or
+            len(values) != count or document['count'] != count or
+            page['has_more'] is not False or page['offset'] != 0 or
+            page['total'] != count or page['returned'] != count or
+            len(set(filled)) != len(filled) or
+            document['forward_filled_days'] != len(filled) or
+            document['observed_count'] != count - len(filled) or
+            any(type(i) is not int or not 0 <= i < count for i in filled)):
+        raise ValueError('Unexpected or incomplete BTC chart series')
+    excluded = set(filled)
+    rows = []
+    for i, value in enumerate(values):
+        if i in excluded or value is None:
+            continue
+        day = first + timedelta(days=i)
+        start = int(datetime.combine(day, time(), timezone.utc).timestamp())
+        if start + 86400 <= now.timestamp():
+            rows.append(dict(start=start, end=start + 86400, close=numeric(value, price=True), volume=None))
+    if not rows:
+        raise ValueError('No observed closed BTC chart days')
+    return rows[-730:]
+
+
+def collect_btc_chart_fallback(now):
+    from ci.market import get
+    try:
+        body, retrieved = get(BTC_CHART_FALLBACK, 21600)
+        rows = parse_btc_chart_fallback(body, now)
+    except (ValueError, KeyError, TypeError, URLError, TimeoutError):
+        return {}
+    return {'BTC': dict(currency='USD', venue=None, source_url=BTC_CHART_FALLBACK,
+                        attribution='https://thebitcointm.com/', publisher='The Bitcoin Time Machine',
+                        license='CC BY 4.0', retrieved_at=retrieved, display_only=True, rows=rows)}

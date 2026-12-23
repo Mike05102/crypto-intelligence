@@ -55,8 +55,8 @@ def write_event_archive(output, signals, built_at):
                    event_path='signal-events.json', total_events=len(events))
 
 
-def write_histories(output, history):
-    directory = output / 'history'
+def write_histories(output, history, dirname='history'):
+    directory = output / dirname
     directory.mkdir(exist_ok=True)
     files = {}
     for symbol, series in history.items():
@@ -66,7 +66,7 @@ def write_histories(output, history):
         files[filename] = json.dumps(series, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
         rows = series['rows']
         history[symbol] = {**series, 'row_count': len(rows), 'rows': [dict(end=row['end'], close=row['close'], volume=row['volume']) for row in rows[-90:]],
-                           'history_path': f'history/{filename}'}
+                           'history_path': f'{dirname}/{filename}'}
     for stale in directory.glob('*.json'):
         if stale.name not in files:
             stale.unlink()
@@ -171,6 +171,12 @@ def main():
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_turnover(turnover, output / market['turnover_archive']['path'])
     write_histories(output, market['history'])
+    # A separately labeled chart-only fallback never enters research histories,
+    # market cap, home market, signal coverage, or forward outcomes.
+    from ci.history import collect_btc_chart_fallback
+    market['chart_history'] = (collect_btc_chart_fallback(datetime.now(timezone.utc))
+                               if 'BTC' in symbols and not market['history'].get('BTC') else {})
+    write_histories(output, market['chart_history'], 'chart-history')
     write_event_archive(output, market['signals'], market['built_at'])
     (output / 'reference-fx.json').write_text(json.dumps(market['reference_jpy'], allow_nan=False,
         separators=(',', ':')), encoding='utf-8')

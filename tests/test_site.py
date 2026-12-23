@@ -90,6 +90,39 @@ class Metadata(unittest.TestCase):
             self.assertNotIn('https://example.invalid/old', en)
             self.assertIn('"CollectionPage"', en)
 
+    def test_chart_only_btc_fallback_omits_filled_and_open_days(self):
+        from datetime import date, datetime, timedelta, timezone
+        from ci.history import parse_btc_chart_fallback, collect_btc_chart_fallback
+        from ci.build import write_histories
+        first=date(2026,11,1)
+        last=first+timedelta(days=39)
+        payload=dict(first_date=first.isoformat(),last_date=last.isoformat(),
+                     window_first_date=first.isoformat(),window_last_date=last.isoformat(),
+                     count=40,observed_count=39,forward_filled_days=1,forward_filled_indices=[5],
+                     page=dict(total=40,offset=0,returned=40,has_more=False),prices_usd=[100+i for i in range(40)])
+        now=datetime.combine(last,datetime.min.time(),tzinfo=timezone.utc)
+        body=json.dumps(payload).encode()
+        rows=parse_btc_chart_fallback(body,now)
+        self.assertEqual(len(rows),38)
+        self.assertNotIn(105,[x['close'] for x in rows])
+        self.assertEqual(rows[-1]['end'],int(now.timestamp()))
+        with patch('ci.market.get',return_value=(body,now.isoformat())):
+            chart=collect_btc_chart_fallback(now)
+            self.assertTrue(chart['BTC']['display_only'])
+            self.assertEqual(chart['BTC']['publisher'],'The Bitcoin Time Machine')
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)
+            primary={}
+            write_histories(output,primary)
+            write_histories(output,chart,'chart-history')
+            self.assertEqual(primary,{})
+            self.assertTrue((output/'chart-history/BTC.json').is_file())
+            self.assertFalse((output/'history/BTC.json').exists())
+            self.assertEqual(chart['BTC']['history_path'],'chart-history/BTC.json')
+        payload['page']['has_more']=True
+        with self.assertRaises(ValueError):
+            parse_btc_chart_fallback(json.dumps(payload).encode(),now)
+
     def test_home_social_preview_is_bilingual_and_has_a_real_image(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
@@ -171,6 +204,14 @@ class Metadata(unittest.TestCase):
         listing = japan_listing_report(registry, ['btc', 'eth'], 'en')
         self.assertIn('/en/assets/btc/#spot-access">BTC</a></th><td>1</td><td>Dealer', listing)
         self.assertIn('/en/assets/eth/#spot-access">ETH</a></th><td>—</td><td>—', listing)
+        self.assertIn('data-listing-operators="BTC"', listing)
+        self.assertIn('Documented operators for BTC', listing)
+        self.assertIn('<strong>Example</strong>', listing)
+        self.assertIn('https://example.com/account', listing)
+        self.assertNotIn('data-listing-operators="ETH"', listing)
+        ja_listing = japan_listing_report(registry, ['btc', 'eth'], 'ja')
+        self.assertIn('BTCを取り扱う確認済み業者', ja_listing)
+
         groups = {'matched': {'count': 5, 'tails': {10: {'up': {'hits': 2}}, 20: {'down': {'hits': 1}}}},
                   'comparison': {'count': 0, 'tails': {}}}
         signals = {'rules': {'CI-S01': ('出来高急増', 'Volume surge')}, 'spike_research': {

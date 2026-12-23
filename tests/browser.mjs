@@ -178,6 +178,10 @@ try {
     await resetPeriod.click();
     assert.equal(await clock.isVisible(), false);
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
+    if (market.chart_history?.BTC) {
+      assert(!market.history.BTC && market.chart_history.BTC.display_only);
+      assert(await panel.getByRole('link', {name:'The Bitcoin Time Machine (CC BY 4.0)'}).isVisible());
+    }
     await panel.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     assert.equal(await assetSignals.locator('option[value^="CI-"]').count(), 8);
     assert.equal(await panel.locator('.asset-signal-overview, .analysis-metrics').count(), 0);
@@ -216,7 +220,7 @@ try {
       await assetSignals.selectOption('');
       await page.locator('#signal-asset').selectOption('BTC');
     }
-    const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol]);
+    const savedReference = Object.keys(market.reference_archive.by_asset).find(symbol => !market.history[symbol] && !market.chart_history?.[symbol]);
     if (savedReference) {
       await page.locator('#signal-asset').selectOption(savedReference);
       await panel.getByRole('heading', {name:'参考価格の観測履歴'}).waitFor();

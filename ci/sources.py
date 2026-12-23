@@ -10,6 +10,7 @@ ETH_FEES = BIT_PRIMITIVE + 'ethereum-transaction-fees-sample.parquet'
 SOL_PRICES = BIT_PRIMITIVE + 'solana-onchain-token-prices-sample.parquet'
 
 MAKETO = 'https://raw.githubusercontent.com/Maketocom/bitcoin-historical-returns/refs/heads/main/bitcoin_daily_prices.csv'
+BTC_CHART_FALLBACK = 'https://thebitcointm.com/api/bitcoin/price/daily'
 
 VERO = 'https://gitlab.com/bitcoinvero/bitcoinvero-data/-/raw/v2.0.0/data/onchain_daily.csv'
 
@@ -21,6 +22,10 @@ SOURCES = {
         terms='https://github.com/Maketocom/bitcoin-historical-returns#licence-and-credit',
         license='CC BY 4.0', reviewed_at='2026-12-02',
         scope='Historical BTC/USD candles only. Commercial reuse expressly granted with credit.'),
+    BTC_CHART_FALLBACK: dict(publisher='The Bitcoin Time Machine', title='Closed UTC daily BTC/USD prices',
+        terms='https://thebitcointm.com/follow', attribution='https://thebitcointm.com/',
+        license='CC BY 4.0', reviewed_at='2026-12-23',
+        scope='Chart-only fallback on availability failure of the primary Maketo record. Unobserved, forward-filled and unclosed days excluded. Not used in research, market cap or signal outcomes.'),
     FSA: {
         'publisher': '金融庁 / Japan Financial Services Agency',
         'title': '暗号資産交換業者登録一覧',

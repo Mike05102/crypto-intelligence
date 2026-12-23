@@ -453,6 +453,35 @@ def listing_dataset(registry, language, origin):
             'distribution':{'@type':'DataDownload','contentUrl':origin+LISTING_CSV,'encodingFormat':'text/csv'}}
 
 
+def documented_operator_details(entries, operators, symbol, language):
+    """Show which registered operators have the same evidence used for the counts."""
+    ja = language == 'ja'
+    names = {row['id']: row['name'] for row in operators}
+    grouped = defaultdict(list)
+    for row in entries:
+        if row.get('retail_account_source_url') and row['operator_id'] in names:
+            grouped[row['operator_id']].append(row)
+    if not grouped:
+        return ''
+    items = []
+    for operator_id, records in sorted(grouped.items(), key=lambda item: names[item[0]]):
+        modes = set().union(*(set(row['modes']) for row in records))
+        labels = '・'.join(label[int(not ja)] for mode, label in SPOT_MODES.items() if mode in modes)
+        guides = sorted({row['retail_account_source_url'] for row in records})
+        listing = sorted({row['source_url'] for row in records if row.get('source_url')})
+        references = [href(url, ('取扱資料' if ja else 'Listing evidence') + f' {i}')
+                      for i, url in enumerate(listing, 1)]
+        references += [href(url, ('口座条件' if ja else 'Account terms') + f' {i}')
+                       for i, url in enumerate(guides, 1)]
+        items.append(f'<li><strong>{escape(names[operator_id])}</strong> · {escape(labels)}<br>'
+                     + ' · '.join(references) + '</li>')
+    label = (f'{symbol}を取り扱う確認済み業者' if ja else f'Documented operators for {symbol}')
+    note = ('資料上の取扱です。現在の注文可否や口座条件は各社公式案内で確認してください。'
+            if ja else 'Documented access only; verify current order availability and account terms with each operator.')
+    return (f'<details data-listing-operators="{escape(symbol)}"><summary>{escape(label)}</summary>'
+            + '<ul>' + ''.join(items) + f'</ul><p>{escape(note)}</p></details>')
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -519,7 +548,8 @@ def japan_listing_report(registry, slugs, language):
         count = len({notice['operator_id'] for notice in entries})
         asset_link = href(f'{base}assets/{slug}/#spot-access', symbol)
         mode_text = ' · '.join(f'{SPOT_MODES[mode][int(not ja)]} {n}' for mode, n in mode_counts.items() if n)
-        rows.append((asset_link, str(count) if count else '—', mode_text or '—'))
+        details = documented_operator_details(entries, operators, symbol, language)
+        rows.append((asset_link, str(count) if count else '—', (mode_text or '—') + details))
         if symbol in FOCUS_ASSETS and count:
             focus_rows[symbol] = (asset_link, str(mode_counts['order_book']), str(mode_counts['dealer']))
     providers = []
