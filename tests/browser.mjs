@@ -721,9 +721,22 @@ try {
       await page.locator('#market-signal-choice').waitFor();
       await page.locator('#rule-list > details').first().waitFor();
     }
-    await page.goto(new URL('/en/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
-    const englishMarket = await page.evaluate(async () => (await fetch('/market.json')).json());
-    await verifyMarketCapExample(page, englishMarket, 'en');
+    // This is initial-HTML evidence, so check the English page with scripting
+    // disabled in an isolated context. Avoid abandoning the dynamic news
+    // requests mid-navigation; the existing interactive English routes above
+    // still exercise and audit the application with scripting enabled.
+    const englishHome = await browser.newPage({viewport, javaScriptEnabled:false,
+      isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
+    try {
+      await englishHome.route(url => analyticsHosts.has(url.hostname) ||
+        url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
+      const homeURL = new URL('/en/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
+      const result = await englishHome.request.get(new URL('/market.json', homeURL).href);
+      assert(result.ok());
+      const englishMarket = await result.json();
+      await englishHome.goto(homeURL.href);
+      await verifyMarketCapExample(englishHome, englishMarket, 'en');
+    } finally { await englishHome.close(); }
     for (const language of ['ja','en']) {
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
