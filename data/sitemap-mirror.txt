@@ -182,8 +182,6 @@ https://crypto-intelligence.pages.dev/assets/ont/
 https://crypto-intelligence.pages.dev/en/assets/ont/
 https://crypto-intelligence.pages.dev/assets/op/
 https://crypto-intelligence.pages.dev/en/assets/op/
-https://crypto-intelligence.pages.dev/assets/oshi/
-https://crypto-intelligence.pages.dev/en/assets/oshi/
 https://crypto-intelligence.pages.dev/assets/pepe/
 https://crypto-intelligence.pages.dev/en/assets/pepe/
 https://crypto-intelligence.pages.dev/assets/plt/
