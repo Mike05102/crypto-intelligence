@@ -1,5 +1,6 @@
 """Bilingual, crawlable reports generated from the published market datasets."""
 import csv
+import json
 from collections import defaultdict
 from datetime import timedelta
 from html import escape
@@ -811,4 +812,6 @@ def write_search_pages(output, origin, public, market, slugs):
                        extra_schema=(listing_dataset(registry,language,origin),))
     return [*PRICE_MOVE_PAGES.values(), *(JAPAN_LISTING_PAGES.values() if registry.get('retail_evidence') else ()),
             *write_explainers(output, origin, public, bool(registry.get('retail_evidence')),
-                              turnover=market.get('rolling_turnover'), slugs=slugs)]
+                              turnover=market.get('rolling_turnover'),
+                              reference_fx=json.loads((output / 'reference-fx.json').read_text())
+                              if (output / 'reference-fx.json').is_file() else {}, slugs=slugs)]

@@ -3,9 +3,12 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from datetime import date, datetime, timedelta, timezone
+from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example
 from ci.seo_audit import Page
+from ci.sources import ECB_FX, KEYHOLE
 
 ORIGIN = 'https://crypto-intelligence.pages.dev'
 
@@ -40,6 +43,44 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertEqual(source.count('data-cost-field='), 8)
                         self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
+
+    def test_observed_fx_example_requires_aligned_exact_days_and_reconciled_values(self):
+        def row(day, dollars, rate, fx_day=None):
+            ending = datetime.combine(date.fromisoformat(day) + timedelta(days=1), datetime.min.time(), timezone.utc)
+            return dict(day=day, fx_day=fx_day or day, end=int(ending.timestamp()), usd_price=dollars,
+                        usd_per_eur=1.2, jpy_per_eur=rate*1.2, close=dollars*rate)
+        points = [row('2026-12-16', 100, 150), row('2026-12-23', 105, 145)]
+        series = {'ETH': {'source_urls': [KEYHOLE['eth.PriceUSD'], ECB_FX], 'rows': points}}
+        for lang in ('ja', 'en'):
+            html = published_currency_example(lang, series, ('eth',))
+            self.assertIn('observed-fx-comparison', html)
+            self.assertIn('+5.00%', html)
+            self.assertIn('+1.50%', html)
+            self.assertIn('-3.33%', html)
+            self.assertIn('2026-12-16', html)
+            self.assertIn('2026-12-23', html)
+            self.assertIn('reference-fx.json', html)
+            self.assertIn('crypto' + 'keyhole.com', html)
+            self.assertIn('ecb.europa.eu', html)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_explainers(root, ORIGIN, True, True, reference_fx=series, slugs=('eth',))
+            self.assertIn('observed-fx-comparison', (root / 'guides/japan-crypto-spot-check/index.html').read_text())
+        for invalid in (
+            dict(day='2026-12-22'), dict(fx_day='2026-12-24'), dict(fx_day='2026-12-14'),
+            dict(close=15224), dict(usd_price=float('nan')), dict(end=points[1]['end']-1),
+            dict(jpy_per_eur=0),
+        ):
+            corrupted = deepcopy(series)
+            corrupted['ETH']['rows'][1].update(invalid)
+            self.assertEqual(published_currency_example('ja',corrupted,('eth',)), '')
+        repeated = deepcopy(series)
+        repeated['ETH']['rows'].append(deepcopy(points[1]))
+        self.assertEqual(published_currency_example('ja', repeated, ('eth',)), '')
+        self.assertEqual(published_currency_example('ja', series, ('btc',)), '')
+        bad_source = deepcopy(series)
+        bad_source['ETH']['source_urls'][0] = 'https://example.com/'
+        self.assertEqual(published_currency_example('ja',bad_source,('eth',)), '')
 
     @unittest.skipUnless(shutil.which('node'), 'Node is required to test the client-side calculator')
     def test_client_round_trip_calculations(self):

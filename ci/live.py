@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.asset_pages import SYMBOL
-from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
+from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
@@ -205,6 +205,7 @@ def verify(revision):
         base + slug + '/' for base in base_paths for slug in CORE_GUIDES if slug in slugs}
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
+    reference_fx = json.loads(get('/reference-fx.json', revision))
     for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
@@ -248,6 +249,10 @@ def verify(revision):
                     or f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page
                     or not any(f'href="{parent}{suffix}"' in page for suffix in ('', '#volume-surge', '#spot-modes'))):
                 raise ValueError(f'Editorial guide is missing a reciprocal or contextual link on {route}')
+        if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]:
+            expected = published_currency_example(language, reference_fx, slugs)
+            if (expected and expected not in page) or (not expected and 'id="observed-fx-comparison"' in page):
+                raise ValueError(f'FX comparison does not reconcile with the published dataset on {route}')
         if route in news_routes:
             other = 'ja' if language == 'en' else 'en'
             if (f'rel="alternate" hreflang="{other}" href="{ORIGIN}{NEWS_PAGES[other]}"' not in page

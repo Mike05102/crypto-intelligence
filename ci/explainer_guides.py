@@ -1,8 +1,11 @@
 """Editorial field guides, linked to research and market reference pages."""
+from datetime import date, datetime, timedelta, timezone
 from html import escape
+from math import isclose, isfinite
 
 from ci.asset_pages import write_page
 from ci.briefing import timestamp
+from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES
 
 SLUGS = ('crypto-volume-spike', 'crypto-order-book-liquidity', 'japan-crypto-spot-check')
 PATHS = {slug: {'ja': f'/guides/{slug}/', 'en': f'/en/guides/{slug}/'} for slug in SLUGS}
@@ -262,6 +265,70 @@ def spot(language, listing_available):
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
+def published_currency_example(language, reference_fx, slugs):
+    """Explain one real, aligned seven-day USD/JPY pair from the public dataset."""
+    ja = language == 'ja'
+    candidates = []
+    for priority, symbol in enumerate(('BTC', 'ETH', 'XRP', 'SOL')):
+        if symbol.lower() not in slugs:
+            continue
+        series = reference_fx.get(symbol) or {}
+        source = MAKETO if symbol == 'BTC' else KEYHOLE.get(symbol.lower() + '.PriceUSD')
+        if not source or series.get('source_urls') != [source, ECB_FX]:
+            continue
+        validated = {}
+        for row in series.get('rows', ()):
+            try:
+                day = date.fromisoformat(row['day'])
+                rate_day = date.fromisoformat(row['fx_day'])
+                usd, jpy, usd_eur, jpy_eur = (float(row[key]) for key in ('usd_price', 'close', 'usd_per_eur', 'jpy_per_eur'))
+                end = datetime.fromtimestamp(row['end'], timezone.utc)
+                if (not all(isfinite(n) and n > 0 for n in (usd, jpy, usd_eur, jpy_eur))
+                        or not 0 <= (day - rate_day).days <= 7
+                        or end.date() != day + timedelta(days=1) or end.hour or end.minute or end.second
+                        or not isclose(jpy, usd * jpy_eur / usd_eur, rel_tol=1e-10)):
+                    continue
+                if day in validated:  # Ambiguous dates cannot define an observation pair.
+                    validated[day] = None
+                else:
+                    validated[day] = (day.isoformat(), rate_day.isoformat(), usd, jpy, usd_eur, jpy_eur)
+            except (KeyError, ValueError, TypeError, OverflowError, OSError):
+                continue
+        for day, last in validated.items():
+            first = validated.get(day - timedelta(days=7))
+            if first and last:
+                candidates.append((day, -priority, symbol, source, first, last))
+    if not candidates:
+        return ''
+    _, _, symbol, source, first, last = max(candidates, key=lambda x: x[:2])
+    usd_return = last[2] / first[2] - 1
+    fx_return = (last[5] / last[4]) / (first[5] / first[4]) - 1
+    jpy_return = last[3] / first[3] - 1
+    rows = ((('USD終値' if ja else 'USD close'), *(f'${point[2]:,.6g}' for point in (first, last))),
+            (('ECB参照日' if ja else 'ECB reference date'), first[1], last[1]),
+            (('円／ドル' if ja else 'JPY per USD'), *(f'{point[5]/point[4]:,.4f}' for point in (first, last))),
+            (('参考円換算' if ja else 'Indicative JPY'), *(f'¥{point[3]:,.6g}' for point in (first, last))))
+    title = '実データで比べる：ドル建てと円換算の7日間の変化' if ja else 'Observed example: seven-day USD vs converted JPY change'
+    intro = (f'{symbol}で同じ2つの日足終値を比較すると、USD建て {usd_return:+.2%}、円換算 {jpy_return:+.2%}、'
+             f'USD/JPY換算レート {fx_return:+.2%} でした。銘柄・日足・換算条件を揃えても、円換算の変化はUSDの変化とは一致しません。' if ja else
+             f'For {symbol}, using the same two daily closes, the USD change was {usd_return:+.2%}, converted JPY change {jpy_return:+.2%}, '
+             f'and the USD/JPY conversion rate change {fx_return:+.2%}. Matching the asset and window does not make USD and JPY changes identical.')
+    method = ('換算レート（円／ドル）はECBの円／ユーロをドル／ユーロで割った値。円換算の比率は「USD価格の比率×換算レートの比率」です。'
+              '小数は表示時に丸めています。日付はUTC日足の開始日で、終値は翌日0時UTC。為替の参照日は土日・休業日に限らずデータ欠測時も以前の公表日となる場合があります。'
+              'これは日足の7日間変化で、価格一覧の提供元による24時間USD騰落率でも、国内取引所での実現損益でもありません。' if ja else
+              'JPY per USD is ECB JPY per EUR divided by USD per EUR. The converted JPY price ratio equals the USD price ratio times the FX ratio. '
+              'Displayed numbers are rounded. Dates identify UTC candle start dates; closes occur at 00:00 UTC the next day. FX reference dates can be earlier when a day is missing. '
+              'This is a seven-day daily-close change, not the market table’s provider-reported 24-hour USD return or profit realised at a Japanese exchange.')
+    prices = link(source, SOURCES[source]['publisher'] + ' · CC BY 4.0')
+    fx = link(ECB_FX, 'ECB：為替参照レート' if ja else 'ECB reference exchange rates')
+    data = link('/reference-fx.json', '計算元の観測データ（JSON）' if ja else 'Source observations (JSON)')
+    asset = link(local(language, '/assets/' + symbol.lower() + '/'), f'{symbol}の解説' if ja else f'{symbol} asset guide')
+    return (f'<section id="observed-fx-comparison"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' +
+            table(('UTC日足日付' if ja else 'UTC candle date', first[0], last[0]), rows,
+                  f'{symbol} · 7日間隔の観測値' if ja else f'{symbol} · observations seven days apart') +
+            f'<p>{escape(method)}</p><p>{prices} · {fx} · {data} · {asset}</p></section>')
+
+
 def published_example(language, turnover, slugs):
     """Use the same published reference as the asset pages; no new feed or trading rule."""
     ja = language == 'ja'
@@ -286,7 +353,7 @@ def published_example(language, turnover, slugs):
     return ''
 
 
-def write_explainers(output, origin, public, listing_available, *, turnover=None, slugs=()):
+def write_explainers(output, origin, public, listing_available, *, turnover=None, reference_fx=None, slugs=()):
     for n, page in enumerate((volume, order_book, spot)):
         slug = SLUGS[n]
         for language in ('ja', 'en'):
@@ -294,7 +361,8 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
             title, description = TITLES[n][i], DESCRIPTIONS[n][i]
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', page(language, listing_available) +
-                       (published_example(language, turnover or {}, slugs) if n == 0 else ''),
+                       (published_example(language, turnover or {}, slugs) if n == 0 else '') +
+                       (published_currency_example(language, reference_fx or {}, slugs) if n == 2 else ''),
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                        breadcrumb_title=LABELS[n][i], updated='2026-12-24' if n in (1, 2) else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
