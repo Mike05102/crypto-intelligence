@@ -3,6 +3,7 @@ import csv
 from collections import defaultdict
 from datetime import timedelta
 from html import escape
+from urllib.parse import quote
 
 from ci.asset_pages import write_page
 from ci.briefing import href, instant, signed, timestamp
@@ -310,6 +311,46 @@ def seven_day_evidence(study, rules, language):
     return ''.join(sections)
 
 
+def current_rule_coverage(market, language):
+    """Distinguish recent formal assessments, historical-only evidence and missing input."""
+    ja = language == 'ja'
+    base = '/' if ja else '/en/'
+    signals = market['signals']
+    universe = set(market['quote_audit']['by_asset'])
+    if not universe:
+        return ''
+    days = signals.get('current_window_days', 7)
+    cutoff = instant(market['built_at']).timestamp()
+    start = cutoff - days * 86400
+    sections = {'CI-S01':'chart', 'CI-S02':'fundamentals', 'CI-S03':'fundamentals',
+                'CI-S04':'fundamentals', 'CI-S05':'fundamentals', 'CI-S06':'chart',
+                'CI-S07':'chart', 'CI-S08':'news'}
+    rows = []
+    for rule, labels in signals['rules'].items():
+        observed = {symbol:row for symbol,row in signals['coverage'].get(rule, {}).items()
+                    if symbol in universe and row.get('checks', 0) > 0 and 0 < row.get('latest', 0) <= cutoff}
+        recent = sorted((symbol for symbol,row in observed.items() if row['latest'] >= start),
+                        key=lambda symbol: (-observed[symbol]['latest'], symbol))
+        historical = len(observed) - len(recent)
+        # Link to genuinely assessed examples, not to hypothetical matches.
+        examples = ' · '.join(href(f'{base}#signals/{quote(symbol, safe="")}/{sections[rule]}/{rule}',symbol)
+                              for symbol in recent[:3]) or '—'
+        rows.append((escape(labels[int(not ja)]), str(len(recent)), str(historical),
+                     str(len(universe)-len(observed)), examples))
+    title = '直近の判定に使えるデータはどの銘柄にある？' if ja else 'Which assets have recently assessable signal data?'
+    note = (f'集計対象は{len(universe)}銘柄。直近{days}日以内に正式な判定が行われた銘柄数と、それ以前の判定のみの銘柄数、正式判定がない銘柄数を分けました。'
+            '判定可能はシグナル検出・買い推奨を意味しません。価格や出来高などの参考値があっても、定義した条件を満たすデータがなければ判定なしとなります。'
+            'リンクは最近判定が記録された銘柄例を最大3件示します。' if ja else
+            f'Across {len(universe)} assets, this table separates formal assessments during the last {days} days, older assessments only, and no formal assessment. '
+            'Assessability is not a detected signal, a buy recommendation or proof of current trading availability. Reference prices or turnover alone may not meet the required input definition. '
+            'Up to three examples link to recently assessed assets.')
+    columns = ('条件',f'直近{days}日','過去のみ','判定なし','銘柄例') if ja else ('Rule',f'Last {days} days','Historical only','No assessment','Examples')
+    label = '全銘柄の判定範囲・元データ（JSON）' if ja else 'Full asset-level coverage evidence (JSON)'
+    return (f'<section id="current-rule-coverage"><h2>{title}</h2><p>{escape(note)}</p>'
+            + f'<p>{"集計時点" if ja else "Snapshot cutoff"} {timestamp(market["built_at"], language)}</p>'
+            + table(columns, rows) + '<p>' + href('/signal-coverage.json',label) + '</p></section>')
+
+
 def price_move_report(market, language):
     study = market['signals']['spike_research']
     ja = language == 'ja'
@@ -372,6 +413,7 @@ def price_move_report(market, language):
     live_link = guide_link(language, 0, '実際の出来高急増を見分ける3ステップ' if ja else 'three checks for an observed volume spike')
     live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
     result += f'<p>{live_lead}{live_link}{("から。" if ja else ".")}</p>'
+    result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += holdout_chart(study, rule_labels, language)
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
