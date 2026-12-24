@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import time
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -16,7 +17,7 @@ from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, sitemap_locations)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -88,6 +89,33 @@ def sitemap_urls(body, budget, *, index=False):
     if not locations or any(url is None for url in locations) or len(set(locations)) != len(locations):
         raise ValueError('Missing or repeated sitemap URL')
     return set(locations)
+
+
+def verify_listing_modes(page, csv_rows, language):
+    """Read static row data and compare the visible summary to the CSV evidence."""
+    class Modes(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.rows = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == 'tr' and 'data-listing-symbol' in attrs:
+                self.rows.append((attrs['data-listing-symbol'], attrs.get('data-listing-mode')))
+
+    parser = Modes()
+    parser.feed(page)
+    expected = []
+    for row in csv_rows:
+        book = int(row[3] or 0) > 0
+        dealer = int(row[4] or 0) > 0 or int(row[5] or 0) > 0
+        category = ('both' if dealer else 'book_only') if book else ('dealer_only' if dealer else 'unconfirmed')
+        expected.append((row[0], category))
+    if parser.rows != expected:
+        raise ValueError('Spot-mode filter rows differ from the published listing evidence')
+    summary = listing_mode_distribution((mode for _, mode in expected), language)
+    if not summary or summary not in page or 'id="listing-mode"' not in page:
+        raise ValueError('Missing or mismatched static spot-mode comparison')
 
 
 def verify_missing_sitemap():
@@ -206,6 +234,7 @@ def verify(revision):
     if core_urls != {ORIGIN + route for route in core_routes}:
         raise ValueError('Core sitemap routes mismatch')
     reference_fx = json.loads(get('/reference-fx.json', revision))
+    listing_pages = {}
     for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
@@ -232,6 +261,7 @@ def verify(revision):
                     or f'href="{route}"' not in entry_pages[language]):
                 raise ValueError(f'The research report is incomplete or unlinked on {route}')
         if route in JAPAN_LISTING_PAGES.values():
+            listing_pages[language] = page
             match=re.search(r'<script type="application/ld\+json">(.*?)</script>',page,re.S)
             graph=json.loads(match[1])['@graph'] if match else []
             evidence=next((item for item in graph if item['@type']=='Dataset'),{})
@@ -285,9 +315,13 @@ def verify(revision):
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
     table=csv.reader(io.StringIO(get(LISTING_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
-    if tuple(next(table,[]))!=LISTING_FIELDS or list(table)!=[
+    headers = tuple(next(table, []))
+    listing_rows = list(table)
+    if headers != LISTING_FIELDS or listing_rows != [
             [str(value) for value in row] for row in listing_evidence_rows(market['registry'],slugs,ORIGIN)]:
         raise ValueError('Published listing evidence CSV differs from the market registry')
+    for language, page in listing_pages.items():
+        verify_listing_modes(page, listing_rows, language)
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
             or brief.get('hourly_post_material') != {'url':brief['latest_hourly_index'], 'field':'post_material'}

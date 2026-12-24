@@ -215,6 +215,23 @@ class Metadata(unittest.TestCase):
         self.assertIn('src="/listing-filter.mjs"', ja_listing)
         self.assertIn('data-listing-search-text="BTC Bitcoin"', listing)
         self.assertIn('id="listing-assets"', listing)
+        self.assertIn('data-listing-symbol="BTC" data-listing-mode="dealer_only"', listing)
+        self.assertIn('data-listing-symbol="ETH" data-listing-mode="unconfirmed"', listing)
+        self.assertIn('id="listing-mode-summary"', listing)
+        self.assertIn('data-mode-count-group="dealer_only" data-mode-count="1"', listing)
+        self.assertIn('data-mode-count-group="unconfirmed" data-mode-count="1"', listing)
+        self.assertIn('id="listing-mode"', ja_listing)
+        self.assertIn('<option value="book">', ja_listing)
+        from ci.live import verify_listing_modes
+        from ci.search_pages import listing_evidence_rows
+        evidence_rows = [[str(v) for v in row] for row in listing_evidence_rows(
+            registry, ['btc', 'eth'], PRODUCTION_ORIGIN)]
+        verify_listing_modes(listing, evidence_rows, 'en')
+        verify_listing_modes(ja_listing, evidence_rows, 'ja')
+        with self.assertRaises(ValueError):
+            verify_listing_modes(listing.replace('data-listing-mode="dealer_only"', 'data-listing-mode="both"'), evidence_rows, 'en')
+        with self.assertRaises(ValueError):
+            verify_listing_modes(listing.replace('data-mode-count-group="dealer_only" data-mode-count="1"', 'data-mode-count-group="dealer_only" data-mode-count="0"'), evidence_rows, 'en')
 
 
         groups = {'matched': {'count': 5, 'tails': {10: {'up': {'hits': 2}}, 20: {'down': {'hits': 1}}}},

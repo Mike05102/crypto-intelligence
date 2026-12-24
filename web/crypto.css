@@ -454,7 +454,7 @@
 
 /* Optional filtering leaves the full, static report available before JavaScript. */
 #listing-filter label { display:block; font-weight:600; margin-block:.4rem; }
-#listing-filter input { width:min(100%,30rem); box-sizing:border-box; padding:.7rem; font:inherit; }
+#listing-filter :is(input,select) { width:min(100%,30rem); box-sizing:border-box; min-block-size:44px; padding:.7rem; font:inherit; }
 #listing-assets tr[hidden] { display:none !important; }
 
 /* Same-quantity round-trip calculator; fit the full input even on narrow phones. */

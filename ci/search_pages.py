@@ -1,7 +1,7 @@
 """Bilingual, crawlable reports generated from the published market datasets."""
 import csv
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 from html import escape
 from urllib.parse import quote
@@ -500,19 +500,74 @@ def listing_dataset(registry, language, origin):
             'distribution':{'@type':'DataDownload','contentUrl':origin+LISTING_CSV,'encodingFormat':'text/csv'}}
 
 
+MODE_GROUPS = {
+    'both': ('板取引と販売所・仲介を確認', 'Order book and dealer/brokered dealer'),
+    'book_only': ('板取引のみ確認', 'Order book evidence only'),
+    'dealer_only': ('販売所・仲介のみ確認', 'Dealer/brokered dealer evidence only'),
+    'unconfirmed': ('現物方式の資料未確認', 'No spot-mode evidence'),
+}
+
+
+def listing_mode_group(counts):
+    """Mutually exclusive asset-level mode evidence (not trading availability)."""
+    book = bool(counts.get('order_book'))
+    dealer = bool(counts.get('dealer') or counts.get('brokered_dealer'))
+    return ('both' if dealer else 'book_only') if book else ('dealer_only' if dealer else 'unconfirmed')
+
+
+def listing_mode_distribution(groups, language):
+    ja = language == 'ja'
+    counts = Counter(groups)
+    total = sum(counts.values())
+    if not total:
+        return ''
+    book = counts['both'] + counts['book_only']
+    heading = '日本で現物板取引の資料を確認できた暗号資産は何銘柄？' if ja else 'How many assets have documented spot order books in Japan?'
+    intro = (f'この比較表の{total}銘柄のうち、現物板取引の根拠が揃ったのは{book}銘柄です。'
+             f'うち{counts["both"]}銘柄で販売所または仲介販売の資料も確認でき、{counts["book_only"]}銘柄では板取引の資料のみ確認しました。' if ja else
+             f'Of the {total} assets in this comparison, {book} have documented spot order books. '
+             f'For {counts["both"]}, dealer or brokered dealer evidence was also collected; '
+             f'for {counts["book_only"]}, only order-book evidence was collected.')
+    note = ('銘柄ごとに1区分へ分類。異なる業者で確認した方式も含めます。'
+            '「のみ確認」は未確認の方式を提供していないという意味ではありません。'
+            '各銘柄の公式取扱資料・個人口座条件は下の表の業者別根拠で確認できます。'
+            '業者数・方式は流動性、費用、安全性、現在の注文可否の指標ではありません。' if ja else
+            'Each asset appears in one category. Evidence can come from different operators. '
+            '“Only” means only that mode was documented, not that other modes are unavailable. '
+            'See the operator-specific listing and individual-account sources in the asset table below. '
+            'Modes and operator counts do not establish liquidity, costs, safety or whether orders are currently accepted.')
+    columns = ('収録資料による区分', '銘柄数', '構成比') if ja else ('Evidence category', 'Assets', 'Share')
+    rows = ''.join(f'<tr data-mode-count-group="{key}" data-mode-count="{counts[key]}">'
+                   f'<th scope="row">{escape(label[int(not ja)])}</th><td>{counts[key]}</td>'
+                   f'<td>{counts[key]/total:.1%}</td></tr>' for key, label in MODE_GROUPS.items())
+    return (f'<section id="listing-mode-summary"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
+            '<table class="search-report-table"><thead><tr>' +
+            ''.join(f'<th scope="col">{escape(label)}</th>' for label in columns) +
+            f'</tr></thead><tbody>{rows}</tbody></table><p>{escape(note)}</p></section>')
+
+
 def searchable_listing_table(headers, rows, language):
     ja = language == 'ja'
-    # All rows remain static HTML; the filter is an optional convenience on mobile.
+    # All assets remain static HTML; filters are optional mobile conveniences.
     columns = ''.join(f'<th scope="col">{escape(label)}</th>' for label in headers)
-    body = ''.join(f'<tr data-listing-search-text="{escape(text, quote=True)}"><th scope="row">{first}</th>'
-                   + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>'
-                   for text, first, *cells in rows)
+    body = ''.join(f'<tr data-listing-search-text="{escape(text, quote=True)}" '
+                   f'data-listing-symbol="{escape(symbol, quote=True)}" data-listing-mode="{escape(group, quote=True)}">'
+                   f'<th scope="row">{first}</th>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>'
+                   for text, symbol, group, first, *cells in rows)
     label = '銘柄名・ティッカー・業者名で絞り込む' if ja else 'Filter by asset name, ticker or operator'
     placeholder = '例：ビットコイン、BTC、Coincheck' if ja else 'e.g. Bitcoin, BTC, Coincheck'
-    note = ('一致しない場合も、取引ができないことを示すわけではありません。'
-            if ja else 'No matches does not prove an asset is unavailable.')
+    mode_label = '確認済みの現物取扱方式' if ja else 'Documented spot mode'
+    options = [('all', '全銘柄' if ja else 'All assets'),
+               ('book', '板取引の根拠あり（両方式を含む）' if ja else 'Order book documented (including both modes)'),
+               *((key, title[int(not ja)]) for key, title in MODE_GROUPS.items())]
+    option_html = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title in options)
+    note = ('名称・業者名と取扱方式は同時に絞り込めます。ただし方式の区分は銘柄全体の資料であり、検索した特定の業者で方式が確認できたとは限りません。'
+            '一致しない・資料未確認は取引不可を意味しません。' if ja else
+            'Name/operator and mode filters can be combined. The mode category covers the asset across operators, not necessarily the operator entered. '
+            'No matches or missing evidence does not prove an asset is unavailable.')
     return (f'<section id="listing-filter" hidden><label for="listing-query">{escape(label)}</label>'
             f'<input id="listing-query" type="search" autocomplete="off" placeholder="{escape(placeholder, quote=True)}">'
+            f'<label for="listing-mode">{escape(mode_label)}</label><select id="listing-mode">{option_html}</select>'
             f'<p id="listing-count" role="status" aria-live="polite"></p><p>{escape(note)}</p></section>'
             f'<table id="listing-assets" class="search-report-table"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table>'
             '<script type="module" src="/listing-filter.mjs"></script>')
@@ -690,7 +745,8 @@ def japan_listing_report(registry, slugs, language):
         asset_link = href(f'{base}assets/{slug}/#spot-access', symbol)
         mode_text = ' · '.join(f'{SPOT_MODES[mode][int(not ja)]} {n}' for mode, n in mode_counts.items() if n)
         details = documented_operator_details(entries, operators, symbol, language)
-        rows.append((symbol + ' ' + asset_names.get(symbol, ''), asset_link, str(count) if count else '—', (mode_text or '—') + details))
+        rows.append((symbol + ' ' + asset_names.get(symbol, ''), symbol, listing_mode_group(mode_counts),
+                     asset_link, str(count) if count else '—', (mode_text or '—') + details))
         if symbol in FOCUS_ASSETS and count:
             focus_rows[symbol] = (asset_link, str(mode_counts['order_book']), str(mode_counts['dealer']))
     providers = []
@@ -713,7 +769,10 @@ def japan_listing_report(registry, slugs, language):
                    if ja else 'Includes documented operator and mode counts, review dates and original source links. Empty counts mark missing evidence. Does not contain current prices, execution status or fee quotes.')
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
-    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{download}{focus}'
+    jumps = (href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
+             href('#assets-in-japan', '銘柄名・取扱方式で絞り込む' if ja else 'Filter assets by name and mode'))
+    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>{download}{focus}'
+              f'{listing_mode_distribution((row[2] for row in rows), language)}'
               f'{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
@@ -804,8 +863,8 @@ def write_search_pages(output, origin, public, market, slugs):
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
             title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Which Crypto Assets Can You Buy in Japan?'
-            description = ('日本の個人口座で買える暗号資産を銘柄別に調べ、販売所と現物板取引を比較。金融庁の登録一覧と業者の公式資料を掲載しています。'
-                           if ja else 'Find which crypto assets have documented spot access for individuals in Japan. Compare order books and dealer quotes using operator sources and the FSA register.')
+            description = ('日本の個人口座での暗号資産取扱を銘柄別に調べ、現物板取引・販売所・仲介販売の資料を比較、方式で絞り込めます。金融庁の登録一覧と業者の公式資料を掲載。'
+                           if ja else 'Find documented retail spot access in Japan. Filter assets by order book, dealer and brokered-dealer evidence, based on operator sources and the FSA register.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',

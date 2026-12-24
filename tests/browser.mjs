@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {matchesListing} from '../web/listing-filter.mjs';
+import {matchesListing, matchesListingMode} from '../web/listing-filter.mjs';
 assert(matchesListing('ＢＴＣ コインチェック','BTC ビットコイン コインチェック'));
 assert(!matchesListing('ETH','BTC ビットコイン'));
+assert(matchesListingMode('book','both'));
+assert(matchesListingMode('book','book_only'));
+assert(!matchesListingMode('book','dealer_only'));
+assert(!matchesListingMode('unknown','unknown'));
 assert(matchesListing('', 'anything'));
 
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
@@ -502,6 +506,24 @@ try {
     assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), 0);
     await lookup.fill('');
     assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), listingTotal);
+    const modeFilter = page.locator('#listing-mode');
+    await modeFilter.waitFor();
+    const groups = await listingRows.evaluateAll(rows => rows.map(row => row.dataset.listingMode));
+    for (const category of ['book','both','book_only','dealer_only','unconfirmed']) {
+      await modeFilter.selectOption(category);
+      const actual = await page.locator('#listing-assets tbody tr:visible').evaluateAll(rows =>
+        rows.map(row => row.dataset.listingMode));
+      assert.deepEqual(actual, groups.filter(group => matchesListingMode(category, group)));
+    }
+    await modeFilter.selectOption('book');
+    await lookup.fill('ＢＴＣ');
+    assert(await listingRows.filter({has:page.getByRole('link', {name:'BTC', exact:true})}).isVisible());
+    await lookup.fill('zzzz-no-such-asset-12345');
+    assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), 0);
+    await lookup.fill('');
+    await modeFilter.selectOption('all');
+    assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), listingTotal);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     await page.locator('#cite > summary').click();
