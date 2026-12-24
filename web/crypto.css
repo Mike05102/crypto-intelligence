@@ -466,3 +466,8 @@
 .quote-cost-inputs input { display:block; box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:.45rem; font-size:16px; font-variant-numeric:tabular-nums; }
 .quote-cost-result { padding:.7rem; border-inline-start:3px solid var(--cyan); background:#102232; font-variant-numeric:tabular-nums; font-weight:700; overflow-wrap:anywhere; }
 @media(max-width:520px) { .quote-cost-inputs { grid-template-columns:1fr; } }
+
+/* Keep the two-asset market-cap comparison readable without side scrolling. */
+#market-cap-example { margin-block: .8rem; }
+#market-cap-example h3 { font-size: 1.05rem; line-height: 1.4; }
+#market-cap-example .world-scroll :is(th, td) { white-space: normal; padding: .4rem .35rem; }

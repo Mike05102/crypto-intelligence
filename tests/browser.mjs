@@ -10,6 +10,39 @@ assert(!matchesListingMode('book','dealer_only'));
 assert(!matchesListingMode('unknown','unknown'));
 assert(matchesListing('', 'anything'));
 
+async function verifyMarketCapExample(page, market, language) {
+  const symbols = ['XRP', 'SOL'];
+  const quotes = symbols.map(symbol => market.latest_tickers[symbol]);
+  const source = 'https://api.alternative.me/v2/ticker/?limit=0';
+  const cutoff = Date.parse(market.built_at);
+  const available = quotes.every(row => row?.source_url === source &&
+    [row.amount_usd,row.reported_circulating,row.cap_usd].every(number => Number.isFinite(number) && number > 0) &&
+    Date.parse(row.time) <= Date.parse(row.retrieved_at) && Date.parse(row.retrieved_at) <= cutoff &&
+    cutoff - Date.parse(row.time) <= 3600000 &&
+    Math.abs(row.amount_usd * row.reported_circulating - row.cap_usd) <= .02 * Math.max(row.amount_usd * row.reported_circulating,row.cap_usd)) &&
+    Date.parse(quotes[0].time) === Date.parse(quotes[1].time);
+  const comparison = page.locator('#market-cap-example');
+  assert.equal(await comparison.count(), available ? 1 : 0);
+  if (!available) return;
+  assert(await comparison.isVisible());
+  assert.equal(await comparison.locator('a[href="' + source + '"]').count(), 1);
+  assert.equal(await comparison.locator('a[href="/market.json"]').count(), 1);
+  assert.equal(Date.parse(await comparison.locator('time').getAttribute('datetime')), Date.parse(quotes[0].time));
+  const scale = language === 'ja' ? 1e8 : 1e9;
+  for (const [i, symbol] of symbols.entries()) {
+    const cells = await comparison.locator('tr[data-symbol="' + symbol + '"] td').allTextContents();
+    assert.equal(cells.length, 3);
+    const values = cells.map(value => Number(value.replaceAll(',', '')));
+    const q = quotes[i];
+    assert(Math.abs(values[0] - q.amount_usd) <= Math.abs(q.amount_usd) * 1e-7);
+    assert(Math.abs(values[1] - q.reported_circulating / scale) <= .005001);
+    assert(Math.abs(values[2] - q.cap_usd / scale) <= .005001);
+  }
+  assert(await comparison.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+  assert(await comparison.locator('.world-scroll').evaluate(region => region.scrollWidth <= region.clientWidth + 1));
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
+
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
@@ -94,6 +127,7 @@ try {
     assert(await basics.locator('a[href^="https://www.fsa.go.jp/"]').isVisible());
     assert.equal(await basics.locator('h2').count(), 1);
     assert(await basics.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+    await verifyMarketCapExample(page, market, 'ja');
     const clock = page.locator('#home #market-freshness time');
     await clock.waitFor();
     assert.equal(await page.locator('#market-freshness time').count(), 1);
@@ -687,6 +721,9 @@ try {
       await page.locator('#market-signal-choice').waitFor();
       await page.locator('#rule-list > details').first().waitFor();
     }
+    await page.goto(new URL('/en/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+    const englishMarket = await page.evaluate(async () => (await fetch('/market.json')).json());
+    await verifyMarketCapExample(page, englishMarket, 'en');
     for (const language of ['ja','en']) {
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');

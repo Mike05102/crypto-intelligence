@@ -4,14 +4,14 @@ from base64 import b64decode
 import os
 import re
 from html import escape
-from math import isfinite
+from math import isclose, isfinite
 from decimal import Decimal
 from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
 from ci.explainer_guides import LABELS as EXPLAINER_LABELS, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
-from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, linked_news, name_map, public_index, spot_symbols, timestamp
+from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, instant, linked_news, name_map, public_index, spot_symbols, timestamp
 from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
 from ci.research_context import research_footer
@@ -164,7 +164,77 @@ def price_fallback(market, language, slugs):
             + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p></noscript>')
 
 
-def market_basics(language, available):
+CAP_EXAMPLE_ASSETS = ('XRP', 'SOL')
+
+
+def market_cap_example(market, language):
+    """Compare two fixed assets using matched provider clocks and definitions."""
+    if not market:
+        return ''
+    rows = []
+    try:
+        cutoff = instant(market['built_at'])
+        if cutoff.utcoffset() is None:
+            return ''
+        for symbol in CAP_EXAMPLE_ASSETS:
+            row = market['latest_tickers'][symbol]
+            if row['source_url'] != MARKET_TICKERS:
+                return ''
+            when, received = instant(row['time']), instant(row['retrieved_at'])
+            if not (when.utcoffset() is not None and received.utcoffset() is not None
+                    and when <= received <= cutoff and 0 <= (cutoff - when).total_seconds() <= 3600):
+                return ''
+            price, supply, cap = (row[field] for field in ('amount_usd', 'reported_circulating', 'cap_usd'))
+            if any(type(number) not in (float, int) or not isfinite(number) or number <= 0
+                   for number in (price, supply, cap)):
+                return ''
+            if not isclose(price * supply, cap, rel_tol=.02):
+                return ''
+            rows.append((symbol, when, price, supply, cap))
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return ''
+    if rows[0][1] != rows[1][1]:
+        return ''
+    ja = language == 'ja'
+    base = '/' if ja else '/en/'
+    heading = '1枚の価格が安いと時価総額も小さい？' if ja else 'Does a lower token price mean a smaller market cap?'
+    # Use the same compact scale for both assets; retain the original numbers in JSON.
+    divisor = 1e8 if ja else 1e9
+    headers = ('銘柄', '1単位 (USD)', '流通量 (億単位)', '時価総額 (億USD)') if ja else (
+        'Asset', 'USD/unit', 'Supply (bn)', 'Market cap ($bn)')
+    cells = ''.join(f'<th scope="col">{escape(label)}</th>' for label in headers)
+    rendered = ''.join(f'<tr data-symbol="{symbol}"><th scope="row">{href(base + "assets/" + symbol.lower() + "/", symbol)}</th>'
+                       f'<td>{price:.8g}</td><td>{supply/divisor:,.2f}</td><td>{cap/divisor:,.2f}</td></tr>'
+                       for symbol, _, price, supply, cap in rows)
+    ordered = sorted(rows, key=lambda row: row[2])
+    lower, higher = ordered
+    lower_name, higher_name = lower[0], higher[0]
+    relation = lower[4] / higher[4]
+    if lower[2] == higher[2]:
+        finding = ('この観測では両銘柄の単価が同じです。流通量が異なると時価総額も異なります。' if ja else
+                   'The two assets have the same unit price in this observation. Different circulating supplies can still imply different market caps.')
+    elif ja:
+        finding = (f'この観測では{lower_name}の1単位価格は{higher_name}の約{100*lower[2]/higher[2]:.3g}%ですが、'
+                   f'時価総額は約{relation:.3g}倍です。単価だけでは市場全体の規模は比較できません。')
+    else:
+        finding = (f'In this observation, {lower_name} has about {100*lower[2]/higher[2]:.3g}% of the unit price of {higher_name}, '
+                   f'but about {relation:.3g} times its market cap. Unit price alone does not measure market size.')
+    caveat = ('同じ提供元・同じ時刻の公表値です。時価総額がUSD価格×公表流通量と2%以内で整合することを確認しています。'
+              '流通量は提供元の定義・推計に基づき、全発行可能量とは異なります。時価総額は実際に流入した資金や'
+              '売却可能額ではなく、単価・時価総額だけでは割安かどうかも将来の騰落も分かりません。'
+              if ja else 'Both rows use the same provider and observation time. We check the reported market cap against USD price × '
+              'reported circulating supply within a 2% tolerance. Circulating supply is a provider-defined estimate, not the maximum possible supply. '
+              'Market cap is not capital inflow or executable liquidation value. Neither unit price nor market cap alone establishes value or future returns.')
+    label = '元の観測データ（JSON）' if ja else 'Original observations (JSON)'
+    source = href(MARKET_TICKERS, 'Alternative.me')
+    raw = href('/market.json', label)
+    return (f'<section id="market-cap-example"><h3>{heading}</h3><p>{escape(finding)}</p>'
+            f'<div class="world-scroll" role="region" aria-label="{heading}" tabindex="0"><table><thead><tr>{cells}</tr></thead>'
+            f'<tbody>{rendered}</tbody></table></div>'
+            f'<p class="market-meta">{timestamp(rows[0][1].isoformat(), language)} · {source} · {raw}</p><p>{escape(caveat)}</p></section>')
+
+
+def market_basics(language, available, market=None):
     """Answer common market-intent questions in the initial, visible HTML."""
     ja = language == 'ja'
     boj = href('https://www.boj.or.jp/about/education/oshiete/money/c27.htm',
@@ -224,6 +294,7 @@ def market_basics(language, available):
             f'<header class="market-section-heading"><h2 id="market-basics-title">{escape(title)}</h2></header>'
             f'<p>{escape(definition)}</p><p>{escape(sources)}：{boj} · {fsa}</p>'
             f'<h3>{escape(heading)}</h3><dl class="market-basics-terms">{items}</dl>'
+            f'{market_cap_example(market, language)}'
             f'<h3>{escape(example_heading)}</h3><p>{escape(example)}{detail}</p>'
             f'<p class="market-meta">{escape(note)}</p>'
             + (f'<h3>{escape(guide_heading)}</h3><ul class="search-reports">{links}</ul>' if links else '')
@@ -533,7 +604,7 @@ def metadata(output, registry=None, *, market=None):
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and data' if english else '分析レポートとデータ'
             content = content.replace('<!-- research-links -->',
-                market_basics(language, search_paths) +
+                market_basics(language, search_paths, market) +
                 f'<section id="research-links"><ul class="search-reports" aria-label="{heading}">'
                 + ''.join(f'<li>{href(url, label)}</li>' for url, label in reports) + '</ul>'
                 f'{quantum_comparison(market, language)}'

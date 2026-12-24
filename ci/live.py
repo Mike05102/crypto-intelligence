@@ -20,7 +20,7 @@ from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as refer
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
-                     SITEMAP_XML_MIRROR, sitemap_locations)
+                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations)
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -321,6 +321,10 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    for language, page in entry_pages.items():
+        expected = market_cap_example(market, language)
+        if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):
+            raise ValueError(f'Market cap comparison differs from same-time provider observations for {language}')
     table=csv.reader(io.StringIO(get(LISTING_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
     headers = tuple(next(table, []))
     listing_rows = list(table)
