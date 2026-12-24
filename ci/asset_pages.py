@@ -5,10 +5,10 @@ import subprocess
 from html import escape
 from urllib.parse import quote, urlsplit
 from PIL import Image, ImageDraw, ImageFont
-from ci.briefing import (DISCOVERY, JST, TOPICS, candidate_snapshot, discovery_topic, href, instant, quantum_row, rank_gainers,
+from ci.briefing import (DISCOVERY, JST, TOPICS, analysis_url, candidate_snapshot, discovery_topic, href, instant, quantum_row, rank_gainers,
                          signed, spot_symbols, timestamp)
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
-from ci.sources import MARKET_TICKERS
+from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
 
 
@@ -189,6 +189,94 @@ def asset_signal_coverage_links(market, symbol, language, price_report):
     return f'<p id="assessment-coverage">{escape(text)} {guide} · {download}</p>'
 
 
+def reference_coverage_metrics(market):
+    """Count retained six-hour slots; absent observations are not zero prices."""
+    archive = (market or {}).get('reference_archive', {})
+    if (archive.get('source_url') != SPECTRUM_LIVE or archive.get('path') != 'reference-observations.json'
+            or archive.get('slot_hours') != 6 or type(archive.get('slots')) is not int
+            or archive['slots'] <= 0 or not isinstance(archive.get('by_asset'), dict)):
+        return None
+    try:
+        first, latest = (instant(archive[key]) for key in ('first', 'latest'))
+        if first.utcoffset() is None or latest.utcoffset() is None:
+            return None
+        expected = int(latest.timestamp() // 21600 - first.timestamp() // 21600) + 1
+    except (KeyError, ValueError, TypeError, OverflowError, OSError):
+        return None
+    saved = archive['slots']
+    counts = archive['by_asset']
+    if (latest < first or not 0 < saved <= expected <= 360
+            or any(type(count) is not int or not 0 < count <= saved for count in counts.values())):
+        return None
+    return first, latest, expected, saved, counts
+
+
+def reference_archive_count(market, symbol, language):
+    metrics = reference_coverage_metrics(market)
+    if not metrics:
+        return ''
+    _, _, _, saved, counts = metrics
+    count = counts.get(symbol, 0)
+    label = (f'観測 {count}/{saved}枠' if count else '観測未収録') if language == 'ja' else (
+        f'{count}/{saved} saved slots' if count else 'No saved observations')
+    return f' <small class="market-meta" data-reference-slots="{count}">{label}</small>'
+
+
+def reference_directory_summary(market, symbols, language):
+    metrics = reference_coverage_metrics(market)
+    if not metrics:
+        return ''
+    first, latest, expected, saved, counts = metrics
+    universe = set(symbols)
+    covered = len(universe & counts.keys())
+    complete = sum(counts.get(symbol) == saved for symbol in universe)
+    ja = language == 'ja'
+    title = '価格履歴はどこまで確認できる？' if ja else 'How complete are the reference price histories?'
+    general = (f'この一覧の{len(universe)}銘柄中、{covered}銘柄に保存済みのUSD参考価格があり、'
+               f'{complete}銘柄は保存された{saved}枠すべてに観測があります。期間内の6時間枠は{expected}枠、'
+               f'アーカイブ保存なしは{expected-saved}枠です。'
+               if ja else f'Of the {len(universe)} assets in this directory, {covered} have saved indicative USD prices; '
+               f'{complete} of them are represented in all {saved} retained slots. The period spans {expected} six-hour slots, '
+               f'of which {expected-saved} have no archive record.')
+    note = ('一覧の「観測」は、全期間に保存できた枠のうちその銘柄の価格が記録された枠数です。'
+            '全銘柄共通の保存なしと、保存された枠での銘柄別欠測は別です。'
+            '未収録・欠測は価格0、取引なし、取引所の休止を意味しません。'
+            'この履歴は複数市場の参考価格であり、日足終値・国内の約定価格・連続6時間足ではありません。'
+            if ja else 'The count beside each asset is its observed slots out of the retained archive, not the total calendar slots. '
+            'A missing archive slot and a missing asset within a retained slot are different. '
+            'Neither means zero price, no trading or a venue suspension. These are multi-venue indicative quotes, '
+            'not daily closes, Japanese execution prices or continuous six-hour candles.')
+    source = href(SPECTRUM_LIVE, 'CoinSpectrum · CC BY 4.0')
+    download = href('/reference-observations.json', '保存した観測データ（JSON）' if ja else 'Saved observations (JSON)')
+    return (f'<section id="reference-archive-coverage"><h2>{title}</h2><p class="research-answer">{escape(general)}</p>'
+            f'<p>{timestamp(first.isoformat(), language)} – {timestamp(latest.isoformat(), language)}</p><p>{escape(note)}</p>'
+            f'<p>{source} · {download}</p></section>')
+
+
+def asset_reference_coverage(market, symbol, language):
+    metrics = reference_coverage_metrics(market)
+    if not metrics:
+        return ''
+    first, latest, expected, saved, counts = metrics
+    count = counts.get(symbol, 0)
+    ja = language == 'ja'
+    heading = '参考価格の観測履歴' if ja else 'Indicative price observation history'
+    note = (f'{symbol}は、期間内{expected}枠のうち保存された{saved}枠中{count}枠でUSD参考価格が記録されました。'
+            f'アーカイブ全体の保存なし{expected-saved}枠、保存枠内での銘柄別欠測{saved-count}枠。'
+            if ja else f'{symbol} has indicative USD prices in {count} of {saved} retained slots out of {expected} calendar slots. '
+            f'{expected-saved} slots lack an archive record; {saved-count} retained slots lack this asset.')
+    if not count:
+        note += (' この観測方式では未収録です。' if ja else ' No observations for this asset are retained by this method.')
+    explanation = ('6時間ごとの保存枠であり、連続した日足や国内約定価格ではありません。欠測・未収録は価格0や取引休止を意味しません。'
+                   if ja else 'These are six-hour storage slots, not daily candles or domestic executions. Missing observations do not mean zero price or a trading suspension.')
+    overview = href(routes()[language] + '#reference-archive-coverage', '全銘柄の観測比較' if ja else 'Compare all assets')
+    chart = (' · ' + href(analysis_url(symbol, language), '保存価格のグラフ' if ja else 'Saved-price chart')) if count else ''
+    data = href('/reference-observations.json', '保存データ（JSON）' if ja else 'Saved data (JSON)')
+    return (f'<section id="reference-history-coverage"><h2>{heading}</h2><p>{escape(note)}</p>'
+            f'<p>{timestamp(first.isoformat(), language)} – {timestamp(latest.isoformat(), language)} · {href(SPECTRUM_LIVE, "CoinSpectrum · CC BY 4.0")}</p>'
+            f'<p>{escape(explanation)} {overview}{chart} · {data}</p></section>')
+
+
 def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
@@ -228,7 +316,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             title = name if name == symbol or f'（{symbol}）' in name else f'{name} ({symbol})'
             slug = symbol.lower() + '/'
             path = routes(slug)[language]
-            index.append(f'<li><a href="{path}">{escape(title)}</a></li>')
+            index.append(f'<li><a href="{path}">{escape(title)}</a>' + reference_archive_count(market, symbol, language) + '</li>')
             heading = title
             search = None
             description = guide[language][0]
@@ -310,6 +398,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 label = '仮想通貨の急騰・急落の過去検証' if language == 'ja' else 'Historical research on sharp gains and losses'
                 body += f'<p><a href="{price_report[language]}">{label}</a></p>'
             if market:
+                body += asset_reference_coverage(market, symbol, language)
                 body += asset_signal_coverage_links(market, symbol, language, price_report)
                 body += f'<p>{href(base + "news/", "仮想通貨の公式ニュースと解説" if language == "ja" else "Crypto news from official sources")}</p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
@@ -344,7 +433,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                        if language == 'ja' else
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
         write_page(output, origin, public, language, routes(), index_title, description, home_label,
-                   f'<ul class="market-directory">{"".join(index)}</ul>')
+                   reference_directory_summary(market, symbols, language) + f'<ul class="market-directory">{"".join(index)}</ul>')
 
     slugs = [symbol.lower() for symbol in records]
     return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs, modified

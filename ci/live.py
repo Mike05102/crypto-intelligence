@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
-from ci.asset_pages import SYMBOL
+from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
+                            reference_directory_summary)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
@@ -236,6 +237,7 @@ def verify(revision):
     reference_fx = json.loads(get('/reference-fx.json', revision))
     listing_pages = {}
     research_pages = {}
+    asset_pages = {}
     for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
@@ -245,6 +247,8 @@ def verify(revision):
             raise ValueError(f'Unexpected noindex on {route}')
         if route not in policies and account_tag.findall(page) != expected_account:
             raise ValueError(f'Publisher verification differs from ads.txt on {route}')
+        if route in base_paths or route in guide_paths:
+            asset_pages[route] = page
         if route in base_paths and any(f'href="{route}{slug}/"' not in page for slug in slugs):
             raise ValueError(f'Missing guide link on {route}')
         if route in quantum_routes:
@@ -360,6 +364,25 @@ def verify(revision):
                               previous=last_saved(archive['observations'], market['indicative_usd'],
                                                   market['quote_audit']['by_asset'], market['built_at']))):
         raise ValueError('Reference archive does not match the published index')
+    for route, page in asset_pages.items():
+        language = 'en' if route.startswith('/en/') else 'ja'
+        if route in base_paths:
+            symbols = [slug.upper() for slug in slugs]
+            expected = reference_directory_summary(market, symbols, language)
+            if ((expected and expected not in page) or
+                    (not expected and 'id="reference-archive-coverage"' in page)):
+                raise ValueError(f'Reference archive summary differs from raw archive on {route}')
+            for slug in slugs:
+                expected_count = reference_archive_count(market, slug.upper(), language)
+                if expected_count and not re.search(
+                        rf'<a href="{route}{re.escape(slug)}/">[^<]*</a>{re.escape(expected_count)}</li>', page):
+                    raise ValueError(f'Reference archive count differs for {slug} on {route}')
+        else:
+            symbol = route.rstrip('/').rsplit('/', 1)[-1].upper()
+            expected = asset_reference_coverage(market, symbol, language)
+            if ((expected and expected not in page) or
+                    (not expected and 'id="reference-history-coverage"' in page)):
+                raise ValueError(f'Asset reference history differs from raw archive on {route}')
     turnover = market['turnover_archive']
     if turnover.get('path') != 'turnover-observations.json':
         raise ValueError('Turnover archive route missing')

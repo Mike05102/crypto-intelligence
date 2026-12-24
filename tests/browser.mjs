@@ -538,6 +538,40 @@ try {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       }
     }
+    for (const prefix of ['', '/en']) {
+      const directory = prefix + '/assets/';
+      await page.goto(new URL(directory, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const archive = await page.evaluate(async () => {
+        const response = await fetch('/reference-observations.json');
+        if (!response.ok) throw Error('Reference archive missing');
+        return response.json();
+      });
+      if (archive.observations.length) {
+        const section = page.locator('#reference-archive-coverage');
+        assert(await section.isVisible());
+        const counts = {};
+        for (const row of archive.observations) {
+          for (const symbol of Object.keys(row.prices)) counts[symbol] = (counts[symbol] ?? 0) + 1;
+        }
+        const items = await page.locator('.market-directory li').evaluateAll(rows => rows.map(row => ({
+          symbol: row.querySelector('a').getAttribute('href').split('/').at(-2).toUpperCase(),
+          slots: row.querySelector('[data-reference-slots]')?.dataset.referenceSlots
+        })));
+        assert(items.length > 100);
+        for (const item of items) assert.equal(item.slots, String(counts[item.symbol] ?? 0));
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        // Verify a covered asset and an asset not retained by this archive.
+        for (const item of [items.find(item => Number(item.slots) > 0), items.find(item => item.slots === '0')].filter(Boolean)) {
+          await page.goto(new URL(directory + item.symbol.toLowerCase() + '/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+          const history = page.locator('#reference-history-coverage');
+          assert(await history.isVisible());
+          assert.equal(await history.locator('a[href="' + directory + '#reference-archive-coverage"]').count(), 1);
+          assert.equal(await history.locator('a[href="/reference-observations.json"]').count(), 1);
+          assert.equal(await history.locator('a[href$="/chart"]').count(), Number(item.slots) > 0 ? 1 : 0);
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        }
+      }
+    }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     await page.locator('#cite > summary').click();
