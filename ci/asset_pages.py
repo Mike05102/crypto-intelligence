@@ -168,6 +168,27 @@ def asset_access_context(registry, symbol, access, language, market=None):
     return f'<section id="access-evidence"><h2>{"国内取扱の根拠と確認状況" if ja else "Japan access: register and evidence status"}</h2>{body}</section>'
 
 
+def asset_signal_coverage_links(market, symbol, language, price_report):
+    """Point readers of sparse asset guides to the full assessment evidence."""
+    if not market or not price_report:
+        return ''
+    signals = market.get('signals', {})
+    rules = signals.get('rules', {})
+    if not signals.get('coverage_path') or not rules or symbol not in market.get('quote_audit', {}).get('by_asset', {}):
+        return ''
+    assessed = sum(signals.get('coverage', {}).get(rule, {}).get(symbol, {}).get('checks', 0) > 0
+                   for rule in rules)
+    ja = language == 'ja'
+    text = (f'{symbol}では{len(rules)}種類の条件のうち、これまでに正式な判定記録があるのは{assessed}種類です。'
+            '判定記録がないことは、値動きや取引の有無を示しません。' if ja else
+            f'{symbol} has formal assessment records for {assessed} of {len(rules)} rules. '
+            'A missing assessment does not establish whether prices moved or trades occurred.')
+    guide = href(price_report[language] + '#current-rule-coverage',
+                 '他銘柄との判定範囲の比較' if ja else 'Compare assessment coverage across assets')
+    download = href('/signal-evidence.csv', '銘柄・条件別の判定データ（CSV）' if ja else 'Asset-by-rule evidence (CSV)')
+    return f'<p id="assessment-coverage">{escape(text)} {guide} · {download}</p>'
+
+
 def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
@@ -289,6 +310,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 label = '仮想通貨の急騰・急落の過去検証' if language == 'ja' else 'Historical research on sharp gains and losses'
                 body += f'<p><a href="{price_report[language]}">{label}</a></p>'
             if market:
+                body += asset_signal_coverage_links(market, symbol, language, price_report)
                 body += f'<p>{href(base + "news/", "仮想通貨の公式ニュースと解説" if language == "ja" else "Crypto news from official sources")}</p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
                      f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '

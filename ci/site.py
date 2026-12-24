@@ -507,6 +507,9 @@ def metadata(output, registry=None, *, market=None):
                   for i, slug in enumerate(EXPLAINER_SLUGS)),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
+            if PRICE_MOVE_PAGES[language] in search_paths and market.get('signals', {}).get('coverage_path'):
+                reports += [(PRICE_MOVE_PAGES[language] + '#current-rule-coverage', 'Recent assessment coverage' if english else '直近のシグナル判定範囲'),
+                            ('/signal-evidence.csv', 'Asset-by-rule evidence (CSV)' if english else '全銘柄・条件別の判定データ（CSV）')]
             # Put existing, crawlable articles where their answers are needed;
             # keep the interactive news tab in the top-level navigation.
             if NEWS_PAGES[language] in search_paths:
