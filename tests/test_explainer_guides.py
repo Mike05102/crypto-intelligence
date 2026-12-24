@@ -30,6 +30,10 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn(str((102 * 2 + 104 * 3) / 5), source)
                     if slug == SLUGS[2]:
                         self.assertIn('japan-crypto-listings/#spot-modes', source)
+                        self.assertIn('1,099.50', source)
+                        self.assertIn('1,298.50', source)
+                        self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
+                        self.assertIn('bitflyer.com/ja-jp/s/commission', source)
 
     def test_preview_and_optional_listings(self):
         with tempfile.TemporaryDirectory() as folder:

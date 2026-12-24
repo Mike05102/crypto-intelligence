@@ -145,6 +145,44 @@ def order_book(language, listing_available):
             wrap('板と歩み値を使い分ける' if ja else 'Separate the order book from the trade tape', (next_ja if ja else next_en,)))
 
 
+def execution_cost(language):
+    """Illustrative round-trip cash impact with dated, operator-specific fee sources."""
+    ja = language == 'ja'
+    gmo = link('https://coin.z.com/jp/corp/guide/fees/', 'GMOコイン：手数料' if ja else 'GMO Coin fee schedule')
+    flyer = link('https://bitflyer.com/ja-jp/s/commission', 'bitFlyer：手数料' if ja else 'bitFlyer fee schedule')
+    maker = link('https://support.coin.z.com/hc/ja/articles/360001782187-Maker-Taker%E3%81%A8%E3%81%AF',
+                 'Maker・Takerの定義' if ja else 'maker and taker definitions')
+    rows = (
+        ('販売所・手数料0%という仮定', '0円', '0円', '1,000円'),
+        ('GMOコイン BTC現物・Taker 0.05%', '50円', '49.50円', '1,099.50円'),
+        ('bitFlyer BTC現物・適用料率0.15%', '150円', '148.50円', '1,298.50円'),
+    ) if ja else (
+        ('Illustrative dealer, 0% explicit fee', '¥0', '¥0', '¥1,000'),
+        ('GMO Coin BTC spot taker 0.05%', '¥50', '¥49.50', '¥1,099.50'),
+        ('bitFlyer BTC spot applicable rate 0.15%', '¥150', '¥148.50', '¥1,298.50'),
+    )
+    initial = ('「取引手数料無料」でも、同じ数量の購入額と売却額が違えばその差がコストになります。'
+               '架空例としてどの方法でも同じ数量を10万円で買い、直後に9万9千円で売れると仮定します。'
+               '売買往復の概算コストは、購入額－売却額＋購入手数料＋売却手数料。' if ja else
+               'Zero explicit trading fee does not mean zero execution cost. Assume the same quantity costs ¥100,000 to buy and yields ¥99,000 on immediate resale. '
+               'Illustrative round-trip cost = gross purchase minus gross sale plus both explicit fees.')
+    sources = (f'料率は2026年12月24日に公式表で確認：{gmo}のBTC等の現物はTaker 0.05%、Maker -0.01%。'
+               f'{flyer}のBTC現物は直近30日取引量に応じ日次で変わり、10万円未満の区分は0.15%。'
+               f'指値でも板にある注文を直ちに取ればTakerになり得ます。{maker}。' if ja else
+               f'Official fee schedules checked December 24, 2026: {gmo} lists 0.05% taker and -0.01% maker for BTC and certain other spot assets. '
+               f'The {flyer} BTC spot rate varies by prior 30-day volume; the tier below ¥100,000 is 0.15%, updated daily. '
+               f'An immediately matching limit order may be a taker; see {maker}.')
+    caveat = ('価格差をあえて全行で同じにした計算例です。実際のスプレッドや注文別の約定価格は測定していないため、業者の安さを順位づけできません。'
+              '端数処理・手数料徴収通貨・適用料率・入出金費用も実際の条件で照合してください。' if ja else
+              'All rows deliberately assume the same price gap. No actual spreads or fills were collected, so the table cannot rank operators by total cost. '
+              'Check actual rounding, fee settlement currencies, applicable rates and deposit or withdrawal charges.')
+    return (wrap('取引手数料無料でもコストはゼロ？' if ja else 'Does a zero trading fee mean zero cost?', (initial,)) +
+            table(('方式・料率の例', '購入側手数料', '売却側手数料', '往復概算コスト') if ja else
+                  ('Illustrative route and rate', 'Buy fee', 'Sell fee', 'Round-trip cost'), rows,
+                  '価格差1,000円がすべて同じ場合の比較（架空価格）' if ja else 'Identical hypothetical ¥1,000 price gap in each row') +
+            f'<p>{sources}</p><p>{caveat}</p>')
+
+
 def spot(language, listing_available):
     ja = language == 'ja'
     volume_link = guide_link(language, 0)
@@ -180,7 +218,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' +
+            f'<p>{second}</p>' + execution_cost(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -218,5 +256,5 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        'Crypto Intelligence', page(language, listing_available) +
                        (published_example(language, turnover or {}, slugs) if n == 0 else ''),
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-24' if n == 2 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
