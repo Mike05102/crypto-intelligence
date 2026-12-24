@@ -34,3 +34,45 @@ try {
   globalThis.fetch = originalFetch;
 }
 console.log('Bilingual, dated news HTML merge, deduplication and safe source links verified');
+
+const {rssEdition} = await import('../functions/news.js');
+const {execFileSync} = await import('node:child_process');
+const rssRows = [article, {...article,url:'https://example.org/daily?a=1&b=2', date:'2026-12-21', date_kind:'reported',
+  change:['発表 & 対応', '<script>alert(1)</script>\u0001'], references:[{url:'https://example.org/ref',label:'Source & evidence'},{url:'javascript:alert(9)',label:'Bad'}]},
+  article, {...article,url:'javascript:alert(1)'},{...article,url:'https://user:pass@example.com/'},
+  {...article,url:'https://example.org/future',date:'2026-12-22'},
+  {...article,url:'https://example.org/stale',date:'2026-11-01'}];
+for (const language of ['ja','en']) {
+  const xml = rssEdition(rssRows,'2026-12-21T03:30:00Z',language,now);
+  const parsed = JSON.parse(execFileSync('python',['-c',`import sys,json,xml.etree.ElementTree as E
+c=E.fromstring(sys.stdin.read()).find('channel')
+print(json.dumps({'language':c.findtext('language'),'link':c.findtext('link'),'entries':[{ch.tag:ch.text for ch in item} for item in c.findall('item')]}))`],{input:xml,encoding:'utf8'}));
+  assert.equal(parsed.language,language);
+  assert.equal(parsed.link, language === 'ja' ? 'https://crypto-intelligence.pages.dev/news/' : 'https://crypto-intelligence.pages.dev/en/news/');
+  assert.equal(parsed.entries.length,2);
+  assert.equal(parsed.entries[0].pubDate,'Mon, 21 Dec 2026 03:12:00 GMT');
+  assert.equal(parsed.entries[1].pubDate,undefined);
+  assert.equal(parsed.entries[0].link,parsed.link);
+  assert.match(parsed.entries[0].description,/href="https:\/\/www.justice.gov\/opa\/pr\/example"/);
+  assert.match(parsed.entries[1].description,/https:\/\/example.org\/daily\?a=1&amp;b=2/);
+  assert.match(parsed.entries[1].description,/href="https:\/\/example.org\/ref"/);
+  assert.doesNotMatch(parsed.entries[1].description,/<script>|javascript:|\u0001/);
+  assert.equal(parsed.entries[0].guid,'ci:'+language+':'+article.url);
+}
+try {
+  globalThis.fetch = async () => Response.json({checked_at:checked, edition:[{...article,date:checked}]});
+  for (const route of ['/news/','/en/news/']) {
+    const response=await onRequest({request:new Request('https://crypto-intelligence.pages.dev'+route+'?format=rss')});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('Content-Type'),/application\/rss\+xml/);
+    assert.equal(response.headers.get('X-Robots-Tag'),'noindex');
+    assert.equal(response.headers.get('X-CI-News-Checked'),checked);
+    assert.match(await response.text(),/<item>/);
+  }
+  globalThis.fetch = async () => Response.json({checked_at:'2000-01-01T00:00:00Z',edition:[]});
+  const stale=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=rss')});
+  assert.equal(stale.status,503);
+  assert.equal(stale.headers.get('Cache-Control'),'no-store');
+  assert.equal(stale.headers.get('X-Robots-Tag'),'noindex');
+} finally { globalThis.fetch = originalFetch; }
+console.log('RSS bilingual XML parsed; source links, escaping, dates, deduplication and stale handling verified');

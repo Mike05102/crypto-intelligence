@@ -62,8 +62,39 @@ async function latestEdition(now) {
     .sort((a,b) => Date.parse(b.checked_at) - Date.parse(a.checked_at))[0];
 }
 
+// Syndicate original dated editorial explanations, not scraped bodies.
+const rssText = value => escape(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''));
+export function rssEdition(edition, checkedAt, language, now) {
+  const lang = language === 'ja' ? 0 : 1, ja = lang === 0;
+  const home = 'https://crypto-intelligence.pages.dev' + (ja ? '/news/' : '/en/news/');
+  const entries = new Map();
+  for (const row of edition) {
+    const date = row?.date, published = Date.parse(date);
+    if (!isoDate.test(date) || !Number.isFinite(published) || published > now || published < now - 14 * day
+        || ![row.title, row.change, row.why].every(pair => Array.isArray(pair) && typeof pair[lang] === 'string' && pair[lang].trim())) continue;
+    let source; try { source = new URL(row.url); } catch { continue; }
+    if (source.protocol !== 'https:' || source.username || source.password) continue;
+    const label = row.date_kind === 'reported' ? (ja ? '報道・参照日' : 'Reported') : (ja ? '公表日' : 'Published');
+    const creditLine = row.credit === credit ? ' · <a href="'+credit+'">Bitminer.io</a>' : '';
+    const refs = (Array.isArray(row.references) ? row.references : []).flatMap(ref => {
+      try { const address = new URL(ref.url); return address.protocol === 'https:' && !address.username && !address.password && typeof ref.label === 'string' ? ['<a href="'+rssText(address.href)+'">'+rssText(ref.label)+'</a>'] : []; } catch { return []; }
+    });
+    const summary = '<p>'+[label + ': ' + date, row.change[lang], row.why[lang]].map(rssText).join('</p><p>')+'</p><p><a href="'+rssText(source.href)+'">'+(ja ? '公式資料' : 'Original source')+'</a>'+creditLine+(refs.length ? ' · '+refs.join(' · ') : '')+'</p>';
+    const pubDate = date.length > 10 ? '<pubDate>'+new Date(published).toUTCString()+'</pubDate>' : '';
+    entries.set(source.href, {published, xml:'<item><title>'+rssText(row.title[lang])+'</title><link>'+escape(home)+'</link><guid isPermaLink="false">'+escape('ci:'+language+':'+source.href)+'</guid>'+pubDate+'<description>'+rssText(summary)+'</description></item>'});
+  }
+  const items = [...entries.values()].sort((a,b)=>b.published-a.published).slice(0,12).map(x=>x.xml).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>'+ (ja ? 'Crypto Intelligence｜暗号資産ニュース' : 'Crypto Intelligence | Crypto News') +'</title><link>'+escape(home)+'</link><description>'+ (ja ? '公式発表・一次資料と市場への意味を掲載。' : 'Official announcements, primary sources and market context.') +'</description><language>'+language+'</language><lastBuildDate>'+new Date(checkedAt).toUTCString()+'</lastBuildDate><atom:link href="'+escape(home+'?format=rss')+'" rel="self" type="application/rss+xml"/>'+items+'</channel></rss>';
+}
+
 export async function onRequest({request, next}) {
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.searchParams.get('format') === 'rss') {
+    const now = Date.now(), edition = await latestEdition(now);
+    if (!edition) return new Response('News feed temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
+    const language = url.pathname.startsWith('/en/') ? 'en' : 'ja';
+    return new Response(rssEdition(edition.edition, edition.checked_at, language, now), {status:200,headers:{'Content-Type':'application/rss+xml; charset=utf-8','Cache-Control':'public, max-age=60','X-Robots-Tag':'noindex','X-CI-News-Checked':edition.checked_at}});
+  }
   if (request.method === 'GET' && url.searchParams.get('format') === 'edition') {
     const edition = await latestEdition(Date.now());
     return Response.json(edition ?? {}, {status:edition ? 200 : 503, headers:{

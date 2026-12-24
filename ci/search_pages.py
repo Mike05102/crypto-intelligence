@@ -652,13 +652,18 @@ def write_news_pages(output, origin, public, market, index):
                  (base + 'quantum-readiness/', '仮想通貨の量子耐性比較' if ja else 'Compare crypto quantum readiness'),
                  (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
-        body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])}</p>'
+        body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])} · '
+                f'{href(NEWS_PAGES[language] + "?format=rss", "RSSで新着を購読" if ja else "Subscribe to news via RSS")}</p>'
                 + '<!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
         body += crosslinks(language, (0, 2), '公式発表の後に価格を見るとき' if ja else 'When a release moves the market')
         write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='ニュース' if ja else 'Crypto news', page_type='CollectionPage',
                    updated=articles[0][0] if articles else None)
+        page_path = output / NEWS_PAGES[language].strip('/') / 'index.html'
+        page = page_path.read_text(encoding='utf-8')
+        rss = f'<link rel="alternate" type="application/rss+xml" title="Crypto Intelligence RSS" href="{origin}{NEWS_PAGES[language]}?format=rss">'
+        page_path.write_text(page.replace('</head>',rss+'\n</head>',1),encoding='utf-8')
     return list(NEWS_PAGES.values())
 
 

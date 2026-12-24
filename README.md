@@ -18,6 +18,10 @@ The Japan spot-listings report includes a ticker, asset-name and operator-name f
 
 To cite a result, include the report URL and the data cutoff or evidence review date shown on the page. Source-specific reuse terms are in the [source ledger](SOURCES.md).
 
+## News feed / ニュース購読
+
+新着の公式発表と独自の要約・背景解説をRSSリーダーで購読できます。 / Follow the dated news explanations and source links in your RSS reader. [日本語 RSS](https://crypto-intelligence.pages.dev/news/?format=rss) · [English RSS](https://crypto-intelligence.pages.dev/en/news/?format=rss).
+
 ## MCP
 
 Crypto Intelligence runs a free, read-only Model Context Protocol (MCP) server at `https://crypto-intelligence.pages.dev/mcp`. It supports Streamable HTTP without an API key or account. Clients can discover `get_market_brief`, `get_signal_coverage`, and `get_spike_research` with `tools/list`.
