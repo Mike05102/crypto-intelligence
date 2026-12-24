@@ -37,6 +37,35 @@ jobs:
     with:
       scheduled_recovery: true
 
+  push-news-watch:
+    # GitHub may delay or drop a cron delivery. Existing main pushes provide
+    # another free opportunity to recover genuinely overdue news.
+    if: >-
+      github.repository == 'Mike05102/crypto-intelligence' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push'
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: crypto-intelligence-push-news-watch
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Request recovery only when the latest index is overdue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin refs/heads/news-index
+          git show FETCH_HEAD:official-news.json > "$RUNNER_TEMP/push-news-index.json"
+          python -m ci.push_news_watch "$RUNNER_TEMP/push-news-index.json"
+
   verify:
     if: >-
       github.repository == 'Mike05102/crypto-intelligence' &&
