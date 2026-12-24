@@ -152,6 +152,16 @@ class OfficialNews(unittest.TestCase):
                 self.assertNotEqual(stories[plea][field][lang], stories[seizure][field][lang])
         self.assertFalse(stories[unknown]['priority'])
 
+    def test_editorial_push_records_actual_refresh_without_changing_scheduled_receipt(self):
+        now = datetime(2026, 12, 24, 4, tzinfo=timezone.utc)
+        scheduled = dict(trigger='schedule', run_id='111', checked_at='2026-12-24T03:39:00+00:00')
+        report = refresh({'last_scheduled': scheduled}, now, lambda url, _: (payload(url), now.isoformat()),
+                         trigger='push', run_id='222')
+        self.assertEqual(report['run']['trigger'], 'push')
+        self.assertEqual(report['run']['run_id'], '222')
+        self.assertEqual(report['last_scheduled'], scheduled)
+        self.assertEqual(report['scheduled_history'], [scheduled])
+
     def test_speed_uses_first_verified_publication_and_excludes_date_only(self):
         now = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
         rows = [dict(url=str(i), date=stamp, priority=True) for i, stamp in enumerate(

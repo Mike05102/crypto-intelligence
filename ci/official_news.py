@@ -649,7 +649,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
         matched_assets=sorted((names or {}).keys()))
     scheduled = previous.get('last_scheduled')
     history = previous.get('scheduled_history', [scheduled] if scheduled else [])
-    if trigger in {'schedule', 'workflow_dispatch', 'workflow_run'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
+    if trigger in {'schedule', 'workflow_dispatch', 'workflow_run', 'push'} and re.fullmatch(r'[0-9]{1,20}', run_id or ''):
         receipt = dict(trigger=trigger, run_id=run_id, checked_at=now.isoformat(), source_count=len(sources),
                        retrieved=observed)
         report['run'] = receipt

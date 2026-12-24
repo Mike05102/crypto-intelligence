@@ -17,6 +17,13 @@ on:
         default: false
   schedule:
     - cron: '37 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'ci/official_news.py'
+      - 'ci/news_context.py'
+      - 'ci/news.py'
+      - '.github/workflows/news.yml'
 
 permissions:
   contents: write
