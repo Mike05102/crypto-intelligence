@@ -117,6 +117,12 @@ def verify_listing_modes(page, csv_rows, language):
     summary = listing_mode_distribution((mode for _, mode in expected), language)
     if not summary or summary not in page or 'id="listing-mode"' not in page:
         raise ValueError('Missing or mismatched static spot-mode comparison')
+    # Keep the primary lookup ahead of the supporting analytical sections.
+    order = [page.find(f'id="{name}"') for name in ('assets-in-japan', 'listing-filter', 'listing-assets',
+                                                     'listing-data', 'listing-mode-summary', 'registered-operators',
+                                                     'listing-research-context')]
+    if min(order) < 0 or order != sorted(set(order)) or 'href="#assets-in-japan"' not in page:
+        raise ValueError('The searchable listings must precede supporting reports')
 
 
 def verify_missing_sitemap():

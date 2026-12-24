@@ -228,6 +228,12 @@ class Metadata(unittest.TestCase):
             registry, ['btc', 'eth'], PRODUCTION_ORIGIN)]
         verify_listing_modes(listing, evidence_rows, 'en')
         verify_listing_modes(ja_listing, evidence_rows, 'ja')
+        for page in (listing, ja_listing):
+            self.assertLess(page.index('id="listing-filter"'), page.index('id="listing-mode-summary"'))
+            self.assertLess(page.index('id="listing-assets"'), page.index('id="listing-research-context"'))
+            self.assertIn('href="#registered-operators"', page)
+        with self.assertRaises(ValueError):
+            verify_listing_modes(listing.replace('id="listing-research-context"', 'id="missing-context"'), evidence_rows, 'en')
         with self.assertRaises(ValueError):
             verify_listing_modes(listing.replace('data-listing-mode="dealer_only"', 'data-listing-mode="both"'), evidence_rows, 'en')
         with self.assertRaises(ValueError):

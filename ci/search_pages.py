@@ -862,7 +862,7 @@ def japan_listing_report(registry, slugs, language):
     focus_columns = ('銘柄', '現物板取引', '販売所') if ja else ('Asset', 'Spot order book', 'Dealer')
     focus_note = ('数字は公式資料を確認した業者数です。両方を提供する業者は両列に含まれます。'
                   if ja else 'Numbers count operators with official evidence. An operator may appear in both columns.')
-    focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{access_summary}</p><p>{focus_note}</p>'
+    focus = (f'<h2 id="spot-modes">{focus_title}</h2><p>{focus_note}</p>'
              + table(focus_columns, [focus_rows[symbol] for symbol in FOCUS_ASSETS if symbol in focus_rows])
              if focus_rows else '')
     download_label='銘柄別の確認データ（無料CSV）' if ja else 'Download the spot-access evidence (CSV)'
@@ -870,13 +870,19 @@ def japan_listing_report(registry, slugs, language):
                    if ja else 'Includes documented operator and mode counts, review dates and original source links. Empty counts mark missing evidence. Does not contain current prices, execution status or fee quotes.')
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
-    jumps = (href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
-             href('#assets-in-japan', '銘柄名・取扱方式で絞り込む' if ja else 'Filter assets by name and mode'))
-    result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>{download}{focus}'
-              f'{listing_mode_distribution((row[2] for row in rows), language)}'
-              f'{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}'
+    jumps = (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
+             href('#listing-data', '確認資料のCSV' if ja else 'Evidence CSV') + ' · ' +
+             href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
+             href('#registered-operators', '業者別一覧' if ja else 'By operator') + ' · ' +
+             href('#listing-research-context', '年末出金・取扱集中' if ja else 'Withdrawal schedule and concentration'))
+    # A reader searching for a coin or exchange should encounter the actual
+    # filter immediately, not after the long analytical and seasonal reports.
+    result = (f'<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
+              f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
-              f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
+              f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
+              f'<h2 id="registered-operators">{operator_heading}</h2>{table(operator_labels, providers)}'
+              f'<div id="listing-research-context">{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
     result += crosslinks(language, (2, 1), '取扱を調べたら、次は価格の見方' if ja else 'Once you find a venue, read its prices')
@@ -963,9 +969,9 @@ def write_search_pages(output, origin, public, market, slugs):
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
-            title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Which Crypto Assets Can You Buy in Japan?'
-            description = ('日本の個人口座での暗号資産取扱を銘柄別に調べ、現物板取引・販売所・仲介販売の資料を比較、方式で絞り込めます。金融庁の登録一覧と業者の公式資料を掲載。'
-                           if ja else 'Find documented retail spot access in Japan. Filter assets by order book, dealer and brokered-dealer evidence, based on operator sources and the FSA register.')
+            title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Japan Crypto Exchange Listings: Spot Order Books and Dealers'
+            description = ('国内の個人口座で扱う仮想通貨を銘柄名・業者名・現物板／販売所／仲介販売の方式で検索。金融庁の登録一覧と業者の公式資料、確認件数・出典つき無料CSVを掲載。'
+                           if ja else 'Search Japan crypto exchange listings by asset, operator and documented spot mode: order book, dealer or brokered dealer. Download the evidence CSV with FSA and operator sources.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',
