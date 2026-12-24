@@ -17,7 +17,7 @@ from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as
 from ci.market_topics import QUANTUM
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, sitemap_locations)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -235,6 +235,7 @@ def verify(revision):
         raise ValueError('Core sitemap routes mismatch')
     reference_fx = json.loads(get('/reference-fx.json', revision))
     listing_pages = {}
+    research_pages = {}
     for route in sorted(core_routes - {'/', '/en/'}):
         page = get(route, revision).decode('utf-8')
         language = 'en' if route.startswith('/en/') else 'ja'
@@ -260,6 +261,8 @@ def verify(revision):
                     or '<table class="search-report-table">' not in page
                     or f'href="{route}"' not in entry_pages[language]):
                 raise ValueError(f'The research report is incomplete or unlinked on {route}')
+        if route in PRICE_MOVE_PAGES.values():
+            research_pages[language] = page
         if route in JAPAN_LISTING_PAGES.values():
             listing_pages[language] = page
             match=re.search(r'<script type="application/ld\+json">(.*?)</script>',page,re.S)
@@ -379,6 +382,10 @@ def verify(revision):
         if totals[total] != totals[current] + totals[historical]:
             raise ValueError('Current and historical coverage do not reconcile')
     study = json.loads(get('/spike-research.json', revision))
+    for language, page in research_pages.items():
+        expected = recovery_regime_evidence(study, market['signals']['rules'], language)
+        if (expected and expected not in page) or (not expected and 'id="recovery-holdout-evidence"' in page):
+            raise ValueError('Recovery comparison differs from the published historical study')
     recovery = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S06'])
     usage = next(pattern for pattern in study['patterns'] if pattern['rules'] == ['CI-S03'])
     if (study != market['signals']['spike_research'] or brief['spike_study']['threshold'] != study['spike_return']

@@ -524,6 +524,20 @@ try {
     await modeFilter.selectOption('all');
     assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), listingTotal);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    for (const language of ['ja','en']) {
+      const route = (language === 'en' ? '/en' : '') + '/price-move-research/';
+      await page.goto(new URL(route, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const recovery = page.locator('#recovery-holdout-evidence');
+      if (await recovery.count()) {
+        assert(await recovery.isVisible());
+        assert.equal(await recovery.locator('thead th').count(), 3);
+        assert.equal(await recovery.locator('tbody tr').count(), 8);
+        assert.equal(await recovery.locator('a[href="/spike-research.json"]').count(), 1);
+        assert(await page.locator('a[href="#recovery-holdout-evidence"]').isVisible());
+        assert(await recovery.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      }
+    }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     await page.locator('#cite > summary').click();

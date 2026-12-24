@@ -4,6 +4,7 @@ import json
 from collections import Counter, defaultdict
 from datetime import timedelta
 from html import escape
+from math import isclose, isfinite
 from urllib.parse import quote
 
 from ci.asset_pages import write_page
@@ -267,6 +268,102 @@ def valuation_evidence(study, language):
     return f'<section id="crypto-valuation-evidence"><h2>{title}</h2><p>{note}</p>{table(labels, rows)}</section>'
 
 
+def recovery_regime_evidence(study, rules, language):
+    """Present the fixed recovery rule in both periods, rather than selecting a winning window."""
+    ja = language == 'ja'
+    rule = rules.get('CI-S06')
+    window = seven_day_window(study, 'CI-S06')
+    minimum = study.get('minimum_per_group_per_period')
+    if not (rule and len(rule) > 3 and window and type(minimum) is int and minimum > 0 and
+            type(study.get('split')) is int and type(study.get('cutoff')) is int and study['cutoff'] >= study['split'] and
+            study.get('multiple_comparisons', {}).get('method') == 'bonferroni_wilson' and
+            study['multiple_comparisons'].get('alpha') == .05):
+        return ''
+    comparisons = {}
+    # Require the observed hits, denominators and published adjusted contrast to
+    # reconcile. Older/missing estimates are not rendered as zero outcomes.
+    for threshold, direction in ((10, 'up'), (20, 'down')):
+        readings = []
+        for period in ('early', 'late'):
+            try:
+                data = window[period]
+                groups = []
+                for kind in ('matched', 'comparison'):
+                    group = data[kind]
+                    count = group['count']
+                    tail = group['tails'].get(threshold, group['tails'].get(str(threshold)))[direction]
+                    hits = tail['hits']
+                    if not (type(count) is int and type(hits) is int and count > 0 and 0 <= hits <= count):
+                        return ''
+                    rate = hits / count
+                    if not isclose(rate, tail['rate'], rel_tol=1e-10, abs_tol=1e-12):
+                        return ''
+                    groups.append((hits, count, rate))
+                contrast = data['contrasts'].get(threshold, data['contrasts'].get(str(threshold)))[direction]
+                difference = groups[0][2] - groups[1][2]
+                lo, hi = contrast['difference_adjusted_interval']
+                if (not all(isfinite(v) for v in (lo, hi, difference))
+                        or not -1 <= lo <= difference <= hi <= 1
+                        or not isclose(contrast['rate_difference'], difference, rel_tol=1e-10, abs_tol=1e-12)):
+                    return ''
+            except (KeyError, TypeError, AttributeError, ValueError):
+                return ''
+            readings.append((groups, difference, (lo, hi)))
+        comparisons[direction] = readings
+    up = comparisons['up']
+    sign_change = up[0][1] * up[1][1] < 0
+    enough = min(group[1] for side in up for group in side[0]) >= minimum
+    if sign_change:
+        interpretation = ('分割前と分割後で急騰割合の差の符号が逆転しました。後半の成績だけを根拠に一貫した効果があるとは言えません。' if ja else
+                          'The observed surge-rate difference changed sign between the two periods. Looking only at the later period would miss the earlier contrast.')
+    else:
+        interpretation = ('両期間を並べると、後の期間だけでは見えない標本数と割合差の違いを確認できます。' if ja else
+                          'Showing both periods exposes changes in sample size and rate differences that the later period alone cannot show.')
+    zero = any(lo <= 0 <= hi for _, _, (lo, hi) in up)
+    both_positive = all(lo > 0 for _, _, (lo, hi) in up)
+    both_negative = all(hi < 0 for _, _, (lo, hi) in up)
+    if not enough:
+        verdict = (f'再現判定に必要な各群・各期間{study["minimum_per_group_per_period"]}件の標本数を満たしていません。' if ja else
+                   f'The sample does not meet the replication requirement of {study["minimum_per_group_per_period"]} windows per group and period.')
+    elif zero:
+        verdict = ('急騰割合の差は少なくとも一方の多重比較補正区間が0を含みます。両期間で同じ方向の差を示す再現判定には達していません。' if ja else
+                   'At least one adjusted interval for the surge-rate difference contains zero, so the same-direction replication criterion is not met.')
+    elif both_positive or both_negative:
+        verdict = ('急騰割合の補正区間は両期間で0を含まず同方向です。この比較は設定した再現判定を満たしますが、因果や将来の収益を保証しません。' if ja else
+                   'Both adjusted surge-rate intervals exclude zero in the same direction, meeting this comparison’s replication criterion; this does not establish causality or future returns.')
+    else:
+        verdict = ('両期間で同方向の差を示す再現判定には達していません。' if ja else
+                   'The same-direction replication criterion is not met.')
+    title = '低迷から回復した仮想通貨は7日後に急騰するのか？' if ja else 'Do recoveries from crypto weakness precede seven-day surges?'
+    definition = '固定の検証条件：' if ja else 'Fixed rule tested: '
+    rows = []
+    for direction in ('up', 'down'):
+        readings = comparisons[direction]
+        event = ('10%以上上昇' if direction == 'up' else '20%以上下落') if ja else ('Gain ≥10%' if direction == 'up' else 'Loss ≥20%')
+        for idx, label in enumerate(('該当群', '比較群') if ja else ('Matched', 'Comparison')):
+            counts = [result[0][idx] for result in readings]
+            rows.append((event + ' · ' + label, *(f'{hits}/{count} ({rate:.2%})' for hits, count, rate in counts)))
+        rows.append((event + (' · 割合差（pt）' if ja else ' · rate gap (pp)'),
+                     *(f'{result[1]*100:+.2f}' for result in readings)))
+        rows.append((event + (' · 補正区間（pt）' if ja else ' · adjusted interval (pp)'),
+                     *(f'{result[2][0]*100:+.2f}{" ～ " if ja else " to "}{result[2][1]*100:+.2f}' for result in readings)))
+    method = ('割合差は該当群の割合から比較群の割合を引いた値です。補正区間は同時に調べた多数の比較で偶然の差を拾うことを抑えるためのBonferroni法で多重比較を補正した割合差の95%区間です。'
+              '価格変化は次のUTC日足終値を起点とした7日後終値の変化（期間中高値ではありません）。'
+              '同一価格系列の評価期間が重ならないよう集計した観測数で、銘柄数・売買時の実現損益ではありません。価格変化と手数料・流動性は別です。' if ja else
+              'The rate gap is the matched group’s frequency minus the control group’s frequency. The Bonferroni-adjusted 95% difference interval accounts for examining many comparisons. '
+              'Price change is measured from the next UTC daily close to the close seven days later, not an intraperiod high. '
+              'These are nonoverlapping windows within each price series, not counts of assets or realised trading profit; execution, fees and liquidity are separate.')
+    labels = ('7日後の結果', '分割前', '分割後') if ja else ('Seven-day outcome', 'Before split', 'After split')
+    data = (href('/spike-research.json', '元の検証データ（JSON）' if ja else 'Underlying study data (JSON)') +
+            ' · ' + href(SOURCE_LEDGER, 'データ提供元と利用条件' if ja else 'Data publishers and reuse terms'))
+    return (f'<section id="recovery-holdout-evidence"><h2>{escape(title)}</h2>'
+            f'<p>{definition}{escape(rule[2 if ja else 3])}</p>'
+            f'<p>{"時系列分割" if ja else "Time split"} {timestamp(study["split"], language)} · '
+            f'{"集計基準" if ja else "Data cutoff"} {timestamp(study["cutoff"], language)}</p>'
+            f'<p>{escape(interpretation)} {escape(verdict)}</p>'
+            + table(labels, rows) + f'<p>{escape(method)}</p><p>{data}</p></section>')
+
+
 def seven_day_evidence(study, rules, language):
     ja = language == 'ja'
     volume = seven_day_window(study, 'CI-S01')
@@ -418,8 +515,12 @@ def price_move_report(market, language):
     live_link = guide_link(language, 0, '実際の出来高急増を見分ける3ステップ' if ja else 'three checks for an observed volume spike')
     live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
     result += f'<p>{live_lead}{live_link}{("から。" if ja else ".")}</p>'
+    recovery = recovery_regime_evidence(study, market['signals']['rules'], language)
+    if recovery:
+        result += '<p>' + href('#recovery-holdout-evidence', '低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day gain and loss comparison') + '</p>'
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
+    result += recovery
     result += holdout_chart(study, rule_labels, language)
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
     for period, label in zip(('early', 'late'), periods):
