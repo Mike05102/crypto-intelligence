@@ -18,6 +18,7 @@ class CurrentRuleCoverageTests(unittest.TestCase):
             self.assertNotIn('#signals/OUT/',html)
             self.assertIn('/signal-coverage.json',html)
         self.assertIn('/en/#signals/A/',current_rule_coverage(market,'en'))
+        self.assertEqual(current_rule_coverage({'signals':{}},'ja'), '')
 
 if __name__=='__main__':
     unittest.main()

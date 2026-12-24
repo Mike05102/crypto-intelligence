@@ -316,7 +316,7 @@ def current_rule_coverage(market, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
     signals = market['signals']
-    universe = set(market['quote_audit']['by_asset'])
+    universe = set(market.get('quote_audit', {}).get('by_asset', {}))
     if not universe:
         return ''
     days = signals.get('current_window_days', 7)
