@@ -88,6 +88,86 @@ def priority_asset_intro(market, symbol, access, details, language):
     return f'<div class="research-answer">{"".join(parts)}<p>{" · ".join(links)}</p></div>'
 
 
+
+# Registry membership is not a promise of trading availability. Preserve the
+# service and the dated notice, including stops and unverified modalities.
+ACCESS_EXCEPTIONS = {
+    'cutoff_passed': ('告知された取扱終了日を経過', 'Announced trading cutoff passed'),
+    'delisted': ('取扱廃止の告知', 'Delisting notice'),
+    'spot_paused': ('現物売買停止の告知', 'Spot trading suspended'),
+    'order_book_paused': ('板取引停止の告知', 'Order book suspended'),
+    'web_exchange_paused': ('Web取引所停止の告知', 'Web exchange suspended'),
+    'dealer_paused': ('販売所停止の告知', 'Dealer service suspended'),
+    'custody_only': ('保管のみ', 'Custody only'),
+    'modes_unverified': ('取扱方式は未確認', 'Spot modes not verified'),
+    'institutional_provider': ('法人向けサービスの資料', 'Institutional service disclosure'),
+    'not_in_spot_disclosure': ('現物取扱の資料には未記載', 'Not in the spot disclosure'),
+    'not_started_in_disclosure': ('資料の対象時点では未開始', 'Not started as of the disclosure'),
+    'atm_locations_unverified': ('ATM設置・利用条件は未確認', 'ATM availability not verified'),
+    'uses_jasmy': ('業者資料の記号はJASMY', 'Operator uses the JASMY symbol'),
+    'uses_pol': ('業者資料の記号はPOL', 'Operator uses the POL symbol'),
+}
+
+
+def asset_access_context(registry, symbol, access, language, market=None):
+    """Actual register/notice reconciliation and limits of market observations."""
+    ja = language == 'ja'
+    i = int(not ja)
+    base = '/' if ja else '/en/'
+    registered = [operator for operator in registry.get('operators', []) if symbol in operator.get('assets', {})]
+    source = registry.get('source_url')
+    if not source or not registered:
+        return ''
+    by_id = {operator['id']: operator for operator in registry['operators']}
+    confirmed = {row['operator_id'] for row in access} & {row['id'] for row in registered}
+    mode_counts = spot_mode_counts([row for row in access if row['operator_id'] in confirmed])
+    names = '、'.join(row['name'] for row in registered) if ja else '; '.join(row['name'] for row in registered)
+    if ja:
+        opening = f'金融庁の届出一覧に{symbol}が記載される業者は{len(registered)}社。そのうち現物取扱と個人口座条件を公式資料で確認できたのは{len(confirmed)}社です。'
+        register_label = '届出業者'
+        source_label = '金融庁の登録一覧（原本）'
+        disclaimer = '届出記載は現在の売買可否の証明ではありません。資料にない業者を「取扱なし」とは判定していません。'
+    else:
+        opening = f'{len(registered)} operators report {symbol} in the Japan FSA register. For {len(confirmed)} of them we found both spot-access and individual-account disclosures.'
+        register_label = 'Reporting operators'
+        source_label = 'Original Japan FSA register'
+        disclaimer = 'A register entry does not prove that orders are currently available. Missing documents do not mean that a venue does not offer the asset.'
+    mode_text = ' / '.join(f'{SPOT_MODES[mode][i]} {count}' for mode, count in mode_counts.items() if count)
+    if mode_text:
+        opening += (' 確認内訳：' + mode_text + '。') if ja else (' Documented modes: ' + mode_text + '.')
+    edition = str(registry.get('observed_at') or '')
+    when = timestamp(registry.get('retrieved_at'), language)
+    body = f'<p>{escape(opening)}</p><p>{escape(register_label)}：{escape(names)}。{href(source, source_label)} · {escape(edition)} · {when}</p>'
+    entries = []
+    for row in registry.get('venue_notices', []):
+        if row.get('symbol') != symbol or row.get('operator_id') not in by_id:
+            continue
+        state = row.get('state')
+        label = ACCESS_EXCEPTIONS.get(state)
+        if not label and row.get('institutional_only'):
+            label = ('法人限定の取扱資料', 'Institutional-only listing')
+        if not label or not row.get('source_url'):
+            continue
+        name = by_id[row['operator_id']]['name']
+        if row.get('service'):
+            name += ' / ' + row['service']
+        date = f' · {timestamp(row.get("date"), language)}' if row.get('date') else ''
+        entries.append(f'<li>{escape(name)}：{escape(label[i])}{date} · {href(row["source_url"], "公式告知" if ja else "Official notice")} · {timestamp(row.get("reviewed_at"), language)}</li>')
+    if entries:
+        heading = '取扱停止・表記差・未確認の内訳' if ja else 'Suspensions, symbol differences and unverified access'
+        body += f'<h3>{heading}</h3><ul>{"".join(dict.fromkeys(entries))}</ul>'
+    if symbol == 'BCC':
+        note = ('bitbankのBCCと、他の登録業者が使うBCHはBitcoin Cashの取扱記号です。価格データはBCHのページで別に確認し、BCCという記号だけで別資産の価格を混ぜないでください。'
+                if ja else 'bitbank uses BCC for Bitcoin Cash; other registered operators use BCH. Check the BCH asset page for separately documented market observations; do not match price feeds solely by the BCC ticker.')
+        body += f'<p>{escape(note)} {href(base + "assets/bch/", "BCHの取扱・市場資料" if ja else "BCH market and access evidence")}</p>'
+    if market is not None and not ((market.get('indicative_jpy', {}).get(symbol) or {}).get('amount_jpy') or (market.get('latest_tickers', {}).get(symbol) or {}).get('value') or (market.get('reference_jpy', {}).get(symbol) or {}).get('rows')):
+        note = ('当サイトの市場データにはこの記号に対応する参考価格が未収録です。0円や値動きなしという意味ではなく、価格・騰落率に関する判定は行いません。'
+                if ja else 'The market dataset contains no reference price mapped to this symbol. This does not mean a zero price or no movement; no price-move conclusion is drawn.')
+        body += f'<p>{escape(note)}</p>'
+    body += f'<p>{escape(disclaimer)}</p>'
+    return f'<section id="access-evidence"><h2>{"国内取扱の根拠と確認状況" if ja else "Japan access: register and evidence status"}</h2>{body}</section>'
+
+
 def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
@@ -201,6 +281,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             elif market:
                 body += ('<section id="spot-access"><h2>国内の個人取扱資料</h2><p>現物取扱と個人口座条件を併せて確認できた資料は未収録です。</p></section>'
                          if language == 'ja' else '<section id="spot-access"><h2>Individual access in Japan</h2><p>No documentation for both spot handling and individual account access has been collected for this asset.</p></section>')
+            body += asset_access_context(registry, symbol, access, language, market)
             if listing_report:
                 label = '国内取引所・販売所の取扱比較' if language == 'ja' else 'Compare Japan spot listings'
                 body += f'<p><a href="{listing_report[language]}">{label}</a></p>'
