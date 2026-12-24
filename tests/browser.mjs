@@ -245,12 +245,38 @@ try {
     assert.doesNotMatch(await panel.locator('.topic-comparison').innerText(), /NIST|新規発表なし|前回の差分/);
     assert(await readiness.evaluate(table => table.parentElement.scrollWidth <= table.parentElement.clientWidth + 1));
     await assetSignals.selectOption('CI-S03');
-    const bitcoinUsage = panel.locator('#asset-CI-S03');
-    await bitcoinUsage.locator('.signal-evidence-chart svg path').first().waitFor();
-    assert.match(await bitcoinUsage.locator('.asset-signal-status').innerText(), /判定済み・該当なし|条件に該当|過去の判定のみ/);
-    const criteria = bitcoinUsage.locator('.signal-evidence-method > summary').last();
-    await criteria.click();
-    assert.match(await bitcoinUsage.innerText(), /判定.*検出/);
+    const usageCoverage = market.signals.coverage['CI-S03'];
+    const verifyUsage = async (symbol, source) => {
+      await page.locator('#signal-asset').selectOption(symbol);
+      await assetSignals.selectOption('CI-S03');
+      await page.waitForURL(url => url.hash === '#signals/' + symbol + '/fundamentals/CI-S03');
+      const usage = panel.locator('#asset-CI-S03');
+      await usage.waitFor();
+      const method = usage.locator('.signal-evidence-method > summary').last();
+      await method.click();
+      if (source) {
+        const chart = usage.locator('.signal-evidence-data svg.price-plot').first();
+        await chart.waitFor();
+        assert.doesNotMatch(await chart.innerHTML(), /NaN|Infinity/);
+        assert.match(await usage.locator('.asset-signal-status').innerText(), /判定済み・該当なし|条件に該当|過去の判定のみ/);
+        assert.match(await usage.innerText(), /判定.*検出/);
+        const rendered = await usage.innerText();
+        assert(rendered.includes(new Intl.NumberFormat('ja-JP', {maximumSignificantDigits:7}).format(source.values.active_addresses_count)));
+        for (const url of source.sources) {
+          const entry = market.sources[url];
+          if (entry) assert(await usage.getByRole('link', {name:entry.publisher + ' · ' + entry.license, exact:true}).first().isVisible());
+        }
+      } else {
+        assert.match(await usage.locator('.asset-signal-status').innerText(), /データ不足|参考値のみ/);
+        assert.equal(await usage.locator('.signal-evidence-data svg').count(), 0);
+        assert.match(await usage.innerText(), /必要な入力.*30日分/);
+      }
+    };
+    await verifyUsage('BTC', usageCoverage.BTC);
+    const observedUsage = Object.keys(usageCoverage).find(symbol => symbol !== 'BTC' &&
+      usageCoverage[symbol].observations?.filter(point => point.values.scope === usageCoverage[symbol].values.scope &&
+        Number.isFinite(point.values.active_addresses)).length > 1);
+    if (observedUsage) await verifyUsage(observedUsage, usageCoverage[observedUsage]);
     if (market.supplies?.LINK?.recent.length > 1) {
       await page.locator('#signal-asset').selectOption('LINK');
       await assetSignals.selectOption('CI-S05');

@@ -4,6 +4,8 @@ import {join} from 'node:path';
 
 export async function verifyAssetSignals(browser, base, output, viewport) {
   const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
+  await page.route(url => ['static.cloudflareinsights.com','cloudflareinsights.com'].includes(url.hostname) ||
+    url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const examples = [
@@ -37,18 +39,43 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
         assert.deepEqual(row.historical, Object.fromEntries((actual?.settled ?? []).map(item => [item.hours,item.count])));
       }
     }
+    // A missing licensed BTC history must not erase coverage of the recovery visualization.
+    const recovery = Object.entries(market.signals.coverage['CI-S06']).find(([symbol, row]) =>
+      symbol !== 'BTC' && row.observations?.filter(point => Number.isFinite(point.values.close) &&
+        Number.isFinite(point.values.trigger)).length > 1);
+    if (recovery) examples.push([recovery[0], 'chart', 'CI-S06']);
     for (const [symbol, section, id] of examples) {
       await page.locator('#signal-asset').selectOption(symbol);
       await page.waitForFunction(asset => decodeURIComponent(location.hash.split('/')[1]) === asset, symbol);
       if ((await picker.inputValue()) !== id) await picker.selectOption(id);
       await page.waitForURL(url => url.hash === '#signals/' + symbol + '/' + section + '/' + id);
       const card = page.locator('#asset-' + id);
-      const chart = card.locator('svg.price-plot').first();
-      await chart.waitFor();
-      assert.equal(await chart.locator('xpath=ancestor::details[not(@open)]').count(), 0);
-      const graph = await chart.innerHTML();
-      assert.doesNotMatch(graph, /NaN|Infinity/);
       const source = market.signals.coverage[id][symbol];
+      await card.waitFor();
+      const chart = card.locator('.signal-evidence-data svg.price-plot').first();
+      const history = market.history[market.price_series_aliases?.[symbol]?.symbol ?? symbol];
+      const observedPoints = source?.observations ?? (source ? [{values:source.values}] : []);
+      const formalChart = source && (id === 'CI-S04' ? observedPoints.length > 1 :
+        id === 'CI-S05' ? Boolean(source.values.schedule?.length) :
+        id === 'CI-S08' ? Boolean(history?.rows?.length &&
+          (source.values.price_window?.length || history.rows.some(point =>
+            Math.abs(point.end - (source.values.listing_time ?? Date.parse(source.values.listing_day + 'T00:00:00+09:00') / 1000)) <= 7 * 86400))) :
+        true);
+      if (formalChart) {
+        await chart.waitFor();
+        assert.equal(await chart.locator('xpath=ancestor::details[not(@open)]').count(), 0);
+        assert.doesNotMatch(await chart.innerHTML(), /NaN|Infinity/);
+        assert(await chart.locator('path, rect, circle').count() > 0);
+      } else {
+        // The absence of priced evidence is legitimate; it must not fabricate a formal chart.
+        if (!source || id === 'CI-S04' || id === 'CI-S05' || !history?.rows?.length)
+          assert.equal(await chart.count(), 0);
+        if (!source) {
+          assert.match(await card.locator('.asset-signal-status').innerText(),
+            /データ不足|参考値|対象外|更新失敗/);
+          assert.equal(await card.locator('.signal-evidence-data').count(), 0);
+        }
+      }
       if (source) {
         if (id === 'CI-S01') {
           assert.equal(await card.locator('.signal-figures dd:visible').count(), 1);
@@ -65,15 +92,36 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
         assert.match(await card.innerText(), /データ不足|判定済み・該当なし|参考値のみ|対象外|更新失敗/);
         assert.match(await card.innerText(), /参考/);
       }
+      if (id === 'CI-S01' && !source && market.turnover_archive?.by_asset?.[symbol]) {
+        const reference = card.locator('.signal-reference svg.price-plot').first();
+        await reference.waitFor();
+        assert.doesNotMatch(await reference.innerHTML(), /NaN|Infinity/);
+        assert.match(await card.innerText(), /参考/);
+      }
+      if (id === 'CI-S06' && !source && history?.rows?.length) {
+        // A primary daily-price reference is valid, but still not a detected rule.
+        const reference = card.locator('.signal-reference svg.price-plot').first();
+        await reference.waitFor();
+        assert.doesNotMatch(await reference.innerHTML(), /NaN|Infinity/);
+      }
       assert.doesNotMatch(await card.innerText(), /日不足|必要な入力|観測期間|直近の同時刻帯/);
       assert.equal(await page.locator('.asset-signal-result').count(), 1);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      if (viewport.width > viewport.height) await chart.evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
+      if (viewport.width > viewport.height && formalChart) await chart.evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
       else await page.evaluate(() => window.scrollTo(0,0));
       await page.screenshot({path:join(output,symbol + '-' + id + '.png')});
       const method = card.locator('.signal-evidence-method > summary').last();
       await method.tap();
       assert(await card.locator('details[open] a[href$="/signal-coverage.json"]').isVisible());
+      if (!source) assert.match(await card.innerText(), /必要な入力/);
+      else {
+        for (const url of source.sources) {
+          const entry = market.sources[url];
+          if (entry) assert(await card.getByRole('link', {name:entry.publisher + ' · ' + entry.license, exact:true}).first().isVisible());
+        }
+      }
+      if (id === 'CI-S08' && source && !history?.rows?.length)
+        assert.match(await card.innerText(), /取扱開始前後の日足は未収録/);
     }
     await picker.selectOption('CI-S07');
     const spread = page.locator('#asset-CI-S07');

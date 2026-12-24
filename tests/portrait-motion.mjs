@@ -69,6 +69,8 @@ async function record(figure, directory, symbol) {
 
 export async function verifyPortraits(browser, base, directory, viewport) {
   const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
+  await page.route(url => ['static.cloudflareinsights.com','cloudflareinsights.com'].includes(url.hostname) ||
+    url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
   const list = page.locator('#profile-list');
   const failures = [];
   const verified = [];
