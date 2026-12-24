@@ -346,9 +346,13 @@ def current_rule_coverage(market, language):
             'Up to three examples link to recently assessed assets.')
     columns = ('条件',f'直近{days}日','過去のみ','判定なし','銘柄例') if ja else ('Rule',f'Last {days} days','Historical only','No assessment','Examples')
     label = '全銘柄の判定範囲・元データ（JSON）' if ja else 'Full asset-level coverage evidence (JSON)'
+    download_label = '銘柄・シグナル別の判定データ（無料CSV）' if ja else 'Download asset-by-rule evidence (CSV)'
+    download_note = ('Excel等で銘柄・条件・判定の有無・最新確認日時・評価済み標本数を絞り込めます。空欄は未確認、0は記録上0件です。'
+                     if ja else 'Filter by asset, rule, evidence status, latest check time and evaluated sample count in a spreadsheet. Blank means unavailable; 0 means a recorded zero.')
     return (f'<section id="current-rule-coverage"><h2>{title}</h2><p>{escape(note)}</p>'
             + f'<p>{"集計時点" if ja else "Snapshot cutoff"} {timestamp(market["built_at"], language)}</p>'
-            + table(columns, rows) + '<p>' + href('/signal-coverage.json',label) + '</p></section>')
+            + table(columns, rows) + f'<p>{escape(download_note)}</p><p><a href="/signal-evidence.csv" download>{escape(download_label)}</a> · '
+            + href('/signal-coverage.json',label) + '</p></section>')
 
 
 def price_move_report(market, language):

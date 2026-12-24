@@ -12,7 +12,7 @@ from ci.forward import read as read_forward_ledger, summarize as summarize_forwa
 from ci import listings
 from ci import timed_inputs
 from ci.reference_archive import SLOT
-from ci.signal_coverage import coverage as signal_coverage
+from ci.signal_coverage import coverage as signal_coverage, write_coverage_csv, COVERAGE_CSV
 from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
 from ci.market import collect
 from ci.market_table import SLUGS, collect as collect_tickers
@@ -161,6 +161,7 @@ def main():
     output.mkdir(exist_ok=True)
     market['signals']['coverage_path'] = 'signal-coverage.json'
     coverage_report = signal_coverage(market, symbols)
+    write_coverage_csv(output / COVERAGE_CSV, coverage_report)
     market['signals']['reference_assets'] = coverage_report['unjudged_with_input']
     market['signals']['current_window_days'] = coverage_report['current_window_days']
     market['signals']['coverage_totals'] = coverage_report['totals']

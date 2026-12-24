@@ -1,4 +1,5 @@
 """Report actual inputs and outcomes separately from formal rule coverage."""
+import csv
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,3 +118,32 @@ def coverage(market, symbols, baseline_path=BASELINE):
     return dict(built_at=market['built_at'], current_window_days=CURRENT_DAYS,
                 candidates=len(assets), totals=totals, summary=summary, assets=assets,
                 unjudged_with_input=pending, baseline_revision=baseline.get('revision'), changes=changes)
+
+COVERAGE_CSV = 'signal-evidence.csv'
+COVERAGE_HORIZONS = (24, 72, 168, 720, 2160)
+COVERAGE_FIELDS = ('snapshot_at_utc', 'freshness_window_days', 'symbol', 'rule', 'evidence_status',
+                   'checks', 'series_observations', 'latest_input_utc', 'latest_check_utc',
+                   *(f'historical_n_{hours}h' for hours in COVERAGE_HORIZONS),
+                   *(f'prospective_n_{hours}h' for hours in COVERAGE_HORIZONS))
+
+def coverage_csv_rows(report):
+    """A spreadsheet-friendly projection of the same public coverage report."""
+    def utc(value):
+        return datetime.fromtimestamp(value, timezone.utc).isoformat() if value else ''
+    for symbol, assessments in sorted(report['assets'].items()):
+        # Prevent spreadsheet formula interpretation of source-supplied ticker strings.
+        ticker = "'" + symbol if symbol.startswith(('=', '+', '-', '@', '\t', '\r', '\n')) else symbol
+        for rule, row in assessments.items():
+            status = ('recent_assessment' if row['current_judged'] else 'historical_assessment' if row['checks']
+                      else 'reference_only' if row['input'] else 'no_input')
+            yield (report['built_at'], report['current_window_days'], ticker, rule, status, row['checks'],
+                   row['series'], utc(row['latest_input']), utc(row['latest_check']),
+                   *(row['historical'].get(str(hours), '') for hours in COVERAGE_HORIZONS),
+                   *(row['prospective'].get(str(hours), '') for hours in COVERAGE_HORIZONS))
+
+
+def write_coverage_csv(path, report):
+    with path.open('w', encoding='utf-8-sig', newline='') as handle:
+        writer = csv.writer(handle, lineterminator='\n')
+        writer.writerow(COVERAGE_FIELDS)
+        writer.writerows(coverage_csv_rows(report))
