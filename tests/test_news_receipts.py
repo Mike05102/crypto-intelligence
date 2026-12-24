@@ -1,10 +1,14 @@
 """Real output format and failed partial-publication checks, without external submissions."""
 import json
+import tempfile
+from pathlib import Path
+from io import StringIO
+from contextlib import redirect_stdout
 import unittest
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from unittest.mock import patch
-from ci.news_timing import SITE, NEWS_ENDPOINTS, canonical_receipts
+from ci.news_timing import SITE, NEWS_ENDPOINTS, canonical_receipts, verify
 
 CHECKED = '2026-12-24T08:12:28.023061+00:00'
 STORY = {'url': 'https://example.org/notice', 'priority': True}
@@ -58,8 +62,40 @@ class NewsReceipts(unittest.TestCase):
             receipts = canonical_receipts(CHECKED,[STORY])
             self.assertTrue(receipts['/news/'])
             self.assertFalse(receipts['/en/news/?format=edition'])
-            self.assertFalse(receipts['/news/?format=rss'])
+            self.assertTrue(receipts['/news/?format=rss'])
 
     def test_canonical_html_missing_priority(self):
         with patch('ci.news_timing.urlopen', side_effect=lambda req,**kw: response(req,bad_path='/en/news/',mode='missing')):
             self.assertFalse(canonical_receipts(CHECKED,[STORY])['/en/news/'])
+
+    def test_nonpriority_html_difference_invalidates_receipt(self):
+        with patch('ci.news_timing.urlopen', side_effect=lambda req,**kw: response(req,bad_path='/en/news/',mode='different')):
+            receipts = canonical_receipts(CHECKED, [], [STORY])
+            self.assertFalse(receipts['/en/news/'])
+            self.assertTrue(receipts['/news/'])
+
+    def test_all_receipts_wrong_against_actual_index(self):
+        with patch('ci.news_timing.urlopen', side_effect=lambda req,**kw: response(req)):
+            self.assertFalse(any(canonical_receipts(CHECKED, [], [OTHER]).values()))
+
+    def test_duplicate_html_urls_invalidates_receipt(self):
+        def duplicate(req, **kw):
+            res = response(req)
+            if req.full_url == SITE+'/en/news/':
+                res.body += b'<section data-news-url="https://example.org/notice"></section>'
+            return res
+        with patch('ci.news_timing.urlopen', side_effect=duplicate):
+            self.assertFalse(canonical_receipts(CHECKED, [], [STORY])['/en/news/'])
+
+    def test_no_premature_publication_claim_or_notification(self):
+        with tempfile.TemporaryDirectory() as folder:
+            delivery = Path(folder) / 'pending.json'
+            delivery.write_text(json.dumps([{**STORY, 'date': CHECKED}]))
+            logged = StringIO()
+            with patch('ci.news_timing.canonical_receipts', return_value=dict.fromkeys(NEWS_ENDPOINTS, False)), patch('ci.news_timing.sleep'), patch('ci.news_timing.notify_indexnow') as notify, redirect_stdout(logged):
+                verify({'checked_at': CHECKED, 'edition':[STORY]}, delivery)
+            notify.assert_not_called()
+            self.assertIn('awaiting public verification', logged.getvalue())
+            self.assertNotIn('public_within_60m', logged.getvalue())
+            self.assertNotIn('Priority stories, verified across all six', logged.getvalue())
+            self.assertEqual(len(json.loads(delivery.read_text())), 1)

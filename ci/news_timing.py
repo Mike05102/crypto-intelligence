@@ -3,7 +3,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 from time import sleep
 from xml.etree import ElementTree as ET
@@ -40,9 +40,18 @@ def on_publication(previous, current, verified_at):
                 priority_new_date_only=sum(stamp.tzinfo is None for stamp in dated))
 
 
-def canonical_receipts(checked_at, stories=()):
+class NewsArticleLinks(HTMLParser):
+    """Read actual HTML attributes rather than matching escaped URL strings."""
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        self.urls.extend(value for key, value in attrs if key == 'data-news-url' and value)
+
+
+def canonical_receipts(checked_at, stories=(), expected_edition=None):
     """Verify both canonical HTML pages, editions and RSS with real checked_at receipts."""
-    anchors = [f'data-news-url="{escape(row["url"])}"'.encode() for row in stories]
     required = {row['url'] for row in stories}
 
     def read(path):
@@ -60,8 +69,9 @@ def canonical_receipts(checked_at, stories=()):
                 data = json.loads(body)
                 if not content_type.startswith('application/json') or data['checked_at'] != checked_at:
                     return False, None
-                urls = {row['url'] for row in data['edition']}
-                return required <= urls, urls
+                rows = [row['url'] for row in data['edition']]
+                urls = set(rows)
+                return required <= urls and len(urls) == len(rows) <= 12, urls
             if path.endswith('?format=rss'):
                 if not content_type.startswith('application/rss+xml'):
                     return False, None
@@ -77,21 +87,25 @@ def canonical_receipts(checked_at, stories=()):
                 if len(urls) != len(guids) or len(urls) > 12:
                     return False, None
                 return required <= urls, urls
+            parser = NewsArticleLinks()
+            parser.feed(body.decode('utf-8'))
+            urls = set(parser.urls)
             return (content_type.startswith('text/html')
                     and f'rel="canonical" href="{url}"'.encode() in body
                     and b'<!-- news-edition -->' in body
-                    and all(anchor in body for anchor in anchors)), None
+                    and required <= urls and len(urls) == len(parser.urls) <= 12), urls
         except (URLError, TimeoutError, ValueError, KeyError, TypeError, AttributeError, ET.ParseError):
             return False, None
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = dict(zip(NEWS_ENDPOINTS, pool.map(read, NEWS_ENDPOINTS)))
     receipts = {path: ok for path, (ok, _) in results.items()}
-    # Both localized feeds must represent the same dated stories as their shared edition.
-    data_paths = tuple(path for path in NEWS_ENDPOINTS if '?' in path)
-    reference = results[NEWS_PAGES[0] + '?format=edition'][1]
-    if reference is None or any(results[path][1] != reference for path in data_paths):
-        for path in data_paths:
+    # Compare all six receipts against the actual index, or the canonical edition
+    # when the caller has no local edition. A timestamp alone is not delivery.
+    reference = ({row['url'] for row in expected_edition} if expected_edition is not None
+                 else results[NEWS_PAGES[0] + '?format=edition'][1])
+    for path in NEWS_ENDPOINTS:
+        if reference is None or results[path][1] != reference:
             receipts[path] = False
     return receipts
 
@@ -135,14 +149,14 @@ def prepare(previous, current, delivery):
 def verify(current, delivery):
     stories = read_state(delivery, [])
     edition = {'edition': stories}
-    print('Priority stories, verified on the public feed')
-    print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
-    receipts = canonical_receipts(current['checked_at'], stories)
+    print('Priority stories, awaiting public verification')
+    print(json.dumps({'pending_priority_stories': len(stories)}))
+    receipts = canonical_receipts(current['checked_at'], stories, current['edition'])
     for delay in (25, 50, 60):
         if all(receipts.values()):
             break
         sleep(delay)
-        receipts = canonical_receipts(current['checked_at'], stories)
+        receipts = canonical_receipts(current['checked_at'], stories, current['edition'])
     print('Hourly news edition receipts: bilingual HTML, JSON and RSS')
     print(json.dumps(receipts))
     if not all(receipts.values()):
