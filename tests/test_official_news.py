@@ -10,7 +10,7 @@ from urllib.error import URLError
 
 from PIL import Image
 from ci.briefing import hourly_post_material
-from ci.news_timing import on_publication, prepare, verify
+from ci.news_timing import NEWS_PAGES, on_publication, prepare, verify
 from ci.news import MARKET_BRIEFINGS
 from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SEC_EQUINITI, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
@@ -101,7 +101,7 @@ class OfficialNews(unittest.TestCase):
                  patch('ci.news_timing.notify_indexnow') as notify, patch('builtins.print'):
                 verify(current, pending)
                 verify(current, pending)
-                notify.assert_called_once()
+                notify.assert_called_once_with(NEWS_PAGES)
             self.assertEqual(json.loads(pending.read_text()), [])
 
     def test_licensed_enforcement_retains_reporting_date_and_source_credit(self):

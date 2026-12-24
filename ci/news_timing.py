@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from time import sleep
+from xml.etree import ElementTree as ET
+from email.utils import format_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -13,6 +15,7 @@ SITE = 'https://crypto-intelligence.pages.dev'
 INDEXNOW_KEY = 'c299903fff1c97381b6cec5dc4f45e9e'
 USER_AGENT = 'Crypto-Intelligence-News-Release-Check/1.0'
 NEWS_PAGES = ('/news/', '/en/news/')
+NEWS_ENDPOINTS = tuple(page + suffix for page in NEWS_PAGES for suffix in ('', '?format=edition', '?format=rss'))
 
 
 def new_priority_stories(previous, current):
@@ -38,38 +41,59 @@ def on_publication(previous, current, verified_at):
 
 
 def canonical_receipts(checked_at, stories=()):
+    """Verify both canonical HTML pages, editions and RSS with real checked_at receipts."""
     anchors = [f'data-news-url="{escape(row["url"])}"'.encode() for row in stories]
+    required = {row['url'] for row in stories}
 
     def read(path):
+        home = path.split('?', 1)[0]
+        language = 'en' if home.startswith('/en/') else 'ja'
         url = SITE + path
-        request = Request(url, headers={'User-Agent':USER_AGENT,
-                                        'Cache-Control':'no-cache'})
-        try:
-            with urlopen(request, timeout=5) as response:
-                html = response.read(256 * 1024)
-                return (response.url == url and response.headers.get('X-CI-News-Checked') == checked_at
-                        and f'rel="canonical" href="{url}"'.encode() in html
-                        and b'<!-- news-edition -->' in html and all(anchor in html for anchor in anchors))
-        except (URLError, TimeoutError):
-            return False
-
-    def shared_edition():
-        url = SITE + '/news/?format=edition'
         request = Request(url, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
         try:
             with urlopen(request, timeout=5) as response:
-                body = json.loads(response.read(48 * 1024))
-                return (response.url == url and body.get('checked_at') == checked_at
-                        and {row['url'] for row in stories} <= {row['url'] for row in body['edition']})
-        except (URLError, TimeoutError, ValueError, KeyError, TypeError, AttributeError):
-            return False
+                if response.url != url or response.headers.get('X-CI-News-Checked') != checked_at:
+                    return False, None
+                content_type = response.headers.get('Content-Type', '')
+                body = response.read(256 * 1024)
+            if path.endswith('?format=edition'):
+                data = json.loads(body)
+                if not content_type.startswith('application/json') or data['checked_at'] != checked_at:
+                    return False, None
+                urls = {row['url'] for row in data['edition']}
+                return required <= urls, urls
+            if path.endswith('?format=rss'):
+                if not content_type.startswith('application/rss+xml'):
+                    return False, None
+                root = ET.fromstring(body)
+                channel = root.find('channel')
+                if root.tag != 'rss' or channel is None or channel.findtext('language') != language or channel.findtext('link') != SITE + home:
+                    return False, None
+                if channel.findtext('lastBuildDate') != format_datetime(datetime.fromisoformat(checked_at).astimezone(timezone.utc), usegmt=True):
+                    return False, None
+                guids = [item.findtext('guid', '') for item in channel.findall('item')]
+                prefix = 'ci:' + language + ':'
+                urls = {g[len(prefix):] for g in guids if g.startswith(prefix)}
+                if len(urls) != len(guids) or len(urls) > 12:
+                    return False, None
+                return required <= urls, urls
+            return (content_type.startswith('text/html')
+                    and f'rel="canonical" href="{url}"'.encode() in body
+                    and b'<!-- news-edition -->' in body
+                    and all(anchor in body for anchor in anchors)), None
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError, AttributeError, ET.ParseError):
+            return False, None
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        shared = pool.submit(shared_edition)
-        pages = dict(zip(NEWS_PAGES, pool.map(read, NEWS_PAGES)))
-        if not shared.result():
-            return dict.fromkeys(NEWS_PAGES, False)
-        return pages
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = dict(zip(NEWS_ENDPOINTS, pool.map(read, NEWS_ENDPOINTS)))
+    receipts = {path: ok for path, (ok, _) in results.items()}
+    # Both localized feeds must represent the same dated stories as their shared edition.
+    data_paths = tuple(path for path in NEWS_ENDPOINTS if '?' in path)
+    reference = results[NEWS_PAGES[0] + '?format=edition'][1]
+    if reference is None or any(results[path][1] != reference for path in data_paths):
+        for path in data_paths:
+            receipts[path] = False
+    return receipts
 
 
 def notify_indexnow(paths):
@@ -119,15 +143,15 @@ def verify(current, delivery):
             break
         sleep(delay)
         receipts = canonical_receipts(current['checked_at'], stories)
-    print('Hourly news edition on both canonical pages')
+    print('Hourly news edition receipts: bilingual HTML, JSON and RSS')
     print(json.dumps(receipts))
     if not all(receipts.values()):
-        print('::warning::The latest edition or its priority headlines could not be verified on both canonical pages. Pending stories stay queued.')
+        print('::warning::The latest edition or its priority headlines could not be verified across all six public endpoints. Pending stories stay queued.')
         return
-    print('Priority stories, verified on both canonical pages')
+    print('Priority stories, verified across all six public endpoints')
     print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
     if stories:
-        print('IndexNow:', notify_indexnow(receipts))
+        print('IndexNow:', notify_indexnow(NEWS_PAGES))
         delivery.write_text('[]\n', encoding='utf-8')
 
 
