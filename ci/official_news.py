@@ -419,6 +419,20 @@ def bitminer_enforcement(body, retrieved_at):
                       'Block entered a deferred prosecution agreement involving more than $964 million and changes to its anti-money-laundering program.')
             why = ('暗号資産にも対応する決済サービスの管理体制に関わる事例です。',
                    'The case concerns compliance at a payment service that also supports crypto.')
+        elif url == 'https://www.justice.gov/opa/pr/dual-israeli-and-russian-national-pleads-guilty-laundering-proceeds-nearly-3m-virtual':
+            title = ('Nomad Bridgeの2022年の流出事件、資金洗浄3件で有罪を認める',
+                     'Nomad Bridge theft: defendant pleads guilty to three laundering counts')
+            change = ('米司法省は12月22日、2022年のNomad Bridgeからの約289万ドルの暗号資産流出に関する資金洗浄事件で、被告が有罪を認めたと発表しました。',
+                      'On December 22, the Justice Department announced a guilty plea in a laundering case involving approximately $2.89 million stolen from Nomad Bridge in 2022.')
+            why = ('量刑は2027年3月22日の予定です。新たな流出や現在のネットワーク停止を知らせる発表ではありません。',
+                   'Sentencing is scheduled for March 22, 2027. The release does not report a new theft or current network outage.')
+        elif url == 'https://www.justice.gov/usao-dc/pr/scam-center-strike-force-announces-seizure-48-web-domains-used-ponzi-scheme-targeting':
+            title = ('米司法省、暗号資産投資詐欺に使われた48ドメインを押収',
+                     'U.S. authorities seize 48 domains used in crypto investment fraud')
+            change = ('米司法省は12月21日、PO Wealth SharingとVantapeakのポンジ型投資詐欺に使われた48のウェブドメインを押収したと発表しました。',
+                      'On December 21, the Justice Department announced the seizure of 48 website domains associated with the PO Wealth Sharing and Vantapeak Ponzi scheme.')
+            why = ('押収は被害金の返還完了を意味しません。FBIは別の経路で勧誘が続く可能性を警告しています。',
+                   'The seizure does not establish that victims have been repaid. The FBI warned that recruitment could continue through other channels.')
         else:
             title = ('米司法省が暗号資産関連の事件を公表', 'U.S. Justice Department publishes a crypto-related case')
             change = ('暗号資産に関連する米司法省の公表資料が、Bitminer.ioの台帳に登録されました。',
@@ -427,7 +441,9 @@ def bitminer_enforcement(body, retrieved_at):
                    'Charges, agreements, and judgments are different procedural steps. Check the primary document for the stage.')
         result[url] = dict(url=url, published_at=day, retrieved_at=retrieved_at, date_kind='date',
                            title_ja=title[0], title=title[1], category='regulation', change=change, why=why,
-                           credit=BITMINER_CREDIT, priority=title[0].startswith('米司法省、Cash App'))
+                           credit=BITMINER_CREDIT, priority=title[0] != '米司法省が暗号資産関連の事件を公表',
+                           **({'publisher': ['米司法省', 'U.S. Justice Department']} if url in ('https://www.justice.gov/opa/pr/dual-israeli-and-russian-national-pleads-guilty-laundering-proceeds-nearly-3m-virtual',
+                              'https://www.justice.gov/usao-dc/pr/scam-center-strike-force-announces-seizure-48-web-domains-used-ponzi-scheme-targeting') else {}))
     return result
 
 
@@ -444,7 +460,7 @@ def news_edition(sources, now, editorial=()):
             if not now - timedelta(days=14) <= published <= now:
                 continue
             url = item_key(row['url'])
-            article = dict(url=url, date=date, publisher=feed['name'],
+            article = dict(url=url, date=date, publisher=row.get('publisher', feed['name']),
                            title=[row['title_ja'], row['title']], change=row['change'], why=row['why'],
                            symbols=sorted(set(row.get('symbols', ())) | ({feed['asset']} if feed['asset'] else set())),
                            priority=row.get('priority', True), credit=row.get('credit'),

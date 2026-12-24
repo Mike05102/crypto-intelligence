@@ -121,6 +121,37 @@ class OfficialNews(unittest.TestCase):
         self.assertIn('964 million', story['change'][1])
         self.assertEqual(on_publication({}, report, now)['priority_new_date_only'], 1)
 
+    def test_distinct_enforcement_cases_keep_specific_dates_context_and_credit(self):
+        now = datetime(2026, 12, 24, 4, tzinfo=timezone.utc)
+        plea = 'https://www.justice.gov/opa/pr/dual-israeli-and-russian-national-pleads-guilty-laundering-proceeds-nearly-3m-virtual'
+        seizure = 'https://www.justice.gov/usao-dc/pr/scam-center-strike-force-announces-seizure-48-web-domains-used-ponzi-scheme-targeting'
+        unknown = 'https://www.justice.gov/opa/pr/unreviewed-case'
+        ledger = {'license': {'url': 'https://creativecommons.org/licenses/by/4.0/'},
+                  'fields': ['date', 'agency', 'document'],
+                  'rows': [['2026-12-22', 'DOJ', plea], ['2026-12-21', 'DOJ', seizure],
+                           ['2026-12-20', 'DOJ', unknown]]}
+        def fetch(url, _):
+            return (json.dumps(ledger).encode() if url == BITMINER_ENFORCEMENT else payload(url), now.isoformat())
+        report = refresh({}, now, fetch)
+        stories = {row['url']: row for row in report['edition']}
+        self.assertEqual(stories[plea]['date'], '2026-12-22')
+        self.assertEqual(stories[seizure]['date'], '2026-12-21')
+        for story in (stories[plea], stories[seizure]):
+            self.assertEqual(story['publisher'], ['米司法省', 'U.S. Justice Department'])
+            self.assertEqual(story['credit'], 'https://bitminer.io/ledger/enforcement/')
+            self.assertEqual(story['symbols'], [])
+            self.assertEqual(story['category'], 'regulation')
+            self.assertTrue(story['priority'])
+        self.assertIn('Nomad Bridge', stories[plea]['title'][0])
+        self.assertIn('guilty plea', stories[plea]['change'][1])
+        self.assertIn('2022', stories[plea]['change'][1])
+        self.assertIn('48', stories[seizure]['title'][0])
+        self.assertIn('48', stories[seizure]['change'][1])
+        for field in ('title', 'change', 'why'):
+            for lang in (0, 1):
+                self.assertNotEqual(stories[plea][field][lang], stories[seizure][field][lang])
+        self.assertFalse(stories[unknown]['priority'])
+
     def test_speed_uses_first_verified_publication_and_excludes_date_only(self):
         now = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
         rows = [dict(url=str(i), date=stamp, priority=True) for i, stamp in enumerate(

@@ -585,6 +585,42 @@ def listing_access_distribution(by_asset, slugs, language):
             + single + '</section>')
 
 
+def year_end_withdrawal_schedule(language):
+    """A dated comparison of four official 2026–27 JPY service schedules (JST)."""
+    ja = language == 'ja'
+    rows = [
+        ('SBI VCトレード', 'SBI VC Trade', 'https://www.sbivc.co.jp/newsview/u4icihgqhg',
+         '12月30日 07:00までに申請完了', 'Complete request by Dec 30, 07:00',
+         '以降は1月4日から順次対応', 'Later requests handled from Jan 4',
+         '12月15日', 'Dec 15'),
+        ('Coincheck', 'Coincheck', 'https://corporate.coincheck.com/news/Ms9AIDAC',
+         '12月30日 09:00を境に振込日が変わる', 'Dec 30, 09:00 is the transfer cutoff',
+         '締切までの申請は12月30日から振込、以降は1月4日から。銀行や確認状況により遅延あり',
+         'Transfers start Dec 30 for requests by the cutoff; later requests from Jan 4. Bank and account checks can delay receipt.',
+         '12月16日', 'Dec 16'),
+        ('bitFlyer', 'bitFlyer', 'https://bitflyer.com/pub/20261218-Year-end-and-New-Year-Holiday-Operating-Schedule-ja.pdf',
+         '12月28〜30日は通常処理、12月31日〜1月3日は受付のみ', 'Normal processing Dec 28–30; request-only Dec 31–Jan 3',
+         '休止中の申請は1月4日以降、混雑によっては翌営業日以降になる',
+         'Requests during the pause are reflected from Jan 4; delays may extend to later bank business days.',
+         '12月18日', 'Dec 18'),
+        ('GMOコイン', 'GMO Coin', 'https://coin.z.com/jp/news/2026/12/16905/',
+         '通常・大口出金とも通常営業', 'Normal and large withdrawals operate as usual',
+         '12月31日〜1月3日は出金先銀行により1月4日着金となる場合あり',
+         'Dec 31–Jan 3 receipts may be delayed until Jan 4, depending on the receiving bank.',
+         '12月18日', 'Dec 18'),
+    ]
+    heading = '仮想通貨取引所の年末年始の日本円出金比較（2026–2027）' if ja else 'Japan crypto exchanges: year-end JPY withdrawals (2026–2027)'
+    intro = ('取引ができても銀行口座に円が届くとは限りません。4社の公式発表を2026年12月24日に確認し、出金申請と処理・着金を区別して比較しました。時刻は日本時間です。'
+             if ja else 'Trading availability does not guarantee yen will reach a bank account. We checked four operators’ announcements on December 24, 2026, separating withdrawal requests from processing and bank receipt. All times are JST.')
+    labels = ('取引所・発表日', '申請・営業日程', '処理・着金の注意') if ja else ('Exchange and announcement date', 'Request and operating schedule', 'Processing and receipt')
+    cells = [(href(row[2], row[0] if ja else row[1]) + ' (' + row[7 if ja else 8] + ')',
+              escape(row[3 if ja else 4]), escape(row[5 if ja else 6])) for row in rows]
+    note = ('年内に必要な資金がある場合は、各社の最新案内と銀行の営業状況を確認し、境界時刻には余裕を持ってください。上表は銀行着金の保証ではなく、暗号資産そのものの送付日程とも異なります。'
+            if ja else 'For funds needed before year-end, check the latest operator notice and receiving bank hours before the cutoff. These schedules do not guarantee bank receipt and do not cover crypto transfers.')
+    return (f'<section id="year-end-withdrawals-2026"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
+            + table(labels, cells) + f'<p>{escape(note)}</p></section>')
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -677,7 +713,7 @@ def japan_listing_report(registry, slugs, language):
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{download}{focus}'
-              f'{listing_access_distribution(by_asset, slugs, language)}'
+              f'{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
@@ -693,7 +729,7 @@ def write_news_pages(output, origin, public, market, index):
     for feed in market['news'].get('official_feeds', []):
         for row in index.get('sources', {}).get(feed['id'], {}).get('items', []):
             if row.get('change') and row.get('why') and row.get('title_ja'):
-                records[row['url']] = dict(row, title=[row['title_ja'], row['title']], publisher=feed['name'],
+                records[row['url']] = dict(row, title=[row['title_ja'], row['title']], publisher=row.get('publisher', feed['name']),
                                            symbols=[*row.get('symbols', []), *([feed['asset']] if feed['asset'] else [])])
     for row in market['news']['items']:
         if row.get('change') and row.get('why') and row.get('date_kind') != 'observed':
