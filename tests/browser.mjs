@@ -634,6 +634,16 @@ try {
       await sellB.fill('99700');
       assert.match(await output.textContent(), /599\.55/);
       assert(await calculator.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+      const currencyExample = page.locator('#observed-fx-comparison');
+      if (await currencyExample.count()) {
+        const observed = currencyExample.locator('table');
+        assert.equal(await observed.locator('thead th').count(), 3);
+        assert.equal(await observed.locator('tbody tr').count(), 4);
+        assert.equal(await currencyExample.locator('a[href="/reference-fx.json"]').count(), 1);
+        assert(await currencyExample.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+        assert.match(await observed.locator('thead th').nth(1).innerText(), /^\d{4}-\d{2}-\d{2}$/);
+        assert.match(await observed.locator('thead th').nth(2).innerText(), /^\d{4}-\d{2}-\d{2}$/);
+      }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     }
     assert.deepEqual(errors, []);

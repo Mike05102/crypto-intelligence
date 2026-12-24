@@ -92,19 +92,45 @@ jobs:
       - run: python -m ci.seo_audit dist
       - if: github.event_name == 'push'
         run: python -m ci.live "$GITHUB_SHA"
+
+  webkit:
+    # Browser and OS dependencies come from the version-matched official image.
+    # The primary verification job must complete before testing production.
+    needs: verify
+    if: >-
+      github.repository == 'Mike05102/crypto-intelligence' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' && needs.verify.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: crypto-intelligence-webkit
+      cancel-in-progress: false
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --user 1001
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Verify production in iPhone-sized WebKit
-        if: github.event_name == 'push'
         env:
           CI_TEST_URL: https://crypto-intelligence.pages.dev/
           CI_WEBKIT: '1'
+          PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: |
-          npm install --prefix "$RUNNER_TEMP/ci-playwright" --no-save playwright@1.62.1
-          "$RUNNER_TEMP/ci-playwright/node_modules/.bin/playwright" install --with-deps webkit
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ci-playwright" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
           export NODE_PATH="$RUNNER_TEMP/ci-playwright/node_modules"
+          test -x "$(node -p 'require("playwright").webkit.executablePath()')"
           node tests/browser.mjs
           CI_VISUAL_DIR="$RUNNER_TEMP/ci-visual" node tests/visual.mjs
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && always()
+        if: always()
         with:
           name: webkit-portrait-evidence
           path: ${{ runner.temp }}/ci-visual
