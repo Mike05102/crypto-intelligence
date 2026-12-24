@@ -79,12 +79,23 @@ export async function verifyPortraits(browser, base, directory, viewport) {
     assert.deepEqual(Object.keys(portraitLayers).sort(), symbols.slice().sort());
     await page.goto(base + '#profiles');
     await list.locator('.asset-portrait').first().waitFor();
-    assert.equal(await list.locator('.asset-portrait').count(),symbols.length);
+    // The official registry and supplemental listings can change without an artwork update.
+    // Verify exactly the canonical live asset set, while retaining the full artwork manifest check.
+    const sitemap = await page.request.get(new URL('/sitemap.txt', base).href);
+    assert(sitemap.ok(), 'canonical sitemap is unavailable');
+    const routes = (await sitemap.text()).trim().split(/\r?\n/).map(url => new URL(url).pathname);
+    const active = routes.filter(path => /^\/assets\/[^/]+\/$/.test(path))
+      .map(path => decodeURIComponent(path.split('/')[2]).toUpperCase());
+    assert(active.length > 0 && new Set(active).size === active.length, 'asset sitemap must be nonempty and unique');
+    const activeSymbols = symbols.filter(symbol => active.includes(symbol));
+    assert.deepEqual(activeSymbols.slice().sort(), active.slice().sort(), 'missing artwork for canonical assets');
+    const displayed = await list.locator('.asset-portrait').evaluateAll(nodes => nodes.map(node => node.dataset.character));
+    assert.deepEqual(displayed.sort(), activeSymbols.slice().sort(), 'portrait catalogue differs from canonical active assets');
     assert.equal(await list.locator('button').count(),0);
     const first = list.locator('.asset-portrait').first();
     await first.scrollIntoViewIfNeeded();
     await first.locator(jump).waitFor();
-    for (const symbol of symbols) {
+    for (const symbol of activeSymbols) {
       try {
         const figure = await select(page,symbol);
         if (replacements.has(symbol)) await figure.locator(blink).waitFor({timeout:4500});
@@ -103,7 +114,7 @@ export async function verifyPortraits(browser, base, directory, viewport) {
     await page.emulateMedia({reducedMotion:'reduce'});
     await list.locator(activeJump).waitFor({state:'detached'});
     assert.equal(await list.locator(blink).count(),0);
-    for (const symbol of symbols) {
+    for (const symbol of activeSymbols) {
       const figure = await select(page,symbol);
       assert.equal(await figure.locator(jump).count(),0,symbol + ' ignores reduced motion');
       assert(await figure.locator('img').isVisible());
@@ -112,7 +123,7 @@ export async function verifyPortraits(browser, base, directory, viewport) {
     await page.locator('#navigation a[href="#home"]').click();
     await page.locator('#home').waitFor();
     assert.equal(await list.locator(activeJump).count(),0);
-    const report = {viewport, expected:symbols.length, passed:verified.length, failures};
+    const report = {viewport, expected:activeSymbols.length, passed:verified.length, failures};
     await writeFile(join(directory,'report.json'),JSON.stringify(report,null,2) + '\n');
     console.log(JSON.stringify(report));
     assert.deepEqual(failures,[]);
