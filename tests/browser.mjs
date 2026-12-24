@@ -617,6 +617,25 @@ try {
       await page.locator('#market-signal-choice').waitFor();
       await page.locator('#rule-list > details').first().waitFor();
     }
+    for (const language of ['ja','en']) {
+      const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
+        process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
+      await page.goto(guide.href);
+      const calculator = page.locator('#round-trip-cost');
+      await calculator.locator('[data-cost-controls]').waitFor();
+      const output = calculator.locator('[data-cost-result]');
+      assert.match(await output.textContent(), /599\.55/);
+      assert.match(await output.textContent(), /400\.45/);
+      const sellB = calculator.locator('[data-cost-route="B"] [data-cost-field="sell"]');
+      await sellB.fill('99000');
+      assert.match(await output.textContent(), /1,298\.50/);
+      await sellB.fill('');
+      assert.match(await output.textContent(), language === 'ja' ? /入力を確認/ : /Check your entries/);
+      await sellB.fill('99700');
+      assert.match(await output.textContent(), /599\.55/);
+      assert(await calculator.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    }
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);

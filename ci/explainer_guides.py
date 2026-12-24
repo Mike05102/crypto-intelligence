@@ -26,8 +26,8 @@ DESCRIPTIONS = (
      'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
     ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
      'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
-    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内取扱の公式資料と見分け方を整理します。',
-     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Distinguish an indicative reference from a dealer or spot quote.'),
+    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内取扱の公式資料に加え、異なる価格差と手数料で同じ数量を売買する往復コストを比較できます。',
+     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Distinguish an indicative reference from a dealer or spot quote and compare round-trip costs with a calculator.'),
 )
 LABELS = (
     ('出来高急増を読む', 'Read a volume spike'),
@@ -135,8 +135,10 @@ def order_book(language, listing_available):
                'The example excludes fees. Resting orders may change or be cancelled. A limit order may not fill. '
                'Compare timing, size and fees under the same conditions.')
     source = link(REFERENCE['order_book'], 'GMOコインの板情報・約定履歴の仕様' if ja else 'GMO Coin’s order-book and trade reference')
-    next_ja = f'実際に成立した値段を確かめるなら、板とは別に約定履歴（歩み値）を確認します。データ項目の違いは {source}。観測の入口は {volume_link}、国内の価格確認は {jp} へ。'
-    next_en = f'To see prices that actually traded, inspect the trade history separately from the book. See {source} for the distinction, {volume_link} for observations, and {jp} for JPY quotes.'
+    calc = link(local(language, '/guides/japan-crypto-spot-check/#round-trip-cost'),
+                '売買往復コストの計算機' if ja else 'the round-trip cost calculator')
+    next_ja = f'実際に成立した値段を確かめるなら、板とは別に約定履歴（歩み値）を確認します。データ項目の違いは {source}。観測の入口は {volume_link}、国内の価格確認は {jp}、価格差と手数料の合計は {calc} へ。'
+    next_en = f'To see prices that actually traded, inspect the trade history separately from the book. See {source} for the distinction, {volume_link} for observations, and {jp} for JPY quotes. Compare the price gap and explicit fees with {calc}.'
     return (f'<p class="research-answer">{initial}</p>' +
             wrap('架空の板で、5枚分の価格を追う' if ja else 'Follow a five-unit fill through a sample book', ()) +
             table(('表示されている注文', '1枚の価格') if ja else ('Resting order', 'Price per unit'),
@@ -183,6 +185,44 @@ def execution_cost(language):
             f'<p>{sources}</p><p>{caveat}</p>')
 
 
+def cost_comparison(language):
+    ja = language == 'ja'
+    start = ('手数料が低い方式ほど往復コストが小さいとは限りません。同じ数量を同時に比較するもう一つの架空例です。'
+             'Aは売買価格差1,000円で明示手数料ゼロ。Bは売買価格差300円で、売買双方に0.15%の手数料がかかると仮定します。'
+             '購入額が同じ10万円でも、Bの往復費用は599.55円で、Aより400.45円少なくなります。' if ja else
+             'A lower explicit fee does not always mean a lower round-trip cost. In another hypothetical same-quantity comparison, '
+             'A has a ¥1,000 gross buy–sell gap and no explicit fee. B has a ¥300 gap and a 0.15% fee on each side. '
+             'With a ¥100,000 gross purchase on either route, B costs ¥599.55, or ¥400.45 less than A.')
+    how = ('ご自身で確認した同一数量の購入額・売却額・料率を入力して、往復の概算を比較します。'
+           '表示される差は入力値だけに基づく計算で、実際の取引所の安さや将来収益の判定ではありません。' if ja else
+           'Enter gross buy and sell amounts and explicit fees for the same quantity. '
+           'The difference reflects only your inputs; this is not a venue ranking or a return forecast.')
+    fields = (('buy','購入額（円）' if ja else 'Gross buy (JPY)', '0.01','1000000000000','0.01'),
+              ('sell','売却額（円）' if ja else 'Gross sell (JPY)', '0.01','1000000000000','0.01'),
+              ('buy-fee','購入手数料（%）' if ja else 'Buy fee (%)', '-99.99','100','0.0001'),
+              ('sell-fee','売却手数料（%）' if ja else 'Sell fee (%)', '-99.99','100','0.0001'))
+    groups = []
+    for name, values in (('A', ('100000','99000','0','0')), ('B', ('100000','99700','0.15','0.15'))):
+        rows = ''.join(f'<label>{escape(label)}<input type="number" inputmode="decimal" required min="{minimum}" max="{maximum}" step="{step}" '
+                       f'data-cost-field="{key}" value="{value}"></label>'
+                       for (key,label,minimum,maximum,step), value in zip(fields, values))
+        groups.append(f'<fieldset data-cost-route="{name}"><legend>{name}</legend>{rows}</fieldset>')
+    result = 'A: 1,000.00円 / B: 599.55円 / 差: 400.45円' if ja else 'A: ¥1,000.00 / B: ¥599.55 / Difference: ¥400.45'
+    caveat = ('料率は取引額に対する円相当の比率です。マイナスの料率は報奨金の仮定を表せます。'
+              '手数料が暗号資産で徴収される場合は同じ数量の条件・円換算・端数処理を別途確認してください。'
+              'ネットワーク手数料、入出金料、注文未約定などは含みません。入力値は送信されません。' if ja else
+              'Fees are percentages of gross notional in yen equivalents. Negative rates represent a hypothetical rebate. '
+              'If fees are collected in crypto, independently check equivalent quantity, FX conversion and rounding. '
+              'Network, transfer and unfilled-order costs are excluded. Entries are not transmitted.')
+    return (wrap('価格差と手数料のどちらが重い？' if ja else 'When does the price gap dominate the explicit fee?', (start, how)) +
+            '<section class="quote-cost" id="round-trip-cost" aria-label="' +
+            ('売買往復コストの比較' if ja else 'Round-trip cost comparison') + '"><h2>' +
+            ('売買往復コスト比較シミュレーター' if ja else 'Round-trip trading cost calculator') + '</h2>' +
+            '<div data-cost-controls hidden class="quote-cost-inputs">' + ''.join(groups) + '</div>' +
+            f'<p class="quote-cost-result" role="status" data-cost-result>{result}</p><p>{caveat}</p>' +
+            '<script type="module" src="/quote-cost.mjs"></script></section>')
+
+
 def spot(language, listing_available):
     ja = language == 'ja'
     volume_link = guide_link(language, 0)
@@ -218,7 +258,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) +
+            f'<p>{second}</p>' + execution_cost(language) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -256,5 +296,5 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        'Crypto Intelligence', page(language, listing_available) +
                        (published_example(language, turnover or {}, slugs) if n == 0 else ''),
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-24' if n == 2 else '2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-24' if n in (1, 2) else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]

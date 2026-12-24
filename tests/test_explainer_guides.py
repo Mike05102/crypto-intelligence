@@ -1,4 +1,6 @@
 import tempfile
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -32,8 +34,16 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('japan-crypto-listings/#spot-modes', source)
                         self.assertIn('1,099.50', source)
                         self.assertIn('1,298.50', source)
+                        self.assertIn('599.55', source)
+                        self.assertIn('400.45', source)
+                        self.assertIn('/quote-cost.mjs', source)
+                        self.assertEqual(source.count('data-cost-field='), 8)
                         self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is required to test the client-side calculator')
+    def test_client_round_trip_calculations(self):
+        subprocess.run(['node', 'tests/quote-cost.mjs'], check=True)
 
     def test_preview_and_optional_listings(self):
         with tempfile.TemporaryDirectory() as folder:
