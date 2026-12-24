@@ -500,6 +500,45 @@ def documented_operator_details(entries, operators, symbol, language):
             + '<ul>' + ''.join(items) + f'</ul><p>{escape(note)}</p></details>')
 
 
+def listing_access_distribution(by_asset, slugs, language):
+    """Show how independently documented spot access is distributed, not a liquidity ranking."""
+    ja = language == 'ja'
+    base = '/' if ja else '/en/'
+    groups = {0: [], 1: [], 2: [], 5: []}
+    for slug in dict.fromkeys(slugs):
+        symbol = slug.upper()
+        providers = {row['operator_id'] for row in by_asset.get(symbol, ())
+                     if set(row['modes']) & SPOT_MODES.keys()}
+        size = len(providers)
+        groups[0 if size == 0 else 1 if size == 1 else 2 if size < 5 else 5].append(slug)
+    labels = {0: '資料未確認' if ja else 'No operator evidence',
+              1: '1業者' if ja else '1 operator',
+              2: '2〜4業者' if ja else '2–4 operators',
+              5: '5業者以上' if ja else '5 or more operators'}
+    total = sum(map(len, groups.values()))
+    if not total:
+        return ''
+    title = '国内の取引先の選択肢はどれくらいある？' if ja else 'How many documented spot-access options are there?'
+    explanation = (f'比較対象{total}銘柄のうち、現物取扱と個人口座の公式資料が1業者でのみ揃ったのは{len(groups[1])}銘柄、2業者以上は{len(groups[2])+len(groups[5])}銘柄です。'
+                   '同じ業者の販売所と板取引は1業者として数えています。'
+                   '1業者に限ることや資料未確認は、他に取扱業者がないことを意味しません。'
+                   '業者数は流動性・手数料・安全性・取扱継続を示す指標ではありません。' if ja else
+                   f'Of {total} assets in the directory, {len(groups[1])} have documented retail spot access at only one reviewed operator; '
+                   f'{len(groups[2])+len(groups[5])} have evidence at two or more. Dealer and order-book services at the same operator count once. '
+                   'A single documented operator or no collected evidence does not prove that no other operator offers the asset. '
+                   'Venue count is not a measure of liquidity, fees, safety or continuity of access.')
+    rows = [(escape(labels[k]), str(len(groups[k])), f'{len(groups[k])/total:.1%}') for k in groups]
+    links = [href(f'{base}assets/{slug}/#spot-access', slug.upper()) for slug in groups[1]]
+    if not links:
+        single = ''
+    else:
+        label = '取扱根拠が1業者の銘柄を確認する' if ja else 'Review the assets with evidence at one operator'
+        single = f'<details><summary>{label}</summary><p>' + ' · '.join(links) + '</p></details>'
+    return (f'<section id="spot-access-distribution"><h2>{title}</h2><p>{escape(explanation)}</p>'
+            + table(('確認業者数', '銘柄数', '構成比') if ja else ('Documented operators', 'Assets', 'Share of directory'), rows)
+            + single + '</section>')
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -592,6 +631,7 @@ def japan_listing_report(registry, slugs, language):
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{date_label} {timestamp(last_review, language)}</p>{download}{focus}'
+              f'{listing_access_distribution(by_asset, slugs, language)}'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'<h2>{operator_heading}</h2>{table(operator_labels, providers)}'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'

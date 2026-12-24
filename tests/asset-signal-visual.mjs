@@ -28,6 +28,7 @@ export async function verifyAssetSignals(browser, base, output, viewport) {
       return {market, coverage:await get('/' + market.signals.coverage_path)};
     });
     assert.equal(coverage.candidates, market.data_coverage.candidates);
+    await page.waitForFunction(expected => document.querySelectorAll('#asset-signal-choice option[value^="CI-"]').length === expected, Object.keys(market.signals.rules).length);
     assert.deepEqual(await picker.locator('option[value^="CI-"]').evaluateAll(options => options.map(option => option.value)),
       Object.keys(market.signals.rules));
     assert.deepEqual(Object.keys(coverage.assets).sort(), Object.keys(market.quote_audit.by_asset).sort());
