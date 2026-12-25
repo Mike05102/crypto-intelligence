@@ -88,6 +88,7 @@ jobs:
       - run: node --check web/app.mjs && node tests/technical-indicators.mjs && node tests/today-news.mjs && node tests/asset-news.mjs && node tests/market-gainers.mjs
       - run: node tests/adsense.mjs
       - run: node tests/news-edition.mjs
+      - run: node tests/mcp-referrals.mjs
       - run: CI_PUBLIC_BUILD=1 CI_SITE_ORIGIN=https://crypto-intelligence.pages.dev python -m ci.build
       - run: python -m ci.seo_audit dist
       - if: github.event_name == 'push'

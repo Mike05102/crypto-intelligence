@@ -3,7 +3,7 @@ const versions = new Set(["2025-03-26","2025-06-18","2025-11-25"]);
 const tools = [
   ["get_market_brief","/market-brief.json","Dated crypto market briefing"],
   ["get_signal_coverage","/signal-coverage.json","Coverage of eight research signals"],
-  ["get_spike_research","/spike-research.json","Historical gain/loss signal research"]
+  ["get_spike_research","/spike-research.json","Historical gain/loss signal research; includes Japanese and English evidence report links"]
 ];
 const origin = "https://crypto-intelligence.pages.dev";
 const json = (body,status=200) => new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -40,6 +40,11 @@ export async function onRequest({request,env}) {
     if(!response.ok)throw Error("Unavailable");
     const raw=await response.text();if(raw.length>8388608)throw Error("Too large");
     const data=JSON.parse(raw);
-    return result({content:[{type:"text",text:JSON.stringify({source:origin+tool[1],website:origin+"/en/?utm_source=mcp&utm_medium=referral&utm_campaign=research",note:"Check source terms and observation timestamps. Research is not a forecast.",data})}]});
+    const payload={source:origin+tool[1],website:origin+"/en/?utm_source=mcp&utm_medium=referral&utm_campaign=research",note:"Check source terms and observation timestamps. Research is not a forecast.",data};
+    if(tool[0]==="get_spike_research") {
+      const query="?utm_source=mcp&utm_medium=referral&utm_campaign=spike_research";
+      payload.report_links={ja:origin+"/price-move-research/"+query,en:origin+"/en/price-move-research/"+query};
+    }
+    return result({content:[{type:"text",text:JSON.stringify(payload)}]});
   }catch{return result({isError:true,content:[{type:"text",text:"Public data unavailable."}]})}
 }

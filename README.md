@@ -26,7 +26,7 @@ To cite a result, include the report URL and the data cutoff or evidence review 
 
 Crypto Intelligence runs a free, read-only Model Context Protocol (MCP) server at `https://crypto-intelligence.pages.dev/mcp`. It supports Streamable HTTP without an API key or account. Clients can discover `get_market_brief`, `get_signal_coverage`, and `get_spike_research` with `tools/list`.
 
-AIクライアントから、相場概況、8分析のデータ範囲、急騰・急落の過去検証を参照できます。ツールは公開JSONを読み取ります。 [Server manifest](server.json) · [公開API仕様](https://crypto-intelligence.pages.dev/openapi.json)
+AIクライアントから、相場概況、8分析のデータ範囲、急騰・急落の過去検証を参照できます。ツールは公開JSONを読み取ります。 `get_spike_research` の `report_links.ja` / `report_links.en` は、検証結果・方法・限界を読める日英レポートへのリンクです（従来の `source`、`website`、`note`、`data` は変更なし）。 The spike research result also includes bilingual evidence report links; check observation timestamps and limitations before citing findings. [Server manifest](server.json) · [公開API仕様](https://crypto-intelligence.pages.dev/openapi.json)
 
 ```sh
 python -m pip install -r requirements.txt
