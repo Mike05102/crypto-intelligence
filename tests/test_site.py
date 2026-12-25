@@ -251,6 +251,46 @@ class Metadata(unittest.TestCase):
         self.assertIn('<th scope="row">Volume surge</th><td>2/5 · —</td><td>1/5 · —</td>', report)
         self.assertIn('data-replicated="0"', report)
 
+    def test_operator_verification_uses_exact_entity_and_dated_notice_not_safety_claim(self):
+        from ci.operators import HISTORICAL_NOTICES
+        from ci.search_pages import dated_operator_notices, operator_verification_guide, operator_identity_cell
+        operators = [
+            {'id': '4010401125234', 'name': 'Gate Japan株式会社', 'assets': {},
+             'official_url': 'https://www.gate.com/ja-jp/about-us',
+             'historical_notice': dict(HISTORICAL_NOTICES['4010401125234'])},
+            {'id': '4010001173138', 'name': 'Coinbase株式会社', 'assets': {},
+             'historical_notice': dict(HISTORICAL_NOTICES['4010001173138'])},
+            {'id': '1234567890123', 'name': 'Gate Japan (unrelated fixture)', 'assets': {},
+             'historical_notice': dict(HISTORICAL_NOTICES['4010401125234'])},
+        ]
+        registry = {'source_url': 'https://www.fsa.go.jp/menkyo/menkyoj/kasoutuka.xlsx',
+                    'observed_at': '令和８年11月30日現在'}
+        for lang in ('ja', 'en'):
+            guide = operator_verification_guide(registry, lang)
+            history = dated_operator_notices(operators, lang)
+            self.assertIn('id="operator-verification"', guide)
+            self.assertIn('令和８年11月30日現在', guide)
+            for url in (registry['source_url'], 'https://www.fsa.go.jp/policy/virtual_currency02/index.html',
+                        'https://www.fsa.go.jp/receipt/soudansitu/advice05.html', 'https://jvcea.or.jp/member/'):
+                self.assertIn(url, guide)
+            self.assertEqual(guide.count('<li>'), 3)
+            self.assertIn('4010401125234', operator_identity_cell(operators[0], lang))
+            self.assertIn('4010401125234', history)
+            self.assertIn('4010001173138', history)
+            self.assertNotIn('1234567890123', history)
+            self.assertIn(HISTORICAL_NOTICES['4010401125234']['source_url'], history)
+            self.assertIn('c0ban', history)
+            self.assertNotIn('unrelated fixture', history)
+            self.assertEqual(dated_operator_notices([dict(operators[0], historical_notice={})],lang), '')
+            self.assertEqual(dated_operator_notices([dict(operators[0], historical_notice={
+                **operators[0]['historical_notice'], 'source_url':'https://example.invalid'})],lang), '')
+            if lang == 'ja':
+                self.assertIn('倒産や資産流出を示す根拠ではありません', history)
+                self.assertIn('2026年12月25日', guide)
+            else:
+                self.assertIn('not evidence of insolvency or asset loss', history)
+                self.assertIn('December 25, 2026', guide)
+
     def test_web_analytics_is_opt_in_and_disclosed(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {
             'CI_SITE_ORIGIN': 'https://project.pages.dev', 'CI_PUBLIC_BUILD': '1',

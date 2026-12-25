@@ -11,6 +11,7 @@ from ci.asset_pages import write_page
 from ci.briefing import href, instant, signed, timestamp
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
+from ci.operators import HISTORICAL_NOTICES
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 from ci.spike_research import COMPONENT_COMPARISON
 
@@ -778,6 +779,78 @@ def year_end_withdrawal_schedule(language):
             + table(labels, cells) + f'<p>{escape(note)}</p></section>')
 
 
+def operator_identity_cell(operator, language):
+    """Match the service to an exact FSA legal entity, not a similar brand."""
+    label = '法人番号' if language == 'ja' else 'Corporate number'
+    cell = href(operator.get('official_url'), operator['name'])
+    identifier = str(operator.get('id', ''))
+    if len(identifier) == 13 and identifier.isascii() and identifier.isdigit():
+        cell += f'<br><small>{label} {identifier}</small>'
+    return cell
+
+
+def operator_verification_guide(registry, language):
+    ja = language == 'ja'
+    heading = '暗号資産交換業者の登録・取扱・サービス終了を確認する方法' if ja else 'How to check a Japan crypto operator, its services and service closures'
+    register = href(registry['source_url'], '金融庁の登録一覧' if ja else 'FSA register')
+    actions = href('https://www.fsa.go.jp/policy/virtual_currency02/index.html',
+                   '金融庁の行政処分・無登録業者関連情報' if ja else 'FSA enforcement and unregistered operator notices')
+    advice = href('https://www.fsa.go.jp/receipt/soudansitu/advice05.html',
+                  '金融庁の相談事例・相談先' if ja else 'FSA consumer guidance and contacts')
+    members = href('https://jvcea.or.jp/member/', 'JVCEA会員一覧' if ja else 'JVCEA member directory')
+    if ja:
+        steps = [
+            f'契約書・口座の事業者名を、下表の法人番号と{register}で照合する。同じブランドでも海外法人とは別の場合があります。登録は資産の安全や返還の保証ではありません。',
+            f'取引できない場合、業者公式のお知らせで対象サービス・通貨・停止日時・円出金・暗号資産出庫の取扱を確認する。メンテナンス、取扱終了、資産流出、法的な破綻手続は異なる事象です。検索の見出しや届出銘柄数0だけでは区別できません。{actions}も確認する。',
+            f'口座や資産の個別の問い合わせは、契約先の公式窓口へ。解決しない会員業者とのトラブルは{members}から確認し、協会に相談できます。{advice}も参照。金融庁は個別紛争の仲介や返金手続を行いません。',
+        ]
+        note = '参照先確認：2026年12月25日。下表の銘柄数0は収録登録一覧に届出銘柄がない状態、—は当サイトで現物取扱の資料を確認できていない状態です。現在の注文可否、財務状態、資産保全の評価ではありません。'
+    else:
+        steps = [
+            f'Match your contracting entity with the corporate number in the table and the {register}. A similar international brand can use a different legal entity. Registration does not guarantee asset safety or recovery.',
+            f'If trading is unavailable, read the operator’s official notice for the affected service, asset, effective date, yen withdrawal and crypto transfer terms. Maintenance, service closure, loss of assets and formal insolvency are distinct events. A headline or zero reported assets cannot identify the cause. Check the {actions} as well.',
+            f'Contact the operator through its official channel about your individual account or assets. If a dispute with a member operator remains unresolved, confirm membership in the {members} and contact the association. See the {advice}; the FSA does not mediate individual disputes or process refunds.',
+        ]
+        note = 'References reviewed December 25, 2026. Zero reported assets means none in the register snapshot; a dash marks missing spot-access evidence. Neither measures current order availability, solvency or asset protection.'
+    edition = registry.get('observed_at')
+    snapshot = ('登録一覧の収録版：' if ja else 'Register edition (as published): ') + str(edition) if edition else ''
+    return (f'<section id="operator-verification"><h2>{escape(heading)}</h2><ol>'
+            + ''.join(f'<li>{step}</li>' for step in steps)
+            + f'</ol><p>{escape(snapshot)}</p><p>{escape(note)}</p></section>')
+
+
+def dated_operator_notices(operators, language, edition=None):
+    """Examples are attributed to dated operator disclosures, not a live safety watch."""
+    ja = language == 'ja'
+    cases = {
+        '4010401125234': ('service_ended', '2026-04-24', '2026-05-29',
+            '2026年4月24日にc0ban取引所の同年5月29日終了を発表。期限後の残存RYOは円に換価し、終了日から少なくとも5年間は払戻申請を受け付けると案内しています。現在の個別残高は公式窓口で確認してください。',
+            'On April 24, 2026, Gate Japan announced that its c0ban exchange would close on May 29. It described conversion of remaining RYO to yen and a refund-request period of at least five years from closure. Verify individual balances through the official contact.'),
+        '4010001173138': ('halt_announced', '2023-01-18', None,
+            '2023年1月18日に日本事業の取引停止を発表。2月16日までの資産引出しと、その後の残存暗号資産の円転・残存円の供託手続を説明しています。現在の個別の回収方法は公式案内で確認してください。',
+            'On January 18, 2023, Coinbase announced a halt to Japanese operations, describing withdrawals through February 16, conversion of remaining crypto to yen, and the legal-deposit process for remaining yen. Check the official guidance for individual recovery.'),
+    }
+    rows = []
+    for op in operators:
+        notice = op.get('historical_notice') or {}
+        case = cases.get(op.get('id'))
+        if not case or notice.get('kind') != case[0] or notice.get('published_date') != case[1] or notice.get('event_date') != case[2] or notice.get('source_url') != HISTORICAL_NOTICES[op['id']]['source_url']:
+            continue
+        rows.append(f'<div data-operator-notice="{op['id']}"><h4>{operator_identity_cell(op, language)}</h4>'
+                    f'<p>{"登録一覧の届出銘柄数" if ja else "Reported assets in the register"}: {len(op.get('assets', {}))}</p>'
+                    f'<p>{escape(case[3 if ja else 4])} {href(notice['source_url'], "当時の公式発表" if ja else "Original announcement")}</p></div>')
+    if not rows:
+        return ''
+    heading = '過去の公式発表と登録一覧の読み合わせ' if ja else 'Historical operator notices compared with the register'
+    caution = ('過去のサービス終了・取引停止の案内であり、倒産や資産流出を示す根拠ではありません。現在の返還実績、財務状態、将来のサービス再開は未確認です。'
+               if ja else 'These historical closure and trading-halt notices are not evidence of insolvency or asset loss. Current refund outcomes, financial condition and reopening have not been verified.')
+    note = ('発表原文の確認日：2026年12月25日。' if ja else 'Original notices reviewed December 25, 2026.')
+    if edition:
+        note += (' 届出銘柄数の収録版：' if ja else ' Register edition (as published): ') + str(edition)
+    return (f'<section id="operator-notice-history"><h3>{escape(heading)}</h3><p>{escape(caution)}</p>'
+            + ''.join(rows) + f'<p>{escape(note)}</p></section>')
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -856,7 +929,7 @@ def japan_listing_report(registry, slugs, language):
         evidence_by_mode = by_venue_mode.get(identifier, {})
         modes = ' · '.join(f'{label[int(not ja)]} {len(evidence_by_mode[mode])}'
                            for mode, label in SPOT_MODES.items() if evidence_by_mode.get(mode))
-        providers.append((href(operator.get('official_url'), operator['name']), str(len(operator['assets'])),
+        providers.append((operator_identity_cell(operator, language), str(len(operator['assets'])),
                           str(by_operator.get(identifier, '—')), modes or '—'))
     focus_title = '主要銘柄の方式別比較' if ja else 'Spot modes for major assets'
     focus_columns = ('銘柄', '現物板取引', '販売所') if ja else ('Asset', 'Spot order book', 'Dealer')
@@ -870,10 +943,12 @@ def japan_listing_report(registry, slugs, language):
                    if ja else 'Includes documented operator and mode counts, review dates and original source links. Empty counts mark missing evidence. Does not contain current prices, execution status or fee quotes.')
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
+    historical = dated_operator_notices(operators, language, registry.get('observed_at'))
     jumps = (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
              href('#listing-data', '確認資料のCSV' if ja else 'Evidence CSV') + ' · ' +
              href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
-             href('#registered-operators', '業者別一覧' if ja else 'By operator') + ' · ' +
+             href('#registered-operators', '業者別一覧・登録確認' if ja else 'Operator list and registration checks') + ' · ' +
+             (href('#operator-notice-history', '過去の取引停止・終了発表' if ja else 'Historical service notices') + ' · ' if historical else '') +
              href('#listing-research-context', '年末出金・取扱集中' if ja else 'Withdrawal schedule and concentration'))
     # A reader searching for a coin or exchange should encounter the actual
     # filter immediately, not after the long analytical and seasonal reports.
@@ -881,7 +956,8 @@ def japan_listing_report(registry, slugs, language):
               f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
               f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
-              f'<h2 id="registered-operators">{operator_heading}</h2>{table(operator_labels, providers)}'
+              f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
+              f'{table(operator_labels, providers)}{historical}'
               f'<div id="listing-research-context">{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
@@ -970,8 +1046,8 @@ def write_search_pages(output, origin, public, market, slugs):
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
             title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Japan Crypto Exchange Listings: Spot Order Books and Dealers'
-            description = ('国内の個人口座で扱う仮想通貨を銘柄名・業者名・現物板／販売所／仲介販売の方式で検索。金融庁の登録一覧と業者の公式資料、確認件数・出典つき無料CSVを掲載。'
-                           if ja else 'Search Japan crypto exchange listings by asset, operator and documented spot mode: order book, dealer or brokered dealer. Download the evidence CSV with FSA and operator sources.')
+            description = ('国内の仮想通貨取扱銘柄を業者・現物方式で検索。金融庁の登録法人番号、取引停止・サービス終了の公式発表、確認件数と根拠つき無料CSVを掲載。'
+                           if ja else 'Search Japan crypto exchange listings by asset, operator and spot mode. Check FSA corporate numbers and historical service notices; download the source-linked evidence CSV.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',
