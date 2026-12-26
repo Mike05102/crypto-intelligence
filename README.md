@@ -56,3 +56,9 @@ Market breadth uses the same USD 24-hour return source and documented domestic s
 国内の現物取扱確認銘柄について、CryptoKeyholeの許諾済USD日足終値31日分が同じ期間に揃う場合だけ、30日騰落率・高値からその後の安値までの最大下落率・期間末の終値から期間内最高値へ戻るための必要上昇率を比較します。計算窓の終端はUTC日界の2日前を固定。欠損補完、保存チャート、日中高安、他のデータ元は使わず、予測や売買推奨ではありません。
 
 The historical report compares identical 30-day windows (31 daily closes) with an end fixed two UTC boundaries before the build date. Maximum drawdown respects time order; recovery is the gain from the final close to the window's highest close. It uses licensed primary USD history only and is neither a forecast nor a trade recommendation.
+
+### 主要仮想通貨の用途と供給の違い / Major crypto asset comparison
+
+既存の日英銘柄解説一覧で、BTC・ETH・XRP・SOL・ADA・DOGEの代表的な用途、合意方式、供給の仕組みを一次公式資料リンク付きで比較します。国内の取扱根拠は現物資料確認済みの登録業者を重複なく集計し、取引可能性を保証しません。同じ定義のネイティブ取引に関する取得済観測がある場合のみアクティブアドレス数・取引件数を時刻・出典付き表示します。アドレス数は人数ではなく、異なるチェーンの利用実績ランキングにも使用しません。
+
+The asset guide directory compares representative utility, consensus, and supply mechanisms of six major assets with official protocol links. Domestic spot-access operator evidence is deduplicated; native-transaction observations are dated and source-linked when collected, and missing measurements are not zero activity. Different networks' observations are not ranked.

@@ -673,6 +673,22 @@ try {
     for (const prefix of ['', '/en']) {
       const directory = prefix + '/assets/';
       await page.goto(new URL(directory, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const compareCore = page.locator('#asset-purpose-compare');
+      if (await compareCore.count()) {
+        const cards = compareCore.locator('[data-compare-asset]');
+        assert.equal(await cards.count(),6);
+        const tickers = await cards.evaluateAll(rows=>rows.map(row=>row.dataset.compareAsset));
+        assert.deepEqual(tickers,['BTC','ETH','XRP','SOL','ADA','DOGE']);
+        assert(await page.locator('#all-assets').count());
+        for (const symbol of tickers) {
+          const card = cards.filter({has:page.locator('a[href="'+prefix+'/assets/'+symbol.toLowerCase()+'/"]')});
+          assert.equal(await card.count(),1);
+          assert.equal(await card.locator('dl dt').count(),3);
+          assert.equal(await card.locator('img').count(),1);
+          assert.equal(await card.locator('details summary').count(),1);
+        }
+        assert(await compareCore.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
+      }
       const archive = await page.evaluate(async () => {
         const response = await fetch('/reference-observations.json');
         if (!response.ok) throw Error('Reference archive missing');

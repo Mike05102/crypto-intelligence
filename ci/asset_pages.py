@@ -10,6 +10,7 @@ from ci.briefing import (DISCOVERY, JST, TOPICS, analysis_url, candidate_snapsho
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
 from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
+from ci.asset_compare import comparison as purpose_comparison
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -432,8 +433,16 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
         description = ('国内登録銘柄の日英解説。歴史、技術、用途、供給の仕組み、リスクと公式資料を掲載。'
                        if language == 'ja' else
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
-        write_page(output, origin, public, language, routes(), index_title, description, home_label,
-                   reference_directory_summary(market, symbols, language) + f'<ul class="market-directory">{"".join(index)}</ul>')
+        compare = purpose_comparison(market, registry, records, language)
+        if compare:
+            description += (' BTC・ETH・XRPなど主要仮想通貨の用途と違いを比較。' if language == 'ja' else
+                            ' Compare the utility, technology and supply of major assets such as BTC, ETH and XRP.')
+        directory_heading = '全銘柄の通貨解説一覧' if language == 'ja' else 'All crypto asset guides'
+        directory_title = ('仮想通貨の種類・特徴と銘柄一覧' if language == 'ja' else 'Crypto asset types, utility and directory') if compare else index_title
+        write_page(output, origin, public, language, routes(), directory_title, description, home_label,
+                   compare + f'<section id="all-assets"><h2>{directory_heading}</h2>' +
+                   reference_directory_summary(market, symbols, language) + f'<ul class="market-directory">{"".join(index)}</ul></section>',
+                   search=f'{directory_title} | Crypto Intelligence' if compare else None)
 
     slugs = [symbol.lower() for symbol in records]
     return [*routes().values(), *(route for slug in slugs for route in routes(slug + '/').values())], slugs, modified
