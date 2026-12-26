@@ -10,7 +10,7 @@ from PIL import Image
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci import listings
-from ci import timed_inputs
+from ci import timed_inputs, chart_archive
 from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage, write_coverage_csv, COVERAGE_CSV
 from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
@@ -171,12 +171,19 @@ def main():
         separators=(',', ':'), allow_nan=False), encoding='utf-8')
     write_reference_archive(reference_observations, output / market['reference_archive']['path'])
     write_turnover(turnover, output / market['turnover_archive']['path'])
+    # Preserve only licensed, final daily observations. Use the retained copy
+    # only after every research, price and signal calculation has completed.
+    archive_now = datetime.fromisoformat(market['built_at'])
+    retained = chart_archive.merge(chart_archive.read(), market['history'], archive_now)
+    if persist:
+        chart_archive.write(retained)
     write_histories(output, market['history'])
     # A separately labeled chart-only fallback never enters research histories,
     # market cap, home market, signal coverage, or forward outcomes.
     from ci.history import collect_btc_chart_fallback
-    market['chart_history'] = (collect_btc_chart_fallback(datetime.now(timezone.utc))
-                               if 'BTC' in symbols and not market['history'].get('BTC') else {})
+    market['chart_history'] = chart_archive.fallback(retained, market['history'], symbols, archive_now)
+    if 'BTC' in symbols and not market['history'].get('BTC'):
+        market['chart_history'].update(collect_btc_chart_fallback(datetime.now(timezone.utc)))
     write_histories(output, market['chart_history'], 'chart-history')
     write_event_archive(output, market['signals'], market['built_at'])
     (output / 'reference-fx.json').write_text(json.dumps(market['reference_jpy'], allow_nan=False,

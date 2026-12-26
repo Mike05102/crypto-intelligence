@@ -108,6 +108,18 @@ try {
     await page.locator('#navigation a[href="#signals"]').click();
     await page.locator('#analysis-views a[href="#signals/compare"]').click();
     await page.waitForSelector('#comparison-chart svg path');
+    const defaultArchive = ['BTC','ETH'].filter(symbol=>!market.history[symbol] && market.chart_history?.[symbol]?.display_only);
+    assert.equal(await page.locator('#comparison-saved-history').count(), defaultArchive.length ? 1 : 0);
+    for (const symbol of defaultArchive) {
+      const saved = market.chart_history[symbol];
+      const notice = page.locator('#comparison-saved-history [data-display-only-symbol="' + symbol + '"]');
+      assert(await notice.isVisible());
+      assert(await notice.getByRole('link',{name: saved.publisher + ' · ' + saved.license}).count() === 1);
+      assert.equal(await notice.locator('a').getAttribute('href'),saved.attribution);
+      assert.match(await notice.textContent(),/取得/);
+      assert.match(await notice.textContent(),/最終日足終了/);
+    }
+    assert(!Object.keys(market.chart_history ?? {}).some(symbol=>market.history[symbol]));
     assert.equal(await page.locator('#comparison-table table:visible').count(), 0);
     await page.locator('#comparison > details > summary').click();
     assert.equal(await page.locator('#comparison-table table:visible').count(), 1);

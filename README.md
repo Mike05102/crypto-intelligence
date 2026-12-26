@@ -38,3 +38,9 @@ python -m http.server 3000 --directory dist
 Python 3.12。ビルドは公開エンドポイントと保存済みの観測を読み取り、ローカルの `dist/market.json` に生成する。連携・受入試験の詳細は [開発状況](DEVELOPMENT_STATUS.md) と [受入試験](ACCEPTANCE_TESTS.md) を参照。
 
 ブラウザ試験はPlaywrightとChromiumが利用できる環境でサーバーを起動し、`node tests/browser.mjs`。インストール済みのChromiumを指定する場合は `CI_CHROMIUM` に実行ファイルを設定する。
+
+### 日足取得障害時のチャート表示 / Price-chart availability
+
+CryptoKeyholeの無料・商業再利用可能な確定UTC日足（[CC BY 4.0](https://cryptokeyhole.com/data-access/)）について、直近最大90観測/銘柄を元の取得時刻・出典URL・観測日とともに保持します。初期保全は2026-12-26 21:15 JSTに公開確認した市場スナップショットの56銘柄・5,040件です。6時間ごとの正規の観測保存で更新し、取得失敗時には旧データをチャート専用の別経路で表示します。現在の正規履歴が取得できればそれを優先します。保全値は価格、時価総額、シグナル、研究・成績検証に算入しません。
+
+We retain up to 90 observed closed UTC days of the approved free CryptoKeyhole price series, with the original retrieval time and source. If primary history is missing, an explicitly dated chart-only fallback can be displayed; current prices, market caps, signals and research never use retained records. Regular successful observations take precedence.

@@ -172,9 +172,15 @@ export function mountAssetAnalysis(market, ui) {
     const series = market.history[chartSymbol] ?? market.chart_history?.[chartSymbol];
     if (series?.display_only) {
       const cutoff = series.rows.at(-1)?.end;
-      const notice = node('p', t('通常の価格履歴が取得できないため、別の公開資料の確定UTC日足をチャート専用に表示します。シグナルの過去検証や時価評価には使用しません。', 'The primary history is unavailable. This chart uses a separate public record of closed UTC days, not the research backtests or market-cap estimates.'), 'caption');
-      notice.append(' · ', link('The Bitcoin Time Machine (CC BY 4.0)', series.attribution), ' · ',
-        t('最終日足終了 ', 'Last daily close ') + (cutoff ? date(cutoff * 1000) : '—'));
+      const archived = series.archive_kind === 'saved_primary';
+      const notice = node('p', archived
+        ? t('通常の履歴が取得できないため、保存済の確定UTC日足をチャート専用に表示します。現在価格・シグナル・時価評価に使用しません。',
+          'The primary history is unavailable. This chart uses saved closed UTC days only, not current prices, signal evaluations or market-cap estimates.')
+        : t('通常の価格履歴が取得できないため、別の公開資料の確定UTC日足をチャート専用に表示します。シグナルの過去検証や時価評価には使用しません。', 'The primary history is unavailable. This chart uses a separate public record of closed UTC days, not the research backtests or market-cap estimates.'), 'caption');
+      if (archived) notice.setAttribute('data-chart-archive-symbol',chartSymbol);
+      notice.append(' · ', link(series.publisher + ' (' + series.license + ')', series.attribution), ' · ',
+        t('最終日足終了 ', 'Last daily close ') + (cutoff ? date(cutoff * 1000) : '—'),
+        ' · ' + t('取得 ', 'Retrieved ') + date(Date.parse(series.retrieved_at)));
       host.append(notice);
     }
     if (alias) host.append(node('p', t('同じネイティブ資産の旧TON名で配信される日足を使用。',

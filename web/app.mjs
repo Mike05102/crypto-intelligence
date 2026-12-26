@@ -344,14 +344,15 @@ function render(market, openingTickers, initialDirect) {
         indicative?.fx_day ?? reference?.day, marketCap(symbol), venueEvidence(symbol)];
     })));
     periodControl($('compare-period'), compareDays, days => { compareDays = days; compare(); });
-    const selected = [...compared].filter(symbol => history[symbol]);
-    let records = history;
+    const chartRecord = symbol => history[symbol] ?? market.chart_history?.[symbol];
+    const selected = [...compared].filter(symbol => chartRecord(symbol));
+    let records = Object.fromEntries(selected.map(symbol => [symbol, chartRecord(symbol)]));
     if (compareDays > 90 && selected.length) {
       $('comparison-chart').replaceChildren(node('p', t('比較用の日足を取得中', 'Loading price histories')));
       const results = await Promise.allSettled(selected.map(loadHistory));
       if (revision !== compareRevision) return;
-      records = Object.fromEntries(selected.map((symbol, index) => [symbol, {...history[symbol],
-        rows:results[index].status === 'fulfilled' ? results[index].value : history[symbol].rows}]));
+      records = Object.fromEntries(selected.map((symbol, index) => [symbol, {...chartRecord(symbol),
+        rows:results[index].status === 'fulfilled' ? results[index].value : chartRecord(symbol).rows}]));
     }
     const indexed = $('compare-scale').value === 'indexed';
     const title = indexed ? t('USD指数比較', 'Rebased USD comparison') : t('USD価格比較', 'USD price comparison');
@@ -363,6 +364,23 @@ function render(market, openingTickers, initialDirect) {
         : t('期間内のUSD終値がない銘柄は表示対象外です。', 'Assets without USD closes in the period are omitted.'),
       missing,
     });
+    const archived = selected.filter(symbol => records[symbol]?.display_only);
+    if (archived.length) {
+      const notice = node('div', null, 'caption');
+      notice.setAttribute('id', 'comparison-saved-history');
+      notice.append(node('p', t('保存済の日足または別の公開日足を含むチャートです。現在価格やシグナルの評価ではありません。',
+        'Chart includes saved or separately sourced daily closes, not current prices or signal evaluations.')));
+      for (const symbol of archived) {
+        const series = records[symbol];
+        const row = node('p', symbol + ' · ');
+        row.setAttribute('data-display-only-symbol', symbol);
+        row.append(t('最終日足終了 ', 'Last daily close ') + date(series.rows.at(-1).end * 1000),
+          ' · ' + t('取得 ', 'Retrieved ') + date(Date.parse(series.retrieved_at)), ' · ',
+          link(series.publisher + ' · ' + series.license, series.attribution));
+        notice.append(row);
+      }
+      $('comparison-chart').prepend(notice);
+    }
   }
   function marketCap(symbol) {
     const record = market.market_caps?.[symbol];

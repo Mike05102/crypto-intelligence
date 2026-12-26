@@ -239,7 +239,7 @@ jobs:
           marker="$MARKET_SLOT"
           mkdir -p data
           archives=(data/forward-ledger.json data/ton-dex-daily.json data/ton-large-addresses.json
-                    data/reference-observations.json data/turnover-observations.json data/registry-observations.json
+                    data/reference-observations.json data/turnover-observations.json data/registry-observations.json data/chart-history-archive.json.gz
                     data/official-release-archive.json data/sitemap-mirror.txt data/sitemap-mirror.xml)
           if [[ -f data/sol-turnover.json ]]; then archives+=(data/sol-turnover.json); fi
           for directory in data/turnover-daily data/timed-signal-inputs data/forward-history; do
