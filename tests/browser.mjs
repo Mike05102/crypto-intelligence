@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {matchesListing, matchesListingMode} from '../web/listing-filter.mjs';
+import {matchesListing, matchesListingMode, matchingOperators} from '../web/listing-filter.mjs';
 assert(matchesListing('ＢＴＣ コインチェック','BTC ビットコイン コインチェック'));
 assert(!matchesListing('ETH','BTC ビットコイン'));
 assert(matchesListingMode('book','both'));
@@ -9,6 +9,16 @@ assert(matchesListingMode('book','book_only'));
 assert(!matchesListingMode('book','dealer_only'));
 assert(!matchesListingMode('unknown','unknown'));
 assert(matchesListing('', 'anything'));
+const evidenceFixture = [
+  {name:'A',assets:{BTC:{order_book:['one']},ETH:{order_book:['two']},XRP:{dealer:['three']}}},
+  {name:'B',assets:{BTC:{order_book:['one']},ETH:{order_book:['two']},XRP:{order_book:['three']}}},
+  {name:'C',assets:{BTC:{order_book:['one']},ETH:{order_book:['two']}}},
+];
+assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH','XRP'],'book').map(x => x.name),['B']);
+assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH','XRP'],'all').map(x => x.name),['A','B']);
+assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH',''],'book').map(x => x.name),['A','B','C']);
+assert.deepEqual(matchingOperators(evidenceFixture,['BTC','BTC',''],'book'),[]);
+
 
 async function verifyMarketCapExample(page, market, language) {
   const symbols = ['XRP', 'SOL'];
@@ -528,6 +538,25 @@ try {
     await page.waitForURL(url => url.pathname === '/privacy/');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     await page.goto(new URL('/japan-crypto-listings/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+    const compare = page.locator('#listing-compare');
+    assert(await compare.isVisible());
+    const comparisonData = JSON.parse(await compare.getAttribute('data-evidence'));
+    const comparisonCount = page.locator('#listing-compare-count');
+    const comparisonResults = page.locator('#listing-compare-results > li > details > summary > strong');
+    const selectedCompare = ['BTC','ETH','XRP'];
+    const expectedNames = mode => matchingOperators(comparisonData,selectedCompare,mode).map(row => row.name);
+    assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('book'));
+    await page.locator('#listing-compare-mode').selectOption('all');
+    assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('all'));
+    await page.locator('#listing-compare-1').selectOption('BTC');
+    await page.locator('#listing-compare-2').selectOption('');
+    assert.equal(await comparisonResults.count(),0);
+    assert((await comparisonCount.textContent()).includes('2'));
+    await page.locator('#listing-compare-1').selectOption('ETH');
+    await page.locator('#listing-compare-2').selectOption('XRP');
+    await page.locator('#listing-compare-mode').selectOption('book');
+    assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('book'));
+    assert(await compare.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     const lookup = page.locator('#listing-query');
     await lookup.waitFor();
     const listingRows = page.locator('#listing-assets tbody tr');

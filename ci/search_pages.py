@@ -704,6 +704,83 @@ def documented_operator_details(entries, operators, symbol, language):
             + '<ul>' + ''.join(items) + f'</ul><p>{escape(note)}</p></details>')
 
 
+def multi_asset_evidence(reviewed, operators, slugs):
+    """Individual-account spot evidence, keyed by operator and symbol."""
+    known = set(slug.upper() for slug in slugs)
+    names = {operator['id']: operator['name'] for operator in operators}
+    result = {}
+    for row in reviewed:
+        symbol, operator_id = row['symbol'], row['operator_id']
+        modes = set(row['modes']) & SPOT_MODES.keys()
+        if symbol not in known or operator_id not in names or not modes or not row.get('retail_account_source_url'):
+            continue
+        # Match each route separately; do not infer an operator's order-book
+        # support from another operator's dealer documentation.
+        operator = result.setdefault(operator_id, {'name': names[operator_id], 'assets': {}})
+        asset = operator['assets'].setdefault(symbol, {})
+        urls = {url for key in ('source_url', 'retail_account_source_url')
+                if (url := row.get(key)) and url.startswith('https://')}
+        for mode in modes:
+            asset[mode] = sorted(set(asset.get(mode, ())) | urls)
+    return sorted(result.values(), key=lambda row: row['name'])
+
+
+def multi_asset_matches(evidence, symbols, mode):
+    symbols = tuple(dict.fromkeys(symbols))
+    return [operator for operator in evidence if len(symbols) >= 2 and all(
+        (bool(operator['assets'].get(symbol, {}).get('order_book'))
+         if mode == 'book' else any(operator['assets'].get(symbol, {}).values()))
+        for symbol in symbols)]
+
+
+def multi_asset_compare(reviewed, operators, slugs, language):
+    """Static, indexable worked example plus optional selector for any assets."""
+    ja = language == 'ja'
+    symbols = sorted(set(slug.upper() for slug in slugs))
+    evidence = multi_asset_evidence(reviewed, operators, slugs)
+    example = [symbol for symbol in ('BTC', 'ETH', 'XRP') if symbol in symbols]
+    if len(example) < 2:
+        example = symbols[:3]
+    if len(example) < 2 or not evidence:
+        return ''
+    matched = multi_asset_matches(evidence, example, 'book')
+    joined = ' / '.join(example)
+    heading = '複数の仮想通貨を1つの国内取引所で扱える？' if ja else 'Which Japan exchanges cover several cryptocurrencies in one account?'
+    example_text = (f'{joined}の全銘柄について同じ業者の現物板取引・個人口座の資料を確認できたのは{len(matched)}業者です。'
+                    if ja else f'We found individual-account spot order-book evidence for all of {joined} at {len(matched)} operators.')
+    note = ('2〜3銘柄と取引方式を選び、すべての銘柄について同じ業者の公式資料が揃っているか確認できます。'
+            '資料未確認は取引不可を意味しません。口座条件、現在の注文可否・手数料は最新の公式案内で確認してください。'
+            '掲載順は業者名順であり、おすすめ順ではありません。' if ja else
+            'Choose two or three assets and a trading mode to find operators with official evidence for every selected asset. '
+            'Missing evidence does not establish unavailability. Verify current order availability, account terms and fees with each operator. '
+            'Operators are ordered by name, not ranked or recommended.')
+    source_label = '公式資料' if ja else 'Official evidence'
+    def items(rows):
+        if not rows:
+            return '<li>' + ('該当資料なし' if ja else 'No matching evidence') + '</li>'
+        return ''.join('<li><details><summary><strong>' + escape(row['name']) + '</strong></summary><ul>' + ''.join(
+            '<li>' + escape(symbol) + ' · ' + ' · '.join(href(url, f'{source_label} {index}')
+                                                        for index, url in enumerate(row['assets'][symbol]['order_book'], 1))
+            + '</li>' for symbol in example) + '</ul></details></li>' for row in rows)
+    options = ''.join(f'<option value="{escape(symbol, quote=True)}">{escape(symbol)}</option>'
+                      for symbol in symbols)
+    controls = []
+    for i in range(3):
+        name = f'銘柄 {i+1}' if ja else f'Asset {i+1}'
+        none = f'<option value="">{("指定なし" if ja else "None")}</option>' if i == 2 else ''
+        selected = example[i] if i < len(example) else ''
+        opts = (none + options).replace(f'value="{escape(selected, quote=True)}"', f'value="{escape(selected, quote=True)}" selected', 1)
+        controls.append(f'<label for="listing-compare-{i}">{name}</label><select id="listing-compare-{i}">{opts}</select>')
+    controls.append(f'<label for="listing-compare-mode">{("取引方式" if ja else "Trading mode")}</label>'
+                    f'<select id="listing-compare-mode"><option value="book">{("現物板取引" if ja else "Spot order book")}</option>'
+                    f'<option value="all">{("現物取引（全方式）" if ja else "Any spot mode")}</option></select>')
+    payload = escape(json.dumps(evidence, ensure_ascii=False, separators=(',', ':')), quote=True)
+    return (f'<section id="listing-compare" data-evidence="{payload}"><h2>{escape(heading)}</h2><p>{escape(note)}</p>'
+            f'<div id="listing-compare-controls" hidden>{"".join(controls)}</div>'
+            f'<p id="listing-compare-count" role="status" aria-live="polite">{escape(example_text)}</p>'
+            f'<ul id="listing-compare-results">{items(matched)}</ul></section>')
+
+
 def listing_access_distribution(by_asset, slugs, language):
     """Show how independently documented spot access is distributed, not a liquidity ranking."""
     ja = language == 'ja'
@@ -944,7 +1021,8 @@ def japan_listing_report(registry, slugs, language):
     download=(f'<section id="listing-data"><h2>{download_label}</h2><p>{escape(download_note)}</p>'
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     historical = dated_operator_notices(operators, language, registry.get('observed_at'))
-    jumps = (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
+    comparison = multi_asset_compare(reviewed, operators, slugs, language)
+    jumps = ((href('#listing-compare', '複数銘柄を1つの取引所で比較' if ja else 'Compare several assets in one exchange') + ' · ') if comparison else '') + (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
              href('#listing-data', '確認資料のCSV' if ja else 'Evidence CSV') + ' · ' +
              href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
              href('#registered-operators', '業者別一覧・登録確認' if ja else 'Operator list and registration checks') + ' · ' +
@@ -954,7 +1032,7 @@ def japan_listing_report(registry, slugs, language):
     # filter immediately, not after the long analytical and seasonal reports.
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
               f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
-              f'<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
+              f'{comparison}<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
               f'{table(operator_labels, providers)}{historical}'
@@ -1046,8 +1124,8 @@ def write_search_pages(output, origin, public, market, slugs):
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
             title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Japan Crypto Exchange Listings: Spot Order Books and Dealers'
-            description = ('国内の仮想通貨取扱銘柄を業者・現物方式で検索。金融庁の登録法人番号、取引停止・サービス終了の公式発表、確認件数と根拠つき無料CSVを掲載。'
-                           if ja else 'Search Japan crypto exchange listings by asset, operator and spot mode. Check FSA corporate numbers and historical service notices; download the source-linked evidence CSV.')
+            description = ('国内の仮想通貨取扱銘柄を業者・現物方式で検索。BTC・ETH・XRPなど複数銘柄の取扱を同じ業者で比較。金融庁の登録法人番号、取引停止・サービス終了の公式発表、確認件数と根拠つき無料CSVを掲載。'
+                           if ja else 'Compare which Japan exchanges document spot access for all your selected assets, or search by name, operator and mode. Check FSA corporate numbers and historical service notices; download the source-linked evidence CSV.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',

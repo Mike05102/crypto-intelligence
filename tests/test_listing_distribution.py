@@ -1,5 +1,5 @@
 import unittest
-from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution
+from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution, multi_asset_evidence, multi_asset_matches, multi_asset_compare
 
 
 class ListingAccessDistributionTests(unittest.TestCase):
@@ -21,6 +21,34 @@ class ListingAccessDistributionTests(unittest.TestCase):
                 self.assertEqual(html.count(f'data-mode-count-group="{key}" data-mode-count="{count}"'), 1)
             self.assertIn('28.6%', html)
         self.assertEqual(listing_mode_distribution([], 'ja'), '')
+
+    def test_multi_asset_comparison_uses_same_operator_and_mode(self):
+        operators = [{'id': 'x', 'name': 'X & Co'}, {'id': 'y', 'name': 'Y'}, {'id': 'z', 'name': 'Z'}]
+        def notice(operator, symbol, mode, account=True):
+            return {'operator_id': operator, 'symbol': symbol, 'modes': [mode],
+                    'source_url': f'https://example.com/{operator}/{symbol}/{mode}',
+                    'retail_account_source_url': f'https://example.com/{operator}/account' if account else ''}
+        rows = [notice('x','BTC','order_book'), notice('x','ETH','order_book'), notice('x','XRP','dealer'),
+                notice('y','BTC','order_book'), notice('y','ETH','order_book'),
+                notice('y','XRP','order_book',False), notice('z','XRP','order_book'),
+                notice('z','BTC','order_book'), notice('z','ETH','order_book'),
+                notice('z','DOGE','custody'), notice('other','BTC','order_book')]
+        slugs = ['btc','eth','xrp','doge']
+        evidence = multi_asset_evidence(rows, operators, slugs)
+        self.assertEqual([row['name'] for row in multi_asset_matches(evidence,['BTC','ETH','XRP'],'book')],['Z'])
+        self.assertEqual([row['name'] for row in multi_asset_matches(evidence,['BTC','ETH','XRP'],'all')],['X & Co','Z'])
+        self.assertEqual([row['name'] for row in multi_asset_matches(evidence,['BTC','ETH'],'book')],['X & Co','Y','Z'])
+        self.assertEqual(multi_asset_matches(evidence,['BTC','DOGE'],'all'),[])
+        self.assertEqual(multi_asset_matches(evidence,['BTC','BTC'],'book'),[])
+        for language in ('ja','en'):
+            html = multi_asset_compare(rows,operators,slugs,language)
+            self.assertIn('id="listing-compare"',html)
+            self.assertIn('https://example.com/z/XRP/order_book',html)
+            static = html.split('id="listing-compare-results"')[1]
+            self.assertIn('<strong>Z</strong>',static)
+            self.assertNotIn('<strong>X &amp; Co</strong>',static)
+            self.assertNotIn('https://example.com/y/XRP',html)
+            self.assertEqual(html.count(' selected>'),3)
 
     def test_distinct_providers_nonspot_exclusion_and_links(self):
         by_asset = {

@@ -471,3 +471,10 @@
 #market-cap-example { margin-block: .8rem; }
 #market-cap-example h3 { font-size: 1.05rem; line-height: 1.4; }
 #market-cap-example .world-scroll :is(th, td) { white-space: normal; padding: .4rem .35rem; }
+
+#listing-compare { border:1px solid var(--line); border-radius:.7rem; padding:.7rem; margin:1rem 0; }
+#listing-compare-controls:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:center; gap:.45rem; }
+#listing-compare-controls select { width:100%; min-width:0; box-sizing:border-box; font:inherit; min-height:44px; padding:.45rem; }
+#listing-compare-results, #listing-compare-results ul { padding-inline-start:1.2rem; overflow-wrap:anywhere; }
+#listing-compare-results > li { padding-block:.4rem; border-bottom:1px solid var(--line); }
+#listing-compare-results summary { cursor:pointer; min-height:36px; padding-block:.25rem; box-sizing:border-box; }
