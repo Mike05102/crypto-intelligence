@@ -1,0 +1,50 @@
+"""Reviewed protocol case studies, not market observations or trading recommendations."""
+from decimal import Decimal
+from html import escape
+from ci.briefing import href
+
+REVIEWED = '2026-12-27'
+GALA_PROPOSAL = 'https://news.gala.com/gala/founders-node-vote-the-network-continuity-floor/'
+GALA_VOTE = 'https://news.gala.com/gala/galachain-evolution-community-vote-result/'
+IOST_L2 = 'https://docs.iost.io/layer2-solutions/developer/connect'
+IOST_ANNOUNCEMENT = 'https://docs.iost.io/announcement/official-launch'
+DEP_PICTREE = 'https://how-to-play.pictree.playmining.com/en/'
+
+
+def gala_shortfall(price, normal):
+    if price <= 0 or normal < 0:
+        raise ValueError('Positive price and nonnegative ordinary allocation required')
+    return max(Decimal(0),Decimal('33333.33')/price-normal)
+
+
+def case_study(symbol, language):
+    ja=language=='ja'
+    review='2026年12月27日確認' if ja else 'Reviewed December 27, 2026 JST'
+    if symbol=='GALA':
+        heading='GALAの発行量と価格の関係：運営費補填案' if ja else 'GALA issuance and token price: the funding-floor proposal'
+        lead=('11月19日の提案は運営側の日次配分のドル価値が33,333.33ドルを下回る場合に不足分を新規発行する構想。承認結果・実施日・実際の発行量は今回確認できていません。' if ja else
+              'The November 19 proposal would issue tokens for any shortfall below $33,333.33 per day in the operator allocation. This review did not establish a voting result, implementation date or actual issuance.')
+        formula=('日次の追加発行量 = max(0, 33,333.33ドル ÷ 直近3日の平均GALA/USD価格 − 通常の運営者配分枚数)' if ja else
+                 'Additional issuance per day = max(0, $33,333.33 / preceding three-day average GALA/USD price − normal operator token allocation)')
+        caption=('仮定：通常配分1,000万枚/日。以下は仮想価格であり実測値ではありません。' if ja else
+                 'Illustration only: normal allocation of 10 million tokens per day. These prices are hypothetical, not observations.')
+        rows=''.join(f'<tr><td>${price}</td><td>{gala_shortfall(Decimal(price),Decimal(10000000)):,.0f} GALA</td></tr>' for price in ('0.004','0.002','0.001'))
+        labels=('仮想平均価格','試算した追加発行枚数') if ja else ('Hypothetical average price','Illustrative extra tokens')
+        insight=('価格が低いほど同じドル不足額の補填に多くの枚数が必要となる。これは追加供給の可能性を説明するもので、価格の予測ではない。' if ja else
+                 'At lower prices, filling a dollar shortfall takes more tokens. That illustrates potential supply pressure, not a price forecast.')
+        content=(f'<p>{escape(lead)}</p><p>{escape(formula)}</p><table class="search-report-table"><caption>{escape(caption)}</caption><thead><tr><th scope="col">{labels[0]}</th><th scope="col">{labels[1]}</th></tr></thead><tbody>{rows}</tbody></table><p>{escape(insight)}</p>')
+        sources=[(GALA_VOTE,'4月30日承認結果' if ja else 'April 30 vote result'),(GALA_PROPOSAL,'11月19日提案' if ja else 'November 19 proposal')]
+    elif symbol=='IOST':
+        heading='IOST 3.0：IOSTとBNBは何が違う？' if ja else 'IOST 3.0: What is the difference between IOST and BNB?'
+        content=('<p>公式接続ガイドでは旧IOST L1とBNB Chain上のL2を別々に案内しています。</p><ul><li>旧L1：IOSTの基盤チェーン。</li><li>新L2：チェーンID182、ガス代に使う資産はBNB。</li><li>BSC上のIOST：BEP-20トークン。新L2のガス資産と同一ではありません。</li></ul><p>「IOSTネットワーク」という呼び方だけで送付経路を決めず、取引所の対応ネットワークを確認します。公式計画は実際の利用者数・取引量を意味しません。</p>' if ja else
+                 '<p>The official connection guide distinguishes the original IOST L1 from the BNB Chain-based L2.</p><ul><li>Original L1: the original IOST network.</li><li>New L2: chain ID 182, with BNB used for gas.</li><li>IOST on BSC: a BEP-20 token, not the L2 gas asset.</li></ul><p>The name alone does not identify a transfer route. Check the network supported by each operator. Product plans do not establish actual transaction volume or user counts.</p>')
+        sources=[(IOST_ANNOUNCEMENT,'2025年3月公式発表' if ja else 'March 2025 announcement'),(IOST_L2,'L2接続仕様' if ja else 'L2 network specification')]
+    elif symbol=='DEP':
+        heading='DEAPcoinの利用例：ゲームと設備点検' if ja else 'DEAPcoin use case: gaming and infrastructure inspections'
+        content=('<p>公式PicTrée説明書は、設備写真を使ったチーム対戦を案内しています。写真を審査し、承認された場合にゲーム内報酬コインが付与され、条件に応じDEP等へ交換できる設計です。</p><p>ゲーム内コインはそのまま暗号資産DEPではありません。写真の承認、交換の可否、実際の現物価格と流通は別です。利用者数・点検件数・報酬額をこの説明から推計することはできません。</p>' if ja else
+                 '<p>The official PicTrée manual describes a team competition using infrastructure photographs. Approved photos can earn in-game credits, and eligible credits may be exchanged for destinations including DEP.</p><p>In-game credits are not themselves on-chain DEP. Approval, exchange eligibility, market prices and circulation are separate. The manual does not establish user counts, inspection totals or earnings.</p>')
+        sources=[(DEP_PICTREE,'公式ゲーム説明書' if ja else 'Official game manual')]
+    else:
+        return ''
+    citations=' · '.join(href(url,label) for url,label in sources)
+    return f'<section id="protocol-case-study"><h2>{escape(heading)}</h2>{content}<p><time datetime="{REVIEWED}">{review}</time> · {citations}</p></section>'

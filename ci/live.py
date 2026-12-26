@@ -319,6 +319,9 @@ def verify(revision):
                                 ('https://www.zilliqa.com/migration.html', '2026-12-27'))
             if ('id="migration-status"' not in page or source not in page or evidence not in page):
                 raise ValueError(f'Current network migration disclosure missing on {route}')
+        if route in {f'{prefix}/assets/{asset}/' for prefix in ('','/en') for asset in ('gala','iost','dep')}:
+            if 'id="protocol-case-study"' not in page or 'datetime="2026-12-27"' not in page:
+                raise ValueError(f'Protocol case study missing on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
     if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != sitemap_locations(ORIGIN)
             or re.search(r'^Disallow:', robots, re.M | re.I)):

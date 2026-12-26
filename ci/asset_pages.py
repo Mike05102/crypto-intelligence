@@ -11,6 +11,7 @@ from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
 from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
 from ci.asset_compare import comparison as purpose_comparison
+from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -398,6 +399,14 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                                   f'<p><time datetime="2026-12-27">{checked}</time> · {source}</p></div>')
                 intro = migration_note + intro
                 modified[path] = max(modified.get(path, ''), '2026-12-27')
+            if case := case_study(symbol, language):
+                body = case + body
+                modified[path] = max(modified.get(path, ''), CASE_REVIEWED)
+                case_subject = {'GALA': ('発行量・ガラの追加発行案', 'GALA supply and issuance proposal'),
+                                'IOST': ('IOST 3.0・BNB Chain L2', 'IOST 3.0 and BNB Chain L2'),
+                                'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case')}[symbol][lang_index]
+                search = f'{title} · {case_subject} | Crypto Intelligence'
+                description = guide[language][2]
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
                 count = len({notice['operator_id'] for notice in access})

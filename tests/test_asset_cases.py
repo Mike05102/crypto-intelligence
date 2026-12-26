@@ -1,0 +1,28 @@
+import unittest
+from decimal import Decimal
+from ci.asset_cases import case_study, gala_shortfall, GALA_PROPOSAL, IOST_L2, DEP_PICTREE
+from ci.asset_pages import catalog
+
+
+class ProtocolCaseTests(unittest.TestCase):
+    def test_hypothetical_arithmetic_and_label(self):
+        self.assertEqual(gala_shortfall(Decimal('0.004'),Decimal(10000000)),0)
+        self.assertEqual(gala_shortfall(Decimal('0.002'),Decimal(10000000)),6666665)
+        self.assertEqual(gala_shortfall(Decimal('0.001'),Decimal(10000000)),23333330)
+        for lang in ('ja','en'):
+            html=case_study('GALA',lang)
+            self.assertIn(GALA_PROPOSAL,html)
+            self.assertIn('23,333,330 GALA',html)
+            self.assertIn('仮想価格' if lang=='ja' else 'hypothetical',html)
+        with self.assertRaises(ValueError):gala_shortfall(Decimal(0),Decimal(10000000))
+
+    def test_protocol_and_game_source_separation(self):
+        for lang in ('ja','en'):
+            self.assertIn(IOST_L2,case_study('IOST',lang))
+            self.assertIn('182',case_study('IOST',lang))
+            self.assertIn('BNB',case_study('IOST',lang))
+            self.assertIn(DEP_PICTREE,case_study('DEP',lang))
+            self.assertIn('ゲーム内コイン' if lang=='ja' else 'In-game credits',case_study('DEP',lang))
+        self.assertEqual(case_study('BTC','ja'),'')
+        for s in ('GALA','DEP','IOST'):
+            self.assertEqual(len(catalog()[s]['ja']),4)
