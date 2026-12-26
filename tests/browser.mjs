@@ -401,8 +401,32 @@ try {
     await balanceRank.getByRole('link', {name:'GRAM', exact:true}).waitFor();
     assert.match(await balanceRank.innerText(), /比較先なし/);
     const valuationRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'利用実績に対する評価額ランキング'})});
-    const ordered = (await valuationRank.locator('.signal-number').allTextContents()).map(value => Number(value.replace('×','')));
-    assert(ordered.length >= 6 && ordered.every((value, i) => i === 0 || ordered[i - 1] <= value));
+    // The dashboard must not present a group older than the existing seven-day
+    // freshness cutoff. Independently calculate the exact group membership and
+    // order from the same public market input, even when all observations expire.
+    const valuationGroups = new Map();
+    const cutoff = Date.parse(market.built_at) / 1000 - 7 * 86400;
+    for (const [symbol, row] of Object.entries(market.signals.coverage['CI-S04'] ?? {})) {
+      const ratio = row.values.multiple / row.values.peer_median;
+      if (row.latest < cutoff || !Number.isFinite(ratio)) continue;
+      const key = (row.values.scope ?? 'CI-S04') + ':' + (row.observed_end ?? row.latest);
+      if (!valuationGroups.has(key)) valuationGroups.set(key, []);
+      valuationGroups.get(key).push({symbol, ratio});
+    }
+    const actualValuation = valuationRank.locator(':scope > ol.signal-rank');
+    assert.equal(await actualValuation.count(), valuationGroups.size);
+    if (!valuationGroups.size) {
+      assert.equal(await valuationRank.locator(':scope > .signal-empty').count(), 1);
+      assert.equal(await valuationRank.locator(':scope > ol.signal-rank .signal-number').count(), 0);
+    }
+    for (const [i, group] of [...valuationGroups.values()].entries()) {
+      group.sort((a,b) => a.ratio - b.ratio || a.symbol.localeCompare(b.symbol));
+      const list = actualValuation.nth(i);
+      assert.deepEqual(await list.locator('.signal-rank-name a').allTextContents(),group.map(row => row.symbol));
+      const formatted = await page.evaluate(values => values.map(value => new Intl.NumberFormat(undefined,
+        {maximumFractionDigits:2}).format(value) + '×'),group.map(row => row.ratio));
+      assert.deepEqual(await list.locator('.signal-number').allTextContents(),formatted);
+    }
     const selected = page.locator('.signal-rule-selected');
     await rules.selectOption('CI-S01');
     await selected.getByRole('heading', {name:/GRAM\/USDT/}).waitFor();
