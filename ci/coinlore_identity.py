@@ -14,7 +14,10 @@ if DATA['version']!=1 or ADDITIONAL['version']!=1 or set(BASE)&set(NEW):
 IDENTITIES={**BASE,**NEW}
 # Preserve the original 23-ID sequence for downstream consumers. Append only
 # the disjoint audited expansion, so exactly one batched request is needed.
-IDS=[row['id'] for _,row in sorted(BASE.items())]+[row['id'] for _,row in sorted(NEW.items())]
+FIRST=ADDITIONAL['first_expansion_symbols']
+if len(FIRST)!=10 or len(set(FIRST))!=len(FIRST) or not set(FIRST)<=set(NEW):
+    raise ValueError('Invalid preserved first expansion sequence')
+IDS=[row['id'] for _,row in sorted(BASE.items())]+[NEW[s]['id'] for s in FIRST]+[NEW[s]['id'] for s in sorted(set(NEW)-set(FIRST))]
 if len(IDS)!=len(set(IDS)) or not 1<=len(IDS)<=100 or len({r['nameid'] for r in IDENTITIES.values()})!=len(IDS):
     raise ValueError('Duplicate or invalid CoinLore identities')
 contracts=set()

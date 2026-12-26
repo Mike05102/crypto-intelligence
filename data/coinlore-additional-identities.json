@@ -264,6 +264,170 @@
         "address": "0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0"
       },
       "identity_note": "Official project link points to identical Ethereum token address; official native Tellor protocol asset may also bridge to Tellor chain. No duplicate balances; separate token proof."
+    },
+    "OAS": {
+      "id": "121631",
+      "symbol": "OAS",
+      "name": "Oasys",
+      "nameid": "oasys",
+      "registry_name": "オアシス",
+      "provider_website": "https://www.oasys.games/",
+      "provider_explorer": "https://scan.oasys.games/",
+      "provider_platform": null,
+      "provider_contracts": [],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=121631",
+      "protocol_source": "https://docs.oasys.games/docs/whitepaper/tokenomics",
+      "protocol_explorer": "https://scan.oasys.games/",
+      "reviewed_at": "2026-12-26T20:05:36.603706+00:00",
+      "kind": "native",
+      "scope": "native base asset; no token contract requested",
+      "identity_note": "Native OAS issued on Oasys public chain; exact provider mainnet project and explorer. Exclude wrapped and staking representations."
+    },
+    "XCP": {
+      "id": "62",
+      "symbol": "XCP",
+      "name": "Counterparty",
+      "nameid": "counterparty",
+      "registry_name": "カウンターパーティー",
+      "provider_website": "http://counterparty.io/",
+      "provider_explorer": "https://xchain.io/",
+      "provider_platform": null,
+      "provider_contracts": [],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=62",
+      "protocol_source": "https://docs.counterparty.io/docs/basics/what-is-xcp/",
+      "protocol_explorer": "https://xchain.io/",
+      "reviewed_at": "2026-12-26T20:05:58.626273+00:00",
+      "kind": "native",
+      "scope": "native base asset; no token contract requested",
+      "identity_note": "Counterparty protocol-native XCP (not Bitcoin itself); official project documents XCP and recognizes xchain.io in development updates."
+    },
+    "CYBER": {
+      "id": "111387",
+      "symbol": "CYBER",
+      "name": "CyberConnect",
+      "nameid": "cyberconnect",
+      "registry_name": "サイバーコネクト",
+      "provider_website": "https://cyber.co/",
+      "provider_explorer": "https://etherscan.io/token/0x14778860e937f509e651192a90589de711fb88a9",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x14778860e937f509e651192a90589de711fb88a9"
+        },
+        {
+          "chain": "ethplorer.io",
+          "address": "0x14778860e937f509e651192a90589de711fb88a9"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=111387",
+      "protocol_source": "https://docs.cyber.co/cyber-token/token-address",
+      "protocol_explorer": "https://etherscan.io/token/0x14778860e937f509e651192a90589de711fb88a9",
+      "reviewed_at": "2026-12-26T20:05:47.851124+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "identity_note": "CYBER multi-chain identity; exact official Ethereum token address; provider legacy project name CyberConnect matches current team; no bridge copy separately queried.",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x14778860e937f509e651192a90589de711fb88a9"
+      }
+    },
+    "BOBA": {
+      "id": "58745",
+      "symbol": "BOBA",
+      "name": "Boba Network",
+      "nameid": "boba-network",
+      "registry_name": "ボバネットワーク",
+      "provider_website": "https://boba.network/",
+      "provider_explorer": "https://bobascan.com",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x42bbfa2e77757c645eeaad1655e0911a7553efbc"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=58745",
+      "protocol_source": "https://docs.boba.network/addresses/token-addresses",
+      "protocol_explorer": "https://etherscan.io/token/0x42bbfa2e77757c645eeaad1655e0911a7553efbc",
+      "reviewed_at": "2026-12-26T20:05:54.102546+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "identity_note": "Official Ethereum L1 BOBA address; separately bridged L2 representations excluded.",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x42bbfa2e77757c645eeaad1655e0911a7553efbc"
+      }
+    },
+    "COT": {
+      "id": "121767",
+      "symbol": "COT",
+      "name": "Cosplay Token",
+      "nameid": "cosplay-token",
+      "registry_name": "コスプレトークン",
+      "provider_website": "https://cot.curecos.com/",
+      "provider_explorer": "https://etherscan.io/token/0x5cac718a3ae330d361e39244bf9e67ab17514ce8",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x5cac718a3ae330d361e39244bf9e67ab17514ce8"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=121767",
+      "protocol_source": "https://cotproject.gitbook.io/whitepaper/tkun",
+      "protocol_explorer": "https://etherscan.io/token/0x5cac718a3ae330d361e39244bf9e67ab17514ce8",
+      "reviewed_at": "2026-12-26T20:06:39.285538+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "identity_note": "Current project whitepaper specifies exact ERC20 COT contract; exclude pre-fork COTv1 and separate Polygon representation.",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x5cac718a3ae330d361e39244bf9e67ab17514ce8"
+      }
+    },
+    "FNCT": {
+      "id": "90737",
+      "symbol": "FNCT",
+      "name": "Financie Token",
+      "nameid": "financie-token",
+      "registry_name": "フィンナンシェトークン",
+      "provider_website": "https://fnct.xyz/",
+      "provider_explorer": "https://etherscan.io/token/0x8Af78f0c818302164F73B2365fE152C2D1FE80e1",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x8Af78f0c818302164F73B2365fE152C2D1FE80e1"
+        },
+        {
+          "chain": "ethplorer.io",
+          "address": "0x8Af78f0c818302164F73B2365fE152C2D1FE80e1"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=90737",
+      "protocol_source": "https://fnct.xyz/",
+      "protocol_explorer": "https://etherscan.io/token/0x8af78f0c818302164f73b2365fe152c2d1fe80e1",
+      "reviewed_at": "2026-12-26T20:06:34.260577+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "identity_note": "Official project site identifies this exact fnct_eth contract; Ethereum and Polygon are one token identity, not separately queried.",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x8af78f0c818302164f73b2365fe152c2d1fe80e1"
+      }
     }
-  }
+  },
+  "first_expansion_symbols": [
+    "ARB",
+    "ASTR",
+    "IMX",
+    "JASMY",
+    "KAIA",
+    "LPT",
+    "MASK",
+    "OP",
+    "SEI",
+    "TRB"
+  ]
 }

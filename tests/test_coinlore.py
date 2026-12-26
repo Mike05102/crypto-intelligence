@@ -39,9 +39,10 @@ class CoinLoreTests(unittest.TestCase):
         self.assertEqual(len(set(x['id'] for x in IDENTITIES.values())),len(IDENTITIES))
         self.assertTrue(all(x['kind']=='native' for x in BASE.values()))
         self.assertEqual(IDS[:23],[r['id'] for _,r in sorted(BASE.items())])
-        self.assertEqual(len(IDS),33)
-        self.assertEqual({s for s,r in NEW.items() if r['kind']=='native'},{'SEI','KAIA','ASTR'})
-        self.assertEqual({s for s,r in NEW.items() if r['kind']=='canonical_token'},{'ARB','OP','MASK','JASMY','IMX','LPT','TRB'})
+        self.assertEqual(len(IDS),39)
+        self.assertEqual(IDS[23:33],["93847","62661","121593","48039","141199","33433","47375","70497","100427","64789"])
+        self.assertEqual({s for s,r in NEW.items() if r['kind']=='native'},{'SEI','KAIA','ASTR','OAS','XCP'})
+        self.assertEqual({s for s,r in NEW.items() if r['kind']=='canonical_token'},{'ARB','OP','MASK','JASMY','IMX','LPT','TRB','CYBER','BOBA','COT','FNCT'})
         for r in NEW.values():
             if r['kind']=='canonical_token':
                 self.assertIn(r['canonical_contract']['address'].lower(),[x['address'].lower() for x in r['provider_contracts']])
@@ -102,3 +103,24 @@ class CoinLoreTests(unittest.TestCase):
         invalid=copy.deepcopy(sample)
         invalid['observations']['SEI']['kind']='canonical_token'
         self.assertNotIn('SEI',validated_snapshot(invalid)['observations'])
+
+    def test_second_expansion_keeps_original_batch_and_token_scope(self):
+        expected={'BOBA','COT','CYBER','FNCT','OAS','XCP'}
+        self.assertEqual(IDS[33:],[IDENTITIES[s]['id'] for s in sorted(expected)])
+        payload=self.payload()
+        for symbol in expected:
+            r=IDENTITIES[symbol]
+            payload['data'][r['id']]=dict({k:r[k] for k in ('id','symbol','name','nameid')},
+                prices={'USD':'1'},market_cap={'USD':'2000'})
+        parsed=parse(payload,self.acquired.isoformat(),self.now)
+        valid=validated_snapshot(parsed)
+        self.assertTrue(expected<=set(valid['observations']))
+        for symbol in expected:
+            row=valid['observations'][symbol]
+            self.assertEqual(row['kind'],IDENTITIES[symbol]['kind'])
+            self.assertEqual(row.get('canonical_contract'),IDENTITIES[symbol].get('canonical_contract'))
+        for symbol in ('BOBA','CYBER','FNCT','COT'):
+            altered=copy.deepcopy(parsed)
+            altered['observations'][symbol]['canonical_contract']['address']='0x'+'b'*40
+            self.assertNotIn(symbol,validated_snapshot(altered)['observations'])
+        self.assertFalse(set(IDENTITIES)&{'MNT','CHZ','BORA','RENDER','WBTC','POL','ZIL'})
