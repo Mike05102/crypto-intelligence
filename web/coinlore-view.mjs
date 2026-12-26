@@ -13,7 +13,8 @@ export function checkedCoinlore(snapshot, identities, source, asOf) {
   if (Number.isFinite(asOf) && (synced<asOf-3600000 || retrieved>asOf)) return null;
   const rows=Object.entries(snapshot.observations ?? {}).filter(([symbol,row]) => {
     const expected=identities[symbol];
-    return expected && row?.id===expected[0] && row.nameid===expected[1] && row.name===expected[2]
+    return expected && row?.id===expected[0] && row.nameid===expected[1] && row.name===expected[2] && (!expected[3] || row.kind===expected[3])
+      && (!expected[4] ? !row.canonical_contract : row.canonical_contract?.chain===expected[4].chain && row.canonical_contract?.address===expected[4].address)
       && Number.isFinite(row.amount_usd) && row.amount_usd>0;
   }).sort(([a],[b])=>a.localeCompare(b));
   return rows.length ? {synced,retrieved,rows} : null;
@@ -47,7 +48,7 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
   for(const [symbol,row] of sample.rows){
     const tr=node('tr','');tr.dataset.coinloreId=row.id;tr.dataset.coinloreSymbol=symbol;
     const th=node('th',''),link=node('a',symbol);th.scope='row';
-    link.href='https://www.coinlore.com/coin/'+encodeURIComponent(row.nameid);th.append(link);
+    link.href='https://www.coinlore.com/coin/'+encodeURIComponent(row.nameid);th.append(link,node('br',''),node('small',row.kind==='canonical_token'?(ja?'正規契約トークン':'Canonical token'):(ja?'基軸資産':'Native asset')));
     const price=node('td',money(row.amount_usd));
     if(Number.isFinite(row.change_24h)&&row.change_24h>=-1){price.append(node('br',''),node('small','24h '+signed(row.change_24h*100)));}
     const alt=comparableAlternate(alternative[symbol],sample.synced);

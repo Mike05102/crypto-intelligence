@@ -4,7 +4,7 @@ from datetime import datetime,timedelta,timezone
 from urllib.error import URLError
 
 from ci.coinlore import collect,parse
-from ci.coinlore_identity import IDENTITIES,PRICE_URL
+from ci.coinlore_identity import IDENTITIES,PRICE_URL,IDS,BASE,NEW
 from ci.coinlore_view import comparable_alt,render,validated_snapshot
 from ci.sources import MARKET_TICKERS,SOURCES
 
@@ -37,8 +37,15 @@ class CoinLoreTests(unittest.TestCase):
                         dict(payload,meta=dict(payload['meta'],synced_at=(self.now-timedelta(hours=2)).isoformat()))):
             with self.assertRaises(ValueError):parse(altered,self.acquired.isoformat(),self.now)
         self.assertEqual(len(set(x['id'] for x in IDENTITIES.values())),len(IDENTITIES))
-        self.assertTrue(all(x['scope'].startswith('native base asset') for x in IDENTITIES.values()))
-        self.assertFalse(set(IDENTITIES)&{'BCC','CC','POL','MATIC','RNDR','RENDER','KLAY','KAIA','MKR','SKY','GRAM','TON','SOL','TRX','FIL','NEO'})
+        self.assertTrue(all(x['kind']=='native' for x in BASE.values()))
+        self.assertEqual(IDS[:23],[r['id'] for _,r in sorted(BASE.items())])
+        self.assertEqual(len(IDS),33)
+        self.assertEqual({s for s,r in NEW.items() if r['kind']=='native'},{'SEI','KAIA','ASTR'})
+        self.assertEqual({s for s,r in NEW.items() if r['kind']=='canonical_token'},{'ARB','OP','MASK','JASMY','IMX','LPT','TRB'})
+        for r in NEW.values():
+            if r['kind']=='canonical_token':
+                self.assertIn(r['canonical_contract']['address'].lower(),[x['address'].lower() for x in r['provider_contracts']])
+        self.assertFalse(set(IDENTITIES)&{'BCC','CC','POL','MATIC','RNDR','RENDER','KLAY','MKR','SKY','GRAM','TON','SOL','TRX','FIL','NEO'})
         self.assertIn(PRICE_URL,SOURCES)
 
     def test_missing_cap_and_impossible_price(self):
@@ -77,3 +84,21 @@ class CoinLoreTests(unittest.TestCase):
         self.assertIsNone(validated_snapshot(data,as_of=self.now+timedelta(hours=2)))
         self.assertIsNone(validated_snapshot(data,as_of=self.synced-timedelta(minutes=1)))
         self.assertEqual(render(dict(market,coinlore=None),{},'ja'),'')
+
+    def test_new_canonical_contract_kind_and_exact_identity(self):
+        payload=self.payload()
+        for symbol in ('SEI','ARB'):
+            verified=IDENTITIES[symbol]
+            row={key:verified[key] for key in ('id','symbol','name','nameid')}
+            row.update(prices={'USD':'1'},market_cap={'USD':'2000'})
+            payload['data'][verified['id']]=row
+        sample=parse(payload,self.acquired.isoformat(),self.now)
+        self.assertEqual(sample['observations']['SEI']['kind'],'native')
+        self.assertEqual(sample['observations']['ARB']['kind'],'canonical_token')
+        self.assertEqual(sample['observations']['ARB']['canonical_contract'],IDENTITIES['ARB']['canonical_contract'])
+        invalid=copy.deepcopy(sample)
+        invalid['observations']['ARB']['canonical_contract']['address']='0xdead'
+        self.assertNotIn('ARB',validated_snapshot(invalid)['observations'])
+        invalid=copy.deepcopy(sample)
+        invalid['observations']['SEI']['kind']='canonical_token'
+        self.assertNotIn('SEI',validated_snapshot(invalid)['observations'])

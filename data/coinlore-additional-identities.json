@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "policy": "Separate native and official-contract identity evidence; each base asset queried by one stable ID only. Never request legacy aliases, duplicate bridges, wrappers or unmatched contract.",
+  "identities": {
+    "SEI": {
+      "id": "100427",
+      "symbol": "SEI",
+      "name": "Sei",
+      "nameid": "sei",
+      "registry_name": "セイ",
+      "provider_website": "https://www.sei.io/",
+      "provider_explorer": "https://sei.explorers.guru/",
+      "provider_platform": null,
+      "provider_contracts": [],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=100427",
+      "protocol_source": "https://docs.sei.io/giga/developers",
+      "protocol_explorer": "https://sei.explorers.guru/",
+      "reviewed_at": "2026-12-26T19:05:53.514981+00:00",
+      "kind": "native",
+      "scope": "native base asset; no token contract requested",
+      "identity_note": "Provider site exact stable ID and L1 mainnet explorer. Giga retains SEI native gas/staking; no new chain."
+    },
+    "KAIA": {
+      "id": "141199",
+      "symbol": "KAIA",
+      "name": "Kaia",
+      "nameid": "kaia",
+      "registry_name": "カイア",
+      "provider_website": "https://www.kaia.io/",
+      "provider_explorer": "https://www.kaiascan.io/",
+      "provider_platform": null,
+      "provider_contracts": [],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=141199",
+      "protocol_source": "https://docs.kaia.io/learn/token-economics/kaia-native-token/",
+      "protocol_explorer": "https://www.kaiascan.io/",
+      "reviewed_at": "2026-12-26T19:05:59.218151+00:00",
+      "kind": "native",
+      "scope": "native base asset; no token contract requested",
+      "identity_note": "Provider Type Coin, correct current Kaia explorer. KLAY/FNSA former assets strictly excluded; do not combine."
+    },
+    "ASTR": {
+      "id": "62661",
+      "symbol": "ASTR",
+      "name": "Astar",
+      "nameid": "astar",
+      "registry_name": "アスター",
+      "provider_website": "https://astar.network/",
+      "provider_explorer": null,
+      "provider_platform": null,
+      "provider_contracts": [],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=62661",
+      "protocol_source": "https://docs.astar.network/docs/learn/astar-tokens/",
+      "protocol_explorer": "https://astar.blockscout.com/",
+      "reviewed_at": "2026-12-26T19:06:02.828853+00:00",
+      "kind": "native",
+      "scope": "native base asset; no token contract requested",
+      "identity_note": "Official native token and explorer; CoinLore page links project docs but lacks explorer. Soneium bridge representations not separate assets."
+    },
+    "ARB": {
+      "id": "93847",
+      "symbol": "ARB",
+      "name": "Arbitrum",
+      "nameid": "arbitrum",
+      "registry_name": "アービトラム",
+      "provider_website": "https://arbitrum.foundation",
+      "provider_explorer": "https://arbiscan.io/token/0x912CE59144191C1204E64559FE8253a0e49E6548",
+      "provider_platform": null,
+      "provider_contracts": [
+        {
+          "chain": "arbitrum",
+          "address": "0x912CE59144191C1204E64559FE8253a0e49E6548"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=93847",
+      "protocol_source": "https://docs.arbitrum.foundation/token-supply",
+      "protocol_explorer": "https://arbiscan.io/token/0x912CE59144191C1204E64559FE8253a0e49E6548",
+      "reviewed_at": "2026-12-26T19:06:14.656740+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "arbitrum",
+        "address": "0x912CE59144191C1204E64559FE8253a0e49E6548"
+      },
+      "identity_note": "Official Arbitrum contract matches CoinLore explorer. ARB governance token, not ETH gas asset."
+    },
+    "OP": {
+      "id": "70497",
+      "symbol": "OP",
+      "name": "Optimism",
+      "nameid": "optimism",
+      "registry_name": "オプティミズム",
+      "provider_website": "https://app.optimism.io/governance",
+      "provider_explorer": "https://optimistic.etherscan.io/token/0x4200000000000000000000000000000000000042",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "optimism",
+          "address": "0x4200000000000000000000000000000000000042"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=70497",
+      "protocol_source": "https://docs.optimism.io/ko/op-mainnet/network-information/op-addresses",
+      "protocol_explorer": "https://optimistic.etherscan.io/token/0x4200000000000000000000000000000000000042",
+      "reviewed_at": "2026-12-26T19:06:20.514872+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "optimism",
+        "address": "0x4200000000000000000000000000000000000042"
+      },
+      "identity_note": "Official GovernanceToken address matches provider explorer target. ERC20 governance, ETH gas; no duplicate bridge token."
+    },
+    "MASK": {
+      "id": "47375",
+      "symbol": "MASK",
+      "name": "Mask Network",
+      "nameid": "mask-network",
+      "registry_name": "マスクネットワーク",
+      "provider_website": "https://www.mask.io",
+      "provider_explorer": "https://etherscan.io/token/0x69af81e73a73b40adf4f3d4223cd9b1ece623074",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x69af81e73a73b40adf4f3d4223cd9b1ece623074"
+        },
+        {
+          "chain": "bsc",
+          "address": "0x2ed9a5c8c13b93955103b9a7c167b67ef4d568a3"
+        },
+        {
+          "chain": "polygon",
+          "address": "0x2b9e7ccdf0f4e5b24757c1e1a80e311e34cb10c7"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=47375",
+      "protocol_source": "https://stake.mask.io/faqs",
+      "protocol_explorer": "https://etherscan.io/token/0x69af81e73a73b40adf4f3d4223cd9b1ece623074",
+      "reviewed_at": "2026-12-26T19:06:23.887758+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x69af81e73a73b40adf4f3d4223cd9b1ece623074"
+      },
+      "identity_note": "Official ETH MASK contract equals provider explorer; no staking/reward contracts."
+    },
+    "JASMY": {
+      "id": "48039",
+      "symbol": "JASMY",
+      "name": "JasmyCoin",
+      "nameid": "jasmycoin",
+      "registry_name": "ジャスミー",
+      "provider_website": "https://www.jasmy.co.jp/en.html",
+      "provider_explorer": "https://etherscan.io/token/0x7420B4b9a0110cdC71fB720908340C03F9Bc03EC",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x7420B4b9a0110cdC71fB720908340C03F9Bc03EC"
+        },
+        {
+          "chain": "ethplorer.io",
+          "address": "0x7420B4b9a0110cdC71fB720908340C03F9Bc03EC"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=48039",
+      "protocol_source": "https://jasmy.global/wp-content/uploads/2024/11/1.Jasmy_Whitepaper-1.pdf#page=18",
+      "protocol_explorer": "https://etherscan.io/token/0x7420B4b9a0110cdC71fB720908340C03F9Bc03EC",
+      "reviewed_at": "2026-12-26T19:06:33.144917+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x7420B4b9a0110cdC71fB720908340C03F9Bc03EC"
+      },
+      "identity_note": "Identical Ethereum contract in official whitepaper and provider explorer. Project-native utility is not base-chain gas asset."
+    },
+    "IMX": {
+      "id": "121593",
+      "symbol": "IMX",
+      "name": "Immutable",
+      "nameid": "immutable-x",
+      "registry_name": "イミュータブル・エックス",
+      "provider_website": "https://www.immutable.com/",
+      "provider_explorer": "https://etherscan.io/token/0xf57e7e7c23978c3caec3c3548e3d615c346e79ff",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0xf57e7e7c23978c3caec3c3548e3d615c346e79ff"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=121593",
+      "protocol_source": "https://devsupport.immutable.com/v1/platform/zkevm/addresses/",
+      "protocol_explorer": "https://etherscan.io/token/0xf57e7e7c23978c3caec3c3548e3d615c346e79ff",
+      "reviewed_at": "2026-12-26T19:06:36.598792+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0xf57e7e7c23978c3caec3c3548e3d615c346e79ff"
+      },
+      "identity_note": "Official Ethereum root IMX equals provider explorer; Immutable X deprecated and asset migrated to Immutable Chain; provider slug immutable-x alone does not authorize legacy network use."
+    },
+    "LPT": {
+      "id": "33433",
+      "symbol": "LPT",
+      "name": "Livepeer",
+      "nameid": "livepeer",
+      "registry_name": "ライブピア",
+      "provider_website": "https://livepeer.org/",
+      "provider_explorer": "https://explorer.livepeer.org/",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x58b6a8a3302369daec383334672404ee733ab239"
+        },
+        {
+          "chain": "ethplorer.io",
+          "address": "0x58b6a8a3302369daec383334672404ee733ab239"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=33433",
+      "protocol_source": "https://docs.livepeer.org/network/reference/contracts",
+      "protocol_explorer": "https://etherscan.io/token/0x58b6a8a3302369daec383334672404ee733ab239",
+      "reviewed_at": "2026-12-26T19:06:39.406897+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x58b6A8A3302369DAEc383334672404Ee733aB239"
+      },
+      "identity_note": "CoinLore explorer links genesis L1 and livepeer official explorer; official L2 Arbitrum 0x289ba1701C2F088cf0faf8B3705246331cB8A839. Use base asset once; no duplicate bridge balances."
+    },
+    "TRB": {
+      "id": "64789",
+      "symbol": "TRB",
+      "name": "Tellor",
+      "nameid": "tellor",
+      "registry_name": "テラー・トリビューツ",
+      "provider_website": "https://tellor.io/",
+      "provider_explorer": "https://etherscan.io/token/0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0",
+      "provider_platform": "80",
+      "provider_contracts": [
+        {
+          "chain": "ethereum",
+          "address": "0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0"
+        },
+        {
+          "chain": "ethplorer.io",
+          "address": "0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0"
+        }
+      ],
+      "provider_details": "https://api.coinlore.net/api/v2/coin/info/?id=64789",
+      "protocol_source": "https://tellor.io/more-about-trb/",
+      "protocol_explorer": "https://etherscan.io/token/0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0",
+      "reviewed_at": "2026-12-26T19:06:47.402070+00:00",
+      "kind": "canonical_token",
+      "scope": "canonical issued token; exact official contract; no bridge or wrapper asset requested",
+      "canonical_contract": {
+        "chain": "ethereum",
+        "address": "0x88df592f8eb5d7bd38bfef7deb0fbc02cf3778a0"
+      },
+      "identity_note": "Official project link points to identical Ethereum token address; official native Tellor protocol asset may also bridge to Tellor chain. No duplicate balances; separate token proof."
+    }
+  }
+}

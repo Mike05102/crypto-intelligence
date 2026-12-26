@@ -43,8 +43,10 @@ def parse(payload,retrieved,now,identities=IDENTITIES):
         volume=metric(row['volume_24h'].get('USD')) if isinstance(row.get('volume_24h'),dict) else None
         change=metric(row.get('percent_change_24h'),minimum=-100)
         observations[symbol]=dict(id=expected['id'],nameid=expected['nameid'],name=expected['name'],
-                                  amount_usd=price,cap_usd=cap,volume_usd_24h=volume,
+                                  kind=expected['kind'],amount_usd=price,cap_usd=cap,volume_usd_24h=volume,
                                   change_24h=change/100 if change is not None else None)
+        if expected['kind']=='canonical_token':
+            observations[symbol]['canonical_contract']=dict(expected['canonical_contract'])
     return dict(version=1,state='observed' if observations else 'not_observed',source_url=PRICE_URL,
                 requested=len(identities),synced_at=meta['synced_at'],retrieved_at=retrieved,
                 observations=observations)

@@ -31,7 +31,9 @@ def validated_snapshot(record, *, as_of=None):
     rows={}
     for symbol,row in record['observations'].items():
         expected=IDENTITIES.get(symbol)
-        if not expected or not isinstance(row,dict) or any(row.get(key)!=expected[key] for key in ('id','name','nameid')):
+        if not expected or not isinstance(row,dict) or any(row.get(key)!=expected[key] for key in ('id','name','nameid','kind')):
+            continue
+        if row.get('canonical_contract')!=expected.get('canonical_contract'):
             continue
         price=row.get('amount_usd')
         if type(price) not in (float,int) or not isfinite(price) or price<=0:
@@ -89,12 +91,12 @@ def render(market,index,language):
     heading='別配信のUSD参考価格・時価総額（CoinLore）' if ja else 'Independent USD reference prices and market caps (CoinLore)'
     status=(f'国内個人口座の現物取扱の公式根拠を確認した{len(eligible)}銘柄のうちID確認済み{len(reviewed)}銘柄。価格{len(rows)}銘柄・時価総額{cap}銘柄を取得。'
             if ja else f'Of {len(eligible)} assets with documented Japan retail spot access, {len(reviewed)} have reviewed provider identities. Prices: {len(rows)}; market caps: {cap}.')
-    note=('CoinLoreの市場集計USD参考値・同期時刻です。国内取引所の約定価格ではありません。既存の24時間騰落ランキング、時価総額、価格、シグナル、研究のデータは変更しません。'
+    note=('CoinLoreの市場集計USD参考値・同期時刻です。基軸資産と公式契約確認済みトークンを区別し、同一資産のブリッジ・旧銘柄は重複計上しません。国内取引所の約定価格ではありません。既存の24時間騰落ランキング、時価総額、価格、シグナル、研究のデータは変更しません。'
           'Alternative.meは同じ銘柄のUSD観測が10分以内の場合のみ併記し、価格差は (CoinLore÷Alternative.me−1)×100。異なる配信の参考値に差があり得ます。'
-          if ja else 'CoinLore global market reference USD values and provider synchronization time are not Japanese executable quotes. '
+          if ja else 'CoinLore global market reference USD values and provider synchronization time are not Japanese executable quotes. Native assets and verified canonical tokens are labeled; bridge copies and legacy tickers are not included as separate assets. '
           'Existing price, market-cap, gainers, signal and research datasets are unchanged. Alternative.me USD prices appear only with a matching asset and observations within ten minutes; '
           'difference = (CoinLore / Alternative.me − 1) × 100. Independent reference feeds can differ.')
-    identity_map = escape(json.dumps({symbol:[IDENTITIES[symbol]['id'],IDENTITIES[symbol]['nameid'],IDENTITIES[symbol]['name']]
+    identity_map = escape(json.dumps({symbol:[IDENTITIES[symbol]['id'],IDENTITIES[symbol]['nameid'],IDENTITIES[symbol]['name'],IDENTITIES[symbol]['kind'],IDENTITIES[symbol].get('canonical_contract')]
                                       for symbol in reviewed},ensure_ascii=False,separators=(',', ':')),quote=True)
     synced_marker = escape(source['synced_at'] if source else '',quote=True)
     header=(f'<section id="coinlore-comparison" aria-labelledby="coinlore-title" data-identities="{identity_map}" '
@@ -116,8 +118,9 @@ def render(market,index,language):
             if alt is not None:
                 diff=(row['amount_usd']/alt-1)*100
                 alt_label += f'<br><small>{timestamp(alt_time,language)} · {diff:+.2f}%</small>'
+            category=('基軸資産' if ja else 'Native asset') if row['kind']=='native' else ('正規契約トークン' if ja else 'Canonical token')
             entries.append(f'<tr data-coinlore-id="{escape(row["id"],quote=True)}" data-coinlore-symbol="{escape(symbol,quote=True)}">'
-                           f'<th scope="row">{href("https://www.coinlore.com/coin/"+row["nameid"],symbol)}</th>'
+                           f'<th scope="row">{href("https://www.coinlore.com/coin/"+row["nameid"],symbol)}<br><small>{escape(category)}</small></th>'
                            f'<td>{money(row["amount_usd"])}<br><small>{escape(change_label)}</small></td>'
                            f'<td>{alt_label}</td><td>{money(row.get("cap_usd"))}</td></tr>')
     else:
