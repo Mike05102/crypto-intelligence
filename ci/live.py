@@ -18,6 +18,7 @@ from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
+from ci.return_windows import report as return_windows_report
 from ci.coinlore_view import render as coinlore_render
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
@@ -349,6 +350,9 @@ def verify(revision):
         activity=activity_price_report(market,language)
         if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
             raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')
+        windows=return_windows_report(market,language)
+        if (windows and windows not in page) or (not windows and 'id="return-windows"' in page):
+            raise ValueError(f'Published return windows differ from aligned daily observations on {route}')
     for language,page in entry_pages.items():
         secondary=coinlore_render(market,{},language)
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):

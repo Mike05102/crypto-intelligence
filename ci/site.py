@@ -23,6 +23,7 @@ from ci.coinlore_view import render as coinlore_render
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
+from ci.return_windows import report as return_windows_report
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -595,6 +596,8 @@ def metadata(output, registry=None, *, market=None):
                 reports += [(PRICE_MOVE_PAGES[language] + '#market-comovement', 'Crypto market comovement' if english else '仮想通貨の市場連動性・同時下落')]
             if PRICE_MOVE_PAGES[language] in search_paths and activity_price_report(market,language):
                 reports += [(PRICE_MOVE_PAGES[language] + '#activity-price','Activity ratios and price direction' if english else '出来高比と価格方向の比較')]
+            if PRICE_MOVE_PAGES[language] in search_paths and return_windows_report(market,language):
+                reports += [(PRICE_MOVE_PAGES[language] + '#return-windows','7-, 30- and 60-day returns' if english else '仮想通貨の7日・30日・60日騰落率')]
             if PRICE_MOVE_PAGES[language] in search_paths and market.get('signals', {}).get('coverage_path'):
                 reports += [(PRICE_MOVE_PAGES[language] + '#current-rule-coverage', 'Recent assessment coverage' if english else '直近のシグナル判定範囲'),
                             ('/signal-evidence.csv', 'Asset-by-rule evidence (CSV)' if english else '全銘柄・条件別の判定データ（CSV）')]
@@ -610,6 +613,8 @@ def metadata(output, registry=None, *, market=None):
                         'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
             reading = [(url, label) for url, label in reading if url in search_paths]
             reading.insert(0, ('#market-basics', 'How to read the price table' if english else '価格一覧の見方・用語'))
+            if return_windows_report(market,language):
+                reading.append((PRICE_MOVE_PAGES[language]+'#return-windows','7-, 30- and 60-day historical returns' if english else '7日・30日・60日騰落率の比較'))
             if reading:
                 content = content.replace('<!-- market-reading-links -->',
                     '<p class="market-meta">' + ' · '.join(href(url, label) for url, label in reading) + '</p>')

@@ -725,6 +725,22 @@ try {
         assert(await activity.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         await activity.locator('summary').click();
       }
+      const windows = page.locator('#return-windows');
+      if (await windows.count()) {
+        const n=Number(await windows.locator('[data-return-window-count]').getAttribute('data-return-window-count'));
+        assert(n>=10);assert.equal(await windows.locator('tbody tr').count(),n);
+        await windows.locator('summary').click();
+        await windows.locator('#return-windows-filter').waitFor();
+        const symbol=await windows.locator('tbody tr').first().getAttribute('data-return-window-symbol');
+        await windows.locator('#return-windows-query').fill(symbol);
+        assert(await windows.locator('tbody tr[data-return-window-symbol="'+symbol+'"]').isVisible());
+        await windows.locator('#return-windows-query').fill('NOT-A-CRYPTO-ASSET-123');
+        assert.equal(await windows.locator('tbody tr:visible').count(),0);
+        await windows.locator('#return-windows-query').fill('');
+        assert.equal(await windows.locator('tbody tr:visible').count(),n);
+        assert(await windows.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        await windows.locator('summary').click();
+      }
       const recovery = page.locator('#recovery-holdout-evidence');
       if (await recovery.count()) {
         assert(await recovery.isVisible());

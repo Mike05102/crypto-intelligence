@@ -3,7 +3,7 @@ export function matchesDrawdown(query, name) {
   return normalize(query).split(/\s+/).filter(Boolean).every(term=>normalize(name).includes(term));
 }
 
-if (typeof document !== 'undefined') for (const kind of ['drawdown','market-comovement','activity-price']) {
+if (typeof document !== 'undefined') for (const kind of ['drawdown','market-comovement','activity-price','return-windows']) {
   const filter = document.getElementById(kind+'-filter');
   const input = document.getElementById(kind+'-query');
   const count = document.getElementById(kind+'-count');
