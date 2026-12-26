@@ -68,3 +68,7 @@ The asset guide directory compares representative utility, consensus, and supply
 トップページには、保存時点のBTC参考円価格観測・比較可能な24時間騰落観測の対象数・ニュース取得確認時刻を別々に明示します。現在価格や記事発表時刻とは区別しています。既存の根拠付き調査へのリンクを「今日の市場」「国内現物取扱」「過去の検証」「銘柄・技術」に整理し、既存ランキングへのリンクは正規ホームからのフラグメントに統一します。旧クエリ付きURLは互換を維持し、正規URLを増やしません。
 
 The homepage separates saved BTC indicative-price observations, the comparable 24-hour return sample and the news-check timestamp. Existing research is organized by market, access, history and asset questions. Ranking links use the canonical home route plus its fragment; old query links remain compatible without creating more canonical pages.
+
+### 別配信のUSD参考値 / Independent USD references
+
+CoinLore API v2 は商用無料・出典表示条件に基づき、明示した正規ネイティブIDだけを一括取得します。国内現物取扱の公式資料確認済みとの共通部分を別表にし、同期時刻と取得時刻、価格・時価総額の実測件数を表示。Alternative.meとの価格差は同一USD・同一銘柄・10分以内の時刻でのみ計算。CoinLoreを既存の市場価格・シグナル・研究・ランキングに混ぜません。適格な実観測が取得できた時だけ別表を公開し、取得できない場合は空の比較表を表示しません。

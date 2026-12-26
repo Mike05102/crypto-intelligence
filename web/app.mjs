@@ -1,4 +1,5 @@
 import {coverageReason} from './market-data.mjs';
+import {updateCoinlore} from './coinlore-view.mjs';
 import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
@@ -227,6 +228,8 @@ function render(market, openingTickers, initialDirect) {
     for (const [symbol, quote] of Object.entries(directTickers)) {
       if (!breadthTickers[symbol] || Date.parse(quote.time) >= Date.parse(breadthTickers[symbol].time)) breadthTickers[symbol] = quote;
     }
+    // Independent source display: never feed CoinLore into rankings, primary quotes or research.
+    if (!$('home').hidden) updateCoinlore($('coinlore-comparison'),liveMarket?.coinlore,hourlyTickers(),!english);
     const breadth = marketBreadth(breadthTickers, retailGainers, now);
     if (breadth && (!recentBreadth || breadth.end >= recentBreadth.end)) recentBreadth = breadth;
     if (recentBreadth && !$('home').hidden) {

@@ -56,3 +56,17 @@ const {matchesDrawdown} = await import('../web/drawdown-filter.mjs');
 assert(matchesDrawdown('ＥＴＨ イーサ','ETH イーサリアム'));
 assert(!matchesDrawdown('XRP','ETH イーサリアム'));
 assert(matchesDrawdown('','BTC ビットコイン'));
+
+// Secondary quote source cannot populate or change primary ticker records.
+const {checkedCoinlore,comparableAlternate}=await import('../web/coinlore-view.mjs');
+const verified={BTC:['90','bitcoin','Bitcoin']};
+const syncedAt='2026-12-26T12:00:00Z';
+const secondary={version:1,state:'observed',source_url:'https://example.com/verified',synced_at:syncedAt,
+  retrieved_at:'2026-12-26T12:02:00Z',
+  observations:{BTC:{id:'90',nameid:'bitcoin',name:'Bitcoin',amount_usd:100},ETH:{id:'80',nameid:'ethereum',name:'Ethereum',amount_usd:90}}};
+assert.deepEqual(checkedCoinlore(secondary,verified,secondary.source_url).rows.map(x=>x[0]),['BTC']);
+assert.equal(checkedCoinlore({...secondary,source_url:'https://wrong.invalid'},verified,secondary.source_url),null);
+assert.equal(checkedCoinlore(secondary,verified,secondary.source_url,Date.parse('2026-12-26T14:00:00Z')),null);
+assert.equal(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:49:00Z',retrieved_at:syncedAt},Date.parse(syncedAt)),null);
+assert(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:59:00Z',retrieved_at:syncedAt},Date.parse(syncedAt)));
+console.log('Independent market reference identity and time gates verified');

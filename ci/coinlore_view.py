@@ -1,0 +1,131 @@
+"""Separate comparative market reference, with original provider clocks."""
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+import json
+from html import escape
+from math import isfinite
+
+from ci.briefing import href, spot_symbols, timestamp
+from ci.coinlore_identity import CREDIT, DOCS, IDENTITIES, PRICE_URL
+from ci.sources import MARKET_TICKERS
+
+MAX_SKEW = timedelta(minutes=10)
+
+
+def validated_snapshot(record, *, as_of=None):
+    if (not isinstance(record,dict) or record.get('version') != 1
+            or record.get('source_url') != PRICE_URL or record.get('requested') != len(IDENTITIES)
+            or record.get('state') != 'observed'):
+        return None
+    try:
+        synced=datetime.fromisoformat(record['synced_at'])
+        retrieved=datetime.fromisoformat(record['retrieved_at'])
+        if synced.tzinfo is None or retrieved.tzinfo is None or not synced <= retrieved <= synced+timedelta(hours=1):
+            return None
+        if as_of is not None and not as_of-timedelta(hours=1)<=synced<=retrieved<=as_of:
+            return None
+        if not isinstance(record.get('observations'),dict):
+            return None
+    except (TypeError,ValueError,KeyError):
+        return None
+    rows={}
+    for symbol,row in record['observations'].items():
+        expected=IDENTITIES.get(symbol)
+        if not expected or not isinstance(row,dict) or any(row.get(key)!=expected[key] for key in ('id','name','nameid')):
+            continue
+        price=row.get('amount_usd')
+        if type(price) not in (float,int) or not isfinite(price) or price<=0:
+            continue
+        clean=dict(row)
+        for key in ('cap_usd','volume_usd_24h','change_24h'):
+            value=clean.get(key)
+            if (type(value) not in (float,int) or not isfinite(value)
+                    or (key=='cap_usd' and value<=0) or (key=='volume_usd_24h' and value<0)
+                    or (key=='change_24h' and value<-1)):
+                clean[key]=None
+        rows[symbol]=clean
+    return dict(record,observations=rows) if rows else None
+
+
+def choose_snapshot(market,index):
+    built=datetime.fromisoformat(market['built_at']) if market.get('built_at') else None
+    # Static page has a fixed data clock. Do not promote an old snapshot or
+    # one retrieved after that build to the published comparison. The
+    # existing hourly browser feed can update a valid panel independently.
+    return validated_snapshot(market.get('coinlore'),as_of=built)
+
+
+def comparable_alt(quote,synced):
+    try:
+        value=quote['amount_usd']
+        observed=datetime.fromisoformat(quote['time'])
+        retrieved=datetime.fromisoformat(quote['retrieved_at'])
+        if (quote.get('source_url')==MARKET_TICKERS and type(value) in (float,int)
+                and isfinite(value) and value>0 and observed <= retrieved
+                and abs(observed-synced)<=MAX_SKEW):
+            return value,quote['time']
+    except (KeyError,TypeError,ValueError,OverflowError):
+        pass
+    return None,None
+
+
+def money(v):
+    return ('\u2014' if type(v) not in (float,int) or not isfinite(v) or v<0 else
+            '$'+format(Decimal(format(v,'.6g')),',f'))
+
+
+def render(market,index,language):
+    ja=language=='ja'
+    source=choose_snapshot(market,index)
+    eligible=spot_symbols(market['registry']['venue_notices'])
+    reviewed=sorted(eligible & IDENTITIES.keys())
+    rows={symbol:row for symbol,row in (source['observations'].items() if source else ())
+          if symbol in reviewed}
+    # Do not create an empty or speculative consumer-facing panel. A valid
+    # actual source observation is required for this separate comparison.
+    if not rows:
+        return ''
+    cap=sum(type(r.get('cap_usd')) in (float,int) and isfinite(r['cap_usd']) and r['cap_usd']>0 for r in rows.values())
+    heading='別配信のUSD参考価格・時価総額（CoinLore）' if ja else 'Independent USD reference prices and market caps (CoinLore)'
+    status=(f'国内個人口座の現物取扱の公式根拠を確認した{len(eligible)}銘柄のうちID確認済み{len(reviewed)}銘柄。価格{len(rows)}銘柄・時価総額{cap}銘柄を取得。'
+            if ja else f'Of {len(eligible)} assets with documented Japan retail spot access, {len(reviewed)} have reviewed provider identities. Prices: {len(rows)}; market caps: {cap}.')
+    note=('CoinLoreの市場集計USD参考値・同期時刻です。国内取引所の約定価格ではありません。既存の24時間騰落ランキング、時価総額、価格、シグナル、研究のデータは変更しません。'
+          'Alternative.meは同じ銘柄のUSD観測が10分以内の場合のみ併記し、価格差は (CoinLore÷Alternative.me−1)×100。異なる配信の参考値に差があり得ます。'
+          if ja else 'CoinLore global market reference USD values and provider synchronization time are not Japanese executable quotes. '
+          'Existing price, market-cap, gainers, signal and research datasets are unchanged. Alternative.me USD prices appear only with a matching asset and observations within ten minutes; '
+          'difference = (CoinLore / Alternative.me − 1) × 100. Independent reference feeds can differ.')
+    identity_map = escape(json.dumps({symbol:[IDENTITIES[symbol]['id'],IDENTITIES[symbol]['nameid'],IDENTITIES[symbol]['name']]
+                                      for symbol in reviewed},ensure_ascii=False,separators=(',', ':')),quote=True)
+    synced_marker = escape(source['synced_at'] if source else '',quote=True)
+    header=(f'<section id="coinlore-comparison" aria-labelledby="coinlore-title" data-identities="{identity_map}" '
+            f'data-source-url="{escape(PRICE_URL,quote=True)}" data-synced-at="{synced_marker}"><h3 id="coinlore-title">{heading}</h3>'
+            f'<p id="coinlore-coverage" data-eligible="{len(eligible)}" data-reviewed="{len(reviewed)}" data-observed="{len(rows)}" class="market-meta">{escape(status)}</p>'
+            f'<p class="market-meta">{href(CREDIT,"Data provided by CoinLore")} · {href(DOCS,"API・利用条件" if ja else "API and terms")}</p>')
+    timing = ''
+    entries=[]
+    if source and rows:
+        synced=datetime.fromisoformat(source['synced_at'])
+        timing=(f'<p id="coinlore-timing" class="market-meta">{"保存済データの同期" if ja else "Saved snapshot synced"} '
+                f'{timestamp(source["synced_at"],language)} · {"取得" if ja else "Retrieved"} {timestamp(source["retrieved_at"],language)}</p>')
+        alternatives=market.get('latest_tickers',{})
+        for symbol,row in sorted(rows.items()):
+            alt,alt_time=comparable_alt(alternatives.get(symbol,{}),synced)
+            change=row.get('change_24h')
+            change_label=f' · 24h {change:+.2%}' if type(change) in (float,int) and isfinite(change) else ''
+            alt_label=money(alt)
+            if alt is not None:
+                diff=(row['amount_usd']/alt-1)*100
+                alt_label += f'<br><small>{timestamp(alt_time,language)} · {diff:+.2f}%</small>'
+            entries.append(f'<tr data-coinlore-id="{escape(row["id"],quote=True)}" data-coinlore-symbol="{escape(symbol,quote=True)}">'
+                           f'<th scope="row">{href("https://www.coinlore.com/coin/"+row["nameid"],symbol)}</th>'
+                           f'<td>{money(row["amount_usd"])}<br><small>{escape(change_label)}</small></td>'
+                           f'<td>{alt_label}</td><td>{money(row.get("cap_usd"))}</td></tr>')
+    else:
+        timing='<p id="coinlore-timing" class="market-meta">'+('CoinLoreの適格観測は現在未取得です。' if ja else 'No eligible CoinLore observation collected.')+'</p>'
+    labels=('銘柄','CoinLore USD / 24h','Alternative.me USD / 差','CoinLore時価総額USD') if ja else (
+        'Asset','CoinLore USD / 24h','Alternative.me USD / difference','CoinLore market cap USD')
+    table=('<table id="coinlore-table" class="search-report-table"><thead><tr>'
+           +''.join(f'<th scope="col">{escape(s)}</th>' for s in labels)
+           +'</tr></thead><tbody>'+''.join(entries)+'</tbody></table>') if entries else ''
+    summary='価格の別配信比較を見る' if ja else 'Open independent-price comparison'
+    return header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p>{table}</details></section>'

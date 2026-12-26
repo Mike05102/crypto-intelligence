@@ -128,3 +128,7 @@
 Bitminer.ioのCC BY 4.0の執行記録から、米司法省の公表日と一次資料へのリンクを取得する。日英ニュースでは公表日と出典を表示し、Bitminer.ioをリンク付きで明示する。カレンダー日付は時刻付き速報や60分指標に含めない。Bitcoin Optechの特別号は既存のMITライセンスのフィードから収録し、技術報告の公表日を表示する。 [Bitminer.ioの利用条件](https://bitminer.io/standards/) · [Bitcoin Optech](https://bitcoinops.org/en/about/)
 
 Strategyの臨時報告書は、定刻実行で403を記録した旧EDGARフィードに代えて、SECが公開する提出履歴APIを取得する。EDGARの受理時刻、提出番号、対象項目、公式リンクを使う。12月14日の購入に関する独自要約は提出書類で確認。 [SECの提出履歴API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
+
+### CoinLore v2 (independent native-asset reference panel)
+
+Official documentation: https://www.coinlore.com/cryptocurrency-data-api reviewed 2026-12-27. Personal and commercial use is free with visible attribution; no account or API key. A single batched ID request (under the 100-ID limit) runs with existing market builds and the regular official-news refresh. The site shows provider synchronization and retrieval times and links visibly to https://www.coinlore.com/. Only audited stable native IDs/names/slugs are accepted (see `data/coinlore-native-identities.json` with provider details and official protocol evidence); ambiguous symbols, unconfirmed token identities and migrations are excluded. Associated wrapped contracts are not requested. This panel does not change or substitute for existing price, market-cap, signal, or historical research sources. Data is indicative global USD, not executable Japanese exchange prices.

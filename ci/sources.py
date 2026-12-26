@@ -522,3 +522,11 @@ SOURCES[ETH_MEETINGS] = dict(publisher='Ethereum core developers', title='Ethere
     terms='https://github.com/ethereum/pm/blob/master/LICENSE', license='CC BY-SA 3.0 for repository materials',
     reviewed_at='2026-12-14', attribution='https://github.com/ethereum/pm',
     scope='Meeting publication timestamps and links, and independent descriptions of agenda topics. Agenda text and third-party materials excluded.')
+
+# Explicitly reviewed native asset IDs. This secondary source remains separate
+# from the existing market prices, caps, signals and historical studies.
+from ci.coinlore_identity import PRICE_URL as COINLORE_PRICE, DOCS as COINLORE_DOCS, CREDIT as COINLORE_CREDIT
+SOURCES[COINLORE_PRICE] = dict(publisher='CoinLore', title='Native-asset indicative USD price and market-cap comparison',
+    terms=COINLORE_DOCS, attribution=COINLORE_CREDIT, license='Free personal/commercial use with visible attribution',
+    reviewed_at='2026-12-27',
+    scope='Only exact reviewed base-asset IDs, names, symbols and slugs; separately labeled reference USD observations and source synchronization time. Never substituted into existing price, cap, signal or research datasets.')

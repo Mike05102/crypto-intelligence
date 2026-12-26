@@ -17,6 +17,7 @@ from ci.asset_pages import CORE_NAMES, catalog as guide_catalog
 from ci.briefing import hourly_post_material, name_map, spot_symbols
 from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
+from ci import coinlore
 from ci.news import MARKET_BRIEFINGS, parse_releases
 from ci.news_context import EXPLAINERS, asset_matcher, explanation
 from ci.outreach import top3_posts
@@ -688,7 +689,8 @@ def market_readings(now, previous, inbox=None):
     cutoff = (now - timedelta(days=7)).isoformat()
     return dict(feed=audit['feeds']['live']['state'], price={s:q for s,q in prices.items() if q['time'] >= cutoff},
                 volume={s:q for s,q in turnover.items() if q['time'] >= cutoff},
-                table=collect_market_table(previous.get('table', {}), rates, cutoff))
+                table=collect_market_table(previous.get('table', {}), rates, cutoff),
+                coinlore=coinlore.collect())
 
 
 def workflow_fetch(url, ttl):

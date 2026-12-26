@@ -19,6 +19,7 @@ from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, w
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
 from ci.reader_hub import research_hub, summary as reader_observations
+from ci.coinlore_view import render as coinlore_render
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
@@ -573,6 +574,7 @@ def metadata(output, registry=None, *, market=None):
                 '<div id="market-table">' + price_fallback(market, language, slugs) + '</div>')
             content = content.replace('<div id="market-breadth-data"></div>',
                 '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
+            content = content.replace('<!-- coinlore-comparison -->',coinlore_render(market,index,language))
             content = content.replace('<!-- market-observation-summary -->',reader_observations(market,index,language))
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]

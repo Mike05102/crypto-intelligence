@@ -520,3 +520,9 @@
 .reader-hub ul.search-reports { display:grid; gap:.1rem; margin:.3rem 0; }
 .reader-hub .search-reports a { overflow-wrap:anywhere; min-height:36px; }
 @media(max-width:680px) { .reader-hub { grid-template-columns:minmax(0,1fr); } }
+
+#coinlore-comparison { border:1px solid var(--line); border-radius:.5rem; padding:.55rem .65rem; margin:.7rem 0; }
+#coinlore-comparison h3 { margin:0 0 .35rem; font-size:1rem; }
+#coinlore-comparison details summary { cursor:pointer; min-height:36px; padding:.4rem 0; }
+#coinlore-table th:first-child { width:19%; }
+#coinlore-table th,#coinlore-table td { overflow-wrap:anywhere; font-size:.83rem; padding:.4rem .2rem; }

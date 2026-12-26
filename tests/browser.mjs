@@ -87,6 +87,23 @@ try {
     assert.equal(await hub.locator('a[href*="?view=rankings"]').count(),0);
     assert.equal(await hub.locator('a[href="#market-breadth"]').count(),1);
     assert.equal(await hub.locator('a[href="/assets/#asset-purpose-compare"]').count(),1);
+    const secondary = page.locator('#coinlore-comparison');
+    if (await secondary.count()) {
+    assert(await secondary.isVisible());
+    assert.equal(await secondary.locator('a[href="https://www.coinlore.com/"]').count(),1);
+    const coverageSecondary = secondary.locator('#coinlore-coverage');
+    const measuredSecondary = Number(await coverageSecondary.getAttribute('data-observed'));
+    const reviewedSecondary = Number(await coverageSecondary.getAttribute('data-reviewed'));
+    assert(measuredSecondary <= reviewedSecondary && reviewedSecondary > 0);
+    assert.equal(await secondary.locator('#coinlore-table tbody tr').count(),measuredSecondary);
+    if (measuredSecondary) {
+      await secondary.locator('#coinlore-details summary').click();
+      assert(await secondary.locator('#coinlore-table').isVisible());
+      assert.equal(await secondary.locator('#coinlore-timing time').count(),2);
+      assert(await secondary.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await secondary.locator('#coinlore-details summary').click();
+    }
+    }
     const savedObservations = page.locator('#market-observation-summary');
     if (await savedObservations.count()) {
       const moments = await savedObservations.locator('time').evaluateAll(rows=>rows.map(row=>Date.parse(row.dateTime)));

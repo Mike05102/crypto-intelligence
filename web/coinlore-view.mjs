@@ -1,0 +1,62 @@
+// Secondary provider only: no mutation of primary market data or signal inputs.
+export function comparableAlternate(row, synced) {
+  const t=Date.parse(row?.time), retrieved=Date.parse(row?.retrieved_at);
+  return row?.source_url==='https://api.alternative.me/v2/ticker/?limit=0'
+    && Number.isFinite(row.amount_usd) && row.amount_usd>0 && t<=retrieved
+    && Math.abs(t-synced)<=600000 ? row : null;
+}
+
+export function checkedCoinlore(snapshot, identities, source, asOf) {
+  if (snapshot?.version!==1 || snapshot?.state!=='observed' || snapshot?.source_url!==source) return null;
+  const synced=Date.parse(snapshot.synced_at), retrieved=Date.parse(snapshot.retrieved_at);
+  if (!Number.isFinite(synced) || !Number.isFinite(retrieved) || retrieved<synced || retrieved-synced>3600000) return null;
+  if (Number.isFinite(asOf) && (synced<asOf-3600000 || retrieved>asOf)) return null;
+  const rows=Object.entries(snapshot.observations ?? {}).filter(([symbol,row]) => {
+    const expected=identities[symbol];
+    return expected && row?.id===expected[0] && row.nameid===expected[1] && row.name===expected[2]
+      && Number.isFinite(row.amount_usd) && row.amount_usd>0;
+  }).sort(([a],[b])=>a.localeCompare(b));
+  return rows.length ? {synced,retrieved,rows} : null;
+}
+
+export function updateCoinlore(host, snapshot, alternative, ja) {
+  if (!host) return;
+  const identities=JSON.parse(host.dataset.identities);
+  const sample=checkedCoinlore(snapshot,identities,host.dataset.sourceUrl,Date.now());
+  if (!sample || sample.synced<=(Date.parse(host.dataset.syncedAt)||0)) return;
+  const coverage=host.querySelector('#coinlore-coverage');
+  const capCount=sample.rows.filter(([,r])=>Number.isFinite(r.cap_usd)&&r.cap_usd>0).length;
+  coverage.dataset.observed=sample.rows.length;
+  const count=coverage.dataset.eligible, reviewed=Object.keys(identities).length;
+  coverage.textContent=ja
+    ? '国内個人口座の現物取扱の公式根拠を確認した'+count+'銘柄のうちID確認済み'+reviewed+'銘柄。価格'+sample.rows.length+'銘柄・時価総額'+capCount+'銘柄を取得。'
+    : 'Of '+count+' assets with documented Japan retail spot access, '+reviewed+' have reviewed provider identities. Prices: '+sample.rows.length+'; market caps: '+capCount+'.';
+  const stamp=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(ms)+' JST';
+  const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
+  const time=node('time',stamp(sample.synced));time.dateTime=snapshot.synced_at;
+  const received=node('time',stamp(sample.retrieved));received.dateTime=snapshot.retrieved_at;
+  host.querySelector('#coinlore-timing').replaceChildren(ja?'保存済データの同期 ':'Saved snapshot synced ',time,' · '+(ja?'取得 ':'Retrieved '),received);
+  const details=host.querySelector('#coinlore-details');
+  const table=node('table','');table.id='coinlore-table';table.className='search-report-table';
+  const headers=ja?['銘柄','CoinLore USD / 24h','Alternative.me USD / 差','CoinLore時価総額USD']
+    :['Asset','CoinLore USD / 24h','Alternative.me USD / difference','CoinLore market cap USD'];
+  const head=node('thead',''),tr=node('tr','');for(const label of headers){const th=node('th',label);th.scope='col';tr.append(th);}head.append(tr);table.append(head);
+  const tbody=node('tbody','');
+  const money=v=>Number.isFinite(v)&&v>=0?'$'+new Intl.NumberFormat('en-US',{maximumSignificantDigits:6}).format(v):'—';
+  const signed=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
+  for(const [symbol,row] of sample.rows){
+    const tr=node('tr','');tr.dataset.coinloreId=row.id;tr.dataset.coinloreSymbol=symbol;
+    const th=node('th',''),link=node('a',symbol);th.scope='row';
+    link.href='https://www.coinlore.com/coin/'+encodeURIComponent(row.nameid);th.append(link);
+    const price=node('td',money(row.amount_usd));
+    if(Number.isFinite(row.change_24h)&&row.change_24h>=-1){price.append(node('br',''),node('small','24h '+signed(row.change_24h*100)));}
+    const alt=comparableAlternate(alternative[symbol],sample.synced);
+    const compare=node('td',money(alt?.amount_usd));
+    if(alt) compare.append(node('br',''),node('small',stamp(Date.parse(alt.time))+' · '+signed((row.amount_usd/alt.amount_usd-1)*100)));
+    tr.append(th,price,compare,node('td',money(Number.isFinite(row.cap_usd)&&row.cap_usd>0?row.cap_usd:null)));tbody.append(tr);
+  }
+  table.append(tbody);
+  const prior=details.querySelector('#coinlore-table');
+  if(prior)prior.replaceWith(table);else details.append(table);
+  host.dataset.syncedAt=snapshot.synced_at;
+}
