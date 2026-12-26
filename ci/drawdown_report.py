@@ -24,13 +24,13 @@ def path_metrics(prices):
     return metrics if all(isfinite(value) for value in metrics.values()) else None
 
 
-def select_window(market):
+def select_window(market, *, days=DAYS, include_prices=False):
     """Use a fixed cutoff two UTC boundaries before the build day, not best returns."""
     now = datetime.fromisoformat(market['built_at'])
     if now.tzinfo is None:
         return None
     end = int(now.timestamp()) // DAY * DAY - FINAL_LAG_DAYS * DAY
-    start = end - DAYS * DAY
+    start = end - days * DAY
     required = range(start,end+1,DAY)
     eligible = spot_symbols(market['registry']['venue_notices'])
     result = []
@@ -58,9 +58,15 @@ def select_window(market):
                     duplicate = True
                     break
                 closes[day] = row['close']
-            if duplicate or len(closes) != DAYS + 1:
+            if duplicate or len(closes) != days + 1:
                 continue
-            metrics = path_metrics([closes[day] for day in required])
+            prices = [closes[day] for day in required]
+            if include_prices:
+                if any(type(p) not in (float,int) or not isfinite(p) or p<=0 for p in prices):
+                    continue
+                metrics = dict(prices=prices)
+            else:
+                metrics = path_metrics(prices)
             if metrics is not None:
                 result.append(dict(symbol=symbol, attribution=source['attribution'],
                                    retrieved_at=series['retrieved_at'], **metrics))

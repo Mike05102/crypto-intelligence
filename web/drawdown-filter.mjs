@@ -3,18 +3,18 @@ export function matchesDrawdown(query, name) {
   return normalize(query).split(/\s+/).filter(Boolean).every(term=>normalize(name).includes(term));
 }
 
-if (typeof document !== 'undefined') {
-  const filter = document.getElementById('drawdown-filter');
-  const input = document.getElementById('drawdown-query');
-  const count = document.getElementById('drawdown-count');
-  const table = document.getElementById('drawdown-table');
+if (typeof document !== 'undefined') for (const kind of ['drawdown','market-comovement']) {
+  const filter = document.getElementById(kind+'-filter');
+  const input = document.getElementById(kind+'-query');
+  const count = document.getElementById(kind+'-count');
+  const table = document.getElementById(kind+'-table');
   if (filter && input && count && table) {
     const rows = [...table.querySelectorAll('tbody tr')];
     const ja = document.documentElement.lang === 'ja';
     function update() {
       let shown = 0;
       for (const row of rows) {
-        row.hidden = !matchesDrawdown(input.value,row.dataset.drawdownName);
+        row.hidden = !matchesDrawdown(input.value,row.getAttribute('data-'+kind+'-name'));
         if (!row.hidden) shown++;
       }
       count.textContent = ja ? shown+' / '+rows.length+' 銘柄' : shown+' of '+rows.length+' assets';

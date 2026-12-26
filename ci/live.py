@@ -16,6 +16,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example
 from ci.market_topics import QUANTUM
+from ci.market_comovement import comovement_report
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence)
@@ -338,6 +339,11 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    for language, route in PRICE_MOVE_PAGES.items():
+        report = comovement_report(market,language)
+        page = get(route,revision).decode('utf-8')
+        if (report and report not in page) or (not report and 'id="market-comovement"' in page):
+            raise ValueError(f'Published market comovement differs from eligible observations on {route}')
     for language, page in entry_pages.items():
         expected = market_cap_example(market, language)
         if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):
