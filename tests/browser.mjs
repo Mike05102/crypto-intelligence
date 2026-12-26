@@ -741,6 +741,22 @@ try {
         assert(await windows.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         await windows.locator('summary').click();
       }
+      const volatility = page.locator('#volatility');
+      if (await volatility.count()) {
+        const n=Number(await volatility.locator('[data-volatility-count]').getAttribute('data-volatility-count'));
+        assert(n>=10);assert.equal(await volatility.locator('tbody tr').count(),n);
+        await volatility.locator('summary').click();
+        await volatility.locator('#volatility-filter').waitFor();
+        const symbol=await volatility.locator('tbody tr').first().getAttribute('data-volatility-symbol');
+        await volatility.locator('#volatility-query').fill(symbol);
+        assert(await volatility.locator('tbody tr[data-volatility-symbol="'+symbol+'"]').isVisible());
+        await volatility.locator('#volatility-query').fill('NOT-A-CRYPTO-ASSET-123');
+        assert.equal(await volatility.locator('tbody tr:visible').count(),0);
+        await volatility.locator('#volatility-query').fill('');
+        assert.equal(await volatility.locator('tbody tr:visible').count(),n);
+        assert(await volatility.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        await volatility.locator('summary').click();
+      }
       const recovery = page.locator('#recovery-holdout-evidence');
       if (await recovery.count()) {
         assert(await recovery.isVisible());
