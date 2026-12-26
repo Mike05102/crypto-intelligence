@@ -50,3 +50,9 @@ We retain up to 90 observed closed UTC days of the approved free CryptoKeyhole p
 国内個人口座で公式資料の現物取扱を確認した銘柄を対象に、Alternative.meの米ドル建て24時間変化率を集計します。同一データ元・最新観測から10分以内・集計時の1時間以内で10銘柄以上の同時点比較のみ表示し、対象総数と実測数を併記します。横ばいは±0.01%以内、BTCとの差はBTCの騰落率 − 対象中央値（ポイント）。全世界市場や値動きの原因とはみなしません。再取得できない時は取得済みの観測時刻を明示します。
 
 Market breadth uses the same USD 24-hour return source and documented domestic spot universe, with a ten-minute observation window, minimum ten observations, one-hour calculation freshness, exact coverage counts, a ±0.01% flat band, and BTC minus median in percentage points. Saved observations retain their original timestamps and are never represented as fresh market readings.
+
+### 同一30日間の最大下落率 / Historical 30-day drawdown
+
+国内の現物取扱確認銘柄について、CryptoKeyholeの許諾済USD日足終値31日分が同じ期間に揃う場合だけ、30日騰落率・高値からその後の安値までの最大下落率・期間末の終値から期間内最高値へ戻るための必要上昇率を比較します。計算窓の終端はUTC日界の2日前を固定。欠損補完、保存チャート、日中高安、他のデータ元は使わず、予測や売買推奨ではありません。
+
+The historical report compares identical 30-day windows (31 daily closes) with an end fixed two UTC boundaries before the build date. Maximum drawdown respects time order; recovery is the gain from the final close to the window's highest close. It uses licensed primary USD history only and is neither a forecast nor a trade recommendation.

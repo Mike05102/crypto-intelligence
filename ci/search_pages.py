@@ -8,6 +8,7 @@ from math import isclose, isfinite
 from urllib.parse import quote
 
 from ci.asset_pages import write_page
+from ci.drawdown_report import drawdown_report
 from ci.briefing import href, instant, signed, timestamp
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
@@ -519,8 +520,12 @@ def price_move_report(market, language):
     recovery = recovery_regime_evidence(study, market['signals']['rules'], language)
     if recovery:
         result += '<p>' + href('#recovery-holdout-evidence', '低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day gain and loss comparison') + '</p>'
+    historical_risk = drawdown_report(market, language)
+    if historical_risk:
+        result += '<p>' + href('#drawdown-study', '直近30日・最大下落と高値への回復率' if ja else '30-day drawdowns and gain to recover') + '</p>'
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
+    result += historical_risk
     result += recovery
     result += holdout_chart(study, rule_labels, language)
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
@@ -1119,6 +1124,9 @@ def write_search_pages(output, origin, public, market, slugs):
         title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
         description = ('出来高急増後に仮想通貨は上がるのか。7日後の急騰・急落を検証し、標本数、価格だけの条件、BTCとの差、費用控除後の結果を公開します。'
                        if ja else 'Do crypto volume spikes precede gains? See seven-day surge and crash results, sample sizes, and comparisons against price momentum and Bitcoin with costs.')
+        if drawdown_report(market,language):
+            description += (' 同じ30日間の最大下落率・高値までの必要上昇率も銘柄別に比較。' if ja else
+                            ' Compare same-window 30-day drawdowns and gains needed to regain the high.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')

@@ -487,3 +487,9 @@
 .breadth-stats dd small { display:block; font-size:.8rem; font-weight:400; color:var(--muted); }
 #breadth-comparison { margin:.45rem 0; font-variant-numeric:tabular-nums; }
 #market-breadth h3 { margin:0 0 .4rem; font-size:1rem; }
+
+#drawdown-filter { margin:.6rem 0; }
+#drawdown-filter input { width:min(100%,25rem); box-sizing:border-box; min-height:44px; font:inherit; padding:.5rem; }
+#drawdown-table tr[hidden] { display:none !important; }
+#drawdown-results summary { cursor:pointer; min-height:44px; padding-block:.5rem; }
+#drawdown-table th:first-child { width:32%; }

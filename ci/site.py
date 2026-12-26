@@ -18,6 +18,7 @@ from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
+from ci.drawdown_report import drawdown_report
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -581,6 +582,9 @@ def metadata(output, registry=None, *, market=None):
                   for i, slug in enumerate(EXPLAINER_SLUGS)),
             ]
             reports = [(url, label) for url, label in reports if url in (*quantum_paths, *search_paths)]
+            if PRICE_MOVE_PAGES[language] in search_paths and drawdown_report(market, language):
+                reports += [(PRICE_MOVE_PAGES[language] + '#drawdown-study',
+                             '30-day drawdowns and gains to recover' if english else '仮想通貨30日間の最大下落率と高値への回復率')]
             if PRICE_MOVE_PAGES[language] in search_paths and market.get('signals', {}).get('coverage_path'):
                 reports += [(PRICE_MOVE_PAGES[language] + '#current-rule-coverage', 'Recent assessment coverage' if english else '直近のシグナル判定範囲'),
                             ('/signal-evidence.csv', 'Asset-by-rule evidence (CSV)' if english else '全銘柄・条件別の判定データ（CSV）')]

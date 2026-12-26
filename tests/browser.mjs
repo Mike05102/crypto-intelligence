@@ -639,6 +639,26 @@ try {
     for (const language of ['ja','en']) {
       const route = (language === 'en' ? '/en' : '') + '/price-move-research/';
       await page.goto(new URL(route, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const drawdown = page.locator('#drawdown-study');
+      if (await drawdown.count()) {
+        const coverage = drawdown.locator('#drawdown-coverage');
+        const measured = Number(await coverage.getAttribute('data-measured'));
+        const eligible = Number(await coverage.getAttribute('data-eligible'));
+        assert(measured >= 10 && measured <= eligible);
+        assert.equal(await drawdown.locator('#drawdown-table tbody tr').count(),measured);
+        assert.equal(await drawdown.locator('#drawdown-table thead th').count(),4);
+        await drawdown.locator('#drawdown-results summary').click();
+        await drawdown.locator('#drawdown-filter').waitFor();
+        const symbol=await drawdown.locator('#drawdown-table tbody tr').first().getAttribute('data-drawdown-symbol');
+        await drawdown.locator('#drawdown-query').fill(symbol);
+        assert(await drawdown.locator('#drawdown-table tbody tr[data-drawdown-symbol="'+symbol+'"]').isVisible());
+        await drawdown.locator('#drawdown-query').fill('NOT-A-CRYPTO-ASSET-123');
+        assert.equal(await drawdown.locator('#drawdown-table tbody tr:visible').count(),0);
+        await drawdown.locator('#drawdown-query').fill('');
+        assert.equal(await drawdown.locator('#drawdown-table tbody tr:visible').count(),measured);
+        assert(await drawdown.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
+        await drawdown.locator('#drawdown-results summary').click();
+      }
       const recovery = page.locator('#recovery-holdout-evidence');
       if (await recovery.count()) {
         assert(await recovery.isVisible());

@@ -50,3 +50,9 @@ assert(Math.abs(breadth.btc_delta-3.005)<1e-8);
 assert.equal(marketBreadth({BTC:ticker(.03),A:ticker(.1),B:ticker(.2)},breadthEligible,now),null);
 assert.equal(marketBreadth(breadthPrices,breadthEligible,now+3600000),null);
 console.log('Comparable market breadth, coverage and sparse-sample gating verified');
+
+// Optional historical-report filter does not change any calculations.
+const {matchesDrawdown} = await import('../web/drawdown-filter.mjs');
+assert(matchesDrawdown('ＥＴＨ イーサ','ETH イーサリアム'));
+assert(!matchesDrawdown('XRP','ETH イーサリアム'));
+assert(matchesDrawdown('','BTC ビットコイン'));
