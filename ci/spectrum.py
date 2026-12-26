@@ -1,5 +1,6 @@
 """Identified, multi-venue CoinSpectrum USD medians for verified asset identities."""
 import json
+from math import isfinite
 from datetime import date, datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 
@@ -127,7 +128,28 @@ def matches_bitcoin_anchor(row, canonical, matches):
             and sum(entry.get('price_usd') == anchor for entry in matches) == 1)
 
 
-def turnover_observation(row, quote):
+def price_context(row, quote, canonical_slug):
+    """Same-provider prior median; never used for the primary price ranking."""
+    if row.get('slug') != canonical_slug:
+        return None
+    try:
+        before=datetime.fromisoformat(row['price_24h_ago_at'].replace('Z','+00:00'))
+        observed=datetime.fromisoformat(quote['time'])
+        prior=numeric(row['price_usd_24h_ago'],price=True)
+        declared=row['change_pct_24h']
+        if (type(declared) not in (float,int) or not isfinite(declared)
+                or not timedelta(hours=23)<=observed-before<=timedelta(hours=24)):
+            return None
+        actual=quote['amount_usd']/prior-1
+        if not isfinite(actual) or abs(100*actual-declared)>.005001:
+            return None
+        return dict(prior_usd=prior,prior_at=before.isoformat(),reported_change_pct=declared,
+                    change=actual,slug=canonical_slug)
+    except (ValueError,KeyError,TypeError,OverflowError,AttributeError):
+        return None
+
+
+def turnover_observation(row, quote, canonical_slug=None):
     volume = row.get('volume_usd_24h')
     if quote['venues'] < 3:
         return None, 'insufficient_markets'
@@ -146,6 +168,8 @@ def turnover_observation(row, quote):
             pass
         else:
             result.update(volume_median_usd_30d=median, volume_median_days=30)
+    if canonical_slug and (context:=price_context(row,quote,canonical_slug)):
+        result['price_context']=context
     return result, 'observed'
 
 
@@ -182,7 +206,7 @@ def select_observations(assets, live, symbols, feeds):
         if price:
             quotes[symbol] = price
             selected_price = 'live'
-            traded, volume_status = turnover_observation(live[symbol], price)
+            traded, volume_status = turnover_observation(live[symbol], price, canonical[0]['slug'])
         elif snapshot_check == 'observed':
             quotes[symbol] = fallback
             selected_price = 'snapshot'

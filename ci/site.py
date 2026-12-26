@@ -21,6 +21,7 @@ from ci.market_breadth import render_breadth
 from ci.reader_hub import research_hub, summary as reader_observations
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
+from ci.activity_price import report as activity_price_report
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -590,6 +591,8 @@ def metadata(output, registry=None, *, market=None):
                              '30-day drawdowns and gains to recover' if english else '仮想通貨30日間の最大下落率と高値への回復率')]
             if PRICE_MOVE_PAGES[language] in search_paths and comovement_report(market, language):
                 reports += [(PRICE_MOVE_PAGES[language] + '#market-comovement', 'Crypto market comovement' if english else '仮想通貨の市場連動性・同時下落')]
+            if PRICE_MOVE_PAGES[language] in search_paths and activity_price_report(market,language):
+                reports += [(PRICE_MOVE_PAGES[language] + '#activity-price','Activity ratios and price direction' if english else '出来高比と価格方向の比較')]
             if PRICE_MOVE_PAGES[language] in search_paths and market.get('signals', {}).get('coverage_path'):
                 reports += [(PRICE_MOVE_PAGES[language] + '#current-rule-coverage', 'Recent assessment coverage' if english else '直近のシグナル判定範囲'),
                             ('/signal-evidence.csv', 'Asset-by-rule evidence (CSV)' if english else '全銘柄・条件別の判定データ（CSV）')]

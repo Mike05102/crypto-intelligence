@@ -10,6 +10,7 @@ from urllib.parse import quote
 from ci.asset_pages import write_page
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
+from ci.activity_price import report as activity_price_report
 from ci.briefing import href, instant, signed, timestamp
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
@@ -527,6 +528,10 @@ def price_move_report(market, language):
     comovement = comovement_report(market,language)
     if comovement:
         result += '<p>' + href('#market-comovement','仮想通貨の市場連動性・同時下落' if ja else 'Crypto market comovement and co-declines') + '</p>'
+    activity = activity_price_report(market,language)
+    if activity:
+        result += '<p>'+href('#activity-price','出来高増加と価格方向を比較' if ja else 'Compare activity and price direction')+'</p>'
+    result += activity
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += historical_risk
@@ -1134,6 +1139,8 @@ def write_search_pages(output, origin, public, market, slugs):
                             ' Compare same-window 30-day drawdowns and gains needed to regain the high.')
         if comovement_report(market,language):
             description += (' 市場連動性と同時下落も比較。' if ja else ' Compare market comovement and co-declines.')
+        if activity_price_report(market,language):
+            description += (' 出来高比と価格方向を同時点比較。' if ja else ' Compare activity ratios and price direction from one edition.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')

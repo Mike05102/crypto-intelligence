@@ -488,11 +488,11 @@
 #breadth-comparison { margin:.45rem 0; font-variant-numeric:tabular-nums; }
 #market-breadth h3 { margin:0 0 .4rem; font-size:1rem; }
 
-#drawdown-filter, #market-comovement-filter { margin:.6rem 0; }
-#drawdown-filter input, #market-comovement-filter input { width:min(100%,25rem); box-sizing:border-box; min-height:44px; font:inherit; padding:.5rem; }
-#drawdown-table tr[hidden], #market-comovement-table tr[hidden] { display:none !important; }
-#drawdown-results summary, #market-comovement-results summary { cursor:pointer; min-height:44px; padding-block:.5rem; }
-#drawdown-table th:first-child, #market-comovement-table th:first-child { width:32%; }
+#drawdown-filter, #market-comovement-filter, #activity-price-filter { margin:.6rem 0; }
+#drawdown-filter input, #market-comovement-filter input, #activity-price-filter input { width:min(100%,25rem); box-sizing:border-box; min-height:44px; font:inherit; padding:.5rem; }
+#drawdown-table tr[hidden], #market-comovement-table tr[hidden], #activity-price-table tr[hidden] { display:none !important; }
+#drawdown-results summary, #market-comovement-results summary, #activity-price-results summary { cursor:pointer; min-height:44px; padding-block:.5rem; }
+#drawdown-table th:first-child, #market-comovement-table th:first-child, #activity-price-table th:first-child { width:32%; }
 
 .core-asset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
 .core-asset-card { min-width:0; border:1px solid var(--line); padding:.7rem; border-radius:.6rem; }

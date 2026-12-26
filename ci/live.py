@@ -17,6 +17,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
+from ci.activity_price import report as activity_price_report
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence)
@@ -344,6 +345,9 @@ def verify(revision):
         page = get(route,revision).decode('utf-8')
         if (report and report not in page) or (not report and 'id="market-comovement"' in page):
             raise ValueError(f'Published market comovement differs from eligible observations on {route}')
+        activity=activity_price_report(market,language)
+        if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
+            raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')
     for language, page in entry_pages.items():
         expected = market_cap_example(market, language)
         if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):

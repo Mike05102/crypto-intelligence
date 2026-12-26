@@ -692,6 +692,22 @@ try {
         assert(await comovement.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         await comovement.locator('summary').click();
       }
+      const activity = page.locator('#activity-price');
+      if (await activity.count()) {
+        const n=Number(await activity.locator('[data-activity-count]').getAttribute('data-activity-count'));
+        assert(n>=10);assert.equal(await activity.locator('tbody tr').count(),n);
+        await activity.locator('summary').click();
+        await activity.locator('#activity-price-filter').waitFor();
+        const symbol=await activity.locator('tbody tr').first().getAttribute('data-activity-symbol');
+        await activity.locator('#activity-price-query').fill(symbol);
+        assert(await activity.locator('tbody tr[data-activity-symbol="'+symbol+'"]').isVisible());
+        await activity.locator('#activity-price-query').fill('NOT-A-CRYPTO-ASSET-123');
+        assert.equal(await activity.locator('tbody tr:visible').count(),0);
+        await activity.locator('#activity-price-query').fill('');
+        assert.equal(await activity.locator('tbody tr:visible').count(),n);
+        assert(await activity.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        await activity.locator('summary').click();
+      }
       const recovery = page.locator('#recovery-holdout-evidence');
       if (await recovery.count()) {
         assert(await recovery.isVisible());

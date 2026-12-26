@@ -410,7 +410,7 @@ SOURCES[GROWTHEPIE] = dict(
 )
 for _source, _scope in (
         (SPECTRUM_ASSETS, 'Canonical asset slug and publisher-computed multi-venue median from the asset row only. Excludes upstream fallbacks, supplies and caps.'),
-        (SPECTRUM_LIVE, 'Publisher-computed multi-venue median, summed in-band spot turnover, and 30-day volume baselines after the start of own observations. No single-venue quotes, upstream fallbacks or seeded observations.'),
+        (SPECTRUM_LIVE, 'Publisher-computed multi-venue median, summed in-band spot turnover, and 30-day volume baselines after the start of own observations. Same-feed 23–24-hour prior median and reconciled percentage only for separate activity-price context, with exact slug and explicit timestamps. No single-venue quotes, upstream fallbacks or seeded observations; no caps, supply, or inferred market capitalization.'),
         (SPECTRUM_ADDRESSES, 'Daily native-chain address counts from CoinSpectrum’s own P2P reads. Third-party counts excluded.'),
 ):
     SOURCES[_source] = dict(
