@@ -20,6 +20,7 @@ from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
+from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.coinlore_view import render as coinlore_render
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
@@ -354,7 +355,7 @@ def verify(revision):
         windows=return_windows_report(market,language)
         if (windows and windows not in page) or (not windows and 'id="return-windows"' in page):
             raise ValueError(f'Published return windows differ from aligned daily observations on {route}')
-        volatility=volatility_report(market,language)
+        volatility=volatility_report(market,language,slugs)
         if (volatility and volatility not in page) or (not volatility and 'id="volatility"' in page):
             raise ValueError(f'Published volatility differs from aligned daily closes on {route}')
     for language,page in entry_pages.items():
@@ -408,6 +409,7 @@ def verify(revision):
                               previous=last_saved(archive['observations'], market['indicative_usd'],
                                                   market['quote_audit']['by_asset'], market['built_at']))):
         raise ValueError('Reference archive does not match the published index')
+    risk=risk_study(market)
     for route, page in asset_pages.items():
         language = 'en' if route.startswith('/en/') else 'ja'
         if route in base_paths:
@@ -427,6 +429,9 @@ def verify(revision):
             if ((expected and expected not in page) or
                     (not expected and 'id="reference-history-coverage"' in page)):
                 raise ValueError(f'Asset reference history differs from raw archive on {route}')
+            expected_risk=asset_risk_report(risk,symbol,language)
+            if (expected_risk and expected_risk not in page) or (not expected_risk and 'id="historical-price-risk"' in page):
+                raise ValueError(f'Asset historical-risk context differs from aligned daily closes on {route}')
     turnover = market['turnover_archive']
     if turnover.get('path') != 'turnover-observations.json':
         raise ValueError('Turnover archive route missing')

@@ -755,6 +755,19 @@ try {
         await volatility.locator('#volatility-query').fill('');
         assert.equal(await volatility.locator('tbody tr:visible').count(),n);
         assert(await volatility.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        const riskLink=volatility.locator('a[href$="/#historical-price-risk"]').first();
+        assert(await riskLink.count(),'historical observations link to existing asset guidance');
+        const riskPage=await browser.newPage({viewport,isMobile:viewport.width<1000,hasTouch:viewport.width<1000});
+        try {
+          const destination=new URL(await riskLink.getAttribute('href'),page.url());
+          await riskPage.goto(destination.href,{waitUntil:'domcontentloaded'});
+          const risk=riskPage.locator('#historical-price-risk');
+          assert(await risk.isVisible());
+          assert.equal(await risk.getAttribute('data-risk-cohort'),String(n));
+          assert(await risk.locator('a[href$="/price-move-research/#volatility"]').count());
+          assert(await risk.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        } finally {await riskPage.close();}
+
         await volatility.locator('summary').click();
       }
       const recovery = page.locator('#recovery-holdout-evidence');

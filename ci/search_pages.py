@@ -459,7 +459,7 @@ def current_rule_coverage(market, language):
             + href('/signal-coverage.json',label) + '</p></section>')
 
 
-def price_move_report(market, language):
+def price_move_report(market, language, slugs=()):
     study = market['signals']['spike_research']
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -538,7 +538,7 @@ def price_move_report(market, language):
     if windows:
         result += '<p>'+href('#return-windows','7日・30日・60日騰落率を比較' if ja else 'Compare 7-, 30- and 60-day returns')+'</p>'
     result += windows
-    volatility=volatility_report(market,language)
+    volatility=volatility_report(market,language,slugs)
     if volatility:
         result += '<p>'+href('#volatility','ボラティリティ・大幅下落日数を比較' if ja else 'Compare volatility and large-loss days')+'</p>'
     result += volatility
@@ -1156,7 +1156,7 @@ def write_search_pages(output, origin, public, market, slugs):
         if volatility_report(market,language):
             description += (' 30日の日次ボラティリティと5%以上下落の日数を比較。' if ja else ' Compare daily volatility and 5% loss days.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
-                   price_move_report(market, language), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
+                   price_move_report(market, language, slugs), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
             title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Japan Crypto Exchange Listings: Spot Order Books and Dealers'

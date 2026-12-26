@@ -3,7 +3,7 @@ from datetime import datetime
 from html import escape
 from math import isfinite,log,sqrt
 from statistics import median,stdev
-from ci.drawdown_report import select_window,DAY
+from ci.drawdown_report import select_window,path_metrics
 from ci.briefing import href,name_map,timestamp
 
 DAYS=30
@@ -30,7 +30,9 @@ def compute(market):
     rows=[]
     for r in window['rows']:
         m=metrics(r['prices'])
-        if m is not None:rows.append(dict(symbol=r['symbol'],reference=r['attribution'],retrieved_at=r['retrieved_at'],**m))
+        if m is not None:
+            drawdown=path_metrics(r['prices'])
+            if drawdown is not None:rows.append(dict(symbol=r['symbol'],reference=r['attribution'],retrieved_at=r['retrieved_at'],max_drawdown=drawdown['max_drawdown'],**m))
     if len(rows)<10:return None
     return dict(start=window['start'],end=window['end'],eligible=window['eligible'],rows=rows,
                 median_daily=median(r['daily'] for r in rows),
@@ -38,7 +40,7 @@ def compute(market):
                 median_down=median(r['down'] for r in rows))
 
 
-def report(market,language):
+def report(market,language,slugs=()):
     data=compute(market)
     if not data:return ''
     ja=language=='ja';rows=data['rows'];n=len(rows)
@@ -56,7 +58,9 @@ def report(market,language):
     names=name_map(market['registry']);cells=[]
     for r in sorted(rows,key=lambda r:(-r['daily'],r['symbol'])):
         symbol=r['symbol'];name=symbol+(' '+names.get(symbol,'') if ja else '')
-        cells.append(f'<tr data-volatility-symbol="{escape(symbol,quote=True)}" data-volatility-name="{escape(name,quote=True)}"><th scope="row">{escape(name)}<br>{href(r["reference"],"日足出典" if ja else "Daily source")}</th>'
+        base='/' if ja else '/en/'
+        label=href(base+'assets/'+symbol.lower()+'/#historical-price-risk',name) if symbol.lower() in slugs else escape(name)
+        cells.append(f'<tr data-volatility-symbol="{escape(symbol,quote=True)}" data-volatility-name="{escape(name,quote=True)}"><th scope="row">{label}<br>{href(r["reference"],"日足出典" if ja else "Daily source")}</th>'
                      f'<td>{r["daily"]:.2%}<br><small>{"年率" if ja else "Annualized"} {r["annual"]:.2%}</small></td><td>+{r["up"]} / −{r["down"]}</td><td>{r["worst"]:+.2%}</td><td>{r["change"]:+.2%}</td></tr>')
     labels=('銘柄','日次σ','±5%の日数','最悪日','30日') if ja else ('Asset','Daily σ','±5% days','Worst day','30d return')
     columns=''.join(f'<th scope="col">{escape(label)}</th>' for label in labels)

@@ -12,6 +12,7 @@ from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
 from ci.asset_compare import comparison as purpose_comparison
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
+from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -316,6 +317,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
         records[symbol] = guide
 
     previews = social_previews(output, market, registry, records)
+    risk = risk_study(market) if market and price_report else None
     symbols = list(records)
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
         lang_index = 0 if language == 'ja' else 1
@@ -407,6 +409,10 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                                 'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case')}[symbol][lang_index]
                 search = f'{title} · {case_subject} | Crypto Intelligence'
                 description = guide[language][2]
+            if risk and (risk_body:=asset_risk_report(risk,symbol,language)):
+                description += asset_risk_description(risk,symbol,language)
+                evidence_section='<section class="asset-evidence">'+details+'</section>'
+                body=body.replace(evidence_section,evidence_section+risk_body,1) if details and evidence_section in body else risk_body+body
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
                 count = len({notice['operator_id'] for notice in access})
