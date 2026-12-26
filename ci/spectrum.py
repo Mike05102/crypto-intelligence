@@ -61,13 +61,25 @@ def candidate_quote(price, venues, count, when, retrieved, source):
                 venues=verified, source_url=source), 'observed', verified
 
 
-def fetch_feed(url, ttl, now, max_age, field, shape, *, license_required=False):
+def fetch_feed(url, ttl, now, max_age, field, shape, *, license_required=False, clock=None):
     try:
         body, retrieved = get(url, ttl)
         document = json.loads(body)
         if not isinstance(document[field], shape):
             raise ValueError('Unexpected feed shape')
-        when, status = observation_time(document, now, max_age)
+        # The provider can publish while the catalog or this request is in
+        # flight. Evaluate freshness at response completion, not collection
+        # start, while retaining the independently recorded retrieval clock.
+        completed = (clock or (lambda: datetime.now(timezone.utc)))()
+        obtained = datetime.fromisoformat(retrieved.replace('Z', '+00:00'))
+        if completed.tzinfo is None or obtained.tzinfo is None or completed < now or obtained > completed:
+            raise ValueError('Invalid retrieval clock')
+        when, status = observation_time(document, completed, max_age)
+        observed = datetime.fromisoformat(when)
+        # The HTTP receipt has whole-second precision; permit subsecond
+        # truncation only, never a genuinely future publisher timestamp.
+        if observed > obtained + timedelta(seconds=1):
+            status = 'invalid_time'
         if license_required and 'CC BY 4.0' not in document.get('attribution', ''):
             status = 'license_unverified'
         return document[field], dict(state=status, observed_at=when, retrieved_at=retrieved, source_url=url)

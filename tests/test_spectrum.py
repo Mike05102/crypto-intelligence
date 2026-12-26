@@ -1,8 +1,10 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import json
+from unittest.mock import patch
 
 from ci.sources import SPECTRUM_ASSETS, SPECTRUM_LIVE
-from ci.spectrum import observation_time, select_observations
+from ci.spectrum import observation_time, select_observations, fetch_feed
 
 
 def select(assets, live, symbols, now):
@@ -96,3 +98,31 @@ class CoinSpectrum(unittest.TestCase):
         self.assertEqual((quotes, volumes), ({}, {}))
         self.assertEqual(audit['BTC']['live'], 'catalog_unavailable')
         self.assertEqual(audit['BTC']['snapshot'], 'stale')
+
+    def test_live_generated_during_fetch_is_fresh_after_response(self):
+        start=datetime(2026,12,26,16,43,0,tzinfo=timezone.utc)
+        end=start+timedelta(seconds=33)
+        retrieved=(start+timedelta(seconds=32)).isoformat()
+        document=dict(generated_at=(start+timedelta(seconds=23,microseconds=312000)).isoformat(),assets={'ETH':{'price_usd':100}},attribution='CC BY 4.0')
+        with patch('ci.spectrum.get',return_value=(json.dumps(document),retrieved)):
+            payload,feed=fetch_feed(SPECTRUM_LIVE,300,start,900,'assets',dict,license_required=True,clock=lambda:end)
+        self.assertEqual(feed['state'],'fresh')
+        self.assertEqual(feed['observed_at'],document['generated_at'])
+        self.assertEqual(feed['retrieved_at'],retrieved)
+        self.assertEqual(payload,document['assets'])
+
+    def test_receipt_time_stale_and_license_checks_preserved(self):
+        start=datetime(2026,12,26,16,43,0,tzinfo=timezone.utc)
+        end=start+timedelta(seconds=33)
+        for observed,received,attribution,expected in [
+            (32.5,32,'CC BY 4.0','fresh'),
+            (34,32,'CC BY 4.0','invalid_time'),
+            (-1000,32,'CC BY 4.0','stale'),
+            (23,34,'CC BY 4.0','invalid_response'),
+            (23,32,'','license_unverified'),
+        ]:
+            with self.subTest(expected=expected,observed=observed):
+                document=dict(generated_at=(start+timedelta(seconds=observed)).isoformat(),assets={},attribution=attribution)
+                with patch('ci.spectrum.get',return_value=(json.dumps(document),(start+timedelta(seconds=received)).isoformat())):
+                    _,feed=fetch_feed(SPECTRUM_LIVE,300,start,900,'assets',dict,license_required=True,clock=lambda:end)
+                self.assertEqual(feed['state'],expected)
