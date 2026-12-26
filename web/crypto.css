@@ -526,3 +526,17 @@
 #coinlore-comparison details summary { cursor:pointer; min-height:36px; padding:.4rem 0; }
 #coinlore-table th:first-child { width:19%; }
 #coinlore-table th,#coinlore-table td { overflow-wrap:anywhere; font-size:.83rem; padding:.4rem .2rem; }
+
+/* Two direct homepage paths plus native disclosures: no hidden content until script. */
+#home-shortcuts { display:flex; flex-wrap:wrap; gap:.45rem; margin:.4rem 0 .65rem; }
+#home-shortcuts a { display:inline-flex; align-items:center; min-height:44px; padding:.2rem .65rem;
+  border:1px solid var(--line); border-radius:.4rem; font-size:.88rem; text-decoration:none; }
+#home-shortcuts a:hover,#home-shortcuts a:focus-visible { border-color:var(--cyan); text-decoration:underline; }
+.reader-more { margin:.25rem 0; }
+.reader-more summary { cursor:pointer; min-height:44px; display:list-item; padding:.5rem 0; box-sizing:border-box;
+  color:var(--cyan); font-size:.9rem; overflow-wrap:anywhere; }
+.reader-more ul.search-reports { margin:.1rem 0 .4rem; }
+#market-reading-resources { margin:.3rem 0 .65rem; font-size:.86rem; }
+#market-reading-resources ul.search-reports { margin:.2rem 0; gap:.25rem .6rem; }
+#market-reading-resources a { min-height:44px; overflow-wrap:anywhere; }
+@media(max-width:580px) { #market-table,#research-links { scroll-margin-top:36px; } }

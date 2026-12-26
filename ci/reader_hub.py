@@ -46,6 +46,26 @@ def summary(market, index, language):
             f'<p class="market-meta">{escape(label)}</p><ul>{"".join(items)}</ul></section>')
 
 
+def home_shortcuts(language):
+    ja=language=='ja'
+    return (f'<nav id="home-shortcuts" aria-label="{"ホーム内の移動" if ja else "Jump within the homepage"}">'
+            f'<a data-home-jump="prices" href="#market-table">{"価格一覧へ" if ja else "Price table"}</a>'
+            f'<a data-home-jump="research" href="#research-links">{"比較・過去検証へ" if ja else "Comparisons and research"}</a></nav>')
+
+
+def compact_links(language,links,primary_limit=2):
+    """Keep every crawlable link while reducing always-visible choice overload."""
+    pairs=list(dict(links).items())
+    if not pairs:return ''
+    ja=language=='ja'
+    def items(rows):
+        return '<ul class="search-reports">'+''.join(f'<li>{href(url,label)}</li>' for url,label in rows)+'</ul>'
+    primary=pairs[:primary_limit];secondary=pairs[primary_limit:]
+    disclosed=(f'<details class="reader-more" data-more-count="{len(secondary)}"><summary>'
+               f'{"その他の資料" if ja else "More resources"} ({len(secondary)})</summary>{items(secondary)}</details>') if secondary else ''
+    return f'<div class="reader-primary" data-primary-count="{len(primary)}">{items(primary)}</div>'+disclosed
+
+
 def research_hub(language, reports, *, purpose_available=False):
     """Group existing research according to a reader's next question, preserving all links."""
     ja=language=='ja'
@@ -56,7 +76,7 @@ def research_hub(language, reports, *, purpose_available=False):
         ('access','どこで現物を扱える？','Where is spot access documented?',
          '業者の公式資料、板・販売所の違い、円価格と実際の取引条件。','Check operator evidence, spot modes and the difference between reference and executable prices.'),
         ('history','急騰・急落は過去にどれくらい起きた？','How often did sharp moves occur?',
-         '条件の検証標本数、比較群、同一30日の最大下落と回復率。','Review samples, comparison groups and aligned 30-day drawdowns and recovery gains.'),
+         '過去の急騰・急落条件、騰落率、最大下落と日次ボラティリティ。','Review historical conditions, aligned returns, drawdowns and daily volatility.'),
         ('assets','銘柄の用途・技術はどう違う？','How do the assets differ?',
          '用途・供給・合意方式と、量子耐性の公式資料。','Compare utility, supply and consensus, along with quantum-readiness sources.'),
     )
@@ -78,9 +98,9 @@ def research_hub(language, reports, *, purpose_available=False):
         grouped[key].append((url,label))
     items=[]
     for key,jq,eq,jd,ed in questions:
-        links=''.join(f'<li>{href(url,label)}</li>' for url,label in dict(grouped[key]).items())
+        links=compact_links(language,grouped[key])
         if links:
             items.append(f'<article data-research-path="{key}"><h3>{escape(jq if ja else eq)}</h3>'
-                         f'<p>{escape(jd if ja else ed)}</p><ul class="search-reports">{links}</ul></article>')
+                         f'<p>{escape(jd if ja else ed)}</p>{links}</article>')
     heading='知りたいことから探す：仮想通貨の市場データ・調査' if ja else 'Find market data and research by question'
     return f'<h2 id="research-path-title">{heading}</h2><div class="reader-hub">{"".join(items)}</div>'

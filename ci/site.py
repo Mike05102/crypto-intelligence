@@ -18,7 +18,7 @@ from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
-from ci.reader_hub import research_hub, summary as reader_observations
+from ci.reader_hub import research_hub, home_shortcuts, compact_links, summary as reader_observations
 from ci.coinlore_view import render as coinlore_render
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
@@ -591,7 +591,7 @@ def metadata(output, registry=None, *, market=None):
             content = content.replace('<div id="market-breadth-data"></div>',
                 '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
             content = content.replace('<!-- coinlore-comparison -->',coinlore_render(market,index,language))
-            content = content.replace('<!-- market-observation-summary -->',reader_observations(market,index,language))
+            content = content.replace('<!-- market-observation-summary -->',reader_observations(market,index,language)+home_shortcuts(language))
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '#signals/market', 'Market rankings' if english else '市場全体のランキング'))
@@ -638,7 +638,7 @@ def metadata(output, registry=None, *, market=None):
                 reading.append((PRICE_MOVE_PAGES[language]+'#volatility','30-day volatility comparison' if english else '30日の値動き・ボラティリティ比較'))
             if reading:
                 content = content.replace('<!-- market-reading-links -->',
-                    '<p class="market-meta">' + ' · '.join(href(url, label) for url, label in reading) + '</p>')
+                    '<nav id="market-reading-resources" aria-label="'+('Price table resources' if english else '価格一覧の関連資料')+'">'+compact_links(language,reading)+'</nav>')
 
             if slugs:
                 reports.append((path + 'assets/', 'All asset guides' if english else '全銘柄の通貨解説'))

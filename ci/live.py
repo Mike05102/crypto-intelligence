@@ -197,6 +197,10 @@ def verify(revision):
         if ('id="research-links"' not in page or f'href="{route}#signals/market"' not in page
                 or 'id="research-path-title"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' in page):
             raise ValueError(f'Market research and canonical ranking links are missing on {route}')
+        if ('id="home-shortcuts"' not in page or 'data-home-jump="prices" href="#market-table"' not in page
+                or 'data-home-jump="research" href="#research-links"' not in page
+                or 'id="market-reading-resources"' not in page or 'class="reader-more"' not in page):
+            raise ValueError(f'Missing compact home navigation on {route}')
         if not all(f'data-research-path="{key}"' in page for key in ('market','access','history','assets')):
             raise ValueError(f'Reader research paths are missing on {route}')
         if ('id="market-basics"' not in page or 'href="#market-basics"' not in page

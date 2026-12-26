@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from ci.reader_hub import research_hub, summary
+from ci.reader_hub import research_hub, summary, home_shortcuts, compact_links
 from ci.sources import MARKET_TICKERS
 
 
@@ -46,3 +46,16 @@ class ReaderHubTests(unittest.TestCase):
         market['latest_tickers']['BTC']['source_url']='https://example.invalid'
         self.assertNotIn('data-observation="btc-price"',summary(market,index,'en'))
         self.assertNotIn('data-observation="news"',summary(market,{'checked_at':news.isoformat()},'en'))
+
+    def test_compact_native_links_and_shortcuts(self):
+        for lang in ('ja','en'):
+            html=compact_links(lang,[(f'/a{i}/',f'Link {i}') for i in range(9)])
+            self.assertIn('data-primary-count="2"',html)
+            self.assertIn('data-more-count="7"',html)
+            self.assertIn('<details ',html)
+            self.assertNotIn('<details open',html)
+            for i in range(9):self.assertEqual(html.count(f'href="/a{i}/"'),1)
+            self.assertNotIn('reader-more',compact_links(lang,[('/one/','one')]))
+            nav=home_shortcuts(lang)
+            self.assertIn('data-home-jump="prices" href="#market-table"',nav)
+            self.assertIn('data-home-jump="research" href="#research-links"',nav)

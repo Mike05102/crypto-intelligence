@@ -87,6 +87,28 @@ try {
     assert.equal(await hub.locator('a[href*="?view=rankings"]').count(),0);
     assert.equal(await hub.locator('a[href="#market-breadth"]').count(),1);
     assert.equal(await hub.locator('a[href="/assets/#asset-purpose-compare"]').count(),1);
+    const shortcuts=page.locator('#home-shortcuts');
+    assert.equal(await shortcuts.locator('a').count(),2);
+    const primaryLinks=await hub.locator('.reader-primary a').count();
+    assert(primaryLinks<=8);
+    const historyMore=hub.locator('[data-research-path="history"] .reader-more');
+    if(await historyMore.count()){
+      assert.equal(await historyMore.locator('a:visible').count(),0);
+      await historyMore.locator('summary').click();
+      assert(await historyMore.locator('a:visible').count()>0);
+      await historyMore.locator('summary').click();
+      assert.equal(await historyMore.locator('a:visible').count(),0);
+    }
+    await shortcuts.locator('[data-home-jump="research"]').click();
+    await page.waitForURL(u=>u.hash==='#research-links');
+    assert(await hub.isVisible());
+    assert(await hub.evaluate(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0;}));
+    await shortcuts.locator('[data-home-jump="prices"]').click();
+    await page.waitForURL(u=>u.hash==='#market-table');
+    assert(await page.locator('#market-table').isVisible());
+    assert(await page.locator('#market-table').evaluate(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0;}));
+    await page.evaluate(()=>{history.replaceState(history.state,'',location.pathname+location.search);window.scrollTo(0,0);});
+
     const secondary = page.locator('#coinlore-comparison');
     if (await secondary.count()) {
     assert(await secondary.isVisible());
