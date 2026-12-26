@@ -530,3 +530,9 @@ SOURCES[COINLORE_PRICE] = dict(publisher='CoinLore', title='Reviewed asset indic
     terms=COINLORE_DOCS, attribution=COINLORE_CREDIT, license='Free personal/commercial use with visible attribution',
     reviewed_at='2026-12-27',
     scope='Only exact reviewed native-asset and canonical contract-token IDs, names, symbols and slugs; canonical contracts must match first-party protocol and provider metadata. Exclude legacy aliases and bridge copies; separately labeled reference USD observations and source synchronization time. Never substituted into existing price, cap, signal or research datasets.')
+
+COINLORE_BTC_DAILY = 'https://api.coinlore.net/api/v2/coin/ohlcv/?coin=90&limit=90'
+SOURCES[COINLORE_BTC_DAILY] = dict(publisher='CoinLore', title='Bitcoin daily USD candles, reviewed BTC ID 90',
+    terms=COINLORE_DOCS, attribution=COINLORE_CREDIT, license='Free personal/commercial use with visible attribution',
+    reviewed_at='2026-12-27',
+    scope='Completed UTC daily candles, exact native Bitcoin ID 90, saved daily snapshot with actual retrieval time, standalone educational historical price comparison only. Never part of the primary historical research, signal, market-cap or chart-fallback series.')

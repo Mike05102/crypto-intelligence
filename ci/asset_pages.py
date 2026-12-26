@@ -13,6 +13,7 @@ from ci.share_art import paste_portrait
 from ci.asset_compare import comparison as purpose_comparison
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
+from ci.btc_coinlore_daily import report as btc_daily_report
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -413,6 +414,10 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 description += asset_risk_description(risk,symbol,language)
                 evidence_section='<section class="asset-evidence">'+details+'</section>'
                 body=body.replace(evidence_section,evidence_section+risk_body,1) if details and evidence_section in body else risk_body+body
+            if symbol=='BTC' and market and (btc_context:=btc_daily_report(market,language)):
+                description += (' 別配信のBTC確定UTC日足による7・30・60日騰落率も比較。' if language=='ja' else ' Includes independent BTC daily 7-, 30- and 60-day returns.')
+                evidence_section='<section class="asset-evidence">'+details+'</section>'
+                body=body.replace(evidence_section,evidence_section+btc_context,1) if details and evidence_section in body else btc_context+body
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
                 count = len({notice['operator_id'] for notice in access})

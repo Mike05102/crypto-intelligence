@@ -864,10 +864,26 @@ try {
     }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
+    const btcDaily=page.locator('#btc-independent-daily');
+    if(await btcDaily.count()){
+      assert(await btcDaily.isVisible());
+      assert.equal(await btcDaily.locator('dl dt').count(),6);
+      assert.equal(await btcDaily.locator('a[href="https://www.coinlore.com/"]').count(),1);
+      assert.equal(await btcDaily.locator('a[href="/price-move-research/#return-windows"]').count(),1);
+      assert(await btcDaily.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+
     await page.locator('#cite > summary').click();
     await page.locator('#cite a[href="/market-brief.json"]').waitFor();
     await page.locator('a[lang="en"]').click();
     await page.waitForURL('**/en/assets/btc/');
+    const btcDailyEnglish=page.locator('#btc-independent-daily');
+    if(await btcDailyEnglish.count()){
+      assert.equal(await btcDailyEnglish.locator('dl dt').count(),6);
+      assert(await btcDailyEnglish.locator('a[href="/en/price-move-research/#volatility"]').count());
+      assert(await btcDailyEnglish.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+
     await page.getByText(/A 2008 paper/).waitFor();
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
       'https://crypto-intelligence.pages.dev/en/assets/btc/');

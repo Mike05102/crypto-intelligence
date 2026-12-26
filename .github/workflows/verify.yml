@@ -221,6 +221,7 @@ jobs:
           export CI_LISTING_INBOX="$RUNNER_TEMP/official-listings.json"
           python -m ci.ton_dex
           python -m ci.ton_balances
+          python -m ci.btc_coinlore_daily
           python -m ci.build
           cp dist/sitemap.txt data/sitemap-mirror.txt
           cp dist/sitemap.xml data/sitemap-mirror.xml
@@ -242,6 +243,7 @@ jobs:
                     data/reference-observations.json data/turnover-observations.json data/registry-observations.json data/chart-history-archive.json.gz
                     data/official-release-archive.json data/sitemap-mirror.txt data/sitemap-mirror.xml)
           if [[ -f data/sol-turnover.json ]]; then archives+=(data/sol-turnover.json); fi
+          if [[ -f data/coinlore-btc-daily.json ]]; then archives+=(data/coinlore-btc-daily.json); fi
           for directory in data/turnover-daily data/timed-signal-inputs data/forward-history; do
             if [[ -d "$directory" ]]; then archives+=("$directory"); fi
           done

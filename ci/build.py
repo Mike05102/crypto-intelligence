@@ -10,7 +10,7 @@ from PIL import Image
 
 from ci.forward import read as read_forward_ledger, summarize as summarize_forward
 from ci import listings
-from ci import timed_inputs, chart_archive, coinlore
+from ci import timed_inputs, chart_archive, coinlore, btc_coinlore_daily
 from ci.reference_archive import SLOT
 from ci.signal_coverage import coverage as signal_coverage, write_coverage_csv, COVERAGE_CSV
 from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as merge_turnover, save_daily, saved_rows
@@ -99,6 +99,7 @@ def main():
     market['latest_tickers'] = collect_tickers({}, rates, ticker_cutoff.isoformat())
     market['coinlore'] = coinlore.collect()
     market['built_at'] = datetime.now(timezone.utc).isoformat()
+    market['btc_coinlore_daily'] = btc_coinlore_daily.read(now=datetime.fromisoformat(market['built_at']))
     market['news']['official_feeds'] = news_catalog()
     market['refresh'] = read_refresh_receipt()
     registry = append_registry(read_registry(), market['registry'])

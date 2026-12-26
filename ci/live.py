@@ -21,6 +21,7 @@ from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
+from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.coinlore_view import render as coinlore_render
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
@@ -361,6 +362,8 @@ def verify(revision):
     market = json.loads(get('/market.json', revision))
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
+    if market.get('btc_coinlore_daily')!=read_btc_daily():
+        raise ValueError('Published BTC standalone daily receipt differs from the committed source cache')
     for language, route in PRICE_MOVE_PAGES.items():
         report = comovement_report(market,language)
         page = get(route,revision).decode('utf-8')
@@ -375,6 +378,9 @@ def verify(revision):
         volatility=volatility_report(market,language,slugs)
         if (volatility and volatility not in page) or (not volatility and 'id="volatility"' in page):
             raise ValueError(f'Published volatility differs from aligned daily closes on {route}')
+        if 'btc' in slugs and btc_daily_report(market,language):
+            btc_path=('/assets/btc/' if language=='ja' else '/en/assets/btc/')+'#btc-independent-daily'
+            if f'href="{btc_path}"' not in page:raise ValueError('Missing separate BTC research link')
     for language,page in entry_pages.items():
         secondary=coinlore_render(market,{},language)
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):
@@ -449,6 +455,9 @@ def verify(revision):
             expected_risk=asset_risk_report(risk,symbol,language)
             if (expected_risk and expected_risk not in page) or (not expected_risk and 'id="historical-price-risk"' in page):
                 raise ValueError(f'Asset historical-risk context differs from aligned daily closes on {route}')
+            btc_expected=btc_daily_report(market,language) if symbol=='BTC' else ''
+            if (btc_expected and btc_expected not in page) or (not btc_expected and 'id="btc-independent-daily"' in page):
+                raise ValueError(f'BTC standalone daily report differs from saved receipt on {route}')
     turnover = market['turnover_archive']
     if turnover.get('path') != 'turnover-observations.json':
         raise ValueError('Turnover archive route missing')

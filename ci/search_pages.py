@@ -13,6 +13,7 @@ from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
+from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.briefing import href, instant, signed, timestamp, JST
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
@@ -538,6 +539,9 @@ def price_move_report(market, language, slugs=()):
     if windows:
         result += '<p>'+href('#return-windows','7日・30日・60日騰落率を比較' if ja else 'Compare 7-, 30- and 60-day returns')+'</p>'
     result += windows
+    if 'btc' in slugs and btc_daily_report(market,language):
+        btc_path=('/assets/btc/' if ja else '/en/assets/btc/')+'#btc-independent-daily'
+        result += '<p>'+href(btc_path,'BTCは別配信の確定日足で単独比較（既存母集団には加えない）' if ja else 'BTC independent daily reference (not added to cohort)')+'</p>'
     volatility=volatility_report(market,language,slugs)
     if volatility:
         result += '<p>'+href('#volatility','ボラティリティ・大幅下落日数を比較' if ja else 'Compare volatility and large-loss days')+'</p>'
