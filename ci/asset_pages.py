@@ -278,6 +278,18 @@ def asset_reference_coverage(market, symbol, language):
             f'<p>{escape(explanation)} {overview}{chart} · {data}</p></section>')
 
 
+# First-party migration disclosures, reviewed 27 December 2026 JST. Keep
+# the current network state distinct from historical prices and venue access.
+MIGRATION_ASSETS = {
+    'LSK': ('L2終了・Ethereumトークンへの転換', 'L2 closure and Ethereum token',
+            '2026年11月9日にLisk Chain終了。LSKはEthereum上で存続し、旧ステーキングは終了。',
+            'Lisk Chain closed November 9, 2026. LSK remains on Ethereum; legacy staking ended.'),
+    'ZIL': ('旧チェーン停止・Ethereumへの移行', 'Legacy chain freeze and Ethereum migration',
+            'Zilliqa 2は2026年12月18日UTCに停止。ZILの1対1移行申請は2027年1月4日頃の予定。',
+            'Zilliqa 2 froze December 18, 2026 UTC. One-for-one migration claims are expected around January 4, 2027.'),
+}
+
+
 def write_pages(output, origin, public, registry, *, market=None, news=None, listing_report=None, price_report=None):
     names = {}
     operators = {operator['id']: operator['name'] for operator in registry['operators']}
@@ -375,6 +387,17 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 elif not intro:
                     search = (f'{title}の仕組み・用途・リスク | Crypto Intelligence' if language == 'ja' else
                               f'{title}: Technology, Uses and Risks | Crypto Intelligence')
+            if migration := MIGRATION_ASSETS.get(symbol):
+                status = migration[lang_index]
+                description = migration[lang_index + 2]
+                search = f'{title} · {status} | Crypto Intelligence'
+                heading = f'{title}：{status}' if language == 'ja' else f'{title}: {status}'
+                checked = '2026年12月27日確認' if language == 'ja' else 'Reviewed December 27, 2026 JST'
+                source = href(guide['source'], '公式移行・状況資料' if language == 'ja' else 'Official migration or status disclosure')
+                migration_note = (f'<div id="migration-status" class="research-answer"><p><strong>{escape(description)}</strong></p>'
+                                  f'<p><time datetime="2026-12-27">{checked}</time> · {source}</p></div>')
+                intro = migration_note + intro
+                modified[path] = max(modified.get(path, ''), '2026-12-27')
             if access:
                 h2 = '国内の個人取扱資料' if language == 'ja' else 'Official disclosures for individual access in Japan'
                 count = len({notice['operator_id'] for notice in access})

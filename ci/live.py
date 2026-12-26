@@ -314,6 +314,11 @@ def verify(revision):
             if route in {'/assets/btc/', '/en/assets/btc/'} and (
                     'class="asset-evidence"' not in page or '<time datetime=' not in page or '#signals/BTC/chart' not in page):
                 raise ValueError(f'BTC observations are missing from initial HTML on {route}')
+        if route in {'/assets/lsk/', '/en/assets/lsk/', '/assets/zil/', '/en/assets/zil/'}:
+            source, evidence = (('https://lisk.com/lsk-token/disclosure/', '294,770,639.12') if '/lsk/' in route else
+                                ('https://www.zilliqa.com/migration.html', '2026-12-27'))
+            if ('id="migration-status"' not in page or source not in page or evidence not in page):
+                raise ValueError(f'Current network migration disclosure missing on {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
     if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != sitemap_locations(ORIGIN)
             or re.search(r'^Disallow:', robots, re.M | re.I)):
