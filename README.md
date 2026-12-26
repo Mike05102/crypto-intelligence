@@ -44,3 +44,9 @@ Python 3.12。ビルドは公開エンドポイントと保存済みの観測を
 CryptoKeyholeの無料・商業再利用可能な確定UTC日足（[CC BY 4.0](https://cryptokeyhole.com/data-access/)）について、直近最大90観測/銘柄を元の取得時刻・出典URL・観測日とともに保持します。初期保全は2026-12-26 21:15 JSTに公開確認した市場スナップショットの56銘柄・5,040件です。6時間ごとの正規の観測保存で更新し、取得失敗時には旧データをチャート専用の別経路で表示します。現在の正規履歴が取得できればそれを優先します。保全値は価格、時価総額、シグナル、研究・成績検証に算入しません。
 
 We retain up to 90 observed closed UTC days of the approved free CryptoKeyhole price series, with the original retrieval time and source. If primary history is missing, an explicitly dated chart-only fallback can be displayed; current prices, market caps, signals and research never use retained records. Regular successful observations take precedence.
+
+### 24時間騰落の市場全体比較 / Market breadth
+
+国内個人口座で公式資料の現物取扱を確認した銘柄を対象に、Alternative.meの米ドル建て24時間変化率を集計します。同一データ元・最新観測から10分以内・集計時の1時間以内で10銘柄以上の同時点比較のみ表示し、対象総数と実測数を併記します。横ばいは±0.01%以内、BTCとの差はBTCの騰落率 − 対象中央値（ポイント）。全世界市場や値動きの原因とはみなしません。再取得できない時は取得済みの観測時刻を明示します。
+
+Market breadth uses the same USD 24-hour return source and documented domestic spot universe, with a ten-minute observation window, minimum ten observations, one-hour calculation freshness, exact coverage counts, a ±0.01% flat band, and BTC minus median in percentage points. Saved observations retain their original timestamps and are never represented as fresh market readings.

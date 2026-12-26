@@ -17,6 +17,7 @@ from ci.policy import write_policies
 from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
+from ci.market_breadth import render_breadth
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -548,9 +549,9 @@ def metadata(output, registry=None, *, market=None):
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
         title = ('暗号資産・仮想通貨の価格一覧とニュース | Crypto Intelligence' if language == 'ja'
                  else 'Crypto Prices, News and Market Research in Japan | Crypto Intelligence')
-        description = ('ビットコインなどの参考円価格、24時間騰落率、時価総額、出来高を一覧で確認。国内取引所の取扱比較、公式ニュース、急騰・急落前の兆候の過去検証も掲載。'
+        description = ('ビットコインなどの参考円価格、24時間騰落率、時価総額、出来高を一覧で確認。上昇・下落銘柄数と中央値、国内取引所の取扱比較、公式ニュース、過去検証も掲載。'
                        if language == 'ja' else
-                       'Browse indicative JPY prices, 24-hour changes, market caps and trading volumes for crypto assets available in Japan, with official news, spot listings and historical signal research.')
+                       'Browse indicative JPY prices, 24-hour changes, market caps, volumes and market breadth for crypto assets documented in Japan, plus official news, spot listings and historical signal research.')
         tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)
@@ -566,6 +567,8 @@ def metadata(output, registry=None, *, market=None):
             english = language == 'en'
             content = content.replace('<div id="market-table"></div>',
                 '<div id="market-table">' + price_fallback(market, language, slugs) + '</div>')
+            content = content.replace('<div id="market-breadth-data"></div>',
+                '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
             links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))

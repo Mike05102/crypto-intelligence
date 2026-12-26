@@ -108,3 +108,65 @@ export function renderGainers(ranked, loading, {node, $, t, link, date, names, m
   }));
   return true;
 }
+
+// Cross-section of the same USD 24h index. Never call with a top-three feed.
+export function marketBreadth(tickers, eligible, now = Date.now()) {
+  const rows = Object.entries(tickers ?? {}).flatMap(([symbol, row]) => {
+    const observed = Date.parse(row?.time), retrieved = Date.parse(row?.retrieved_at);
+    const change = row?.change_24h;
+    return eligible.has(symbol) && row?.source_url === GAINERS_SOURCE
+      && Number.isFinite(change) && change >= -1 && now - ONE_HOUR <= observed
+      && observed <= retrieved && retrieved <= now ? [{symbol,change,observed}] : [];
+  });
+  if (!rows.length) return null;
+  const end = Math.max(...rows.map(row => row.observed));
+  const comparable = rows.filter(row => end - 600000 <= row.observed);
+  if (comparable.length < 10) return null;
+  const changes = comparable.map(row => row.change).sort((a,b) => a-b);
+  const count = changes.length, middle = Math.floor(count / 2);
+  const median = count % 2 ? changes[middle] : (changes[middle-1] + changes[middle]) / 2;
+  const btc = comparable.find(row => row.symbol === 'BTC')?.change ?? null;
+  const up = changes.filter(change => change > .0001).length;
+  const down = changes.filter(change => change < -.0001).length;
+  return {eligible:eligible.size,count,up,down,flat:count-up-down,median,btc,
+    btc_delta:btc === null ? null : (btc-median)*100,
+    start:Math.min(...comparable.map(row => row.observed)),end};
+}
+
+export function renderMarketBreadth(host, sample, ja, fresh = false) {
+  if (!host || !sample) return;
+  const node = (tag,text) => { const item = document.createElement(tag); item.textContent = text; return item; };
+  const signed = number => (number >= 0 ? '+' : '') + number.toFixed(2);
+  const stamp = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',
+    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(value) + ' JST';
+  const coverage = node('p',ja
+    ? '国内で個人口座の現物取扱資料を確認した' + sample.eligible + '銘柄のうち、同一データ元で' + sample.count + '銘柄を集計。'
+    : sample.count + ' of ' + sample.eligible + ' assets with documented individual-account spot access in Japan measured from one provider.');
+  coverage.id = 'breadth-coverage'; coverage.className = 'market-meta';
+  coverage.dataset.eligible=sample.eligible; coverage.dataset.measured=sample.count;
+  const stats = node('dl',''); stats.className = 'breadth-stats';
+  for (const [key,label,n] of [['up',ja?'上昇':'Up',sample.up],['flat',ja?'横ばい±0.01%':'Flat ±0.01%',sample.flat],
+                               ['down',ja?'下落':'Down',sample.down]]) {
+    const group = node('div',''); group.dataset.breadthGroup = key; group.dataset.count=n;
+    const amount = node('dd',n + (ja?'銘柄':' assets')+' ');
+    amount.append(node('small',(100*n/sample.count).toFixed(1)+'%'));
+    group.append(node('dt',label),amount); stats.append(group);
+  }
+  const compare = node('p',''); compare.id = 'breadth-comparison';
+  compare.append(node('strong',(ja?'中央値 ':'Median ') + signed(sample.median*100)+'%'),' · ',
+    sample.btc === null ? (ja?'BTCの同時点データ未確認':'No comparable BTC observation')
+      : 'BTC '+signed(sample.btc*100)+'% · '+(ja?'BTC − 中央値 ':'BTC minus median ')+signed(sample.btc_delta)+(ja?' ポイント':' pp'));
+  const time = node('p',fresh ? (ja?'観測時刻 · ':'Observed · ') : (ja?'集計時の保存済スナップショット · ':'Saved calculation snapshot · ')); time.id='breadth-time'; time.className='market-meta';
+  for (const [i,when] of [sample.start,sample.end].entries()) {
+    if (i) time.append(' – ');
+    const elem = node('time',stamp(when)); elem.dateTime=new Date(when).toISOString(); time.append(elem);
+  }
+  const note = node('p',ja
+    ? '各銘柄の米ドル建て24時間変化率（騰落率）の中央値。横ばいは±0.01%以内。観測時刻は最新値から10分以内、集計時の1時間以内のものに限定。対象は全世界の市場ではなく、確認対象銘柄の部分集合です。値動きの原因を示すものではありません。 '
+    : 'Median of individual USD 24-hour returns. Flat: within ±0.01%. Observations are within ten minutes of the newest and at most one hour old at calculation. This is a subset, not the global market or evidence of causation. ');
+  note.className='market-meta';
+  const source = node('a','Data from Alternative.me'); source.href='https://alternative.me/crypto/api/'; time.append(' · ',source);
+  const method = node('details',''); method.className='home-disclosure';
+  method.append(node('summary',ja?'集計条件':'Method'),note);
+  host.replaceChildren(coverage,stats,compare,time,method);
+}

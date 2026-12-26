@@ -92,6 +92,19 @@ try {
       if (!response.ok) throw new Error('Unable to read the market snapshot');
       return response.json();
     });
+    const breadthCoverage = page.locator('#breadth-coverage');
+    if (await breadthCoverage.count()) {
+      const measured = Number(await breadthCoverage.getAttribute('data-measured'));
+      const eligible = Number(await breadthCoverage.getAttribute('data-eligible'));
+      const groups = await page.locator('.breadth-stats [data-count]').evaluateAll(rows => rows.map(row=>Number(row.dataset.count)));
+      assert(measured >= 10 && measured <= eligible);
+      assert.equal(groups.length,3);
+      assert.equal(groups.reduce((a,b)=>a+b,0),measured);
+      const times = await page.locator('#breadth-time time').evaluateAll(rows=>rows.map(row=>Date.parse(row.dateTime)));
+      assert.equal(times.length,2); assert(times[0] <= times[1] && times[1] - times[0] <= 600000);
+      assert.equal(await page.locator('#market-breadth-data a[href="https://alternative.me/crypto/api/"]').count(),1);
+      assert(!(await page.locator('#market-breadth').evaluate(el=>el.scrollWidth > el.clientWidth+1)));
+    }
     assert.equal(await page.locator('#directory-asset option').count(), market.data_coverage.candidates + 1);
     await page.locator('#directory-asset').selectOption('BTC');
     assert.match(await page.locator('#directory-asset option:checked').innerText(), /ビットコイン.*BTC/);

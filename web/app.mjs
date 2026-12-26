@@ -3,7 +3,7 @@ import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
-import {rankGainers, requestDirectTickers} from './market-gainers.mjs';
+import {rankGainers, requestDirectTickers, marketBreadth, renderMarketBreadth} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
@@ -194,6 +194,7 @@ function render(market, openingTickers, initialDirect) {
   const refreshMarketTable = mountMarketTable({
     node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
   }, hourlyTickers);
+  let recentBreadth = marketBreadth(market.latest_tickers,retailGainers,Date.parse(market.built_at));
   let directTickers = initialDirect?.rows ?? {};
   let directRequest = Boolean(initialDirect && !initialDirect.rows);
   let directAttemptedAt = initialDirect?.attemptedAt ?? -Infinity;
@@ -219,6 +220,18 @@ function render(market, openingTickers, initialDirect) {
     }
     for (const [symbol, quote] of Object.entries(directTickers)) {
       if (!tickers[symbol] || Date.parse(quote.time) >= Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
+    }
+    // The opening news post can contain only the winners. The breadth sample
+    // uses complete market-table and direct-ticker responses, not those picks.
+    const breadthTickers = hourlyTickers();
+    for (const [symbol, quote] of Object.entries(directTickers)) {
+      if (!breadthTickers[symbol] || Date.parse(quote.time) >= Date.parse(breadthTickers[symbol].time)) breadthTickers[symbol] = quote;
+    }
+    const breadth = marketBreadth(breadthTickers, retailGainers, now);
+    if (breadth && (!recentBreadth || breadth.end >= recentBreadth.end)) recentBreadth = breadth;
+    if (recentBreadth && !$('home').hidden) {
+      renderMarketBreadth($('market-breadth-data'),recentBreadth,!english,
+        Boolean(breadth && recentBreadth === breadth));
     }
     const ranked = rankGainers(tickers, retailGainers, now);
     if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {

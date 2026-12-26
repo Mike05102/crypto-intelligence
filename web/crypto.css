@@ -478,3 +478,12 @@
 #listing-compare-results, #listing-compare-results ul { padding-inline-start:1.2rem; overflow-wrap:anywhere; }
 #listing-compare-results > li { padding-block:.4rem; border-bottom:1px solid var(--line); }
 #listing-compare-results summary { cursor:pointer; min-height:36px; padding-block:.25rem; box-sizing:border-box; }
+
+#market-breadth { margin-block:1rem; border:1px solid var(--line); border-radius:.5rem; padding:.6rem .8rem; }
+.breadth-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; margin:.45rem 0; }
+.breadth-stats > div { border:1px solid var(--line); border-radius:.4rem; padding:.4rem; min-width:0; }
+.breadth-stats dt { color:var(--muted); font-size:.85rem; }
+.breadth-stats dd { font-weight:700; margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.breadth-stats dd small { display:block; font-size:.8rem; font-weight:400; color:var(--muted); }
+#breadth-comparison { margin:.45rem 0; font-variant-numeric:tabular-nums; }
+#market-breadth h3 { margin:0 0 .4rem; font-size:1rem; }

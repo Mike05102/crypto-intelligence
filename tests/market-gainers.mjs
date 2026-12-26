@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {directMarketTickers, hourlyPostTickers, rankGainers} from '../web/market-gainers.mjs';
+import {directMarketTickers, hourlyPostTickers, rankGainers, marketBreadth} from '../web/market-gainers.mjs';
 
 const now = Date.parse('2026-12-11T12:00:00Z');
 const source_url = 'https://api.alternative.me/v2/ticker/?limit=0';
@@ -31,3 +31,22 @@ const payload = {metadata:{error:null}, data:{1:live(1,'BTC','bitcoin'), 2:live(
   6:live(7,'DOT','polkadot'), 8:live(8,'XRP','ripple',-1)}};
 assert.deepEqual(Object.keys(directMarketTickers(payload,
   {BTC:'bitcoin',ETH:'ethereum',ADA:'cardano',SOL:'solana',DOT:'polkadot',XRP:'ripple'},now)), ['BTC']);
+
+// A full-market sample excludes stale, unregistered, nonmatching and skewed observations.
+const breadthPrices={BTC:ticker(.03),A:ticker(.01),B:ticker(-.01),C:ticker(-.03),D:ticker(.0001),
+  E:ticker(-.0001),F:ticker(0),G:ticker(-.02),H:ticker(.02),I:ticker(-.04),
+  OLD:ticker(.5,65),SKEW:ticker(.5,14),FUTURE:ticker(.5,-1),WRONG:{...ticker(.5),source_url:'https://example.invalid/'},
+  OUT:ticker(.5)};
+const breadthEligible = new Set(Object.keys(breadthPrices).filter(x=>x!=='OUT'));
+const breadth = marketBreadth(breadthPrices,breadthEligible,now);
+assert.equal(breadth.eligible,14);
+assert.equal(breadth.count,10);
+assert.equal(breadth.up,3);
+assert.equal(breadth.down,4);
+assert.equal(breadth.flat,3);
+assert.equal(breadth.median, -.00005);
+assert.equal(breadth.btc,.03);
+assert(Math.abs(breadth.btc_delta-3.005)<1e-8);
+assert.equal(marketBreadth({BTC:ticker(.03),A:ticker(.1),B:ticker(.2)},breadthEligible,now),null);
+assert.equal(marketBreadth(breadthPrices,breadthEligible,now+3600000),null);
+console.log('Comparable market breadth, coverage and sparse-sample gating verified');
