@@ -118,14 +118,22 @@ def snapshot_observation(entry, feed):
                            feed['observed_at'], feed['retrieved_at'], SPECTRUM_ASSETS)
 
 
-def matches_bitcoin_anchor(row, canonical, matches):
-    # The provider documents native BTC as the owner of its live exchange row.
-    # Require a unique match to the published six-hour anchor before using it.
-    if not isinstance(row, dict) or canonical.get('stale_since'):
+def matches_catalog_anchor(row, canonical, matches, catalog, symbol):
+    # CoinSpectrum's change_rule explicitly identifies the slug owning a live
+    # ticker row. For collisions require that exact reviewed identity, a
+    # unique matching non-stale six-hour anchor, and qualifying independent
+    # catalog median. Historical native BTC rows without slug retain their
+    # prior, documented unique-anchor rule; a conflicting slug never passes.
+    if not isinstance(row,dict) or canonical.get('stale_since'):
         return False
-    anchor = row.get('snapshot_usd')
-    return (type(anchor) in (int, float) and anchor > 0 and anchor == canonical.get('price_usd')
-            and sum(entry.get('price_usd') == anchor for entry in matches) == 1)
+    anchor=row.get('snapshot_usd')
+    if (type(anchor) not in (int,float) or not isfinite(anchor) or anchor<=0
+            or anchor!=canonical.get('price_usd')
+            or sum(entry.get('price_usd')==anchor for entry in matches)!=1):
+        return False
+    if 'slug' not in row and symbol=='BTC':
+        return True
+    return row.get('slug')==canonical.get('slug') and snapshot_observation(canonical,catalog)[0] is not None
 
 
 def price_context(row, quote, canonical_slug):
@@ -196,10 +204,15 @@ def select_observations(assets, live, symbols, feeds):
         else:
             if live_status == 'fresh':
                 live_row = live.get(symbol)
-                if len(matches) == 1 or (symbol == 'BTC' and matches_bitcoin_anchor(live_row, canonical[0], matches)):
-                    price, live_check, live_markets = live_observation(live_row, prices)
-                else:
+                # A publisher-declared conflicting slug is never the asset,
+                # even when only one catalog candidate happens to be present.
+                declared = live_row.get('slug') if isinstance(live_row,dict) else None
+                if declared is not None and declared != canonical[0].get('slug'):
                     live_check = 'ticker_collision'
+                elif len(matches)==1 or matches_catalog_anchor(live_row,canonical[0],matches,catalog,symbol):
+                    price, live_check, live_markets=live_observation(live_row,prices)
+                else:
+                    live_check='ticker_collision'
             fallback, snapshot_check, snapshot_markets = snapshot_observation(canonical[0], catalog)
         volume_status = live_check
         selected_price = 'unavailable'

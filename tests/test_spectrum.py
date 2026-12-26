@@ -126,3 +126,35 @@ class CoinSpectrum(unittest.TestCase):
                 with patch('ci.spectrum.get',return_value=(json.dumps(document),(start+timedelta(seconds=received)).isoformat())):
                     _,feed=fetch_feed(SPECTRUM_LIVE,300,start,900,'assets',dict,license_required=True,clock=lambda:end)
                 self.assertEqual(feed['state'],expected)
+
+    def test_declared_ticker_owner_can_disambiguate_native_sol_only_with_unique_qualified_anchor(self):
+        now=datetime(2026,12,27,3,tzinfo=timezone.utc)
+        providers=['Alpha','Beta','Gamma']
+        source=dict(method='exchange',aggregation='median',confirmed_by=providers,count=3)
+        row=dict(symbol='SOL',slug='solana',price_usd=60,price_source=source)
+        wrapped=dict(symbol='SOL',slug='wrapped-sol-sui',price_usd=59.9,price_source=source)
+        live=dict(slug='solana',method='median',price_usd=61,snapshot_usd=60,sources_consulted=providers,venue_count=3,volume_usd_24h=100)
+        for modified_row,modified_wrapped,modified_live,expected in [
+            (row,wrapped,live,True),
+            (row,dict(wrapped,price_usd=60),live,False),
+            (row,wrapped,dict(live,slug='wrapped-sol-sui'),False),
+            (row,wrapped,dict(live,snapshot_usd=59.9),False),
+            (dict(row,price_source={'method':'snapshot'}),wrapped,live,False),
+            (dict(row,stale_since='2026-12-26T00:00:00Z'),wrapped,live,False),
+        ]:
+            with self.subTest(expected=expected,modified_live=modified_live):
+                p,v,a=select({'assets':[modified_row,modified_wrapped]},{'assets':{'SOL':modified_live}},{'SOL'},now)
+                self.assertEqual('SOL' in v,expected)
+                self.assertEqual(a['SOL']['price']=='live',expected)
+        no_slug={k:v for k,v in live.items() if k!='slug'}
+        self.assertEqual(select({'assets':[row,wrapped]},{'assets':{'SOL':no_slug}},{'SOL'},now)[1],{})
+
+    def test_wrong_declared_slug_is_never_accepted_even_for_single_catalog_match(self):
+        now=datetime(2026,12,27,3,tzinfo=timezone.utc)
+        providers=['Alpha','Beta','Gamma']
+        row=dict(symbol='MEME',slug='memecoin-2',price_usd=.001,price_source={'method':'exchange','aggregation':'median','confirmed_by':providers,'count':3})
+        live=dict(slug='meme',method='median',price_usd=.001,snapshot_usd=.001,sources_consulted=providers,venue_count=3,volume_usd_24h=100)
+        prices,volumes,a=select({'assets':[row]},{'assets':{'MEME':live}},{'MEME'},now)
+        self.assertEqual(volumes,{})
+        self.assertEqual(prices['MEME']['source_url'],SPECTRUM_ASSETS)
+        self.assertEqual(a['MEME']['live'],'ticker_collision')
