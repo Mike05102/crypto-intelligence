@@ -59,3 +59,20 @@ for (const country of ['JP', 'DE', 'GB', 'CH']) {
 }
 assert.equal(nonces.size, 4);
 console.log('AdSense approval, CMP, region and non-cacheable CSP controls verified');
+
+// Only the obsolete, exact rankings query redirects on the production home.
+// Canonical, language-selection, campaign and release-check requests remain intact.
+for (const path of ['/', '/en/']) for (const method of ['GET','HEAD']) {
+  const response=await serve({url:origin+path+'?view=rankings',method,configured:{}});
+  assert.equal(response.status,301);
+  assert.equal(response.headers.get('Location'),origin+path);
+  assert.equal(await response.text(),'');
+}
+for (const url of [origin+'/?view=rankings&lang=en',origin+'/?view=rankings&utm_source=x',
+                   origin+'/?view=rankings&revision=check',origin+'/?view=rankings&view=rankings',
+                   origin+'/?view=prices',origin+'/assets/xrp/?view=rankings',
+                   'https://preview.crypto-intelligence.pages.dev/?view=rankings']) {
+  assert.equal((await serve({url,configured:{}})).status,200);
+}
+assert.equal((await serve({url:origin+'/?view=rankings',method:'POST',configured:{}})).status,200);
+console.log('Exact legacy rankings redirects and parameter-preservation verified');

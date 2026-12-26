@@ -17,6 +17,14 @@ function canServe(request, env, url) {
 
 export async function onRequest({request, env, next}) {
   const url = new URL(request.url);
+  // Retire the exact historical rankings URL without requiring JavaScript.
+  // Keep language, tracking, revision and other parameters untouched. The
+  // Location intentionally omits a fragment, so clients can retain a deep link.
+  if ((request.method === 'GET' || request.method === 'HEAD') &&
+      url.origin === production && homePages.has(url.pathname) && url.search === '?view=rankings')
+    return new Response(null, {status: 301, headers: {
+      Location: production + url.pathname, 'Cache-Control': 'public, max-age=300',
+    }});
   const response = await next();
   if (!canServe(request, env, url) || response.status !== 200
       || !response.headers.get('content-type')?.startsWith('text/html')

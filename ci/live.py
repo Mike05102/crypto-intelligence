@@ -8,7 +8,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -159,12 +159,33 @@ def fetch_sitemap_mirror(url, media_types):
         return body
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def verify_legacy_rankings():
+    opener=build_opener(NoRedirect())
+    for path in ('/', '/en/'):
+        for method in ('GET','HEAD'):
+            try:
+                with opener.open(Request(ORIGIN+path+'?view=rankings',
+                                  headers={'User-Agent':'Crypto-Intelligence-Release-Check/1.0'},method=method),timeout=12):
+                    raise ValueError('Legacy rankings route still served without redirection')
+            except HTTPError as error:
+                if error.code!=301 or error.headers.get('Location')!=ORIGIN+path:
+                    raise ValueError(f'Unexpected legacy rankings redirect on {path}: {error.code}') from error
+                error.close()
+    print('Legacy ranking aliases: JA/EN GET and HEAD redirect to canonical home (301)')
+
+
 def verify(revision):
     snapshot = json.loads(get('/snapshot.json', revision))
     if snapshot.get('revision') != revision:
         raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
     if snapshot.get('refresh') != read_refresh_receipt():
         raise ValueError('Published refresh attribution differs from the committed record')
+    verify_legacy_rankings()
     ads = get('/ads.txt', revision, media_type='text/plain').decode()
     publisher = re.fullmatch(r'google\.com, (pub-[0-9]{16}), DIRECT, f08c47fec0942fa0\n', ads)
     if not (ads == '# No authorized sellers configured.\n' or publisher):
