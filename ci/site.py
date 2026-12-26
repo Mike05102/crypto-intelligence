@@ -466,6 +466,14 @@ def write_quantum_pages(output, origin, public, market):
     return list(QUANTUM_PAGES.values())
 
 
+def canonical_header_rules(origin, public):
+    """Same language-specific canonical as HTML, using free static headers."""
+    if not public or origin != PRODUCTION_ORIGIN:
+        return ''
+    return ('\n/\n  Link: <'+origin+'/>; rel="canonical"\n'
+            '\n/en/\n  Link: <'+origin+'/en/>; rel="canonical"\n')
+
+
 def metadata(output, registry=None, *, market=None):
     origin = os.getenv('CI_SITE_ORIGIN', '')
     publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')
@@ -487,6 +495,12 @@ def metadata(output, registry=None, *, market=None):
     page = page.replace('\n'.join(f'<link rel="stylesheet" href="{sheet}">' for sheet in styles),
                         '<link rel="stylesheet" href="/site.css">')
     public = os.getenv('CI_PUBLIC_BUILD') == '1'
+    canonical_rules=canonical_header_rules(origin,public)
+    if canonical_rules:
+        headers_path=output/'_headers'
+        headers=headers_path.read_text(encoding='utf-8') if headers_path.exists() else ''
+        if canonical_rules not in headers:
+            headers_path.write_text(headers+canonical_rules,encoding='utf-8')
     if public:
         page = page.replace('<meta name="robots" content="noindex,nofollow">\n', '')
     serve_ads = (public and origin == PRODUCTION_ORIGIN and bool(publisher)

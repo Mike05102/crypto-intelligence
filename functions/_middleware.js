@@ -17,15 +17,18 @@ function canServe(request, env, url) {
 
 export async function onRequest({request, env, next}) {
   const url = new URL(request.url);
-  // Retire the exact historical rankings URL without requiring JavaScript.
-  // Keep language, tracking, revision and other parameters untouched. The
-  // Location intentionally omits a fragment, so clients can retain a deep link.
-  if ((request.method === 'GET' || request.method === 'HEAD') &&
-      url.origin === production && homePages.has(url.pathname) && url.search === '?view=rankings')
-    return new Response(null, {status: 301, headers: {
-      Location: production + url.pathname, 'Cache-Control': 'public, max-age=300',
-    }});
-  const response = await next();
+  let response = await next();
+  // If advertising is later enabled, these home routes are handled by Pages
+  // Functions. Preserve the same canonical header as the free static response.
+  if (url.origin === production && homePages.has(url.pathname)
+      && ['GET','HEAD'].includes(request.method) && response.status === 200) {
+    const canonical = '<' + production + url.pathname + '>; rel="canonical"';
+    if (!response.headers.get('Link')?.includes(canonical)) {
+      const headers = new Headers(response.headers);
+      headers.append('Link', canonical);
+      response = new Response(response.body, {status:response.status,statusText:response.statusText,headers});
+    }
+  }
   if (!canServe(request, env, url) || response.status !== 200
       || !response.headers.get('content-type')?.startsWith('text/html')
       || response.headers.has('content-security-policy')) return response;

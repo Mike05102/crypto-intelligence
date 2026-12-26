@@ -8,7 +8,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -159,33 +159,12 @@ def fetch_sitemap_mirror(url, media_types):
         return body
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def verify_legacy_rankings():
-    opener=build_opener(NoRedirect())
-    for path in ('/', '/en/'):
-        for method in ('GET','HEAD'):
-            try:
-                with opener.open(Request(ORIGIN+path+'?view=rankings',
-                                  headers={'User-Agent':'Crypto-Intelligence-Release-Check/1.0'},method=method),timeout=12):
-                    raise ValueError('Legacy rankings route still served without redirection')
-            except HTTPError as error:
-                if error.code!=301 or error.headers.get('Location')!=ORIGIN+path:
-                    raise ValueError(f'Unexpected legacy rankings redirect on {path}: {error.code}') from error
-                error.close()
-    print('Legacy ranking aliases: JA/EN GET and HEAD redirect to canonical home (301)')
-
-
 def verify(revision):
     snapshot = json.loads(get('/snapshot.json', revision))
     if snapshot.get('revision') != revision:
         raise ValueError(f"Waiting for {revision}; current revision={snapshot.get('revision')}")
     if snapshot.get('refresh') != read_refresh_receipt():
         raise ValueError('Published refresh attribution differs from the committed record')
-    verify_legacy_rankings()
     ads = get('/ads.txt', revision, media_type='text/plain').decode()
     publisher = re.fullmatch(r'google\.com, (pub-[0-9]{16}), DIRECT, f08c47fec0942fa0\n', ads)
     if not (ads == '# No authorized sellers configured.\n' or publisher):
@@ -198,6 +177,17 @@ def verify(revision):
         entry_pages[language] = page
         if f'<html lang="{language}">' not in page or f'<link rel="canonical" href="{ORIGIN}{route}">' not in page:
             raise ValueError(f'Language/canonical mismatch on {route}')
+        # The legacy query remains a compatible static URL; both HTTP and HTML
+        # identify the same canonical without enabling home Pages Functions.
+        for alias in (route,route+'?view=rankings'):
+            for method in ('GET','HEAD'):
+                body,headers=request(alias,method=method)
+                links=headers.get_all('Link',[])
+                canonical=f'<{ORIGIN}{route}>; rel="canonical"'
+                if not any(canonical in value for value in links):
+                    raise ValueError(f'Missing static canonical Link on {alias} {method}')
+                if method=='GET' and f'<link rel="canonical" href="{ORIGIN}{route}">' not in body.decode('utf-8'):
+                    raise ValueError(f'Conflicting HTML canonical on {alias}')
         if 'noindex,nofollow' in page:
             raise ValueError(f'Unexpected noindex on {route}')
         title = '24時間上昇率 TOP3' if language == 'ja' else 'Top 3 24-hour gainers'
