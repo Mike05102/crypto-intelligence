@@ -18,6 +18,7 @@ from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
+from ci.reader_hub import research_hub, summary as reader_observations
 from ci.drawdown_report import drawdown_report
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
@@ -570,9 +571,10 @@ def metadata(output, registry=None, *, market=None):
                 '<div id="market-table">' + price_fallback(market, language, slugs) + '</div>')
             content = content.replace('<div id="market-breadth-data"></div>',
                 '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
+            content = content.replace('<!-- market-observation-summary -->',reader_observations(market,index,language))
             links = [(f'{path}assets/{symbol.lower()}/#{topic}', symbol + ' · ' + TOPICS[topic][int(english)])
                      for symbol, topic in DISCOVERY if symbol.lower() in slugs and discovery_topic(market, symbol, topic)]
-            links.insert(0, (path + '?view=rankings#signals/BTC/chart', 'Market rankings' if english else '市場全体のランキング'))
+            links.insert(0, (path + '#signals/market', 'Market rankings' if english else '市場全体のランキング'))
             reports = [
                 (QUANTUM_PAGES[language], 'Crypto quantum readiness' if english else '仮想通貨の量子耐性比較'),
                 (PRICE_MOVE_PAGES[language], 'Signals before sharp gains and losses' if english else '仮想通貨の急騰・急落の前兆を検証'),
@@ -611,12 +613,10 @@ def metadata(output, registry=None, *, market=None):
             entries = ''.join(f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>' for href,label in links)
             heading = 'Market research and data' if english else '分析レポートとデータ'
             content = content.replace('<!-- research-links -->',
-                market_basics(language, search_paths, market) +
-                f'<section id="research-links"><ul class="search-reports" aria-label="{heading}">'
-                + ''.join(f'<li>{href(url, label)}</li>' for url, label in reports) + '</ul>'
+                f'<section id="research-links">' + research_hub(language,reports,purpose_available=len(set(slugs) & set(CORE_GUIDES)) >= 2) +
                 f'{quantum_comparison(market, language)}'
                 f'<details class="source-details"><summary>{heading}</summary><ul>{entries}</ul>{research_preview(brief, language)}'
-                f'{market_answers(market, brief, language)}</details></section>')
+                f'{market_answers(market, brief, language)}</details></section>' + market_basics(language, search_paths, market))
         destination = output / path.strip('/') / 'index.html'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content.replace('</head>', tags + '</head>'), encoding='utf-8')

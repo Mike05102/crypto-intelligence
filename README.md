@@ -62,3 +62,9 @@ The historical report compares identical 30-day windows (31 daily closes) with a
 既存の日英銘柄解説一覧で、BTC・ETH・XRP・SOL・ADA・DOGEの代表的な用途、合意方式、供給の仕組みを一次公式資料リンク付きで比較します。国内の取扱根拠は現物資料確認済みの登録業者を重複なく集計し、取引可能性を保証しません。同じ定義のネイティブ取引に関する取得済観測がある場合のみアクティブアドレス数・取引件数を時刻・出典付き表示します。アドレス数は人数ではなく、異なるチェーンの利用実績ランキングにも使用しません。
 
 The asset guide directory compares representative utility, consensus, and supply mechanisms of six major assets with official protocol links. Domestic spot-access operator evidence is deduplicated; native-transaction observations are dated and source-linked when collected, and missing measurements are not zero activity. Different networks' observations are not ranked.
+
+### 読者の目的から探す / Reader research paths
+
+トップページには、保存時点のBTC参考円価格観測・比較可能な24時間騰落観測の対象数・ニュース取得確認時刻を別々に明示します。現在価格や記事発表時刻とは区別しています。既存の根拠付き調査へのリンクを「今日の市場」「国内現物取扱」「過去の検証」「銘柄・技術」に整理し、既存ランキングへのリンクは正規ホームからのフラグメントに統一します。旧クエリ付きURLは互換を維持し、正規URLを増やしません。
+
+The homepage separates saved BTC indicative-price observations, the comparable 24-hour return sample and the news-check timestamp. Existing research is organized by market, access, history and asset questions. Ranking links use the canonical home route plus its fragment; old query links remain compatible without creating more canonical pages.

@@ -75,8 +75,24 @@ try {
     if (viewport.width === 390) await page.addInitScript(() => { window.IntersectionObserver = undefined; });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
+    const entry = new URL(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
+    if (viewport.width === 390) entry.searchParams.set('view','rankings');
+    await page.goto(entry.href);
+    if (viewport.width === 390) await page.waitForURL(value=>!value.searchParams.has('view'));
     await page.waitForSelector('#market-table tbody tr');
+    const hub = page.locator('#research-links');
+    assert.deepEqual(await hub.locator('[data-research-path]').evaluateAll(rows=>rows.map(row=>row.dataset.researchPath)),
+      ['market','access','history','assets']);
+    assert.equal(await hub.locator('a[href="/#signals/market"]').count(),1);
+    assert.equal(await hub.locator('a[href*="?view=rankings"]').count(),0);
+    assert.equal(await hub.locator('a[href="#market-breadth"]').count(),1);
+    assert.equal(await hub.locator('a[href="/assets/#asset-purpose-compare"]').count(),1);
+    const savedObservations = page.locator('#market-observation-summary');
+    if (await savedObservations.count()) {
+      const moments = await savedObservations.locator('time').evaluateAll(rows=>rows.map(row=>Date.parse(row.dateTime)));
+      assert(moments.length>=1 && moments.every(Number.isFinite));
+      assert(await savedObservations.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     assert(await page.getByRole('heading', {name:'24時間上昇率 TOP3'}).isVisible());
     assert.equal(await page.locator('#research-links a[href="/assets/xrp/#quantum"]').count(), 2);

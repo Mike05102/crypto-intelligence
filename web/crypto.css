@@ -507,3 +507,16 @@
 .core-asset-card details summary { cursor:pointer; min-height:36px; padding-block:.3rem; }
 .core-asset-access { font-weight:600; }
 @media (max-width:680px) { .core-asset-grid { grid-template-columns:minmax(0,1fr); } }
+
+#market-observation-summary { margin:.35rem 0 .6rem; font-size:.8rem; color:var(--muted); }
+#market-observation-summary p { margin:.15rem 0; }
+#market-observation-summary ul { display:flex; flex-wrap:wrap; gap:.25rem .85rem; padding:0; margin:.15rem 0; list-style:none; }
+#market-observation-summary li { min-width:0; overflow-wrap:anywhere; }
+#research-path-title { font-size:1.3rem; margin:1rem 0 .5rem; }
+.reader-hub { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.reader-hub>article { border:1px solid var(--line); border-radius:.5rem; padding:.6rem .8rem; min-width:0; }
+.reader-hub h3 { margin:.1rem 0 .35rem; font-size:1.05rem; }
+.reader-hub p { color:var(--muted); margin:.2rem 0 .5rem; font-size:.9rem; }
+.reader-hub ul.search-reports { display:grid; gap:.1rem; margin:.3rem 0; }
+.reader-hub .search-reports a { overflow-wrap:anywhere; min-height:36px; }
+@media(max-width:680px) { .reader-hub { grid-template-columns:minmax(0,1fr); } }

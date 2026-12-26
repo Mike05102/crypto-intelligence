@@ -177,8 +177,11 @@ def verify(revision):
         if not re.search(r'<h2 id="gainers-title"[^>]*>' + title + r'</h2>', page) or not (
                 0 <= page.find('id="market-gainers"') < page.find('class="market-overview"')):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
-        if 'id="research-links"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' not in page:
-            raise ValueError(f'Market research and ranking links are missing on {route}')
+        if ('id="research-links"' not in page or f'href="{route}#signals/market"' not in page
+                or 'id="research-path-title"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' in page):
+            raise ValueError(f'Market research and canonical ranking links are missing on {route}')
+        if not all(f'data-research-path="{key}"' in page for key in ('market','access','history','assets')):
+            raise ValueError(f'Reader research paths are missing on {route}')
         if ('id="market-basics"' not in page or 'href="#market-basics"' not in page
                 or 'https://www.boj.or.jp/about/education/oshiete/money/c27.htm' not in page
                 or '15,225' not in page or '+1.5%' not in page

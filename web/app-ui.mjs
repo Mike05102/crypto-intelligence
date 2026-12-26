@@ -1,7 +1,7 @@
 export const url = new URL(location.href);
-if (url.searchParams.get('view') === 'rankings' && /^#signals(?:\/[^/]+\/chart)?$/.test(url.hash)) {
+if (url.searchParams.get('view') === 'rankings' && (!url.hash || /^#signals(?:\/[^/]+\/chart)?$/.test(url.hash))) {
   url.searchParams.delete('view');
-  url.hash = 'signals/market';
+  if (url.hash) url.hash = 'signals/market';
   window.history.replaceState(window.history.state, '', url);
 }
 let savedLanguage;
