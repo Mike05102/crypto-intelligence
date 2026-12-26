@@ -96,6 +96,9 @@ try {
     const reviewedSecondary = Number(await coverageSecondary.getAttribute('data-reviewed'));
     assert(measuredSecondary <= reviewedSecondary && reviewedSecondary > 0);
     assert.equal(await secondary.locator('#coinlore-table tbody tr').count(),measuredSecondary);
+    const ratioCount=Number(await secondary.locator('#coinlore-turnover-summary').getAttribute('data-ratio-count'));
+    assert(ratioCount>=0&&ratioCount<=measuredSecondary);
+    assert.equal(await secondary.locator('[data-volume-cap-ratio]').count(),measuredSecondary);
     if (measuredSecondary) {
       await secondary.locator('#coinlore-details summary').click();
       assert(await secondary.locator('#coinlore-table').isVisible());

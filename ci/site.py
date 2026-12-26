@@ -630,6 +630,8 @@ def metadata(output, registry=None, *, market=None):
                         'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
             reading = [(url, label) for url, label in reading if url in search_paths]
             reading.insert(0, ('#market-basics', 'How to read the price table' if english else '価格一覧の見方・用語'))
+            if coinlore_render(market,index,language):
+                reading.append(('#coinlore-comparison','24h volume / market cap comparison' if english else '24時間出来高と時価総額の比率比較'))
             if return_windows_report(market,language):
                 reading.append((PRICE_MOVE_PAGES[language]+'#return-windows','7-, 30- and 60-day historical returns' if english else '7日・30日・60日騰落率の比較'))
             if PRICE_MOVE_PAGES[language] in search_paths and volatility_report(market,language):

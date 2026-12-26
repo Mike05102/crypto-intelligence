@@ -5,7 +5,7 @@ from urllib.error import URLError
 
 from ci.coinlore import collect,parse
 from ci.coinlore_identity import IDENTITIES,PRICE_URL,IDS,BASE,NEW
-from ci.coinlore_view import comparable_alt,render,validated_snapshot
+from ci.coinlore_view import comparable_alt,render,validated_snapshot,turnover_ratio,ratio_text,turnover_summary
 from ci.sources import MARKET_TICKERS,SOURCES
 
 class CoinLoreTests(unittest.TestCase):
@@ -124,3 +124,24 @@ class CoinLoreTests(unittest.TestCase):
             altered['observations'][symbol]['canonical_contract']['address']='0x'+'b'*40
             self.assertNotIn(symbol,validated_snapshot(altered)['observations'])
         self.assertFalse(set(IDENTITIES)&{'MNT','CHZ','BORA','RENDER','WBTC','POL','ZIL'})
+
+    def test_same_edition_turnover_ratio_including_zero_and_missing(self):
+        self.assertEqual(turnover_ratio({'cap_usd':100,'volume_usd_24h':10}),.1)
+        self.assertEqual(turnover_ratio({'cap_usd':100,'volume_usd_24h':0}),0)
+        for row in ({'cap_usd':0,'volume_usd_24h':10},{'cap_usd':100},{'cap_usd':100,'volume_usd_24h':-1},{'cap_usd':float('inf'),'volume_usd_24h':10}):
+            self.assertIsNone(turnover_ratio(row))
+        self.assertEqual(ratio_text(.000001),'<0.01%')
+        self.assertEqual(ratio_text(0),'0.00%')
+        self.assertEqual(ratio_text(None),'—')
+        rows={'BTC':{'cap_usd':100,'volume_usd_24h':10},'ETH':{'cap_usd':100,'volume_usd_24h':0},'XRP':{'cap_usd':None,'volume_usd_24h':1}}
+        count,text=turnover_summary(rows,True)
+        self.assertEqual(count,2)
+        self.assertIn('5.00%',text)
+        self.assertIn('BTC 10.00%',text)
+        self.assertNotIn('XRP',text)
+        m=dict(built_at=self.now.isoformat(),coinlore=parse(self.payload(),self.acquired.isoformat(),self.now),latest_tickers={},registry=dict(venue_notices=[dict(symbol=s,state='spot_modes_listed',modes=['dealer'],retail_account_source_url='https://example.com/') for s in ('BTC','ETH','XRP')]))
+        for lang in ('ja','en'):
+            page=render(m,{},lang)
+            self.assertIn('data-ratio-count="3"',page)
+            self.assertEqual(page.count('data-volume-cap-ratio='),3)
+            self.assertIn('20.00%',page)

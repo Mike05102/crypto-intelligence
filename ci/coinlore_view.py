@@ -4,6 +4,7 @@ from decimal import Decimal
 import json
 from html import escape
 from math import isfinite
+from statistics import median
 
 from ci.briefing import href, spot_symbols, timestamp
 from ci.coinlore_identity import CREDIT, DOCS, IDENTITIES, PRICE_URL
@@ -76,6 +77,32 @@ def money(v):
             '$'+format(Decimal(format(v,'.6g')),',f'))
 
 
+def turnover_ratio(row):
+    cap=row.get('cap_usd');volume=row.get('volume_usd_24h')
+    if (type(cap) not in (float,int) or not isfinite(cap) or cap<=0
+            or type(volume) not in (float,int) or not isfinite(volume) or volume<0):
+        return None
+    ratio=volume/cap
+    return ratio if isfinite(ratio*100) else None
+
+
+def ratio_text(ratio):
+    if ratio is None:return '—'
+    return '<0.01%' if 0<ratio<.0001 else f'{ratio:.2%}'
+
+
+def turnover_summary(rows,ja):
+    pairs={symbol:v for symbol,row in rows.items() if (v:=turnover_ratio(row)) is not None}
+    n=len(pairs)
+    if not n:
+        return (n,'出来高と時価総額が揃う銘柄は未取得です。' if ja else 'No assets with both volume and market cap observed.')
+    mid=ratio_text(median(pairs.values()))
+    examples=' · '.join(f'{s} {ratio_text(pairs[s])}' for s in ('BTC','ETH','XRP') if s in pairs)
+    text=(f'24時間出来高÷時価総額を比較できる{n}銘柄の中央値は{mid}。' if ja else
+          f'Median 24-hour volume / market cap across {n} measurable assets: {mid}.')
+    return n,text+(' '+examples if examples else '')
+
+
 def render(market,index,language):
     ja=language=='ja'
     source=choose_snapshot(market,index)
@@ -88,7 +115,7 @@ def render(market,index,language):
     if not rows:
         return ''
     cap=sum(type(r.get('cap_usd')) in (float,int) and isfinite(r['cap_usd']) and r['cap_usd']>0 for r in rows.values())
-    heading='別配信のUSD参考価格・時価総額（CoinLore）' if ja else 'Independent USD reference prices and market caps (CoinLore)'
+    heading='別配信のUSD参考価格・時価総額・24時間出来高（CoinLore）' if ja else 'Independent USD reference prices, market caps and 24h volumes (CoinLore)'
     status=(f'国内個人口座の現物取扱の公式根拠を確認した{len(eligible)}銘柄のうちID確認済み{len(reviewed)}銘柄。価格{len(rows)}銘柄・時価総額{cap}銘柄を取得。'
             if ja else f'Of {len(eligible)} assets with documented Japan retail spot access, {len(reviewed)} have reviewed provider identities. Prices: {len(rows)}; market caps: {cap}.')
     note=('CoinLoreの市場集計USD参考値・同期時刻です。基軸資産と公式契約確認済みトークンを区別し、同一資産のブリッジ・旧銘柄は重複計上しません。国内取引所の約定価格ではありません。既存の24時間騰落ランキング、時価総額、価格、シグナル、研究のデータは変更しません。'
@@ -96,12 +123,15 @@ def render(market,index,language):
           if ja else 'CoinLore global market reference USD values and provider synchronization time are not Japanese executable quotes. Native assets and verified canonical tokens are labeled; bridge copies and legacy tickers are not included as separate assets. '
           'Existing price, market-cap, gainers, signal and research datasets are unchanged. Alternative.me USD prices appear only with a matching asset and observations within ten minutes; '
           'difference = (CoinLore / Alternative.me − 1) × 100. Independent reference feeds can differ.')
+    n_ratio,ratio_summary=turnover_summary(rows,ja)
+    ratio_note=('出来高÷時価総額＝同じ配信・同じ確認版の24時間USD出来高÷USD時価総額。時価総額100ドル、出来高10ドルなら10%。複数回の売買を含み、流通枚数の何割が取引されたかや国内取引所の約定可能性・板の厚さ・スプレッドを表さず、高低から相場の方向も判定できません。未取得は—。' if ja else '24h volume / market cap divides the same edition’s reported USD volume by reported USD market cap. $10 volume and $100 market cap gives 10%. Repeated trades can be included; this does not measure the share of tokens traded, domestic execution, order-book depth or spreads, nor predict price direction. Missing values are shown as a dash.')
     identity_map = escape(json.dumps({symbol:[IDENTITIES[symbol]['id'],IDENTITIES[symbol]['nameid'],IDENTITIES[symbol]['name'],IDENTITIES[symbol]['kind'],IDENTITIES[symbol].get('canonical_contract')]
                                       for symbol in reviewed},ensure_ascii=False,separators=(',', ':')),quote=True)
     synced_marker = escape(source['synced_at'] if source else '',quote=True)
     header=(f'<section id="coinlore-comparison" aria-labelledby="coinlore-title" data-identities="{identity_map}" '
             f'data-source-url="{escape(PRICE_URL,quote=True)}" data-synced-at="{synced_marker}"><h3 id="coinlore-title">{heading}</h3>'
             f'<p id="coinlore-coverage" data-eligible="{len(eligible)}" data-reviewed="{len(reviewed)}" data-observed="{len(rows)}" class="market-meta">{escape(status)}</p>'
+            f'<p id="coinlore-turnover-summary" data-ratio-count="{n_ratio}" class="market-meta">{escape(ratio_summary)}</p>'
             f'<p class="market-meta">{href(CREDIT,"Data provided by CoinLore")} · {href(DOCS,"API・利用条件" if ja else "API and terms")}</p>')
     timing = ''
     entries=[]
@@ -122,13 +152,13 @@ def render(market,index,language):
             entries.append(f'<tr data-coinlore-id="{escape(row["id"],quote=True)}" data-coinlore-symbol="{escape(symbol,quote=True)}">'
                            f'<th scope="row">{href("https://www.coinlore.com/coin/"+row["nameid"],symbol)}<br><small>{escape(category)}</small></th>'
                            f'<td>{money(row["amount_usd"])}<br><small>{escape(change_label)}</small></td>'
-                           f'<td>{alt_label}</td><td>{money(row.get("cap_usd"))}</td></tr>')
+                           f'<td>{alt_label}</td><td>{money(row.get("cap_usd"))}<br><small>{"24h出来高" if ja else "24h volume"} {money(row.get("volume_usd_24h"))}<br>{"出来高比" if ja else "Volume / cap"} <span data-volume-cap-ratio="{escape(symbol,quote=True)}">{escape(ratio_text(turnover_ratio(row)))}</span></small></td></tr>')
     else:
         timing='<p id="coinlore-timing" class="market-meta">'+('CoinLoreの適格観測は現在未取得です。' if ja else 'No eligible CoinLore observation collected.')+'</p>'
-    labels=('銘柄','CoinLore USD / 24h','Alternative.me USD / 差','CoinLore時価総額USD') if ja else (
-        'Asset','CoinLore USD / 24h','Alternative.me USD / difference','CoinLore market cap USD')
+    labels=('銘柄','CoinLore USD / 24h','Alternative.me USD / 差','時価総額・出来高USD') if ja else (
+        'Asset','CoinLore USD / 24h','Alternative.me USD / difference','Market cap / volume USD')
     table=('<table id="coinlore-table" class="search-report-table"><thead><tr>'
            +''.join(f'<th scope="col">{escape(s)}</th>' for s in labels)
            +'</tr></thead><tbody>'+''.join(entries)+'</tbody></table>') if entries else ''
     summary='価格の別配信比較を見る' if ja else 'Open independent-price comparison'
-    return header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p>{table}</details></section>'
+    return header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p><p>{escape(ratio_note)}</p>{table}</details></section>'

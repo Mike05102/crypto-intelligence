@@ -20,6 +20,24 @@ export function checkedCoinlore(snapshot, identities, source, asOf) {
   return rows.length ? {synced,retrieved,rows} : null;
 }
 
+export function turnoverRatio(row) {
+  const cap=row?.cap_usd,volume=row?.volume_usd_24h;
+  if(!Number.isFinite(cap)||cap<=0||!Number.isFinite(volume)||volume<0)return null;
+  const ratio=volume/cap;
+  return Number.isFinite(ratio*100)?ratio:null;
+}
+export function ratioText(ratio) {
+  return ratio===null?'—':ratio>0&&ratio<.0001?'<0.01%':(ratio*100).toFixed(2)+'%';
+}
+export function turnoverSummary(rows,ja) {
+  const pairs=new Map(rows.map(([symbol,row])=>[symbol,turnoverRatio(row)]).filter(([,r])=>r!==null));
+  const vals=[...pairs.values()].sort((a,b)=>a-b),n=vals.length;
+  if(!n)return {count:0,text:ja?'出来高と時価総額が揃う銘柄は未取得です。':'No assets with both volume and market cap observed.'};
+  const mid=ratioText(n%2?vals[(n-1)/2]:(vals[n/2-1]+vals[n/2])/2);
+  const examples=['BTC','ETH','XRP'].filter(s=>pairs.has(s)).map(s=>s+' '+ratioText(pairs.get(s))).join(' · ');
+  return {count:n,text:(ja?'24時間出来高÷時価総額を比較できる'+n+'銘柄の中央値は'+mid+'。':'Median 24-hour volume / market cap across '+n+' measurable assets: '+mid+'.')+(examples?' '+examples:'')};
+}
+
 export function updateCoinlore(host, snapshot, alternative, ja) {
   if (!host) return;
   const identities=JSON.parse(host.dataset.identities);
@@ -32,6 +50,9 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
   coverage.textContent=ja
     ? '国内個人口座の現物取扱の公式根拠を確認した'+count+'銘柄のうちID確認済み'+reviewed+'銘柄。価格'+sample.rows.length+'銘柄・時価総額'+capCount+'銘柄を取得。'
     : 'Of '+count+' assets with documented Japan retail spot access, '+reviewed+' have reviewed provider identities. Prices: '+sample.rows.length+'; market caps: '+capCount+'.';
+  const ratios=turnoverSummary(sample.rows,ja);
+  const ratioSummary=host.querySelector('#coinlore-turnover-summary');
+  if(ratioSummary){ratioSummary.dataset.ratioCount=ratios.count;ratioSummary.textContent=ratios.text;}
   const stamp=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(ms)+' JST';
   const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
   const time=node('time',stamp(sample.synced));time.dateTime=snapshot.synced_at;
@@ -39,8 +60,8 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
   host.querySelector('#coinlore-timing').replaceChildren(ja?'保存済データの同期 ':'Saved snapshot synced ',time,' · '+(ja?'取得 ':'Retrieved '),received);
   const details=host.querySelector('#coinlore-details');
   const table=node('table','');table.id='coinlore-table';table.className='search-report-table';
-  const headers=ja?['銘柄','CoinLore USD / 24h','Alternative.me USD / 差','CoinLore時価総額USD']
-    :['Asset','CoinLore USD / 24h','Alternative.me USD / difference','CoinLore market cap USD'];
+  const headers=ja?['銘柄','CoinLore USD / 24h','Alternative.me USD / 差','時価総額・出来高USD']
+    :['Asset','CoinLore USD / 24h','Alternative.me USD / difference','Market cap / volume USD'];
   const head=node('thead',''),tr=node('tr','');for(const label of headers){const th=node('th',label);th.scope='col';tr.append(th);}head.append(tr);table.append(head);
   const tbody=node('tbody','');
   const money=v=>Number.isFinite(v)&&v>=0?'$'+new Intl.NumberFormat('en-US',{maximumSignificantDigits:6}).format(v):'—';
@@ -54,7 +75,11 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
     const alt=comparableAlternate(alternative[symbol],sample.synced);
     const compare=node('td',money(alt?.amount_usd));
     if(alt) compare.append(node('br',''),node('small',stamp(Date.parse(alt.time))+' · '+signed((row.amount_usd/alt.amount_usd-1)*100)));
-    tr.append(th,price,compare,node('td',money(Number.isFinite(row.cap_usd)&&row.cap_usd>0?row.cap_usd:null)));tbody.append(tr);
+    const cap=node('td',money(Number.isFinite(row.cap_usd)&&row.cap_usd>0?row.cap_usd:null));
+    const volume=node('small',(ja?'24h出来高 ':'24h volume ')+money(row.volume_usd_24h));
+    const ratio=node('span',ratioText(turnoverRatio(row)));ratio.dataset.volumeCapRatio=symbol;
+    volume.append(node('br',''),document.createTextNode(ja?'出来高比 ':'Volume / cap '),ratio);
+    cap.append(node('br',''),volume);tr.append(th,price,compare,cap);tbody.append(tr);
   }
   table.append(tbody);
   const prior=details.querySelector('#coinlore-table');
