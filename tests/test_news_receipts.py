@@ -33,6 +33,7 @@ def response(req, *, bad_path='', mode=''):
     checked = '2020-01-01T00:00:00+00:00' if selected and mode == 'stale' else CHECKED
     rows = [STORY, OTHER] if selected and mode == 'different' else [STORY]
     if selected and mode == 'missing': rows = []
+    if mode == 'reverse': rows = [OTHER, STORY] if selected else [STORY, OTHER]
     if path.endswith('?format=edition'):
         return Response(url, json.dumps({'checked_at':checked,'edition':rows}), 'application/json', checked)
     if path.endswith('?format=rss'):
@@ -78,6 +79,12 @@ class NewsReceipts(unittest.TestCase):
         with patch('ci.news_timing.urlopen', side_effect=lambda req,**kw: response(req)):
             self.assertFalse(any(canonical_receipts(CHECKED, [], [OTHER]).values()))
 
+    def test_reordered_same_headlines_not_delivery(self):
+        with patch('ci.news_timing.urlopen',side_effect=lambda req,**kw:response(req,bad_path='/en/news/?format=rss',mode='reverse')):
+            receipts=canonical_receipts(CHECKED,[],[STORY,OTHER])
+            self.assertFalse(receipts['/en/news/?format=rss'])
+            self.assertTrue(receipts['/news/?format=rss'])
+
     def test_duplicate_html_urls_invalidates_receipt(self):
         def duplicate(req, **kw):
             res = response(req)
@@ -99,3 +106,12 @@ class NewsReceipts(unittest.TestCase):
             self.assertNotIn('public_within_60m', logged.getvalue())
             self.assertNotIn('Priority stories, verified across all six', logged.getvalue())
             self.assertEqual(len(json.loads(delivery.read_text())), 1)
+
+    def test_git_verified_but_raw_edge_unverified_keeps_pending(self):
+        with tempfile.TemporaryDirectory() as folder:
+            delivery=Path(folder)/'pending.json'
+            delivery.write_text(json.dumps([{**STORY,'date':CHECKED}]))
+            with patch('ci.news_timing.canonical_receipts',return_value=dict.fromkeys(NEWS_ENDPOINTS,True)),patch('ci.news_timing.notify_indexnow') as notify,patch('builtins.print'):
+                self.assertFalse(verify({'checked_at':CHECKED,'edition':[STORY]},delivery,raw_edge_verified=False))
+            notify.assert_not_called()
+            self.assertEqual(len(json.loads(delivery.read_text())),1)

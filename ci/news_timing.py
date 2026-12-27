@@ -71,7 +71,7 @@ def canonical_receipts(checked_at, stories=(), expected_edition=None):
                     return False, None
                 rows = [row['url'] for row in data['edition']]
                 urls = set(rows)
-                return required <= urls and len(urls) == len(rows) <= 12, urls
+                return required <= urls and len(urls) == len(rows) <= 12, rows
             if path.endswith('?format=rss'):
                 if not content_type.startswith('application/rss+xml'):
                     return False, None
@@ -86,14 +86,14 @@ def canonical_receipts(checked_at, stories=(), expected_edition=None):
                 urls = {g[len(prefix):] for g in guids if g.startswith(prefix)}
                 if len(urls) != len(guids) or len(urls) > 12:
                     return False, None
-                return required <= urls, urls
+                return required <= urls, [g[len(prefix):] for g in guids]
             parser = NewsArticleLinks()
             parser.feed(body.decode('utf-8'))
             urls = set(parser.urls)
             return (content_type.startswith('text/html')
                     and f'rel="canonical" href="{url}"'.encode() in body
                     and b'<!-- news-edition -->' in body
-                    and required <= urls and len(urls) == len(parser.urls) <= 12), urls
+                    and required <= urls and len(urls) == len(parser.urls) <= 12), parser.urls
         except (URLError, TimeoutError, ValueError, KeyError, TypeError, AttributeError, ET.ParseError):
             return False, None
 
@@ -102,7 +102,7 @@ def canonical_receipts(checked_at, stories=(), expected_edition=None):
     receipts = {path: ok for path, (ok, _) in results.items()}
     # Compare all six receipts against the actual index, or the canonical edition
     # when the caller has no local edition. A timestamp alone is not delivery.
-    reference = ({row['url'] for row in expected_edition} if expected_edition is not None
+    reference = ([row['url'] for row in expected_edition] if expected_edition is not None
                  else results[NEWS_PAGES[0] + '?format=edition'][1])
     for path in NEWS_ENDPOINTS:
         if reference is None or results[path][1] != reference:
@@ -146,7 +146,7 @@ def prepare(previous, current, delivery):
     delivery.write_text(json.dumps(pending, ensure_ascii=False) + '\n', encoding='utf-8')
 
 
-def verify(current, delivery):
+def verify(current, delivery, *, raw_edge_verified=True):
     stories = read_state(delivery, [])
     edition = {'edition': stories}
     print('Priority stories, awaiting public verification')
@@ -161,12 +161,16 @@ def verify(current, delivery):
     print(json.dumps(receipts))
     if not all(receipts.values()):
         print('::warning::The latest edition or its priority headlines could not be verified across all six public endpoints. Pending stories stay queued.')
-        return
+        return False
+    if not raw_edge_verified:
+        print('::error::The six public news receipts matched, but public raw branch delivery was not verified. Pending stories stay queued.')
+        return False
     print('Priority stories, verified across all six public endpoints')
     print(json.dumps(on_publication({}, edition, datetime.now(timezone.utc))))
     if stories:
         print('IndexNow:', notify_indexnow(NEWS_PAGES))
         delivery.write_text('[]\n', encoding='utf-8')
+    return True
 
 
 if __name__ == '__main__':
@@ -177,6 +181,9 @@ if __name__ == '__main__':
         previous, = extras
         prepare(Path(previous), current, delivery)
     elif action == 'verify':
-        verify(current, delivery)
+        if extras not in ([], ['--raw-edge-unverified']):
+            raise SystemExit('Unexpected verification argument')
+        if not verify(current, delivery, raw_edge_verified=not extras):
+            raise SystemExit('Public news delivery not yet verified across all six endpoints')
     else:
         raise SystemExit('Expected prepare or verify')
