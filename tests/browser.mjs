@@ -1304,6 +1304,24 @@ try {
         }
       }
     }
+    if(viewport.width===390){
+      const missingAsset=Object.entries(market.quote_audit?.by_asset??{}).find(([symbol,row])=>row.price==='unavailable'&&/^[A-Z0-9][A-Z0-9.-]*$/.test(symbol));
+      if(missingAsset){
+        const [symbol,receipt]=missingAsset;
+        const dataPage=await newQaPage(browser,{viewport,isMobile:true,hasTouch:true});
+        try{
+          for(const prefix of ['/assets/','/en/assets/']){
+            await dataPage.goto(new URL(prefix+symbol.toLowerCase()+'/',process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);
+            const box=dataPage.locator('#asset-data-status');
+            assert(await box.isVisible());
+            assert.equal(await box.getAttribute('data-spectrum-price'),receipt.price);
+            assert.equal(await box.locator('[data-source-field="live"]').getAttribute('data-source-state'),receipt.live);
+            assert(await box.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            assert.match(await box.textContent(),prefix.startsWith('/en/')?/do not mean a zero price/:/価格0・取引停止/);
+          }
+        }finally{await dataPage.close();}
+      }
+    }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     assert.equal(await page.locator('a[href^="/?lang=ja"],a[href^="/en/?lang=en"]').count(),0);

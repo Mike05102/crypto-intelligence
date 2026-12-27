@@ -12,6 +12,7 @@ from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
 from ci.asset_compare import CARDS, comparison as purpose_comparison
 from ci.asset_price_reference import render as price_reference
+from ci.asset_data_status import status as asset_data_status
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
@@ -412,6 +413,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                           f'{title} Indicative JPY Price, History and Japan Access | Crypto Intelligence')
                 description = ('観測日・出典・公表為替を明記した保存参考円価格、数量換算、価格推移と国内個人口座取扱の根拠。現在値・約定価格とは異なります。' if language=='ja' else
                                'Saved indicative JPY price with source time, published FX, quantity conversion, price history and Japan individual-access evidence. Not a current or executable quote.') + ' ' + description
+            if market and (coverage_status:=asset_data_status(market,symbol,language)):
+                intro += coverage_status
             if migration := MIGRATION_ASSETS.get(symbol):
                 status = migration[lang_index]
                 description = migration[lang_index + 2]

@@ -644,3 +644,11 @@
 #listing-selection-plan { margin-top:.8rem; border-top:1px solid var(--line); padding-top:.5rem; overflow-wrap:anywhere; }
 #listing-selection-plan ul { padding-inline-start:1.2rem; }
 #listing-selection-plan summary { cursor:pointer; padding:.3rem 0; min-height:36px; }
+
+#asset-data-status { border:1px solid var(--line); border-radius:.55rem; padding:.65rem; margin:.65rem 0; }
+#asset-data-status h2 { font-size:1.05rem; margin:.1rem 0 .5rem; }
+#asset-data-status dl { margin:.4rem 0; }
+#asset-data-status dl > div { padding:.35rem 0; border-bottom:1px solid var(--line); }
+#asset-data-status dt { color:var(--muted); font-size:.8rem; }
+#asset-data-status dd { margin:.15rem 0; overflow-wrap:anywhere; }
+#asset-data-status dd small { display:block; font-size:.74rem; }

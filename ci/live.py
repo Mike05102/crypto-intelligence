@@ -26,6 +26,7 @@ from ci.drawdown_report import drawdown_report, select_window, path_episode, epi
 from ci.close_extremes import render as close_extremes, compute as extreme_data
 from ci.volatility_report import report as volatility_report
 from ci.asset_price_reference import render as price_reference
+from ci.asset_data_status import status as asset_data_status
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.btc_comovement import render as btc_correlation
@@ -645,6 +646,25 @@ def verify(revision):
             btc_expected=btc_daily_report(market,language) if symbol=='BTC' else ''
             if (btc_expected and btc_expected not in page) or (not btc_expected and 'id="btc-independent-daily"' in page):
                 raise ValueError(f'BTC standalone daily report differs from saved receipt on {route}')
+    # Representative missing-data pages: one per documented limitation type,
+    # capped at two, supplementing the six already checked core guides.
+    checks=market.get('quote_audit',{}).get('by_asset',{})
+    limited=[slug for slug in slugs if asset_data_status(market,slug.upper(),'ja')]
+    selected=[];seen=set()
+    for slug in limited:
+        row=checks[slug.upper()]
+        key=(row.get('price'),row.get('live'),row.get('turnover'),row.get('jpy'))
+        if key not in seen:
+            seen.add(key);selected.append(slug)
+        if len(selected)>=2:break
+    for slug in selected:
+        for language,base in (('ja','/assets/'),('en','/en/assets/')):
+            route=base+slug+'/'
+            page=asset_pages.get(route) or get(route,revision).decode('utf-8')
+            expected=asset_data_status(market,slug.upper(),language)
+            if expected not in page:
+                raise ValueError(f'Missing source-specific asset data status on {route}')
+    print('Source-specific missing-data guide coverage:',len(limited),'sampled',selected)
     turnover = market['turnover_archive']
     if turnover.get('path') != 'turnover-observations.json':
         raise ValueError('Turnover archive route missing')
