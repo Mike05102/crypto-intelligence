@@ -621,3 +621,10 @@
 #core-quick-table a { display:flex; align-items:center; min-height:30px; font-weight:700; }
 .core-quick .market-meta { margin:.35rem 0; padding:0; }
 .core-asset-card { scroll-margin-top:1rem; }
+
+#saved-cap-ranking table { table-layout:fixed; width:100%; }
+#saved-cap-ranking th:first-child { width:23%; }
+#saved-cap-ranking th:nth-child(2) { width:42%; }
+#saved-cap-ranking th:nth-child(3) { width:35%; }
+#saved-cap-ranking td { overflow-wrap:anywhere; }
+#saved-cap-ranking time { display:block; }

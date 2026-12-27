@@ -138,6 +138,46 @@ def research_preview(brief, language):
             f'{href(("/" if ja else "/en/") + "terms/#research-policy", "出典と編集方針" if ja else "Sources and editorial policy")}</p></section>')
 
 
+def saved_cap_ranking(market, language, slugs):
+    """One provider, explicit receipt clocks; never a global cap ranking."""
+    ja=language=='ja'
+    base='/' if ja else '/en/'
+    eligible=spot_symbols(market['registry']['venue_notices'])
+    candidates=eligible & {slug.upper() for slug in slugs}
+    rows=[]
+    for symbol in candidates:
+        q=market.get('latest_tickers',{}).get(symbol,{})
+        cap,price,supply=(q.get(k) for k in ('cap_usd','amount_usd','reported_circulating'))
+        if (q.get('source_url')!=MARKET_TICKERS or any(type(v) not in (float,int) or not isfinite(v) or v<=0 for v in (cap,price,supply))
+                or not isclose(cap,price*supply,rel_tol=.02)):
+            continue
+        try:
+            observed,retrieved,built=(datetime.fromisoformat(v) for v in (q['time'],q['retrieved_at'],market['built_at']))
+            if any(t.tzinfo is None for t in (observed,retrieved,built)) or not observed<=retrieved<=built:continue
+        except (KeyError,ValueError,TypeError,OverflowError):
+            continue
+        rows.append((symbol,cap,observed))
+    if not rows:return ''
+    rows.sort(key=lambda r:(-r[1],r[0]))
+    n=len(rows); total=len(eligible)
+    title='仮想通貨の時価総額ランキング（保存USD）' if ja else 'Crypto market cap ranking (saved USD observations)'
+    summary=(f'国内個人現物の資料対象{total}銘柄中、同一Alternative.me配信の適格時価総額{n}銘柄、未取得{total-n}銘柄。'
+             if ja else f'{n} of {total} assets with documented Japanese individual spot access have eligible market caps from Alternative.me; {total-n} missing.')
+    note=('各行の保存観測で、観測時刻は同一とは限りません。上位10件まで、世界全体の順位・現在値・国内約定価格ではありません。'
+          if ja else 'Saved observations; times can differ. Up to 10 leaders, not a global ranking, current price or Japanese executable price.')
+    labels=('銘柄（順位）','時価総額 USD','観測時点') if ja else ('Asset (rank)','Market cap USD','Observed')
+    table='<table><thead><tr>'+''.join(f'<th scope="col">{label}</th>' for label in labels)+'</tr></thead><tbody>'
+    for rank,(symbol,cap,observed) in enumerate(rows[:10],1):
+        amount=format(Decimal(format(cap,'.6g')),',f')
+        table+=(f'<tr data-saved-cap-symbol="{escape(symbol,quote=True)}" data-cap-usd="{cap}">'
+                f'<th scope="row">{rank}. {href(base+"assets/"+symbol.lower()+"/",symbol)}</th><td>${amount}</td>'
+                f'<td>{timestamp(observed.isoformat(),language)}</td></tr>')
+    table+='</tbody></table>'
+    return (f'<section id="saved-cap-ranking" data-cap-count="{n}" data-eligible-count="{total}"><h3>{title}</h3>'
+            f'<p class="market-meta">{escape(summary)} {escape(note)}</p>{table}<p class="market-meta">'
+            +href('https://alternative.me/crypto/api/','Data from Alternative.me')+'</p></section>')
+
+
 def price_fallback(market, language, slugs):
     """Saved provider observations visible before a successful dashboard load.
 
@@ -605,8 +645,8 @@ def metadata(output, registry=None, *, market=None):
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
-        title = ('仮想通貨・暗号資産の価格一覧（参考円）・騰落ランキング | Crypto Intelligence' if language == 'ja'
-                 else 'Crypto Price List in Japan (Indicative JPY), Gainers & Losers | Crypto Intelligence')
+        title = ('仮想通貨・暗号資産の価格一覧（参考円）・時価総額・騰落ランキング | Crypto Intelligence' if language == 'ja'
+                 else 'Crypto Prices in Japan (Indicative JPY), Market Cap & Returns | Crypto Intelligence')
         description = ('ビットコインなどの参考円価格一覧と24時間の値上がり・値下がりを比較。同時点の観測銘柄数・未集計数を明示し、時価総額、国内取引所の取扱比較、公式ニュースや過去検証へつなぐ。'
                        if language == 'ja' else
                        'Compare indicative JPY crypto prices and USD 24-hour gainers and losers. See comparable and unmeasured assets, market caps, Japanese spot access, official news and historical research.')
@@ -624,7 +664,7 @@ def metadata(output, registry=None, *, market=None):
         if market:
             english = language == 'en'
             content = content.replace('<div id="market-table"></div>',
-                '<div id="market-table">' + price_fallback(market, language, slugs) + '</div>')
+                '<div id="market-table">' + saved_cap_ranking(market, language, slugs) + price_fallback(market, language, slugs) + '</div>')
             content = content.replace('<div id="market-breadth-data"></div>',
                 '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
             content = content.replace('<!-- coinlore-comparison -->',coinlore_render(market,index,language))

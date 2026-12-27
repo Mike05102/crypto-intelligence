@@ -14,8 +14,8 @@ import {featuredHeadlines, jstDay, newsAvailability, recentHeadlines} from './to
 
 if (document.documentElement.lang !== t('ja', 'en')) {
   document.documentElement.lang = t('ja', 'en');
-  document.title = t('仮想通貨・暗号資産の価格一覧（参考円）・騰落ランキング | Crypto Intelligence',
-    'Crypto Price List in Japan (Indicative JPY), Gainers & Losers | Crypto Intelligence');
+  document.title = t('仮想通貨・暗号資産の価格一覧（参考円）・時価総額・騰落ランキング | Crypto Intelligence',
+    'Crypto Prices in Japan (Indicative JPY), Market Cap & Returns | Crypto Intelligence');
 }
 $('asset-guide-index').href = t('/assets/', '/en/assets/');
 $('research-policy-link').href = t('/terms/#research-policy', '/en/terms/#research-policy');

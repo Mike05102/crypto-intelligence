@@ -187,6 +187,8 @@ try {
     if (viewport.width === 390) await page.waitForURL(value=>!value.searchParams.has('view'));
     await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
     assert.equal(await page.locator('#saved-market-prices').count(),0);
+    assert.equal(await page.locator('#saved-cap-ranking').count(),0);
+    assert.match(await page.locator('#market-order-status').textContent(),/全候補 .*時価総額参考値.*未取得/);
     if(viewport.width===390){
       // Exercise the old URLs in a separate guarded browser. Do not navigate
       // away from a real page while its market/news requests are still pending.
@@ -1404,6 +1406,14 @@ try {
         assert(await englishFeeds.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       }
 
+      const capSaved=englishHome.locator('#saved-cap-ranking');
+      if(await capSaved.count()){
+        const rows=await capSaved.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Number(r.dataset.capUsd)));
+        assert.equal(rows.length,Math.min(10,Number(await capSaved.getAttribute('data-cap-count'))));
+        assert.deepEqual(rows,[...rows].sort((a,b)=>b-a));
+        assert.match(await capSaved.textContent(),/not a global ranking/);
+        assert(await capSaved.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+      }
       const saved=englishHome.locator('#saved-market-prices');
       if(await saved.count()){
         assert(await saved.isVisible());
@@ -1428,6 +1438,14 @@ try {
         const homeUrl=new URL(process.env.CI_TEST_URL??'http://127.0.0.1:3000/');
         await noMarket.route(url=>url.pathname==='/market.json'||url.origin!==homeUrl.origin,route=>route.abort());
         await noMarket.goto(homeUrl.href);
+        const capSaved=noMarket.locator('#saved-cap-ranking');
+        if(await capSaved.count()){
+          assert(await capSaved.isVisible());
+          await noMarket.locator('#load.load-error').waitFor();
+          assert(await capSaved.isVisible());
+          assert.equal(await capSaved.locator('tbody tr').count(),Math.min(10,Number(await capSaved.getAttribute('data-cap-count'))));
+          assert(await capSaved.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+        }
         const fallback=noMarket.locator('#saved-market-prices');
         if(await fallback.count()){
           assert(await fallback.isVisible());

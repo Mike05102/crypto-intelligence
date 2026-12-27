@@ -25,6 +25,17 @@ export function alignedPeriodRanking(data,mode) {
     ranked:rows.sort(([a,x],[b,y])=>direction*(x-y)||(a<b?-1:a>b?1:0))};
 }
 
+export function marketCapCoverage(rows,now) {
+  const total=rows.length;
+  const measured=rows.filter(row=>row.cap && Number.isFinite(row.cap.amount_usd)&&row.cap.amount_usd>0);
+  const ticker=measured.filter(row=>row.capKind==='ticker');
+  const recent=ticker.filter(row=>{
+    const age=now-Date.parse(row.cap.time);
+    return Number.isFinite(age)&&age>=0&&age<=3600000;
+  }).length;
+  return {total,measured:measured.length,recent,older:ticker.length-recent,other:measured.length-ticker.length,missing:total-measured.length};
+}
+
 export function mountMarketTable(ui, readTickers) {
   const {node, link, t, names, symbols, market, presentQuote, newer, yenAt, $} = ui;
   const locale = t('ja-JP', 'en-US');
@@ -85,7 +96,7 @@ export function mountMarketTable(ui, readTickers) {
       const historical = symbol !== 'FET' && marketCap?.amount_usd > 0 ? marketCap : null;
       const reported = ticker?.cap_usd > 0 ? {amount_usd:ticker.cap_usd,time:ticker.time} : null;
       const cap = reported && (!historical || Date.parse(reported.time) >= Date.parse(historical.time)) ? reported : historical;
-      return {symbol, ticker, cap, quote:newer([ticker,presentQuote(symbol, market.home_market?.rows.find(row => row.symbol === symbol))])};
+      return {symbol, ticker, cap, capKind: cap===reported && cap ? "ticker" : cap ? "other" : "missing", quote:newer([ticker,presentQuote(symbol, market.home_market?.rows.find(row => row.symbol === symbol))])};
     }).sort((a,b) => (b.cap?.amount_usd ?? 0) - (a.cap?.amount_usd ?? 0) || a.symbol.localeCompare(b.symbol));
     const mode=order.value;
     const periodMode=/^(7|30)(up|down)$/.test(mode);
@@ -111,7 +122,9 @@ export function mountMarketTable(ui, readTickers) {
       table.setAttribute('aria-label',mode==='up'?t('24時間騰落率の高い順','24h change high to low'):t('24時間騰落率の低い順','24h change low to high'));
       header.cells[1].removeAttribute('aria-sort');header.cells[3].setAttribute('aria-sort',mode==='up'?'descending':'ascending');
     }else{
-      status.textContent=t('時価総額の参考値がある銘柄を先に表示。','Assets with a reference market cap are shown first.');
+      const coverage=marketCapCoverage(rows,now);
+      status.textContent=t('全候補 '+coverage.total+'銘柄中、時価総額参考値 '+coverage.measured+'件（ticker観測1h以内 '+coverage.recent+'・以前・時刻不明のticker '+coverage.older+'・その他の観測 '+coverage.other+'）、未取得 '+coverage.missing+'件。異時点・異系列を含む参考順。未取得は末尾。世界全体の順位ではありません。',
+       coverage.measured+'/'+coverage.total+' candidates with a reference market cap (ticker ≤1h '+coverage.recent+', older/unknown-time ticker '+coverage.older+', other observations '+coverage.other+'); '+coverage.missing+' missing. Mixed observation times/sources, missing last. Not a global ranking.');
       table.setAttribute('aria-label',t('市場一覧・時価総額降順','Market overview, ordered by market cap'));
       header.cells[3].removeAttribute('aria-sort');header.cells[1].setAttribute('aria-sort','descending');
     }

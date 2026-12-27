@@ -9,7 +9,7 @@ from ci.market_topics import QUANTUM
 from ci.policy import RESEARCH_CORRECTIONS
 from ci.search_pages import japan_listing_report, price_move_report, write_news_pages
 from ci.sources import MARKET_TICKERS
-from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, market_basics, metadata, price_fallback, write_quantum_pages
+from ci.site import PRODUCTION_ORIGIN, SITEMAP_MIRROR, SITEMAP_XML_MIRROR, market_basics, metadata, price_fallback, saved_cap_ranking, write_quantum_pages
 
 
 class Metadata(unittest.TestCase):
@@ -58,6 +58,23 @@ class Metadata(unittest.TestCase):
         self.assertEqual(saved_news_snapshot(raw),{'version':1,'state':'saved_observation','checked_at':raw['checked_at'],'index':raw})
         self.assertEqual(saved_news_snapshot({}),{'version':1,'state':'unavailable','checked_at':None,'index':None})
 
+    def test_saved_cap_rank_same_provider_and_valid_time_value(self):
+        q=dict(cap_usd=1000,amount_usd=10,reported_circulating=100,time='2026-12-22T06:00:00+00:00',retrieved_at='2026-12-22T06:01:00+00:00',source_url=MARKET_TICKERS)
+        eligible=dict(state='spot_modes_listed',modes=['dealer'],retail_account_source_url='https://example.invalid/')
+        syms=('BTC','XRP','SOL','ETH','ADA','DOGE')
+        market=dict(built_at='2026-12-22T06:02:00+00:00',
+            registry={'venue_notices':[dict(eligible,symbol=s) for s in syms]},
+            latest_tickers={'BTC':q,'XRP':dict(q,cap_usd=2000,reported_circulating=200),
+                'SOL':dict(q,source_url='https://example.invalid/'),'ETH':dict(q,reported_circulating=999),
+                'ADA':dict(q,time='2026-12-22T06:03:00+00:00'),'OTHER':q})
+        for lang in ('ja','en'):
+            html=saved_cap_ranking(market,lang,[s.lower() for s in (*syms,'OTHER')])
+            self.assertIn('data-cap-count="2" data-eligible-count="6"',html)
+            self.assertLess(html.index('data-saved-cap-symbol="XRP"'),html.index('data-saved-cap-symbol="BTC"'))
+            self.assertEqual(html.count('data-saved-cap-symbol='),2)
+            self.assertIn('$2,000',html)
+            self.assertNotIn('data-saved-cap-symbol="OTHER"',html)
+        self.assertEqual(saved_cap_ranking(market,'ja',['sol','eth','ada']),'')
     def test_saved_price_fallback_has_dated_eligible_provider_quotes_only(self):
         quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', retrieved_at='2026-12-22T06:01:00+00:00', source_url=MARKET_TICKERS)
         eligibility = dict(state='spot_modes_listed', modes=['dealer'], retail_account_source_url='https://example.invalid/')

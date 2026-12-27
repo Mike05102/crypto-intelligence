@@ -183,3 +183,10 @@ assert.deepEqual(pairBook.additional,['XRP']);assert.deepEqual(pairBook.common,[
 assert.equal(operatorCoveragePair(listingEvidence,'x','x','all'),null);assert.equal(operatorCoveragePair(listingEvidence,'x','missing','all'),null);
 assert.equal(operatorCoveragePair(listingEvidence,'x','y','invalid'),null);
 console.log('One/two-operator spot coverage: same documented ticker deduplication, mode boundaries, shared and incremental coverage verified.');
+
+const {marketCapCoverage}=await import('../web/market-table.mjs');
+const capNow=Date.parse('2026-12-27T16:00:00Z');
+const capRow=(time,capKind='ticker')=>({cap:{time,amount_usd:10},capKind});
+assert.deepEqual(marketCapCoverage([capRow('2026-12-27T15:45:00Z'),
+ capRow('2026-12-27T14:59:00Z'),capRow('2026-12-26T00:00:00Z','other'),{cap:null}],capNow),
+ {total:4,measured:3,recent:1,older:1,other:1,missing:1});
