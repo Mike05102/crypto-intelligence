@@ -640,3 +640,7 @@
 #drawdown-case-fields > div { padding:.45rem; border-bottom:1px solid var(--line); }
 #drawdown-case-fields dt { font-size:.82rem; color:var(--muted); }
 #drawdown-case-fields dd { margin:.35rem 0 0; font-weight:700; overflow-wrap:anywhere; }
+
+#listing-selection-plan { margin-top:.8rem; border-top:1px solid var(--line); padding-top:.5rem; overflow-wrap:anywhere; }
+#listing-selection-plan ul { padding-inline-start:1.2rem; }
+#listing-selection-plan summary { cursor:pointer; padding:.3rem 0; min-height:36px; }

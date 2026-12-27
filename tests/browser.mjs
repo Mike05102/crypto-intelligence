@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {matchesListing, matchesListingMode, matchingOperators, operatorCoveragePair} from '../web/listing-filter.mjs';
+import {matchesListing, matchesListingMode, matchingOperators, operatorCoveragePair, selectedCoveragePlan} from '../web/listing-filter.mjs';
 import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
 import {verifyAnalyticsGuard} from './analytics-guard-browser.mjs';
 import reviewedNews from '../data/reviewed-news.mjs';
@@ -21,6 +21,14 @@ assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH','XRP'],'book').m
 assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH','XRP'],'all').map(x => x.name),['A','B']);
 assert.deepEqual(matchingOperators(evidenceFixture,['BTC','ETH',''],'book').map(x => x.name),['A','B','C']);
 assert.deepEqual(matchingOperators(evidenceFixture,['BTC','BTC',''],'book'),[]);
+
+const pairFixture=[{id:'a',name:'A',assets:{BTC:{order_book:['https://a.example']},XRP:{dealer:['https://a.example/dealer']}}},
+ {id:'b',name:'B',assets:{XRP:{order_book:['https://b.example']},ETH:{order_book:['https://b.example/eth']}}},
+ {id:'c',name:'C',assets:{ETH:{dealer:['https://c.example']}}}];
+assert.equal(selectedCoveragePlan(pairFixture,['BTC','XRP','ETH'],'book').pair_count,1);
+assert.deepEqual(selectedCoveragePlan(pairFixture,['BTC','XRP','ETH'],'book').counts,{BTC:1,XRP:1,ETH:1});
+assert.equal(selectedCoveragePlan(pairFixture,['BTC','XRP'],'all').complete,1);
+assert.deepEqual(selectedCoveragePlan(pairFixture,['BTC','DOGE'],'all').missing,['DOGE']);
 
 
 async function verifyMarketCapExample(page, market, language) {
@@ -926,8 +934,18 @@ try {
     const selectedCompare = ['BTC','ETH','XRP'];
     const expectedNames = mode => matchingOperators(comparisonData,selectedCompare,mode).map(row => row.name);
     assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('book'));
+    const planStats=page.locator('#listing-selection-plan-result [data-selection-coverage]');
+    async function verifyPlan(selected,mode){
+      const expected=selectedCoveragePlan(comparisonData,selected,mode);
+      assert.equal(Number(await planStats.getAttribute('data-complete')),expected.complete);
+      assert.equal(Number(await planStats.getAttribute('data-pairs')),expected.pair_count);
+      assert.equal(Number(await planStats.getAttribute('data-selection-coverage')),expected.symbols.length);
+      assert.equal(await page.locator('#listing-selection-plan-result > ul > li').count(),expected.examples.length);
+    }
+    await verifyPlan(selectedCompare,'book');
     await page.locator('#listing-compare-mode').selectOption('all');
     assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('all'));
+    await verifyPlan(selectedCompare,'all');
     await page.locator('#listing-compare-1').selectOption('BTC');
     await page.locator('#listing-compare-2').selectOption('');
     assert.equal(await comparisonResults.count(),0);
@@ -936,6 +954,27 @@ try {
     await page.locator('#listing-compare-2').selectOption('XRP');
     await page.locator('#listing-compare-mode').selectOption('book');
     assert.deepEqual(await comparisonResults.allTextContents(),expectedNames('book'));
+
+    // Find a genuine two-symbol case in the published registry: no one operator,
+    // but different operators document the two assets.
+    const supported=[...new Set(comparisonData.flatMap(op=>Object.keys(op.assets).filter(s=>op.assets[s].order_book?.length)))].sort();
+    let chosen=null;
+    for(let i=0;i<supported.length&&!chosen;i++)for(let j=i+1;j<supported.length&&!chosen;j++){
+      const p=selectedCoveragePlan(comparisonData,[supported[i],supported[j]],'book');
+      if(!p.complete&&p.pair_count)chosen=p.symbols;
+    }
+    if(chosen){
+      await page.locator('#listing-compare-0').selectOption(chosen[0]);
+      await page.locator('#listing-compare-1').selectOption(chosen[1]);
+      await page.locator('#listing-compare-2').selectOption('');
+      await verifyPlan(chosen,'book');
+      const sample=page.locator('#listing-selection-plan-result > ul > li').first();
+      await sample.locator('summary').click();
+      assert(await sample.locator('a[href^="https://"]').first().isVisible());
+      await page.locator('#listing-compare-0').selectOption('BTC');
+      await page.locator('#listing-compare-1').selectOption('ETH');
+      await page.locator('#listing-compare-2').selectOption('XRP');
+    }
     assert(await compare.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     const lookup = page.locator('#listing-query');
     await lookup.waitFor();

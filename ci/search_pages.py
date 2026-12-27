@@ -880,6 +880,52 @@ def multi_asset_matches(evidence, symbols, mode):
         for symbol in symbols)]
 
 
+def multi_asset_coverage_plan(evidence,symbols,mode):
+    """Coverage of selected ticker symbols only, using the same official evidence."""
+    from itertools import combinations
+    symbols=list(dict.fromkeys(symbols))
+    if len(symbols)<2 or mode not in ('book','all'):return None
+    rows=[]
+    for operator in evidence:
+        assets={}
+        for symbol in symbols:
+            modes=operator['assets'].get(symbol,{})
+            urls=modes.get('order_book',[]) if mode=='book' else sorted({url for links in modes.values() for url in links})
+            if urls:assets[symbol]=urls
+        if assets:rows.append(dict(id=operator['id'],name=operator['name'],assets=assets))
+    counts={symbol:sum(symbol in row['assets'] for row in rows) for symbol in symbols}
+    complete=sum(len(row['assets'])==len(symbols) for row in rows)
+    pairs=[]
+    if not complete:
+        for a,b in combinations(rows,2):
+            if set(a['assets'])|set(b['assets'])==set(symbols):
+                pairs.append((a,b))
+    return dict(symbols=symbols,counts=counts,complete=complete,pair_count=len(pairs),examples=pairs[:3],
+                missing=[s for s in symbols if not counts[s]])
+
+
+def coverage_plan_html(plan,language):
+    ja=language=='ja'
+    empty='異なる2銘柄以上を選択してください。' if ja else 'Choose at least two distinct assets.'
+    if plan is None:return f'<p>{empty}</p>'
+    counts=' · '.join(f'{escape(s)} {n}{"社" if ja else " operators"}' for s,n in plan['counts'].items())
+    result=(f'<p data-selection-coverage="{len(plan["symbols"])}" data-complete="{plan["complete"]}" data-pairs="{plan["pair_count"]}">'
+            + ('各銘柄の資料数：' if ja else 'Documented operators per asset: ')+counts+'</p>')
+    if plan['complete']:
+        result+=f'<p>{("1社で全銘柄を確認できるため、2社の組合せ探索は不要です。" if ja else "A single operator covers the selection in the evidence; pair search is unnecessary.")}</p>'
+    else:
+        result+=f'<p>{("1社で揃う資料なし。2社の組合せで全銘柄を確認：" if ja else "No complete single operator in evidence. Complete two-operator combinations: ")}{plan["pair_count"]}{"組。" if ja else "."}</p>'
+        if plan['missing']:
+            result+=f'<p>{("この方式で資料を確認できない銘柄：" if ja else "Assets with no evidence in this mode: ")}{escape(" / ".join(plan["missing"]))}</p>'
+        if plan['examples']:
+            result+='<ul>' + ''.join('<li><details><summary>'+escape(a['name']+' ＋ '+b['name'])+'</summary><ul>'+
+                ''.join('<li>'+escape(row['name']+' · '+symbol)+' · '+ ' · '.join(href(url,('公式資料' if ja else 'Official evidence')+f' {i}') for i,url in enumerate(urls,1))+'</li>'
+                        for row in (a,b) for symbol,urls in row['assets'].items())+'</ul></details></li>' for a,b in plan['examples'])+'</ul>'
+    result+=('<p class="market-meta">'+('例は業者名順で最大3組。銘柄記号・個人口座・選択した現物方式の資料のみ。未確認は取引不可を意味せず、口座開設・取引を推奨しません。'
+              if ja else 'Up to three examples in operator-name order. Evidence is limited to the selected ticker symbols, individual accounts and spot mode. Missing evidence does not mean unavailable trading. No account or trading recommendations.')+'</p>')
+    return result
+
+
 def multi_asset_compare(reviewed, operators, slugs, language):
     """Static, indexable worked example plus optional selector for any assets."""
     ja = language == 'ja'
@@ -925,7 +971,9 @@ def multi_asset_compare(reviewed, operators, slugs, language):
     return (f'<section id="listing-compare" data-evidence="{payload}"><h2>{escape(heading)}</h2><p>{escape(note)}</p>'
             f'<div id="listing-compare-controls" hidden>{"".join(controls)}</div>'
             f'<p id="listing-compare-count" role="status" aria-live="polite">{escape(example_text)}</p>'
-            f'<ul id="listing-compare-results">{items(matched)}</ul></section>')
+            f'<ul id="listing-compare-results">{items(matched)}</ul>'
+            f'<section id="listing-selection-plan"><h3>{"1社で揃わない場合も確認" if ja else "Check alternatives when one operator is insufficient"}</h3>'
+            f'<div id="listing-selection-plan-result" aria-live="polite">{coverage_plan_html(multi_asset_coverage_plan(evidence,example,"book"),language)}</div></section></section>')
 
 
 def listing_access_distribution(by_asset, slugs, language):

@@ -38,7 +38,7 @@ from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer, operator_breadth_report)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer, operator_breadth_report, multi_asset_compare, multi_asset_evidence, multi_asset_coverage_plan)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback, saved_cap_ranking)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -566,6 +566,14 @@ def verify(revision):
         raise ValueError('Published listing evidence CSV differs from the market registry')
     for language, page in listing_pages.items():
         verify_listing_modes(page, listing_rows, language)
+        reviewed=[row for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')]
+        comparison=multi_asset_compare(reviewed,market['registry']['operators'],slugs,language)
+        if (comparison and comparison not in page) or (not comparison and 'id="listing-selection-plan"' in page):
+            raise ValueError(f'Selected-asset alternatives differ from the source-linked register on {language}')
+        if comparison:
+            ev=multi_asset_evidence(reviewed,market['registry']['operators'],slugs)
+            plan=multi_asset_coverage_plan(ev,[symbol for symbol in ('BTC','ETH','XRP') if symbol.lower() in slugs],'book')
+            if plan:print('Selected asset coverage',language,plan['counts'],plan['complete'],plan['pair_count'])
         breadth_report=operator_breadth_report(market['registry'],slugs,language)
         if (breadth_report and (breadth_report not in page or ('id="listing-compare"' in page and page.find('id="listing-breadth"')>page.find('id="listing-compare"')))) or (not breadth_report and 'id="listing-breadth"' in page):
             raise ValueError(f'Published one/two-operator spot coverage differs from primary-source registry on {language}')

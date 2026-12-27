@@ -47,6 +47,58 @@ export function matchingOperators(evidence, selected, mode) {
   }));
 }
 
+// Exact selected-symbol coverage using the same source-linked evidence.
+export function selectedCoveragePlan(evidence,selected,mode) {
+  const symbols=[...new Set(selected.filter(Boolean))];
+  if(symbols.length<2||!['book','all'].includes(mode))return null;
+  const rows=evidence.flatMap(operator=>{
+    const assets={};
+    for(const symbol of symbols){
+      const modes=operator.assets[symbol]||{};
+      const urls=mode==='book'?(modes.order_book||[]):[...new Set(Object.values(modes).flat())].sort();
+      if(urls.length)assets[symbol]=urls;
+    }
+    return Object.keys(assets).length?[{id:operator.id,name:operator.name,assets}]:[];
+  });
+  const counts=Object.fromEntries(symbols.map(s=>[s,rows.filter(row=>Object.hasOwn(row.assets,s)).length]));
+  const complete=rows.filter(row=>Object.keys(row.assets).length===symbols.length).length;
+  const pairs=[];
+  if(!complete)for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+    if(symbols.every(s=>Object.hasOwn(rows[i].assets,s)||Object.hasOwn(rows[j].assets,s)))pairs.push([rows[i],rows[j]]);
+  }
+  return {symbols,counts,complete,pair_count:pairs.length,examples:pairs.slice(0,3),missing:symbols.filter(s=>!counts[s])};
+}
+
+function renderSelectionPlan(host,plan,ja){
+  if(!host)return;
+  const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
+  host.replaceChildren();
+  if(!plan){host.append(node('p',ja?'異なる2銘柄以上を選択してください。':'Choose at least two distinct assets.'));return;}
+  const stats=node('p',(ja?'各銘柄の資料数：':'Documented operators per asset: ')+Object.entries(plan.counts).map(([s,n])=>s+' '+n+(ja?'社':' operators')).join(' · '));
+  stats.dataset.selectionCoverage=String(plan.symbols.length);stats.dataset.complete=String(plan.complete);stats.dataset.pairs=String(plan.pair_count);host.append(stats);
+  if(plan.complete)host.append(node('p',ja?'1社で全銘柄を確認できるため、2社の組合せ探索は不要です。':'A single operator covers the selection in the evidence; pair search is unnecessary.'));
+  else{
+    host.append(node('p',(ja?'1社で揃う資料なし。2社の組合せで全銘柄を確認：':'No complete single operator in evidence. Complete two-operator combinations: ')+plan.pair_count+(ja?'組。':'.')));
+    if(plan.missing.length)host.append(node('p',(ja?'この方式で資料を確認できない銘柄：':'Assets with no evidence in this mode: ')+plan.missing.join(' / ')));
+    if(plan.examples.length){
+      const list=node('ul');
+      for(const pair of plan.examples){
+        const item=node('li'),details=node('details'),content=node('ul');
+        details.append(node('summary',pair.map(row=>row.name).join(' ＋ ')));
+        for(const row of pair)for(const [symbol,urls] of Object.entries(row.assets)){
+          const li=node('li',row.name+' · '+symbol+' · ');
+          urls.forEach((url,i)=>{if(i)li.append(' · ');const a=node('a',(ja?'公式資料':'Official evidence')+' '+(i+1));a.href=url;li.append(a);});
+          content.append(li);
+        }
+        details.append(content);item.append(details);list.append(item);
+      }
+      host.append(list);
+    }
+  }
+  const note=node('p',ja?'例は業者名順で最大3組。銘柄記号・個人口座・選択した現物方式の資料のみ。未確認は取引不可を意味せず、口座開設・取引を推奨しません。':'Up to three examples in operator-name order. Evidence is limited to the selected ticker symbols, individual accounts and spot mode. Missing evidence does not mean unavailable trading. No account or trading recommendations.');
+  note.className='market-meta';host.append(note);
+}
+
 if (typeof document !== 'undefined') {
   const section = document.getElementById('listing-compare');
   const controls = document.getElementById('listing-compare-controls');
@@ -60,6 +112,7 @@ if (typeof document !== 'undefined') {
     function compare() {
       const symbols = [...new Set(selects.map(select => select.value).filter(Boolean))];
       const matches = matchingOperators(evidence, symbols, mode.value);
+      renderSelectionPlan(document.getElementById('listing-selection-plan-result'),selectedCoveragePlan(evidence,symbols,mode.value),ja);
       count.textContent = symbols.length < 2
         ? (ja ? '異なる銘柄を2つ以上選択してください。' : 'Choose at least two different assets.')
         : (ja ? symbols.join(' / ') + 'すべての資料を確認：' + matches.length + '業者'

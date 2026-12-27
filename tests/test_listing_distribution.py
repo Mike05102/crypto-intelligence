@@ -1,6 +1,6 @@
 import unittest
 from ci.listing_breadth import operator_sets, pair_coverage, coverage_examples, render
-from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution, multi_asset_evidence, multi_asset_matches, multi_asset_compare
+from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution, multi_asset_evidence, multi_asset_matches, multi_asset_compare, multi_asset_coverage_plan, coverage_plan_html
 
 
 class ListingAccessDistributionTests(unittest.TestCase):
@@ -51,6 +51,22 @@ class ListingAccessDistributionTests(unittest.TestCase):
             self.assertNotIn('https://example.com/y/XRP',html)
             self.assertEqual(html.count(' selected>'),3)
 
+    def test_selected_coverage_only_pairs_when_no_single_and_source_mode(self):
+        evidence=[dict(id='a',name='A',assets={'BTC':{'order_book':['https://a.example']},'XRP':{'dealer':['https://a.example/dealer']}}),
+                  dict(id='b',name='B',assets={'XRP':{'order_book':['https://b.example']},'ETH':{'order_book':['https://b.example/eth']}}),
+                  dict(id='c',name='C',assets={'ETH':{'dealer':['https://c.example']}})]
+        p=multi_asset_coverage_plan(evidence,['BTC','XRP','ETH'],'book')
+        self.assertEqual(p['counts'],{'BTC':1,'XRP':1,'ETH':1})
+        self.assertEqual((p['complete'],p['pair_count']), (0,1))
+        self.assertEqual([r['id'] for r in p['examples'][0]],['a','b'])
+        for lang in ('ja','en'):
+            x=coverage_plan_html(p,lang)
+            self.assertIn('data-complete="0" data-pairs="1"',x)
+            self.assertNotIn('https://a.example/dealer',x)
+            self.assertIn('https://b.example/eth',x)
+        self.assertEqual(multi_asset_coverage_plan(evidence,['BTC','DOGE'],'all')['missing'],['DOGE'])
+        self.assertIsNone(multi_asset_coverage_plan(evidence,['BTC','BTC'],'book'))
+        self.assertEqual(multi_asset_coverage_plan(evidence,['BTC','XRP'],'all')['complete'],1)
     def test_two_operator_coverage_deduplicates_and_keeps_mode_evidence(self):
         operators=[{'id':'x','name':'X'},{'id':'y','name':'Y'},{'id':'z','name':'Z'}]
         def notice(oid,symbol,mode,account=True):
