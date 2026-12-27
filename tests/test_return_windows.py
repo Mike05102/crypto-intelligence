@@ -5,6 +5,7 @@ from datetime import datetime,timezone
 from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison
 from ci.btc_coinlore_daily import record
 from ci.sources import KEYHOLE_PRICE_SYMBOLS,SOURCES
+from ci.search_pages import research_navigation,price_report_description
 
 
 class ReturnWindowsTests(unittest.TestCase):
@@ -58,6 +59,22 @@ class ReturnWindowsTests(unittest.TestCase):
         self.assertEqual(independent_btc_comparison(m,dict(data,end=data['end']-86400),'ja'),'')
         m['btc_coinlore_daily']['rows'].pop(-10)
         self.assertEqual(independent_btc_comparison(m,data,'en'),'')
+
+    def test_research_navigation_and_metadata_follow_evidence(self):
+        m,s=self.fixture()
+        for lang in ('ja','en'):
+            desc=price_report_description(m,lang)
+            self.assertLess(len(desc),160)
+            self.assertIn('12',desc)
+            links=[('#return-windows','returns'),('#drawdown-study','drawdown'),('#return-windows','returns')]
+            nav=research_navigation(m,lang,links)
+            self.assertIn('id="research-report-jumps"',nav)
+            self.assertIn('12/12',nav)
+            self.assertIn('+12.50%',nav)
+            self.assertEqual(nav.count('href="#drawdown-study"'),1)
+            self.assertNotIn('href="#shared-down-days"',nav)
+            self.assertEqual(nav.count('href="#return-windows"'),2) # finding and jump
+            self.assertNotIn('12',price_report_description(dict(m,history={}),lang))
 
     def test_missing_duplicate_and_saved_data_excluded(self):
         m,s=self.fixture()

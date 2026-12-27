@@ -705,6 +705,19 @@ try {
     for (const language of ['ja','en']) {
       const route = (language === 'en' ? '/en' : '') + '/price-move-research/';
       await page.goto(new URL(route, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const researchJumps=page.locator('#research-report-jumps');
+      if(await researchJumps.count()){
+        assert(await researchJumps.evaluate(nav=>nav.scrollWidth<=nav.clientWidth+1));
+        const fragments=await researchJumps.locator('a[href^="#"]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
+        assert(fragments.length>0);
+        for(const fragment of fragments)assert.equal(await page.locator(fragment).count(),1);
+        if(fragments.includes('#return-windows')){
+          await researchJumps.locator('a[href="#return-windows"]').first().click();
+          assert(await page.locator('#return-windows').evaluate(section=>section.getBoundingClientRect().top<innerHeight));
+        }
+      }
+      const description=await page.locator('meta[name="description"]').getAttribute('content');
+      assert(description.length<=160);
       const drawdown = page.locator('#drawdown-study');
       if (await drawdown.count()) {
         const coverage = drawdown.locator('#drawdown-coverage');

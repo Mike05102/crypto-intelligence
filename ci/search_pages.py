@@ -9,9 +9,9 @@ from urllib.parse import quote
 
 from ci.asset_pages import write_page
 from ci.drawdown_report import drawdown_report
-from ci.market_comovement import comovement_report
+from ci.market_comovement import comovement_report, compute as comovement_data
 from ci.activity_price import report as activity_price_report
-from ci.return_windows import report as return_windows_report
+from ci.return_windows import report as return_windows_report, compute as return_window_data
 from ci.volatility_report import report as volatility_report
 from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.briefing import href, instant, signed, timestamp, JST
@@ -460,6 +460,44 @@ def current_rule_coverage(market, language):
             + href('/signal-coverage.json',label) + '</p></section>')
 
 
+def research_navigation(market,language,links):
+    """Keep existing report links together before long tables."""
+    ja=language=='ja'
+    available=list(dict(links).items())
+    if not available:return ''
+    cards=[]
+    returns=return_window_data(market)
+    if returns and "#return-windows" in dict(available):
+        count=len(returns['rows']);a,b,c=returns['medians']
+        label=(f'{count}/{returns["eligible"]}銘柄：7日中央値{a:+.2%}・30日{b:+.2%}' if ja else
+               f'{count}/{returns["eligible"]} assets: median 7d {a:+.2%}, 30d {b:+.2%}')
+        cards.append(f'<li>{href("#return-windows",label)} · {timestamp(returns["end"],language)}</li>')
+    moves=comovement_data(market)
+    if moves and '#shared-down-days' in dict(available) and len(moves.get('breadth',[]))==30:
+        n=moves['cohort'];broad=sum(5*r['down']>=4*n for r in moves['breadth'])
+        label=(f'同じ{n}銘柄の80%以上が下落：30日中{broad}日' if ja else
+               f'{broad} of 30 days: at least 80% of the same {n} assets fell')
+        cards.append(f'<li>{href("#shared-down-days",label)} · {timestamp(moves["end"],language)}</li>')
+    heading='知りたいことを選ぶ' if ja else 'Find the answer you need'
+    label='過去の確定日足から確認できたこと' if ja else 'Findings from completed historical closes'
+    card_html=f'<p>{label}</p><ul>{"".join(cards)}</ul>' if cards else ''
+    items=''.join(f'<li>{href(url,text)}</li>' for url,text in available)
+    return (f'<nav id="research-report-jumps" aria-label="{heading}"><h2>{heading}</h2>{card_html}'
+            f'<ul class="search-reports">{items}</ul></nav>')
+
+
+def price_report_description(market,language):
+    """Single focused, factual search description instead of accumulated feature copy."""
+    ja=language=='ja'
+    data=return_window_data(market)
+    if data:
+        n=len(data['rows'])
+        return (f'仮想通貨の急騰・急落を過去データで検証。{n}銘柄の7・30・60日騰落率、出来高条件と7日後の結果を比較。標本数・出典・欠測を公開。' if ja else
+                f'Crypto surge and crash evidence: {n} assets on matched 7/30/60-day windows and outcomes after volume spikes. See samples and sources.')
+    return ('仮想通貨の出来高急増後に何が起きたか。急騰・急落を7日後の過去結果、標本数、価格条件、出典で確認。' if ja else
+            'What happened after crypto volume spikes? Compare seven-day surge and crash outcomes, sample counts, price-only rules and original sources.')
+
+
 def price_move_report(market, language, slugs=()):
     study = market['signals']['spike_research']
     ja = language == 'ja'
@@ -523,31 +561,27 @@ def price_move_report(market, language, slugs=()):
     live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
     result += f'<p>{live_lead}{live_link}{("から。" if ja else ".")}</p>'
     recovery = recovery_regime_evidence(study, market['signals']['rules'], language)
-    if recovery:
-        result += '<p>' + href('#recovery-holdout-evidence', '低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day gain and loss comparison') + '</p>'
     historical_risk = drawdown_report(market, language)
-    if historical_risk:
-        result += '<p>' + href('#drawdown-study', '直近30日・最大下落と高値への回復率' if ja else '30-day drawdowns and gain to recover') + '</p>'
     comovement = comovement_report(market,language)
-    if comovement:
-        result += '<p>' + href('#market-comovement','仮想通貨の市場連動性・同時下落' if ja else 'Crypto market comovement and co-declines') + ' · ' + href('#shared-down-days','30日で一斉に下落した回数' if ja else 'Days with widespread losses') + '</p>'
     activity = activity_price_report(market,language)
-    if activity:
-        result += '<p>'+href('#activity-price','出来高増加と価格方向を比較' if ja else 'Compare activity and price direction')+'</p>'
-    result += activity
     windows = return_windows_report(market,language)
-    if windows:
-        result += '<p>'+href('#return-windows','7日・30日・60日騰落率を比較' if ja else 'Compare 7-, 30- and 60-day returns')+'</p>'
+    volatility=volatility_report(market,language,slugs)
+    links=[]
+    if recovery: links.append(('#recovery-holdout-evidence','低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day results'))
+    if activity: links.append(('#activity-price','出来高増加と価格方向を比較' if ja else 'Activity and price direction'))
+    if windows: links.append(('#return-windows','7日・30日・60日騰落率を比較' if ja else '7-, 30- and 60-day returns'))
     if 'id="btc-altcoin-return-compare"' in windows:
-        result += '<p>'+href('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'Bitcoin and altcoin returns on the same dates (separate feeds)')+'</p>'
-    result += windows
+        links.append(('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'BTC and altcoin returns (separate feeds)'))
+    if historical_risk: links.append(('#drawdown-study','30日最大下落と高値への回復率' if ja else 'Drawdown and gain to recover'))
+    if comovement:
+        links.append(('#market-comovement','市場連動性・同時下落' if ja else 'Market comovement and co-declines'))
+        if 'id="shared-down-days"' in comovement: links.append(('#shared-down-days','30日で一斉に下落した回数' if ja else 'Days with widespread losses'))
+    if volatility: links.append(('#volatility','ボラティリティ・大幅下落日数' if ja else 'Volatility and large-loss days'))
     if 'btc' in slugs and btc_daily_report(market,language):
         btc_path=('/assets/btc/' if ja else '/en/assets/btc/')+'#btc-independent-daily'
-        result += '<p>'+href(btc_path,'BTCは別配信の確定日足で単独比較（既存母集団には加えない）' if ja else 'BTC independent daily reference (not added to cohort)')+'</p>'
-    volatility=volatility_report(market,language,slugs)
-    if volatility:
-        result += '<p>'+href('#volatility','ボラティリティ・大幅下落日数を比較' if ja else 'Compare volatility and large-loss days')+'</p>'
-    result += volatility
+        links.append((btc_path,'BTCの別配信確定日足（母集団外）' if ja else 'BTC independent daily reference (outside cohort)'))
+    result += research_navigation(market,language,links)
+    result += activity + windows + volatility
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += historical_risk
@@ -1161,19 +1195,7 @@ def write_search_pages(output, origin, public, market, slugs):
     for language in ('ja', 'en'):
         ja = language == 'ja'
         title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
-        description = ('出来高急増後に仮想通貨は上がるのか。7日後の急騰・急落を検証し、標本数、価格だけの条件、BTCとの差、費用控除後の結果を公開します。'
-                       if ja else 'Do crypto volume spikes precede gains? See seven-day surge and crash results, sample sizes, and comparisons against price momentum and Bitcoin with costs.')
-        if drawdown_report(market,language):
-            description += (' 同じ30日間の最大下落率・高値までの必要上昇率も銘柄別に比較。' if ja else
-                            ' Compare same-window 30-day drawdowns and gains needed to regain the high.')
-        if comovement_report(market,language):
-            description += (' 市場連動性と同時下落も比較。' if ja else ' Compare market comovement and co-declines.')
-        if activity_price_report(market,language):
-            description += (' 出来高比と価格方向を同時点比較。' if ja else ' Compare activity ratios and price direction from one edition.')
-        if return_windows_report(market,language):
-            description += (' 7・30・60日騰落率を同じ末日で比較。' if ja else ' Compare 7-, 30- and 60-day returns with the same ending close.')
-        if volatility_report(market,language):
-            description += (' 30日の日次ボラティリティと5%以上下落の日数を比較。' if ja else ' Compare daily volatility and 5% loss days.')
+        description = price_report_description(market,language)
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language, slugs), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
