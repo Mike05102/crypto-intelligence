@@ -582,9 +582,9 @@ def metadata(output, registry=None, *, market=None):
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
         title = ('暗号資産・仮想通貨の価格一覧とニュース | Crypto Intelligence' if language == 'ja'
                  else 'Crypto Prices, News and Market Research in Japan | Crypto Intelligence')
-        description = ('ビットコインなどの参考円価格、24時間騰落率、時価総額、出来高を一覧で確認。上昇・下落銘柄数と中央値、国内取引所の取扱比較、公式ニュース、過去検証も掲載。'
+        description = ('ビットコインなどの参考円価格、時価総額、24時間値上がり・値下がりランキングと7・30日確定騰落率。国内取引所の取扱比較、公式ニュース、過去検証を掲載。'
                        if language == 'ja' else
-                       'Browse indicative JPY prices, 24-hour changes, market caps, volumes and market breadth for crypto assets documented in Japan, plus official news, spot listings and historical signal research.')
+                       'Browse indicative JPY prices, market caps, USD 24h gainers and losers, 7/30-day closed returns, Japan spot access, official news and historical research.')
         tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)

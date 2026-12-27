@@ -175,6 +175,15 @@ try {
       const declineRows=await declineLinks.evaluateAll(rows=>rows.map(row=>({symbol:row.dataset.breadthLoser,change:Number(row.dataset.change),href:row.getAttribute('href')})));
       assert(declineRows.every((r,i)=>r.change<-.0001&&(i===0||r.change>=declineRows[i-1].change)&&r.href.endsWith('/assets/'+r.symbol.toLowerCase()+'/')));
       assert.equal(new Set(declineRows.map(r=>r.symbol)).size,declineCount);
+      const gains=page.locator('#breadth-winners'),gainLinks=gains.locator('[data-breadth-winner]');
+      const winnerCount=Number(await gains.getAttribute('data-winner-count'));
+      assert.equal(winnerCount,Math.min(3,groups[0]));
+      assert.equal(declineCount,Math.min(3,groups[2]));
+      assert.equal(await gainLinks.count(),winnerCount);
+      const gainRows=await gainLinks.evaluateAll(rows=>rows.map(row=>({symbol:row.dataset.breadthWinner,change:Number(row.dataset.change),href:row.getAttribute('href')})));
+      assert(gainRows.every((r,i)=>r.change>.0001&&(i===0||r.change<=gainRows[i-1].change)&&r.href.endsWith('/assets/'+r.symbol.toLowerCase()+'/')));
+      assert.equal(new Set(gainRows.map(r=>r.symbol)).size,winnerCount);
+      assert(gainRows.every(r=>!declineRows.some(d=>d.symbol===r.symbol)));
       const times = await page.locator('#breadth-time time').evaluateAll(rows=>rows.map(row=>Date.parse(row.dateTime)));
       assert.equal(times.length,2); assert(times[0] <= times[1] && times[1] - times[0] <= 600000);
       assert.equal(await page.locator('#market-breadth-data a[href="https://alternative.me/crypto/api/"]').count(),1);
