@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from ci.reader_hub import research_hub, summary, home_shortcuts, compact_links
+from ci.reader_hub import research_hub, summary, home_shortcuts, compact_links, market_pulse
 from ci.sources import MARKET_TICKERS
 
 
@@ -49,6 +49,27 @@ class ReaderHubTests(unittest.TestCase):
         market['latest_tickers']['BTC']['source_url']='https://example.invalid'
         self.assertNotIn('data-observation="btc-price"',summary(market,index,'en'))
         self.assertNotIn('data-observation="news"',summary(market,{'checked_at':news.isoformat()},'en'))
+
+    def test_first_screen_pulse_same_cohort_missing_and_saved_timestamp(self):
+        built=datetime(2026,12,27,12,tzinfo=timezone.utc)
+        assets=['BTC','ETH','XRP']+[f'S{i}' for i in range(9)]
+        time=built-timedelta(minutes=3)
+        market=dict(built_at=built.isoformat(),registry=dict(venue_notices=[dict(symbol=s,state='spot_modes_listed',modes=['dealer'],retail_account_source_url='https://example.com/') for s in assets]),latest_tickers={s:dict(source_url=MARKET_TICKERS,time=time.isoformat(),retrieved_at=built.isoformat(),change_24h=(.09 if s=='ETH' else -.05 if s=='XRP' else .0)) for s in assets[:10]})
+        for lang in ('ja','en'):
+            body=market_pulse(market,lang)
+            self.assertIn('data-state="saved" data-eligible="12" data-measured="10"',body)
+            for key,n in [('up',1),('down',1),('flat',8),('missing',2)]: self.assertIn(f'data-pulse-{key}="{n}"',body)
+            self.assertIn('data-pulse-winners="ETH"',body)
+            self.assertIn('data-pulse-losers="XRP"',body)
+            self.assertIn('ETH +9.00%',body);self.assertIn('XRP -5.00%',body)
+            self.assertIn('2026-12-27 20:57 JST',body)
+            self.assertIn(time.isoformat(),body);self.assertIn('Alternative.me',body)
+        market['latest_tickers'].pop('XRP')
+        for lang in ('ja','en'):
+            body=market_pulse(market,lang)
+            self.assertIn('data-state="insufficient" data-eligible="12"',body)
+            self.assertNotIn('data-pulse-up',body);self.assertNotIn('data-pulse-missing',body)
+            self.assertNotIn('<time',body)
 
     def test_compact_native_links_and_shortcuts(self):
         for lang in ('ja','en'):

@@ -605,11 +605,11 @@ def metadata(output, registry=None, *, market=None):
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
-        title = ('暗号資産・仮想通貨の参考円価格一覧とニュース | Crypto Intelligence' if language == 'ja'
-                 else 'Crypto JPY Reference Prices, News and Market Research in Japan | Crypto Intelligence')
-        description = ('ビットコインなどの参考円価格、時価総額、24時間値上がり・値下がりランキングと7・30日確定騰落率。国内取引所の取扱比較、公式ニュース、過去検証を掲載。'
+        title = ('仮想通貨・暗号資産の価格一覧（参考円）・騰落ランキング | Crypto Intelligence' if language == 'ja'
+                 else 'Crypto Price List in Japan (Indicative JPY), Gainers & Losers | Crypto Intelligence')
+        description = ('ビットコインなどの参考円価格一覧と24時間の値上がり・値下がりを比較。同時点の観測銘柄数・未集計数を明示し、時価総額、国内取引所の取扱比較、公式ニュースや過去検証へつなぐ。'
                        if language == 'ja' else
-                       'Browse indicative JPY prices, market caps, USD 24h gainers and losers, 7/30-day closed returns, Japan spot access, official news and historical research.')
+                       'Compare indicative JPY crypto prices and USD 24-hour gainers and losers. See comparable and unmeasured assets, market caps, Japanese spot access, official news and historical research.')
         tags += f'<script type="application/ld+json">{home_schema(origin, path, language, title, description, brief)}</script>\n'
         content = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{escape(title)}</title>', content, count=1)
         content = re.sub(r'<meta name="description" content="[^"]*">', lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', content, count=1)

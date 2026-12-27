@@ -187,3 +187,30 @@ export function renderMarketBreadth(host, sample, ja, fresh = false) {
   if(!fresh && Date.now()-sample.end>ONE_HOUR)time.append(' · ',node('span',ja?'更新待ち（保存時点の値）':'Awaiting update (saved snapshot)'));
   host.replaceChildren(coverage,stats,compare,winners,losers,time,method);
 }
+
+// Keep the first-screen overview tied to the exact full breadth sample.
+// Never substitute the opening TOP3 feed or imply an unmeasured asset is flat.
+export function renderMarketPulse(host,sample,ja,fresh=false) {
+  if(!host||!sample)return;
+  const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
+  const link=(text,url)=>{const el=node('a',text);el.href=url;return el;};
+  const signed=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
+  const heading=node('p');heading.className='pulse-heading';heading.append(node('strong',ja?'24時間の市場動向（USD）':'24h market direction (USD)'),' · ',link(ja?'詳細':'Details','#market-breadth'));
+  const counts=node('p');counts.className='pulse-counts';
+  for(const [key,label,n] of [['up',ja?'上昇':'Up',sample.up],['down',ja?'下落':'Down',sample.down],['flat',ja?'横ばい':'Flat',sample.flat],['missing',ja?'同条件未集計':'Not measured',sample.eligible-sample.count]]){
+    const item=node('span',label+' ');item.className='pulse-'+key;item.setAttribute('data-pulse-'+key,String(n));item.append(node('strong',String(n)));counts.append(item);
+  }
+  const leaders=node('p');leaders.className='pulse-leaders';
+  for(const [key,label,none] of [['winners',ja?'上昇首位':'Top gain',ja?'対象内の上昇なし':'No gains in sample'],['losers',ja?'下落首位':'Top decline',ja?'対象内の下落なし':'No declines in sample']]){
+    const leader=sample[key][0];const item=node('span',leader?label+' ':none);
+    if(leader){const [symbol,change]=leader,a=link(symbol+' '+signed(change),(ja?'/':'/en/')+'assets/'+encodeURIComponent(symbol.toLowerCase())+'/');a.setAttribute('data-pulse-'+key,symbol);item.append(a);}
+    leaders.append(item);
+  }
+  leaders.append(node('span',sample.btc===null?(ja?'BTC 同時点未確認':'BTC not comparable'):'BTC '+signed(sample.btc)));
+  const time=node('p',(ja?'同条件で比較できた':'Comparable sample: ')+sample.count+'/'+sample.eligible+(ja?'銘柄':' assets')+' · '+(fresh?(ja?'観測時点':'Observed'):(ja?'保存時点':'Saved observation'))+' ');
+  time.className='market-meta pulse-time';
+  const clock=node('time',new Intl.DateTimeFormat(ja?'sv-SE':'en-GB',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(sample.end)+' JST');clock.dateTime=new Date(sample.end).toISOString();time.append(clock,' · ',link('Alternative.me','https://alternative.me/crypto/api/'));
+  const meaning=node('p',ja?'上位銘柄だけでは市場全体を判断できない。':'Top gainers alone do not describe the market.');meaning.className='market-meta pulse-meaning';
+  host.dataset.state=fresh?'observed':'saved';host.dataset.measured=sample.count;host.dataset.eligible=sample.eligible;
+  host.replaceChildren(heading,counts,leaders,time,meaning);
+}

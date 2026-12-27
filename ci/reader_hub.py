@@ -1,11 +1,44 @@
 """Reader-oriented navigation and clearly dated public observation summary."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import escape
 from math import isfinite
 
 from ci.briefing import href, spot_symbols, timestamp
 from ci.market_breadth import breadth
 from ci.sources import MARKET_TICKERS
+
+
+def market_pulse(market, language):
+    """A first-screen answer using the very same cohort as the full breadth table."""
+    ja=language=='ja'
+    eligible=spot_symbols(market['registry']['venue_notices'])
+    sample=breadth(market.get('latest_tickers',{}),eligible,datetime.fromisoformat(market['built_at']))
+    heading='24時間の市場動向（USD）' if ja else '24h market direction (USD)'
+    title=f'<p class="pulse-heading"><strong>{heading}</strong> · {href("#market-breadth","詳細" if ja else "Details")}</p>'
+    if not sample:
+        message=(f'対象{len(eligible)}銘柄。比較できる同時点の観測が不足し、上昇・下落は未判定。' if ja else
+                 f'{len(eligible)} eligible assets. Not enough comparable observations to determine direction.')
+        return f'<section id="market-pulse" data-state="insufficient" data-eligible="{len(eligible)}">{title}<p>{escape(message)}</p></section>'
+    n=sample['count']; missing=sample['eligible']-n
+    labels=[('up','上昇','Up',sample['up']),('down','下落','Down',sample['down']),('flat','横ばい','Flat',sample['flat']),('missing','同条件未集計','Not measured',missing)]
+    counts=''.join(f'<span class="pulse-{key}" data-pulse-{key}="{value}">{label if ja else en} <strong>{value}</strong></span>' for key,label,en,value in labels)
+    base='/' if ja else '/en/'
+    def mover(key, label, none):
+        rows=sample[key]
+        if not rows:return f'<span>{none}</span>'
+        symbol,change=rows[0]
+        return f'<span>{label} <a data-pulse-{key}="{escape(symbol,quote=True)}" href="{base}assets/{escape(symbol.lower(),quote=True)}/">{escape(symbol)} {change:+.2%}</a></span>'
+    up=mover('winners','上昇首位' if ja else 'Top gain','対象内の上昇なし' if ja else 'No gains in sample')
+    down=mover('losers','下落首位' if ja else 'Top decline','対象内の下落なし' if ja else 'No declines in sample')
+    btc=(f'BTC {sample["btc"]:+.2%}' if sample['btc'] is not None else ('BTC 同時点未確認' if ja else 'BTC not comparable'))
+    note=('同条件で比較できた' if ja else 'Comparable sample: ')+f'{n}/{sample["eligible"]}'+('銘柄' if ja else ' assets')
+    at=f'<time datetime="{sample["end"].isoformat()}">{sample["end"].astimezone(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M JST")}</time>'
+    state='保存時点' if ja else 'Saved observation'
+    caption=('上位銘柄だけでは市場全体を判断できない。' if ja else 'Top gainers alone do not describe the market.')
+    return (f'<section id="market-pulse" data-state="saved" data-eligible="{sample["eligible"]}" data-measured="{n}">{title}'
+            f'<p class="pulse-counts">{counts}</p><p class="pulse-leaders">{up}{down}<span>{btc}</span></p>'
+            f'<p class="market-meta pulse-time">{note} · {state} {at} · {href("https://alternative.me/crypto/api/","Alternative.me")}</p>'
+            f'<p class="market-meta pulse-meaning">{caption}</p></section>')
 
 
 def summary(market, index, language):
@@ -47,17 +80,18 @@ def summary(market, index, language):
                          f'{timestamp(refreshed["recorded_at"],language)}</li>')
     except (KeyError,ValueError,TypeError,AttributeError):
         pass
+    pulse=market_pulse(market,language)
     if not items:
-        return ''
+        return f'<section id="market-observation-summary">{pulse}</section>'
     label = '保存時点の観測（現在値・発表時刻とは別）' if ja else 'Saved observations (not current prices or publication times)'
     return (f'<section id="market-observation-summary" aria-label="{escape(label,quote=True)}">'
-            f'<p class="market-meta">{escape(label)}</p><ul>{"".join(items)}</ul></section>')
+            f'{pulse}<details class="pulse-receipts"><summary>{escape(label)}</summary><ul>{"".join(items)}</ul></details></section>')
 
 
 def home_shortcuts(language):
     ja=language=='ja'
     return (f'<nav id="home-shortcuts" aria-label="{"ホーム内の移動" if ja else "Jump within the homepage"}">'
-            f'<a data-home-jump="prices" href="#market-table">{"価格一覧へ" if ja else "Price table"}</a>'
+            f'<a data-home-jump="prices" href="#market-table">{"参考円価格一覧へ" if ja else "Indicative JPY prices"}</a>'
             f'<a data-home-jump="research" href="#research-links">{"比較・過去検証へ" if ja else "Comparisons and research"}</a></nav>')
 
 

@@ -26,6 +26,7 @@ from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_re
 from ci.btc_comovement import render as btc_correlation
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
+from ci.reader_hub import market_pulse
 from ci.price_source_comparison import render as price_feed_comparison
 from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
@@ -429,6 +430,9 @@ def verify(revision):
         expected_period=period_summary(market,language)
         if (expected_period and expected_period not in page) or (not expected_period and 'id="market-period-returns"' in page):
             raise ValueError('Published period return ranking differs from aligned cohort: '+language)
+        pulse=market_pulse(market,language)
+        if pulse not in page or not (page.find('id="market-pulse"')<page.find('id="market-gainers"')):
+            raise ValueError(f'First-screen market pulse differs from the saved complete cohort on {language}')
         if render_breadth(market,language) not in page:
             raise ValueError(f'Published same-source breadth and declines do not match the saved market snapshot for {language}')
         fallback=price_fallback(market,language,slugs)

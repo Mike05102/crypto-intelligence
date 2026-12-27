@@ -55,6 +55,34 @@ async function verifyMarketCapExample(page, market, language) {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 }
 
+async function verifyFirstScreenPulse(page,viewport){
+  const visible=await page.evaluate(()=>{
+    const pulse=document.querySelector('#market-pulse'),coverage=document.querySelector('#breadth-coverage');
+    if(!pulse)return null;
+    const value=name=>Number(pulse.querySelector('[data-pulse-'+name+']')?.getAttribute('data-pulse-'+name));
+    const counts=['up','down','flat','missing'].map(value);
+    const groups=['up','down','flat'].map(name=>Number(document.querySelector('[data-breadth-group="'+name+'"]')?.dataset.count));
+    const r=pulse.getBoundingClientRect();
+    return {state:pulse.dataset.state,eligible:Number(pulse.dataset.eligible),measured:Number(pulse.dataset.measured),counts,groups,
+      breadthMeasured:Number(coverage?.dataset.measured),time:pulse.querySelector('time')?.dateTime,breadthTime:[...document.querySelectorAll('#breadth-time time')].at(-1)?.dateTime,
+      winner:pulse.querySelector('[data-pulse-winners]')?.dataset.pulseWinners,loser:pulse.querySelector('[data-pulse-losers]')?.dataset.pulseLosers,
+      fullWinner:document.querySelector('[data-breadth-winner]')?.dataset.breadthWinner,fullLoser:document.querySelector('[data-breadth-loser]')?.dataset.breadthLoser,
+      bottom:r.bottom,top:r.top,viewportHeight:innerHeight,overflow:pulse.scrollWidth>pulse.clientWidth+1};
+  });
+  assert(visible);assert(!visible.overflow);
+  if(visible.state==='insufficient')assert(!visible.time);
+  else {
+    assert(['saved','observed'].includes(visible.state));
+    assert.equal(visible.measured,visible.breadthMeasured);assert(visible.measured>=10);
+    assert.deepEqual(visible.counts.slice(0,3),visible.groups);
+    assert.equal(visible.counts.reduce((a,b)=>a+b,0),visible.eligible);
+    assert.equal(visible.counts[3],visible.eligible-visible.measured);
+    assert.equal(visible.winner,visible.fullWinner);assert.equal(visible.loser,visible.fullLoser);
+    assert.equal(Date.parse(visible.time),Date.parse(visible.breadthTime));
+  }
+  if(viewport.width===390)assert(visible.top>=-1&&visible.bottom<=visible.viewportHeight,'Market direction and coverage require scrolling');
+}
+
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
@@ -100,12 +128,16 @@ try {
           await legacy.waitForSelector('#market-table table[data-order="cap"] tbody tr');
           await legacy.waitForFunction(()=>window.__ciLegacyMarketSettled===true);
           await legacy.waitForLoadState('networkidle');
+          await legacy.evaluate(()=>window.scrollTo(0,0));
+          await verifyFirstScreenPulse(legacy,viewport);
         }
         await visitLegacy('/?lang=ja&utm_source=legacy-test#home','/','ja');
         await visitLegacy('/?lang=en&utm_source=legacy-test#home','/en/','en');
         assert.deepEqual(legacyErrors,[]);
       } finally { await legacy.close(); }
       assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await verifyFirstScreenPulse(page,viewport);
     }
 
     const hub = page.locator('#research-links');

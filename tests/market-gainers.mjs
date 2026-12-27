@@ -148,3 +148,29 @@ assert.equal(alignedPeriodRanking({...periodData,source:'https://elsewhere.inval
 assert.equal(alignedPeriodRanking({...periodData,rows:[...periodData.rows,periodData.rows[0]]},'7up'),null);
 assert.equal(alignedPeriodRanking(periodData,'up'),null);
 console.log('Only aligned historical USD daily-close data drives 7/30-day price-table ordering');
+
+const {renderMarketPulse}=await import('../web/market-gainers.mjs');
+function element(tag){return {tag,textContent:'',dataset:{},attrs:{},children:[],append(...children){this.children.push(...children);},setAttribute(k,v){this.attrs[k]=v;},replaceChildren(...children){this.children=children;}};}
+const oldDoc=globalThis.document;
+globalThis.document={createElement:element};
+try {
+  const host=element('section');
+  for (const [ja,fresh] of [[true,false],[false,true]]) {
+    renderMarketPulse(host,breadth,ja,fresh);
+    assert.equal(host.dataset.state,fresh?'observed':'saved');
+    assert.equal(host.dataset.measured,10);assert.equal(host.dataset.eligible,14);
+    const [,counts,leaders,time]=host.children;
+    assert.deepEqual(counts.children.map(c=>Number(Object.values(c.attrs)[0])),[3,4,3,4]);
+    const pairs=leaders.children.slice(0,2).map(row=>row.children[0]);
+    assert.deepEqual(pairs.map(a=>Object.values(a.attrs)[0]),['BTC','I']);
+    assert.deepEqual(pairs.map(a=>a.textContent),['BTC +3.00%','I -4.00%']);
+    assert(pairs[0].href.startsWith(ja?'/assets/':'/en/assets/'));
+    assert.equal(Date.parse(time.children[0].dateTime),breadth.end);
+    assert(time.children[0].textContent.endsWith('JST'));
+  }
+  renderMarketPulse(host,{...breadth,btc:null,winners:[],losers:[]},false,false);
+  assert.equal(host.children[2].children[0].textContent,'No gains in sample');
+  assert.equal(host.children[2].children[1].textContent,'No declines in sample');
+  assert.equal(host.children[2].children[2].textContent,'BTC not comparable');
+}finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;}
+console.log('First-screen market pulse matches the complete sample, excluded count, direction, leaders and original observation time.');

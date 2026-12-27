@@ -6,7 +6,7 @@ import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
 import {availableModes,retailSpotSymbols} from './market-access.mjs';
-import {rankGainers, requestDirectTickers, marketBreadth, renderMarketBreadth} from './market-gainers.mjs';
+import {rankGainers, requestDirectTickers, marketBreadth, renderMarketBreadth, renderMarketPulse} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
@@ -14,8 +14,8 @@ import {featuredHeadlines, jstDay, newsAvailability, recentHeadlines} from './to
 
 if (document.documentElement.lang !== t('ja', 'en')) {
   document.documentElement.lang = t('ja', 'en');
-  document.title = t('仮想通貨・暗号資産の価格・市場分析 | Crypto Intelligence',
-    'Cryptocurrency Prices and Japan Crypto Market Analysis | Crypto Intelligence');
+  document.title = t('仮想通貨・暗号資産の価格一覧（参考円）・騰落ランキング | Crypto Intelligence',
+    'Crypto Price List in Japan (Indicative JPY), Gainers & Losers | Crypto Intelligence');
 }
 $('asset-guide-index').href = t('/assets/', '/en/assets/');
 $('research-policy-link').href = t('/terms/#research-policy', '/en/terms/#research-policy');
@@ -224,8 +224,9 @@ function render(market, openingTickers, initialDirect) {
     const breadth = marketBreadth(breadthTickers, retailGainers(now), now);
     if (breadth && (!recentBreadth || breadth.end >= recentBreadth.end)) recentBreadth = breadth;
     if (recentBreadth && !$('home').hidden) {
-      renderMarketBreadth($('market-breadth-data'),recentBreadth,!english,
-        Boolean(breadth && recentBreadth === breadth));
+      const fresh=Boolean(breadth && recentBreadth === breadth);
+      renderMarketBreadth($('market-breadth-data'),recentBreadth,!english,fresh);
+      renderMarketPulse($('market-pulse'),recentBreadth,!english,fresh);
     }
     const ranked = rankGainers(tickers, retailGainers(now), now);
     if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {

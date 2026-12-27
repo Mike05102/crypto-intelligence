@@ -26,7 +26,7 @@ class Metadata(unittest.TestCase):
             for language, file in (('ja','index.html'), ('en','en/index.html')):
                 page=(output/file).read_text()
                 h1=re.findall(r'<h1(?:\s[^>]*)?>([^<]+)</h1>',page)
-                self.assertEqual(h1,['暗号資産の価格・市場情報' if language=='ja' else 'Japan crypto markets'])
+                self.assertEqual(h1,['仮想通貨・暗号資産の価格一覧' if language=='ja' else 'Crypto prices in Japan'])
                 for id, ja, en in [('directory','銘柄一覧','Assets'),('signals','市場分析','Market analysis'),('profiles','通貨紹介','Asset guide'),('news','ニュース','News'),('about','出典・利用条件','Sources and terms')]:
                     self.assertIn(f'aria-labelledby="{id}-heading"',page)
                     self.assertIn(f'id="{id}-heading" class="tab-heading" data-ja="{ja}" data-en="{en}">{ja if language=="ja" else en}</h2>',page)
@@ -327,7 +327,7 @@ class Metadata(unittest.TestCase):
             (output / 'index.html').write_bytes(Path('web/index.html').read_bytes())
             metadata(output)
             page = (output / 'en/index.html').read_text()
-            self.assertIn('data-en="Japan crypto markets">Japan crypto markets</h1>', page)
+            self.assertIn('data-en="Crypto prices in Japan">Crypto prices in Japan</h1>', page)
             self.assertIn('https://static.cloudflareinsights.com/beacon.min.js', page)
             self.assertIn('https://cloudflareinsights.com/cdn-cgi/rum', page)
             self.assertIn('Cloudflare Web Analytics', (output / 'en/privacy/index.html').read_text())
