@@ -10,7 +10,7 @@ from ci.briefing import (DISCOVERY, JST, TOPICS, analysis_url, candidate_snapsho
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
 from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
-from ci.asset_compare import comparison as purpose_comparison
+from ci.asset_compare import CARDS, comparison as purpose_comparison
 from ci.asset_price_reference import render as price_reference
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
@@ -359,6 +359,13 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                              'Market data and charts for citation and posts (JSON)') + '</a> · '
                              f'<a href="{base}terms/#research-policy">'
                              + ('出典・編集方針' if language == 'ja' else 'Sources and editorial policy') + '</a></p></details>')
+                # A specific reciprocal link lets readers of individual currency
+                # guides discover the source-backed comparison, without a new URL.
+                if symbol in CARDS:
+                    comparison_href = base + 'assets/#asset-purpose-compare'
+                    comparison_label = ('ビットコイン・ETH・XRPなど主要銘柄の用途・合意・供給を比較' if language == 'ja'
+                                        else 'Compare Bitcoin, ETH, XRP and other major assets by use, consensus and supply')
+                    body = f'<p class="research-answer" id="major-asset-comparison-link">{href(comparison_href,comparison_label)}</p>' + body
                 if day:
                     modified[path] = day
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]

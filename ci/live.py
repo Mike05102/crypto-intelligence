@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
+from ci.seo_audit import Page
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
                             reference_directory_summary)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison
@@ -140,6 +141,34 @@ def verify_listing_modes(page, csv_rows, language):
                                                      'listing-research-context')]
     if min(order) < 0 or order != sorted(set(order)) or 'href="#assets-in-japan"' not in page:
         raise ValueError('The searchable listings must precede supporting reports')
+
+
+def canonical_crawl_identity(page, route):
+    """Index-critical HTML from a canonical URL, not a revision query view."""
+    p = Page(page)
+    ja = not route.startswith('/en/')
+    expected = {'ja': ORIGIN + (route if ja else route[3:]),
+                'en': ORIGIN + ('/en' + route if ja else route)}
+    expected['x-default'] = expected['ja']
+    if (p.language != ('ja' if ja else 'en') or p.canonical != [ORIGIN + route]
+            or p.alternates != expected or not p.title.strip() or not p.description.strip()
+            or not any(heading.strip() for heading in p.h1) or not p.schema
+            or re.search(r'\b(noindex|nofollow|none)\b',p.robots,re.I)):
+        raise ValueError(f'Canonical crawl document is incomplete on {route}')
+    # Internal static links matter for discovery. Data-specific external links
+    # may vary between concurrent legitimate data updates.
+    links = sorted({urlsplit(href).path for href in p.links
+                    if href.startswith('/') and not href.startswith('//') and urlsplit(href).path})
+    return p.language,p.title,p.description,tuple(p.h1),links
+
+
+def verify_canonical_profile(route, expected_page, agent):
+    # Labels are simulated request profiles, not proof of an authenticated
+    # Google crawler or index registration. No spoofed IP or challenge bypass.
+    expected = canonical_crawl_identity(expected_page,route)
+    body = get(route,media_type='text/html',user_agent=agent).decode('utf-8','strict')
+    if canonical_crawl_identity(body,route) != expected:
+        raise ValueError(f'Canonical HTML profile differs from the release document on {route}')
 
 
 def verify_missing_sitemap():
@@ -398,6 +427,25 @@ def verify(revision):
         if route in {f'{prefix}/assets/{asset}/' for prefix in ('','/en') for asset in ('gala','iost','dep')}:
             if 'id="protocol-case-study"' not in page or 'datetime="2026-12-27"' not in page:
                 raise ValueError(f'Protocol case study missing on {route}')
+    # Check direct canonical HTML without a revision query, in addition to
+    # sitemap/robots checks. Sample the two languages and three major entry types.
+    profiles = (('/',entry_pages['ja']),('/en/',entry_pages['en']),
+                ('/assets/',asset_pages['/assets/']),('/en/assets/',asset_pages['/en/assets/']),
+                (JAPAN_LISTING_PAGES['ja'],listing_pages['ja']),
+                (JAPAN_LISTING_PAGES['en'],listing_pages['en']))
+    for route,page in profiles:
+        verify_canonical_profile(route,page,GOOGLEBOT)
+    # The official URL Inspection fetch has its own request identity.
+    for route,page in profiles[:2]:
+        verify_canonical_profile(route,page,INSPECTION)
+    print('Canonical HTML crawl profiles: Googlebot 6, InspectionTool 2; index registration not measured.')
+    for language in ('ja','en'):
+        base = '/' if language == 'ja' else '/en/'
+        for symbol in ('btc','eth','xrp','sol','ada','doge'):
+            route = base+'assets/'+symbol+'/'
+            if route in asset_pages and (f'id="major-asset-comparison-link"' not in asset_pages[route]
+                    or f'href="{base}assets/#asset-purpose-compare"' not in asset_pages[route]):
+                raise ValueError(f'Major asset comparison is not reachable contextually from {route}')
     robots = crawl_file('/robots.txt', 'text/plain').decode()
     if (re.findall(r'^Sitemap:\s*(.+)$', robots, re.M | re.I) != sitemap_locations(ORIGIN)
             or re.search(r'^Disallow:', robots, re.M | re.I)):
