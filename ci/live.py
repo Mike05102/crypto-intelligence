@@ -25,6 +25,7 @@ from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_re
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
 from ci.market_search import asset_search_names
+from ci.market_periods import period_payload, period_summary
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule)
@@ -373,6 +374,8 @@ def verify(revision):
         raise ValueError('Search Console verification file differs from the committed file')
     verify_missing_sitemap()
     market = json.loads(get('/market.json', revision))
+    if market.get('aligned_return_periods') != period_payload(market):
+        raise ValueError('Price-table period returns differ from the aligned historical cohort')
     if market.get('asset_search_names') != asset_search_names(market['registry']):
         raise ValueError('Market search names do not match official register and canonical guide records')
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
@@ -397,6 +400,9 @@ def verify(revision):
             btc_path=('/assets/btc/' if language=='ja' else '/en/assets/btc/')+'#btc-independent-daily'
             if f'href="{btc_path}"' not in page:raise ValueError('Missing separate BTC research link')
     for language,page in entry_pages.items():
+        expected_period=period_summary(market,language)
+        if (expected_period and expected_period not in page) or (not expected_period and 'id="market-period-returns"' in page):
+            raise ValueError('Published period return ranking differs from aligned cohort: '+language)
         if render_breadth(market,language) not in page:
             raise ValueError(f'Published same-source breadth and declines do not match the saved market snapshot for {language}')
         fallback=price_fallback(market,language,slugs)

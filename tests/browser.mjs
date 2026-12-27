@@ -284,6 +284,29 @@ try {
       assert(await page.locator('#market-order-status').isVisible());
       if(measured.length===0) assert.match(await page.locator('#market-order-status').textContent(),/未取得/);
     }
+    const dailyPeriods=market.aligned_return_periods;
+    if(dailyPeriods?.rows?.length){
+      const periodSummary=page.locator('#market-period-returns');
+      assert.equal(await periodSummary.locator('tbody tr').count(),2);
+      assert(await periodSummary.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      const {alignedPeriodRanking}=await import('../web/market-table.mjs');
+      for(const mode of ['7up','7down','30up','30down']){
+        await order.selectOption(mode);
+        const expected=alignedPeriodRanking(dailyPeriods,mode);
+        const names=await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.symbol));
+        assert.deepEqual(names,expected.ranked.slice(0,10).map(r=>r[0]));
+        assert.equal(await marketTable.locator('thead th').nth(3).getAttribute('aria-sort'),expected.ascending?'ascending':'descending');
+        assert.match(await marketTable.locator('thead th').nth(3).textContent(),/確定USD/);
+        assert.match(await page.locator('#market-order-status').textContent(),new RegExp(dailyPeriods.rows.length+'/'+dailyPeriods.eligible));
+        const picked=expected.ranked[0][0];
+        await page.locator('#market-search').fill(picked);
+        assert.deepEqual(await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.symbol)),[picked]);
+        assert.equal(await order.inputValue(),mode);
+        assert(await marketTable.locator('.market-access-link').count());
+        await page.locator('#market-search-clear').click();
+        assert.equal(await order.inputValue(),mode);
+      }
+    }
     await order.selectOption('cap');
     assert.equal(await marketTable.locator('tbody tr').count(),Math.min(10,market.data_coverage.candidates));
     assert.equal(await marketTable.locator('thead th').nth(1).getAttribute('aria-sort'),'descending');

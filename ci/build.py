@@ -17,6 +17,7 @@ from ci.turnover import ARCHIVE as TURNOVER_ARCHIVE, baseline_progress, merge as
 from ci.market import collect
 from ci.market_table import SLUGS, collect as collect_tickers
 from ci.market_search import asset_search_names
+from ci.market_periods import period_payload
 from ci.home import panels as home_panels
 from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
@@ -195,6 +196,7 @@ def main():
     for series in market['reference_jpy'].values():
         series['rows'] = [{key: row[key] for key in ('day', 'fx_day', 'end', 'close')} for row in series['rows']]
     market['asset_search_names'] = asset_search_names(market['registry'])
+    market['aligned_return_periods'] = period_payload(market)
     payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')

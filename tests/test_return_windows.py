@@ -3,6 +3,7 @@ import copy,json
 from pathlib import Path
 from datetime import datetime,timezone
 from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison,asset_selection
+from ci.market_periods import period_payload, period_summary
 from ci.btc_coinlore_daily import record
 from ci.sources import KEYHOLE_PRICE_SYMBOLS,SOURCES
 from ci.search_pages import research_navigation,price_report_description
@@ -41,6 +42,24 @@ class ReturnWindowsTests(unittest.TestCase):
             self.assertEqual(html.count('data-return-pick='),3)
             self.assertIn('/return-compare.mjs',html)
             self.assertIn('CryptoKeyhole · CC BY 4.0',html)
+
+    def test_home_period_ranking_reuses_only_same_cohort(self):
+        market,syms=self.fixture(); original=copy.deepcopy(market)
+        data=compute(market); p=period_payload(market)
+        self.assertEqual(p['eligible'],data['eligible'])
+        self.assertEqual(len(p['rows']),len(data['rows']))
+        self.assertEqual({r['symbol']:(r['days7'],r['days30']) for r in p['rows']},
+                         {r['symbol']:tuple(r['returns'][:2]) for r in data['rows']})
+        self.assertEqual(p['currency'],'USD')
+        self.assertEqual(p['license'],'CC BY 4.0')
+        for lang in ('ja','en'):
+            html=period_summary(market,lang)
+            self.assertIn('id="market-period-returns"',html)
+            self.assertIn('12/12',html)
+            self.assertIn('CryptoKeyhole · CC BY 4.0',html)
+            self.assertIn('/price-move-research/#return-windows',html)
+        self.assertEqual(market,original)
+        self.assertIsNone(period_payload(dict(market,history={})))
 
     def test_selection_prefers_available_majors_and_never_fills_missing(self):
         rows=[dict(symbol=s,returns=[0.1,0,-.2]) for s in ('ETH','XRP','SOL','ADA')]

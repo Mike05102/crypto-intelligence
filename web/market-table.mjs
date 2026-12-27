@@ -10,6 +10,21 @@ export function rankedChangeSymbols(tickers,eligible,now,mode) {
   return null;
 }
 
+export function alignedPeriodRanking(data,mode) {
+  const match=/^(7|30)(up|down)$/.exec(mode);
+  if(!match||data?.version!==1||data.currency!=='USD'||data.source!=='https://cryptokeyhole.com/data-access/'||
+     !Number.isFinite(Date.parse(data.end))||!Array.isArray(data.rows))return null;
+  const key='days'+match[1],direction=match[2]==='up'?-1:1;
+  const seen=new Set();
+  const rows=[];
+  for(const row of data.rows) {
+    if(typeof row.symbol!=='string'||seen.has(row.symbol)||!Number.isFinite(row[key]))return null;
+    seen.add(row.symbol);rows.push([row.symbol,row[key]]);
+  }
+  return {days:match[1],ascending:direction===1,end:data.end,eligible:data.eligible,
+    ranked:rows.sort(([a,x],[b,y])=>direction*(x-y)||(a<b?-1:a>b?1:0))};
+}
+
 export function mountMarketTable(ui, readTickers) {
   const {node, link, t, names, symbols, market, presentQuote, newer, yenAt, $} = ui;
   const locale = t('ja-JP', 'en-US');
@@ -73,7 +88,20 @@ export function mountMarketTable(ui, readTickers) {
       return {symbol, ticker, cap, quote:newer([ticker,presentQuote(symbol, market.home_market?.rows.find(row => row.symbol === symbol))])};
     }).sort((a,b) => (b.cap?.amount_usd ?? 0) - (a.cap?.amount_usd ?? 0) || a.symbol.localeCompare(b.symbol));
     const mode=order.value;
-    if(mode==='up'||mode==='down'){
+    const periodMode=/^(7|30)(up|down)$/.test(mode);
+    const period=alignedPeriodRanking(market.aligned_return_periods,mode);
+    header.cells[3].textContent=periodMode ? (mode.startsWith('30')?'30':'7')+t('日確定USD','d closed USD') : t('24h騰落','24h change');
+    if(periodMode){
+      const map=new Map(rows.map(row=>[row.symbol,row]));
+      rows=(period?.ranked??[]).flatMap(([symbol,change])=>map.has(symbol)?[{...map.get(symbol),rankChange:change}]:[]);
+      status.textContent=rows.length
+        ? t('確定日足USD・同一61日要件 ','Closed daily USD, same 61-close cohort: ')+rows.length+'/'+period.eligible+t(' 銘柄 · 共通終点 ',' assets · common end ')+
+          clock.format(new Date(period.end))+' JST · CryptoKeyhole'+t('（現在からの騰落ではない）',' (not rolling live returns)')
+        : t('同一61日終値の適格データが未取得です。','No eligible aligned daily-close cohort.');
+      table.setAttribute('aria-label',(mode.startsWith('30')?'30':'7')+t('日確定USD騰落率','-day closed USD returns')+
+        (mode.endsWith('up')?t(' 高い順',' high to low'):t(' 低い順',' low to high')));
+      header.cells[1].removeAttribute('aria-sort');header.cells[3].setAttribute('aria-sort',mode.endsWith('up')?'descending':'ascending');
+    }else if(mode==='up'||mode==='down'){
       const comparable=rankedChangeSymbols(tickers,eligible,now,mode);
       const map=new Map(rows.map(row=>[row.symbol,row]));
       rows=(comparable??[]).flatMap(([symbol,change])=>map.has(symbol)?[{...map.get(symbol),rankChange:change}]:[]);
@@ -92,7 +120,7 @@ export function mountMarketTable(ui, readTickers) {
       rows=rows.filter(row=>selected.has(row.symbol));
       searchStatus.textContent=t('検索結果 ','Matches: ')+rows.length+'/'+selected.size+t(' 銘柄（現在の表示順）',' assets in this view')+
         (selected.size===0?t('。銘柄名・記号を確認してください。','. Check name or ticker.'):
-          rows.length===0&&mode!=='cap'?t('。同時点騰落が未取得です。時価総額順で候補を確認できます。','. No eligible return. Switch to market cap to view candidates.'):'');
+          rows.length===0&&mode!=='cap'?(periodMode?t('。この確定期間の適格日足が未取得です。時価総額順で候補を確認できます。','. No eligible daily closes for this period. Switch to market cap to view candidates.'):t('。同時点騰落が未取得です。時価総額順で候補を確認できます。','. No eligible return. Switch to market cap to view candidates.')):'');
     } else {
       searchStatus.textContent = t('全候補から銘柄名・記号で検索できます。','Search all candidates by name or ticker.');
     }
@@ -124,7 +152,10 @@ export function mountMarketTable(ui, readTickers) {
       measure(row.insertCell(), quote && '¥' + quoteFormat.format(quote.value), quote?.time,
         now - Date.parse(quote?.time) > 3600000);
       const change = row.insertCell();
-      if (Number.isFinite(ticker?.change_24h)) {
+      if(periodMode && Number.isFinite(rankChange) && period){
+        change.dataset.direction=rankChange>0?'up':rankChange<0?'down':'flat';
+        measure(change,percent.format(rankChange),period.end,false);
+      }else if (Number.isFinite(ticker?.change_24h)) {
         change.dataset.direction = ticker.change_24h > 0 ? 'up' : ticker.change_24h < 0 ? 'down' : 'flat';
         measure(change, percent.format(ticker.change_24h), ticker.time, now - Date.parse(ticker.time) > 3600000);
       } else change.textContent = '—';

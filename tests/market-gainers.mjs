@@ -136,3 +136,13 @@ assert.deepEqual([...marketSearchSymbols(universe,aliases,'bitcoin cash')],['BCH
 assert.deepEqual([...marketSearchSymbols(universe,aliases,'no such asset')],[]);
 assert.equal(marketSearchSymbols(universe,aliases,' '),null);
 console.log('Market asset search NFKC, kana, exact ticker identity, shared names and no-result handling verified');
+
+const {alignedPeriodRanking}=await import('../web/market-table.mjs');
+const periodData={version:1,source:'https://cryptokeyhole.com/data-access/',currency:'USD',end:'2026-12-25T00:00:00Z',eligible:112,
+ rows:[{symbol:'AAA',days7:.2,days30:-.3},{symbol:'BBB',days7:-.1,days30:.4},{symbol:'CCC',days7:.2,days30:.1}]};
+assert.deepEqual(alignedPeriodRanking(periodData,'7up').ranked,[['AAA',.2],['CCC',.2],['BBB',-.1]]);
+assert.deepEqual(alignedPeriodRanking(periodData,'30down').ranked,[['AAA',-.3],['CCC',.1],['BBB',.4]]);
+assert.equal(alignedPeriodRanking({...periodData,source:'https://elsewhere.invalid'},'7up'),null);
+assert.equal(alignedPeriodRanking({...periodData,rows:[...periodData.rows,periodData.rows[0]]},'7up'),null);
+assert.equal(alignedPeriodRanking(periodData,'up'),null);
+console.log('Only aligned historical USD daily-close data drives 7/30-day price-table ordering');

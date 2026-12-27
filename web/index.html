@@ -59,11 +59,16 @@
         <div id="market-order-controls" hidden><label for="market-order" data-ja="表示順" data-en="Order">表示順</label>
           <select id="market-order" aria-controls="market-table"><option value="cap" data-ja="時価総額順" data-en="Market cap">時価総額順</option>
           <option value="up" data-ja="24h騰落率 高い順" data-en="24h change, high to low">24h騰落率 高い順</option>
-          <option value="down" data-ja="24h騰落率 低い順" data-en="24h change, low to high">24h騰落率 低い順</option></select>
+          <option value="down" data-ja="24h騰落率 低い順" data-en="24h change, low to high">24h騰落率 低い順</option>
+            <option value="7up" data-ja="7日確定USD 高い順" data-en="7-day closed USD, high to low">7日確定USD 高い順</option>
+            <option value="7down" data-ja="7日確定USD 低い順" data-en="7-day closed USD, low to high">7日確定USD 低い順</option>
+            <option value="30up" data-ja="30日確定USD 高い順" data-en="30-day closed USD, high to low">30日確定USD 高い順</option>
+            <option value="30down" data-ja="30日確定USD 低い順" data-en="30-day closed USD, low to high">30日確定USD 低い順</option></select>
           <p id="market-order-status" aria-live="polite"></p></div>
         <div id="market-table"></div>
         <p class="market-meta" id="market-access-note" data-ja="資料社数は届出と現物・個人口座資料の照合。未確認は取扱不可を意味しません。停止等は業者の停止・終了予定告知への案内です。" data-en="Venue counts match register, spot and individual-account disclosures. Missing evidence is not proof of unavailable trading. Notices flag suspensions or announced cutoffs.">資料社数は届出と現物・個人口座資料の照合。未確認は取扱不可を意味しません。停止等は業者の停止・終了予定告知への案内です。</p>
         <button id="market-expand" type="button" aria-controls="market-table" aria-expanded="false"></button>
+        <!-- market-period-returns -->
         <!-- market-reading-links -->
         <!-- coinlore-comparison -->
         <details class="home-disclosure"><summary data-ja="時点・出典" data-en="Timing and sources"></summary>
