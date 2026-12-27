@@ -81,6 +81,20 @@ try {
     if (viewport.width === 390) await page.waitForURL(value=>!value.searchParams.has('view'));
     await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
     assert.equal(await page.locator('#saved-market-prices').count(),0);
+    if(viewport.width===390){
+      // A saved EN preference must not alter the explicit Japanese canonical.
+      await page.evaluate(()=>localStorage.setItem('ci-language','en'));
+      await page.goto(new URL('/?lang=ja&utm_source=legacy-test#home',entry).href);
+      await page.waitForURL(value=>value.pathname==='/'&&!value.searchParams.has('lang')&&value.searchParams.get('utm_source')==='legacy-test');
+      assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+      await page.goto(new URL('/?lang=en&utm_source=legacy-test#home',entry).href);
+      await page.waitForURL(value=>value.pathname==='/en/'&&!value.searchParams.has('lang')&&value.searchParams.get('utm_source')==='legacy-test');
+      assert.equal(await page.locator('html').getAttribute('lang'),'en');
+      await page.goto(entry.href);
+      await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
+      assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+    }
+
     const hub = page.locator('#research-links');
     assert.deepEqual(await hub.locator('[data-research-path]').evaluateAll(rows=>rows.map(row=>row.dataset.researchPath)),
       ['market','access','history','assets']);
@@ -1059,6 +1073,7 @@ try {
     }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
+    assert.equal(await page.locator('a[href^="/?lang=ja"],a[href^="/en/?lang=en"]').count(),0);
     const priceRef=page.locator('#asset-price-reference');
     const hasPriceRef=await priceRef.count();
     if(hasPriceRef){

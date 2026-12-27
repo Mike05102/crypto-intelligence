@@ -63,4 +63,4 @@ def render(market,symbol,language):
             f'<p><data value="{data["yen"]}">1 {symbol} ≈ ¥{fmt(data["yen"])}</data> · {timestamp(data["observed"],language)} · {href(SPECTRUM_LIVE,"CoinSpectrum · CC BY 4.0")}</p>'
             f'<p>{href(ECB_FX,rate)} · {("価格取得" if ja else "Price retrieved")} {timestamp(data["received"],language)} · {("為替取得" if ja else "FX retrieved")} {timestamp(data["fx_received"],language)}</p>'
             f'<p>{escape(note)}</p><table><thead><tr><th scope="col">{("数量" if ja else "Quantity")}</th><th scope="col">{("参考円換算" if ja else "Indicative JPY")}</th></tr></thead><tbody>{rows}</tbody></table>'
-            f'<p>{href(base+"?lang="+language+"#signals/"+symbol+"/chart",("価格推移チャート" if ja else "Price history chart"))} · {href(base+"#market-table",("他の銘柄の参考価格" if ja else "Other assets’ reference prices"))}</p></section>')
+            f'<p>{href(base+"#signals/"+symbol+"/chart",("価格推移チャート" if ja else "Price history chart"))} · {href(base+"#market-table",("他の銘柄の参考価格" if ja else "Other assets’ reference prices"))}</p></section>')

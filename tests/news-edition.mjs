@@ -148,3 +148,32 @@ try {
   const stale=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
   assert.equal(stale.headers.get('X-CI-News-Checked'),older.checked_at);
 }finally{globalThis.fetch=keepFetch;}
+
+// Cloudflare supports manual redirect mode on old compatibility dates;
+// unexpected redirects must never be followed or tried via another alias.
+const compatibleFetch=globalThis.fetch;
+try{
+  let calls=0;
+  globalThis.fetch=async(address,options)=>{
+    calls++;
+    assert.equal(options.redirect,'manual');
+    return new Response(rawBody,{status:200});
+  };
+  const result=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(result.status,200);assert.equal(calls,1);
+  for(const status of [301,302,307,308]){
+    calls=0;
+    globalThis.fetch=async(address,options)=>{calls++;assert.equal(options.redirect,'manual');return new Response(null,{status,headers:{Location:'https://example.invalid/'}});};
+    const redirected=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+    assert.equal(redirected.status,503);assert.equal(calls,1);
+    assert.equal(redirected.headers.get('X-CI-News-Index-Status'),'unexpected_redirect');
+  }
+  globalThis.fetch=async()=>{throw new TypeError('unsupported');};
+  const incompatible=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(incompatible.status,503);
+  assert.equal(incompatible.headers.get('X-CI-News-Index-Status'),'fetch_typeerror;fetch_typeerror');
+  globalThis.fetch=async()=>new Response('invalid JSON');
+  const malformed=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(malformed.status,503);
+  assert.equal(malformed.headers.get('X-CI-News-Index-Status'),'invalid_utf8_or_json;invalid_utf8_or_json');
+}finally{globalThis.fetch=compatibleFetch;}

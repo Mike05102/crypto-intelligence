@@ -96,11 +96,23 @@ const INDEX_LIMIT=512*1024;
 export async function readPublicIndex(now, fetcher=fetch) {
   async function read(alias) {
     const address=upstream+alias+'/official-news.json';
-    try {
-      const response=await fetcher(address,{signal:AbortSignal.timeout(5000),redirect:'error',cf:{cacheTtl:30}});
-      if ([401,403,429].includes(response.status)) return {denied:true,reason:'upstream_'+response.status};
-      if (!response.ok) return {reason:'upstream_'+response.status};
-      if(response.redirected||!response.body)return {reason:'unexpected_response'};
+    // Pages projects predating the 2026-12-22 Worker compatibility date may
+    // reject redirect:"error" before sending a request. Manual mode is supported
+    // across compatibility dates; reject every redirect rather than following it.
+    let response;
+    try{
+      response=await fetcher(address,{signal:AbortSignal.timeout(5000),redirect:'manual',cf:{cacheTtl:30}});
+    }catch(error){
+      return {reason:error?.name==='TimeoutError'||error?.name==='AbortError'?'fetch_timeout':
+        error?.name==='TypeError'?'fetch_typeerror':'fetch_error'};
+    }
+    if ([401,403,429].includes(response.status)) return {denied:true,reason:'upstream_'+response.status};
+    if(response.redirected||response.status===0||(response.status>=300&&response.status<400))
+      return {denied:true,reason:'unexpected_redirect'};
+    if (!response.ok) return {reason:'upstream_'+response.status};
+    if(!response.body)return {reason:'missing_body'};
+    let bytes;
+    try{
       const reader=response.body.getReader();
       let size=0; const chunks=[];
       try {
@@ -112,15 +124,19 @@ export async function readPublicIndex(now, fetcher=fetch) {
           chunks.push(value);
         }
       } finally {reader.releaseLock();}
-      const bytes=new Uint8Array(size);
+      bytes=new Uint8Array(size);
       let offset=0;
       for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-      const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-      const checked=Date.parse(data?.checked_at);
-      if(data?.version!==1||!data.sources||typeof data.sources!=='object'||Array.isArray(data.sources)
-        ||!Array.isArray(data.edition)||data.edition.length>12||!Number.isFinite(checked)||checked>now||checked<now-2*day) return {reason:'invalid_index_or_clock'};
-      return {bytes,checked,checked_at:data.checked_at};
-    } catch(error) {return {reason:error?.name==='TimeoutError'||error?.name==='AbortError'?'timeout':'upstream_or_decode_error'};}
+    }catch(error){
+      return {reason:error?.name==='TimeoutError'||error?.name==='AbortError'?'body_timeout':'body_read_error'};
+    }
+    let data;
+    try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+    catch{return {reason:'invalid_utf8_or_json'};}
+    const checked=Date.parse(data?.checked_at);
+    if(data?.version!==1||!data.sources||typeof data.sources!=='object'||Array.isArray(data.sources)
+      ||!Array.isArray(data.edition)||data.edition.length>12||!Number.isFinite(checked)||checked>now||checked<now-2*day) return {reason:'invalid_index_or_clock'};
+    return {bytes,checked,checked_at:data.checked_at};
   }
   const primary=await read('refs/heads/news-index');
   if(primary.denied)return primary;

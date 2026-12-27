@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from ci.site import PRODUCTION_ORIGIN
 
@@ -75,6 +75,7 @@ def audit(output, origin=PRODUCTION_ORIGIN):
     errors = {}
     rows = []
     incoming = Counter()
+    graph = {url:set() for url in urls}
     for url, page in pages.items():
         route = urlsplit(url).path
         ja = not route.startswith('/en/')
@@ -94,15 +95,31 @@ def audit(output, origin=PRODUCTION_ORIGIN):
             target = urlsplit(urljoin(url, link))
             if target.scheme + '://' + target.netloc == origin:
                 address = origin + target.path
+                query=parse_qs(target.query)
+                if target.path in ('/','/en/') and ('lang' in query or 'rankings' in query.get('view',[])):
+                    issues.append('internal link to deprecated home query alias')
                 if address in pages and address != url:
                     incoming[address] += 1
+                    graph[url].add(address)
         if issues:
             errors[url] = issues
         rows.append({'url': url, 'title': page.title, 'description': page.description,
                      'headings': [heading.strip() for heading in page.h1 if heading.strip()]})
     for url in pages.keys() - incoming.keys():
         errors.setdefault(url, []).append('no internal link from a public page')
-    return {'count': len(pages), 'errors': errors, 'duplicate_description_pages':
+    # A link between two unreachable pages is not crawler discovery.
+    # Prove the canonical inventory is traversable from the language homepages.
+    reached=set()
+    frontier=[origin+'/',origin+'/en/']
+    while frontier:
+        url=frontier.pop()
+        if url in reached or url not in graph:continue
+        reached.add(url)
+        frontier.extend(graph[url]-reached)
+    for url in pages.keys()-reached:
+        errors.setdefault(url,[]).append('not reachable from a canonical language homepage')
+
+    return {'count': len(pages), 'reachable_count':len(reached),'errors': errors, 'duplicate_description_pages':
             sum(count for count in descriptions.values() if count > 1), 'pages': rows}
 
 
@@ -114,7 +131,7 @@ def main():
     result = audit(args.dist)
     if args.output:
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'{result["count"]} public pages; duplicate descriptions: {result["duplicate_description_pages"]}')
+    print(f'{result["count"]} public pages; {result["reachable_count"]} reachable from canonical homes; duplicate descriptions: {result["duplicate_description_pages"]}')
     if result['errors']:
         print(json.dumps(result['errors'], ensure_ascii=False, indent=2))
         return 1

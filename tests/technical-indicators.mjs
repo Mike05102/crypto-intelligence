@@ -27,3 +27,22 @@ assert.equal(trailingReturns(series(3, () => 5))[7], null);
 assert.equal(trailingReturns([...series(30, () => 5), ...series(2, () => 6, 32)])[7], null);
 assert.equal(trailingReturns(series(10, () => 0))[1], null);
 assert.equal(trailingReturns([])[1], null);
+
+
+// Canonical language routes retain legacy view, fragment and campaign behavior.
+const {normalizeLegacyHome}=await import('../web/canonical-home.mjs');
+const legacyOrigin='https://crypto-intelligence.pages.dev';
+for(const [path,docLang,result,lang,cross] of [
+  ['/en/?lang=en','en','/en/','en',false],
+  ['/?lang=ja','ja','/','ja',false],
+  ['/?lang=en&utm_source=x#signals/BTC/chart','ja','/en/?utm_source=x#signals/BTC/chart','en',true],
+  ['/en/?lang=ja#news','en','/#news','ja',true],
+  ['/?view=rankings&lang=en#signals/BTC/chart','ja','/en/#signals/market','en',true],
+  ['/en/?view=rankings','en','/en/','en',false],
+  ['/?utm_source=x#home','ja','/?utm_source=x#home','ja',false],
+]){
+  const normalized=normalizeLegacyHome(legacyOrigin+path,docLang);
+  assert.equal(normalized.url.href,legacyOrigin+result);
+  assert.equal(normalized.language,lang);
+  assert.equal(normalized.crossRoute,cross);
+}

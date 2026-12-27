@@ -1,14 +1,9 @@
-export const url = new URL(location.href);
-if (url.searchParams.get('view') === 'rankings' && (!url.hash || /^#signals(?:\/[^/]+\/chart)?$/.test(url.hash))) {
-  url.searchParams.delete('view');
-  if (url.hash) url.hash = 'signals/market';
-  window.history.replaceState(window.history.state, '', url);
-}
-let savedLanguage;
-try { savedLanguage = localStorage.getItem('ci-language'); } catch {}
-const requestedLanguage = url.searchParams.get('lang');
-export const english = (requestedLanguage === 'en' || requestedLanguage === 'ja' ? requestedLanguage
-  : document.documentElement.lang === 'en' ? 'en' : savedLanguage) === 'en';
+import {normalizeLegacyHome} from './canonical-home.mjs';
+const canonical=normalizeLegacyHome(location.href,document.documentElement.lang);
+export const url=canonical.url;
+if(canonical.crossRoute)location.replace(url.href);
+else if(canonical.changed)window.history.replaceState(window.history.state,'',url);
+export const english=canonical.language==='en';
 export const t = (ja, en) => english ? en : ja;
 export const locale = t('ja-JP', 'en-US');
 export const $ = id => document.getElementById(id);

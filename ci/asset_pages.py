@@ -460,11 +460,11 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 body += asset_signal_coverage_links(market, symbol, language, price_report)
                 body += f'<p>{href(base + "news/", "仮想通貨の公式ニュースと解説" if language == "ja" else "Crypto news from official sources")}</p>'
             body += (f'<p><a href="{escape(guide["source"], quote=True)}">{sources}</a></p>'
-                     f'<p><a href="{base}?lang={language}#profiles/{quote(symbol)}">{view}</a> · '
+                     f'<p><a href="{base}#profiles/{quote(symbol)}">{view}</a> · '
                      f'<a href="{directory}">{index_title}</a></p>')
             image = previews.get(symbol, f'/art/{symbol.lower()}.webp')
             actions = (f'<nav class="asset-share" aria-label="{"銘柄の共有と分析" if language == "ja" else "Asset sharing and analysis"}">'
-                       f'<a href="{base}?lang={language}#signals/{quote(symbol)}/chart">{analysis_label}</a>'
+                       f'<a href="{base}#signals/{quote(symbol)}/chart">{analysis_label}</a>'
                        f'<button id="asset-share" type="button" hidden>{"共有" if language == "ja" else "Share"}</button>'
                        f'<button id="asset-copy" type="button" hidden>{"リンクをコピー" if language == "ja" else "Copy link"}</button>'
                        '<span id="asset-shared" role="status"></span></nav>')
@@ -571,7 +571,7 @@ def write_page(output, origin, public, language, paths, title, description, home
 {share_script}
 </head>
 <body>
-<header class="world-header"><a href="{base}?lang={language}">{home_label}</a>
+<header class="world-header"><a href="{base}">{home_label}</a>
 <a lang="{alternate}" href="{paths[alternate]}">{'English' if alternate == 'en' else '日本語'}</a></header>
 <main class="world-main world-article">{crumb_nav}<h1>{escape(title)}</h1>{intro}{actions}{body}</main>
 <footer class="world-footer"><a href="{base}privacy/">{privacy}</a><a href="{base}terms/">{terms}</a></footer>
