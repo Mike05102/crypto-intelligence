@@ -1128,6 +1128,8 @@ try {
       const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
       const postsIndex = newsIndex.replace('official-news.json', 'market-posts.json');
       await page.route('**/news/?format=index', route => route.fulfill({status:503,json:{}}));
+      const savedFixture={version:1,state:'saved_observation',checked_at:expired,index:{version:1,checked_at:expired,sources:{},edition:[]}};
+      await page.route('**/news-index-saved.json',route=>route.fulfill({json:savedFixture}));
       // WebKit can consume an early preload before request routing sees the fetch.
       await page.addInitScript(({address, payload}) => {
         const fixture = new URL(location.href).searchParams.get('ci_gainer_fixture');
@@ -1172,9 +1174,10 @@ try {
       }
       await page.unroute('**/market.json');
       await page.goto(new URL('/#news',base).href);
-      await page.waitForFunction(()=>document.querySelector('#news-status')?.textContent.includes('配信元情報を取得できません'));
+      await page.waitForFunction(()=>/配信元情報を取得できません|最新確認に失敗|更新が遅れています/.test(document.querySelector('#news-status')?.textContent??''));
       assert(await page.locator('#news-status').isVisible());
       await page.unroute('**/news/?format=index');
+      await page.unroute('**/news-index-saved.json');
       await page.unroute('https://api.alternative.me/**');
       const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},
         last_scheduled:{trigger:'schedule', run_id, checked_at, retrieved:['FSA']}});

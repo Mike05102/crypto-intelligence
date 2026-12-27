@@ -52,6 +52,12 @@ class Metadata(unittest.TestCase):
             self.assertIn('架空例' if language == 'ja' else 'Hypothetical example', section)
             self.assertNotIn('href="' + guide + '"', market_basics(language, ()))
 
+    def test_saved_news_snapshot_preserves_original_checked_at(self):
+        from ci.site import saved_news_snapshot
+        raw={'version':1,'checked_at':'2026-12-27T12:41:22.429800+00:00','sources':{'feed':{'status':'observed'}},'edition':[]}
+        self.assertEqual(saved_news_snapshot(raw),{'version':1,'state':'saved_observation','checked_at':raw['checked_at'],'index':raw})
+        self.assertEqual(saved_news_snapshot({}),{'version':1,'state':'unavailable','checked_at':None,'index':None})
+
     def test_saved_price_fallback_has_dated_eligible_provider_quotes_only(self):
         quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', retrieved_at='2026-12-22T06:01:00+00:00', source_url=MARKET_TICKERS)
         eligibility = dict(state='spot_modes_listed', modes=['dealer'], retail_account_source_url='https://example.invalid/')

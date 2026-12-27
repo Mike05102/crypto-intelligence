@@ -97,9 +97,10 @@ export async function readPublicIndex(now, fetcher=fetch) {
   async function read(alias) {
     const address=upstream+alias+'/official-news.json';
     try {
-      const response=await fetcher(address,{signal:AbortSignal.timeout(2500),redirect:'error',cf:{cacheTtl:30}});
-      if ([401,403,429].includes(response.status)) return {denied:true};
-      if (!response.ok||response.redirected||!response.body) return {};
+      const response=await fetcher(address,{signal:AbortSignal.timeout(5000),redirect:'error',cf:{cacheTtl:30}});
+      if ([401,403,429].includes(response.status)) return {denied:true,reason:'upstream_'+response.status};
+      if (!response.ok) return {reason:'upstream_'+response.status};
+      if(response.redirected||!response.body)return {reason:'unexpected_response'};
       const reader=response.body.getReader();
       let size=0; const chunks=[];
       try {
@@ -107,7 +108,7 @@ export async function readPublicIndex(now, fetcher=fetch) {
           const {done,value}=await reader.read();
           if(done)break;
           size+=value.byteLength;
-          if(size>INDEX_LIMIT){await reader.cancel();return {};}
+          if(size>INDEX_LIMIT){await reader.cancel();return {reason:'oversized_body'};}
           chunks.push(value);
         }
       } finally {reader.releaseLock();}
@@ -117,16 +118,16 @@ export async function readPublicIndex(now, fetcher=fetch) {
       const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       const checked=Date.parse(data?.checked_at);
       if(data?.version!==1||!data.sources||typeof data.sources!=='object'||Array.isArray(data.sources)
-        ||!Array.isArray(data.edition)||data.edition.length>12||!Number.isFinite(checked)||checked>now||checked<now-2*day) return {};
+        ||!Array.isArray(data.edition)||data.edition.length>12||!Number.isFinite(checked)||checked>now||checked<now-2*day) return {reason:'invalid_index_or_clock'};
       return {bytes,checked,checked_at:data.checked_at};
-    } catch {return {};}
+    } catch(error) {return {reason:error?.name==='TimeoutError'||error?.name==='AbortError'?'timeout':'upstream_or_decode_error'};}
   }
   const primary=await read('refs/heads/news-index');
-  if(primary.denied)return null;
+  if(primary.denied)return primary;
   if(primary.bytes&&now-primary.checked<15*60000)return primary;
   const alternate=await read('news-index');
   if(alternate.bytes&&(!primary.bytes||alternate.checked>primary.checked))return alternate;
-  return primary.bytes?primary:null;
+  return primary.bytes?primary:{reason:primary.reason+';'+(alternate.reason??'unavailable')};
 }
 
 async function latestEdition(now) {
@@ -173,7 +174,7 @@ export async function onRequest({request, next}) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.searchParams.get('format') === 'index') {
     const data=await readPublicIndex(Date.now());
-    if(!data)return Response.json({}, {status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
+    if(!data?.bytes)return Response.json({state:'unavailable',reason:data?.reason??'unavailable'}, {status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex','X-CI-News-Index-Status':data?.reason??'unavailable'}});
     return new Response(data.bytes,{headers:{'Content-Type':'application/json; charset=utf-8',
       'Cache-Control':'public, max-age=60','X-Robots-Tag':'noindex','X-CI-News-Checked':data.checked_at}});
   }

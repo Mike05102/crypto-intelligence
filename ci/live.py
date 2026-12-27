@@ -379,6 +379,24 @@ def verify(revision):
         raise ValueError('Search Console verification file differs from the committed file')
     verify_missing_sitemap()
     market = json.loads(get('/market.json', revision))
+    # This is intentionally nonindexable saved data, unlike canonical HTML.
+    saved_url=ORIGIN+'/news-index-saved.json?revision='+revision
+    with urlopen(Request(saved_url,headers={'User-Agent':'Crypto-Intelligence-Release-Check/1.0','Cache-Control':'no-cache'}),timeout=12) as response:
+        if response.status!=200 or response.url!=saved_url or 'noindex' not in response.headers.get('X-Robots-Tag',''):
+            raise ValueError('Saved news receipt is not served with its nonindexable policy')
+        saved_body=response.read(512*1024+1)
+    if len(saved_body)>512*1024:raise ValueError('Saved news receipt exceeds its data budget')
+    saved=json.loads(saved_body)
+    if saved.get('version')!=1 or saved.get('state') not in ('saved_observation','unavailable'):
+        raise ValueError('Invalid saved news receipt state')
+    if saved['state']=='saved_observation':
+        saved_index=saved.get('index') or {}
+        if (saved_index.get('version')!=1 or not isinstance(saved_index.get('sources'),dict)
+            or saved.get('checked_at')!=saved_index.get('checked_at') or not isinstance(saved_index.get('edition'),list)):
+            raise ValueError('Saved news receipt changed the original observation')
+    elif saved.get('checked_at') is not None or saved.get('index') is not None:
+        raise ValueError('Unavailable saved news receipt contains unexpected data')
+
     if market.get('aligned_return_periods') != period_payload(market):
         raise ValueError('Price-table period returns differ from the aligned historical cohort')
     if market.get('asset_search_names') != asset_search_names(market['registry']):

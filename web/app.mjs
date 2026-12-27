@@ -205,7 +205,7 @@ function render(market, openingTickers, initialDirect) {
   function refreshGainers() {
     const tickers = hourlyTickers();
     const now = Date.now();
-    if (!officialIndex && rankGainers(tickers, retailGainers(now), now).length < 3) {
+    if ((!officialIndex || officialIndexFailed) && rankGainers(tickers, retailGainers(now), now).length < 3) {
       for (const [symbol, quote] of Object.entries(openingTickers)) {
         if (!tickers[symbol] || Date.parse(quote.time) > Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
       }
@@ -742,7 +742,7 @@ function render(market, openingTickers, initialDirect) {
     if (state === 'pending') return t('最新ニュースを確認中です。', 'Checking for new stories.');
     if (state === 'unavailable') return t('ニュースの配信元情報を取得できません。確認済み記事を表示しています。', 'News source records are unavailable. Previously verified stories are shown.');
     if (state === 'retained') return t('配信元の最新確認に失敗したため、前回取得した記事・時刻を表示しています。', 'The latest source check failed. Previous articles and observation times are retained.');
-    if (state === 'delayed') return t('ニュースの更新が遅れています。', 'The news refresh is delayed.');
+    if (state === 'delayed') return t('ニュースの更新が遅れています。取得済みの記事を表示しています。', 'The news refresh is delayed. Previously retrieved stories are shown.');
     if (state === 'partial') return t('一部の情報源を取得できていません。', 'Some news sources could not be retrieved.');
     return '';
   }
@@ -914,6 +914,7 @@ function render(market, openingTickers, initialDirect) {
       diagnostics.append(node('p', t('監視記録を確認できません。', 'Monitoring records are unavailable.'), 'caption'));
       return;
     }
+    if(officialIndexFailed)diagnostics.append(node('p',t('最新の配信元確認ができないため、保存済みの確認記録を表示しています。','The latest source check is unavailable. Saved monitoring records are shown.'),'caption'));
     const succeeded = officialSources.filter(feed => officialIndex.sources[feed.id]?.status === 'observed').length;
     diagnostics.append(node('p', t('ニュース取得に成功した配信元 ', 'News sources retrieved ') +
       succeeded + '/' + officialSources.length + ' · ' + t('最終確認 ', 'Last check ') + date(officialIndex.checked_at)));
@@ -958,23 +959,34 @@ function render(market, openingTickers, initialDirect) {
     if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
     officialIndexAttemptedAt = Date.now();
     officialIndexRequest = (async () => {
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),7000);
-      try{
-        const response=await fetch('/news/?format=index',{signal:controller.signal,cache:'no-cache',credentials:'omit'});
-        if(!response.ok)return null;
-        const data=await response.json();
-        const checked=Date.parse(data?.checked_at);
-        return data?.version===1&&data.sources&&typeof data.sources==='object'&&!Array.isArray(data.sources)
-          &&Number.isFinite(checked)&&checked<=Date.now()&&response.headers.get('X-CI-News-Checked')===data.checked_at?data:null;
-      }catch{return null;}finally{clearTimeout(timeout);}
-    })().then(data => {
-      if (!data) throw Error('News index unavailable');
+      const valid=data=>data?.version===1&&data.sources&&typeof data.sources==='object'&&!Array.isArray(data.sources)
+        &&Number.isFinite(Date.parse(data.checked_at))&&Date.parse(data.checked_at)<=Date.now();
+      async function read(address, timeout){
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),timeout);
+        try{
+          const response=await fetch(address,{signal:controller.signal,cache:'no-cache',credentials:'omit'});
+          if(!response.ok)return null;
+          return {body:await response.json(),header:response.headers.get('X-CI-News-Checked')};
+        }catch{return null;}finally{clearTimeout(timer);}
+      }
+      const fresh=await read('/news/?format=index',12000);
+      if(valid(fresh?.body)&&fresh.header===fresh.body.checked_at)return {data:fresh.body,saved:false};
+      // Only a same-origin, already saved build receipt; not another upstream
+      // attempt and never a claim that the latest index was fetched.
+      if(officialIndex)return {data:officialIndex,saved:true};
+      const saved=(await read('/news-index-saved.json',5000))?.body;
+      if(saved?.version===1&&saved.state==='saved_observation'&&valid(saved.index)&&saved.checked_at===saved.index.checked_at)
+        return {data:saved.index,saved:true};
+      return null;
+    })().then(result => {
+      if (!result) throw Error('News index unavailable');
+      const {data,saved}=result;
       const checkedAt = Date.parse(data.checked_at);
       if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) {officialIndexFailed=true;return;}
       officialIndex = data;
-      if (data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
-      officialIndexFailed = false;
+      if (!saved && data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
+      officialIndexFailed = saved;
     }).catch(() => { officialIndexFailed = true; }).finally(() => {
       officialIndexRequest = null;
       updateMarketFreshness();
