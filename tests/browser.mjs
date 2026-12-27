@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {matchesListing, matchesListingMode, matchingOperators} from '../web/listing-filter.mjs';
+import {matchesListing, matchesListingMode, matchingOperators, operatorCoveragePair} from '../web/listing-filter.mjs';
 import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
 import {verifyAnalyticsGuard} from './analytics-guard-browser.mjs';
 import reviewedNews from '../data/reviewed-news.mjs';
@@ -82,6 +82,48 @@ async function verifyFirstScreenPulse(page,viewport){
     assert.equal(Date.parse(visible.time),Date.parse(visible.breadthTime));
   }
   if(viewport.width===390)assert(visible.top>=-1&&visible.bottom<=visible.viewportHeight,'Market direction and coverage require scrolling');
+}
+
+async function verifyOperatorBreadth(page,viewport,language){
+  const section=page.locator('#listing-breadth');assert(await section.isVisible());
+  const evidence=JSON.parse(await page.locator('#listing-compare').getAttribute('data-evidence'));
+  assert(evidence.length>=2&&new Set(evidence.map(row=>row.id)).size===evidence.length);
+  const summaries=await section.locator('[data-coverage-mode]').evaluateAll(rows=>rows.map(row=>({mode:row.dataset.coverageMode,universe:Number(row.dataset.coverageUniverse),single:Number(row.dataset.single),pair:Number(row.dataset.pair),ties:Number(row.dataset.ties)})));
+  for(const {mode,universe,single,pair,ties} of summaries){
+    const pairs=[];
+    for(let a=0;a<evidence.length;a++)for(let b=a+1;b<evidence.length;b++){
+      const item=operatorCoveragePair(evidence,evidence[a].id,evidence[b].id,mode);
+      if(item.first_count&&item.second_count)pairs.push(item);
+    }
+    assert(pairs.length);assert(pairs.every(row=>row.eligible===universe));
+    assert.equal(single,Math.max(...pairs.flatMap(row=>[row.first_count,row.second_count])));
+    assert.equal(pair,Math.max(...pairs.map(row=>row.combined)));
+    assert.equal(ties,pairs.filter(row=>row.combined===pair).length);
+  }
+  assert(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&(!document.querySelector('#listing-compare')||Boolean(el.compareDocumentPosition(document.querySelector('#listing-compare'))&Node.DOCUMENT_POSITION_FOLLOWING))));
+  if(viewport.width===390)assert(await section.locator('.breadth-maxima').first().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),'First operator coverage result requires scrolling');
+  const details=section.locator('#listing-breadth-personal');await details.locator(':scope > summary').click();
+  const first=section.locator('#listing-breadth-first'),second=section.locator('#listing-breadth-second'),mode=section.locator('#listing-breadth-mode'),result=section.locator('#listing-breadth-result');
+  const original=[await first.inputValue(),await second.inputValue(),await mode.inputValue()];
+  async function confirmPair(a,b,m){
+    const expected=operatorCoveragePair(evidence,a,b,m);assert(expected);
+    for(const key of ['first_count','second_count','eligible','combined','shared','extra'])assert.equal(Number(await result.getAttribute('data-breadth-'+key.replaceAll('_','-'))),expected[key]);
+    for(const key of ['additional','common']){
+      const links=result.locator('[data-breadth-assets="'+key+'"] [data-breadth-symbol]');
+      assert.deepEqual(await links.evaluateAll(rows=>rows.map(row=>row.dataset.breadthSymbol)),expected[key]);
+      assert(await links.evaluateAll(rows=>rows.every(row=>row.pathname.endsWith('/assets/'+row.dataset.breadthSymbol.toLowerCase()+'/')&&row.hash==='#spot-access')));
+    }
+    assert.equal(expected.combined,expected.first_count+expected.second_count-expected.shared);
+    assert.equal(expected.extra,expected.combined-expected.first_count);
+  }
+  await confirmPair(...original);
+  await mode.selectOption('all');await first.selectOption(evidence[0].id);await second.selectOption(evidence[1].id);
+  await confirmPair(evidence[0].id,evidence[1].id,'all');
+  await mode.selectOption('book');await confirmPair(evidence[0].id,evidence[1].id,'book');
+  await second.selectOption(evidence[0].id);assert.equal(await result.getAttribute('data-breadth-combined'),null);
+  assert.match(await result.innerText(),language==='ja'?/異なる2社/:/two different operators/);
+  await first.selectOption(original[0]);await second.selectOption(original[1]);await mode.selectOption(original[2]);await confirmPair(...original);
+  await details.locator(':scope > summary').click();assert(!await result.isVisible());
 }
 
 async function verifyReviewedNewsFrontPage(browser,entry){
@@ -857,6 +899,12 @@ try {
     await page.waitForURL(url => url.pathname === '/privacy/');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
     await page.goto(new URL('/japan-crypto-listings/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+    await verifyOperatorBreadth(page,viewport,'ja');
+    await page.evaluate(()=>window.scrollTo(0,0));
+    if(viewport.width===390){
+      const enListing=await newQaPage(browser,{viewport,isMobile:true,hasTouch:true});const listingErrors=[];enListing.on('pageerror',error=>listingErrors.push(error.message));
+      try{await enListing.goto(new URL('/en/japan-crypto-listings/',process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);await enListing.waitForLoadState('networkidle');await verifyOperatorBreadth(enListing,viewport,'en');assert.deepEqual(listingErrors,[]);}finally{await enListing.close();}
+    }
     const compare = page.locator('#listing-compare');
     assert(await compare.isVisible());
     const comparisonData = JSON.parse(await compare.getAttribute('data-evidence'));

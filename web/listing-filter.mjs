@@ -107,3 +107,40 @@ if (typeof document !== 'undefined') {
     compare();
   }
 }
+
+// The same documented spot sets used to generate the static comparison.
+export function operatorCoveragePair(evidence,first,second,mode) {
+  if(first===second||!['book','all'].includes(mode))return null;
+  const rows=new Map(evidence.map(row=>[row.id,{name:row.name,symbols:new Set(Object.entries(row.assets).filter(([,modes])=>mode==='book'?!!modes.order_book?.length:Object.values(modes).some(urls=>urls.length)).map(([symbol])=>symbol))}]));
+  if(!rows.has(first)||!rows.has(second))return null;
+  const a=rows.get(first),b=rows.get(second),x=a.symbols,y=b.symbols;
+  const combined=new Set([...x,...y]),universe=new Set([...rows.values()].flatMap(row=>[...row.symbols]));
+  const additional=[...y].filter(symbol=>!x.has(symbol)).sort(),common=[...y].filter(symbol=>x.has(symbol)).sort();
+  return {mode,first,second,first_name:a.name,second_name:b.name,first_count:x.size,second_count:y.size,eligible:universe.size,combined:combined.size,shared:common.length,extra:additional.length,additional,common};
+}
+
+if(typeof document!=='undefined'){
+  const section=document.getElementById('listing-breadth'),controls=document.getElementById('listing-breadth-controls'),compare=document.getElementById('listing-compare');
+  if(section&&controls&&compare){
+    const evidence=JSON.parse(compare.dataset.evidence),first=document.getElementById('listing-breadth-first'),second=document.getElementById('listing-breadth-second'),mode=document.getElementById('listing-breadth-mode'),host=document.getElementById('listing-breadth-result');
+    const ja=document.documentElement.lang==='ja',base=ja?'/':'/en/';
+    const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=String(text);return el;};
+    function render(){
+      for(const attribute of [...host.attributes])if(attribute.name.startsWith('data-breadth-'))host.removeAttribute(attribute.name);
+      const sample=operatorCoveragePair(evidence,first.value,second.value,mode.value);
+      if(!sample){const p=node('p',ja?'異なる2社を選択してください。':'Choose two different operators.');p.setAttribute('role','status');host.replaceChildren(p);return;}
+      for(const key of ['mode','first','second','first_count','second_count','eligible','combined','shared','extra'])host.setAttribute('data-breadth-'+key.replaceAll('_','-'),sample[key]);
+      const caption=node('p',sample.first_name+' ＋ '+sample.second_name+' · '+(ja?sample.eligible+'銘柄の比較対象中':'Out of '+sample.eligible+' documented tickers'));caption.setAttribute('role','status');caption.setAttribute('aria-live','polite');
+      const stats=node('dl');stats.className='listing-breadth-stats';
+      for(const [label,value] of [[ja?'1社目の確認数':'First operator',sample.first_count],[ja?'2社目の確認数':'Second operator',sample.second_count],[ja?'重複を除く合計':'Distinct combined',sample.combined],[ja?'両社共通':'Shared',sample.shared],[ja?'2社目のみ':'Only at second in evidence',sample.extra]]){const group=node('div');group.append(node('dt',label),node('dd',value));stats.append(group);}
+      function assets(key,label,rows){
+        const details=node('details');details.setAttribute('data-breadth-assets',key);details.append(node('summary',label+' ('+rows.length+')'));
+        const list=node('p');if(!rows.length)list.textContent=ja?'該当資料なし':'No matching evidence';
+        rows.forEach((symbol,i)=>{if(i)list.append(' ');const a=node('a',symbol);a.href=base+'assets/'+encodeURIComponent(symbol.toLowerCase())+'/#spot-access';a.setAttribute('data-breadth-symbol',symbol);list.append(a);});
+        details.append(list);return details;
+      }
+      host.replaceChildren(caption,stats,assets('additional',ja?'2社目のみの確認銘柄':'Assets documented at the second only',sample.additional),assets('common',ja?'両社に資料がある銘柄':'Assets documented at both',sample.common));
+    }
+    [first,second,mode].forEach(select=>select.addEventListener('change',render));controls.hidden=false;render();
+  }
+}

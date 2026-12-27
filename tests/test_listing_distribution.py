@@ -1,4 +1,5 @@
 import unittest
+from ci.listing_breadth import operator_sets, pair_coverage, coverage_examples, render
 from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution, multi_asset_evidence, multi_asset_matches, multi_asset_compare
 
 
@@ -49,6 +50,31 @@ class ListingAccessDistributionTests(unittest.TestCase):
             self.assertNotIn('<strong>X &amp; Co</strong>',static)
             self.assertNotIn('https://example.com/y/XRP',html)
             self.assertEqual(html.count(' selected>'),3)
+
+    def test_two_operator_coverage_deduplicates_and_keeps_mode_evidence(self):
+        operators=[{'id':'x','name':'X'},{'id':'y','name':'Y'},{'id':'z','name':'Z'}]
+        def notice(oid,symbol,mode,account=True):
+            return dict(operator_id=oid,symbol=symbol,modes=[mode],source_url='https://example.com/'+oid+'/'+symbol+'/'+mode,
+                        retail_account_source_url='https://example.com/'+oid+'/account' if account else '')
+        rows=[notice('x','BTC','order_book'),notice('x','BTC','order_book'),notice('x','ETH','order_book'),notice('x','XRP','dealer'),
+              notice('y','BTC','order_book'),notice('y','SOL','order_book'),notice('y','ETH','dealer'),notice('z','LTC','order_book'),
+              notice('z','XRP','custody'),notice('z','DOGE','order_book',False)]
+        evidence=multi_asset_evidence(rows,operators,[s.lower() for s in ('BTC','ETH','XRP','SOL','LTC','DOGE')])
+        book=pair_coverage(evidence,'x','y','book');all_=pair_coverage(evidence,'x','y','all')
+        self.assertEqual((book['first_count'],book['second_count'],book['shared'],book['combined'],book['extra'],book['eligible']),(2,2,1,3,1,4))
+        self.assertEqual(book['additional'],['SOL']);self.assertEqual(book['common'],['BTC'])
+        self.assertEqual((all_['first_count'],all_['second_count'],all_['shared'],all_['combined'],all_['extra'],all_['eligible']),(3,3,2,4,1,5))
+        self.assertEqual(all_['additional'],['SOL']);self.assertEqual(all_['common'],['BTC','ETH'])
+        self.assertIsNone(pair_coverage(evidence,'x','x','all'));self.assertIsNone(pair_coverage(evidence,'x','unknown','book'))
+        self.assertIsNone(pair_coverage(evidence,'x','y','custody'))
+        examples=coverage_examples(evidence);self.assertEqual(examples['book']['combined'],3);self.assertEqual(examples['book']['pair_ties'],3)
+        self.assertEqual(examples['all']['combined'],4);self.assertNotIn('DOGE',operator_sets(evidence,'book')['z']['assets'])
+        for lang in ('ja','en'):
+            html=render(evidence,lang,'2026-12-27');self.assertIn('id="listing-breadth"',html);self.assertIn('2026-12-27',html)
+            self.assertIn('data-coverage-mode="book" data-coverage-universe="4" data-single="2" data-pair="3" data-ties="3"',html)
+            self.assertIn('data-breadth-extra="1"',html);self.assertIn('data-breadth-symbol="SOL"',html)
+            self.assertIn('/assets/sol/#spot-access',html);self.assertNotIn('data-breadth-symbol="DOGE"',html)
+        self.assertEqual(render(evidence[:1],'ja'),'')
 
     def test_distinct_providers_nonspot_exclusion_and_links(self):
         by_asset = {

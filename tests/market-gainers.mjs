@@ -174,3 +174,12 @@ try {
   assert.equal(host.children[2].children[2].textContent,'BTC not comparable');
 }finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;}
 console.log('First-screen market pulse matches the complete sample, excluded count, direction, leaders and original observation time.');
+const {operatorCoveragePair}=await import('../web/listing-filter.mjs');
+const listingEvidence=[{id:'x',name:'X',assets:{BTC:{order_book:['https://example.com/btc']},ETH:{dealer:['https://example.com/eth']}}},{id:'y',name:'Y',assets:{BTC:{order_book:['https://example.com/x']},XRP:{order_book:['https://example.com/y']}}},{id:'z',name:'Z',assets:{DOGE:{dealer:['https://example.com/z']}}}];
+const pairBook=operatorCoveragePair(listingEvidence,'x','y','book'),pairAll=operatorCoveragePair(listingEvidence,'x','y','all');
+assert.deepEqual([pairBook.first_count,pairBook.second_count,pairBook.combined,pairBook.shared,pairBook.extra,pairBook.eligible],[1,2,2,1,1,2]);
+assert.deepEqual([pairAll.first_count,pairAll.second_count,pairAll.combined,pairAll.shared,pairAll.extra,pairAll.eligible],[2,2,3,1,1,4]);
+assert.deepEqual(pairBook.additional,['XRP']);assert.deepEqual(pairBook.common,['BTC']);
+assert.equal(operatorCoveragePair(listingEvidence,'x','x','all'),null);assert.equal(operatorCoveragePair(listingEvidence,'x','missing','all'),null);
+assert.equal(operatorCoveragePair(listingEvidence,'x','y','invalid'),null);
+console.log('One/two-operator spot coverage: same documented ticker deduplication, mode boundaries, shared and incremental coverage verified.');

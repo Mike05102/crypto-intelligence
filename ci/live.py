@@ -35,7 +35,7 @@ from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer, operator_breadth_report)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -493,6 +493,9 @@ def verify(revision):
         raise ValueError('Published listing evidence CSV differs from the market registry')
     for language, page in listing_pages.items():
         verify_listing_modes(page, listing_rows, language)
+        breadth_report=operator_breadth_report(market['registry'],slugs,language)
+        if (breadth_report and (breadth_report not in page or ('id="listing-compare"' in page and page.find('id="listing-breadth"')>page.find('id="listing-compare"')))) or (not breadth_report and 'id="listing-breadth"' in page):
+            raise ValueError(f'Published one/two-operator spot coverage differs from primary-source registry on {language}')
     brief = json.loads(get('/market-brief.json', revision))
     if (brief.get('built_at') != market['built_at'] or len(brief['movers']) > 3
             or brief.get('hourly_post_material') != {'url':brief['latest_hourly_index'], 'field':'post_material'}

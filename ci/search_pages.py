@@ -10,6 +10,7 @@ from urllib.parse import quote
 from ci.asset_pages import write_page
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report, compute as comovement_data
+from ci.listing_breadth import render as listing_breadth_render
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report, compute as return_window_data
 from ci.volatility_report import report as volatility_report
@@ -857,7 +858,7 @@ def multi_asset_evidence(reviewed, operators, slugs):
             continue
         # Match each route separately; do not infer an operator's order-book
         # support from another operator's dealer documentation.
-        operator = result.setdefault(operator_id, {'name': names[operator_id], 'assets': {}})
+        operator = result.setdefault(operator_id, {'id': operator_id, 'name': names[operator_id], 'assets': {}})
         asset = operator['assets'].setdefault(symbol, {})
         urls = {url for key in ('source_url', 'retail_account_source_url')
                 if (url := row.get(key)) and url.startswith('https://')}
@@ -1111,6 +1112,12 @@ def dated_operator_notices(operators, language, edition=None):
             + ''.join(rows) + f'<p>{escape(note)}</p></section>')
 
 
+def operator_breadth_report(registry, slugs, language):
+    reviewed=[row for row in registry['venue_notices'] if row.get('retail_account_source_url')]
+    last_review=max((max(row.get('reviewed_at',''),row.get('retail_account_reviewed_at','')) for row in reviewed),default='')
+    return listing_breadth_render(multi_asset_evidence(reviewed,registry['operators'],slugs),language,last_review)
+
+
 def japan_listing_report(registry, slugs, language):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -1205,6 +1212,7 @@ def japan_listing_report(registry, slugs, language):
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     historical = dated_operator_notices(operators, language, registry.get('observed_at'))
     comparison = multi_asset_compare(reviewed, operators, slugs, language)
+    breadth_report = operator_breadth_report(registry,slugs,language)
     jumps = ((href('#listing-compare', '複数銘柄を1つの取引所で比較' if ja else 'Compare several assets in one exchange') + ' · ') if comparison else '') + (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
              href('#listing-data', '確認資料のCSV' if ja else 'Evidence CSV') + ' · ' +
              href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
@@ -1218,7 +1226,7 @@ def japan_listing_report(registry, slugs, language):
     # A reader searching for a coin or exchange should encounter the actual
     # filter immediately, not after the long analytical and seasonal reports.
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
-              f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
+              f'<p>{date_label} {timestamp(last_review, language)}</p>{breadth_report}<p>{jumps}</p>'
               f'{comparison}<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
@@ -1321,8 +1329,8 @@ def write_search_pages(output, origin, public, market, slugs):
                    price_move_report(market, language, slugs), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
         if registry.get('retail_evidence'):
-            title = '国内暗号資産取引所の取扱銘柄比較｜販売所・現物板取引' if ja else 'Japan Crypto Exchange Listings: Spot Order Books and Dealers'
-            description = ('国内の仮想通貨取扱銘柄を業者・現物方式で検索。BTC・ETH・XRPなど複数銘柄の取扱を同じ業者で比較。金融庁の登録法人番号、取引停止・サービス終了の公式発表、確認件数と根拠つき無料CSVを掲載。'
+            title = '国内仮想通貨取引所の取扱銘柄数比較｜現物板取引・販売所' if ja else 'Japan Crypto Exchange Asset Coverage: Spot Order Books and Dealers'
+            description = ('国内仮想通貨取引所の取扱銘柄数を1社・2社の重複を除いて比較。現物板取引・販売所別の根拠を確認し、BTC・ETH・XRPなど複数銘柄を業者別に検索。金融庁登録と一次資料つきCSVを公開。'
                            if ja else 'Compare which Japan exchanges document spot access for all your selected assets, or search by name, operator and mode. Check FSA corporate numbers and historical service notices; download the source-linked evidence CSV.')
             if market.get('built_at') and '2026-12-20' <= instant(market['built_at']).astimezone(JST).date().isoformat() <= '2027-01-04':
                 description += (' 2026–27年末年始の日本円出金6社比較。' if ja else ' Compare six year-end 2026–27 JPY withdrawal schedules.')
