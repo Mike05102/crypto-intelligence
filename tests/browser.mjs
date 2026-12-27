@@ -1088,6 +1088,15 @@ try {
       await sellB.fill('99700');
       assert.match(await output.textContent(), /599\.55/);
       assert(await calculator.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+      const alignedFX=page.locator('#aligned-fx-returns');
+      if(await alignedFX.count()){
+        const count=Number(await alignedFX.locator('[data-fx-aligned-count]').getAttribute('data-fx-aligned-count'));
+        assert(count>=2&&count<=3);
+        assert.equal(await alignedFX.locator('tbody tr').count(),count);
+        assert.equal(await alignedFX.locator('thead th').count(),3);
+        assert.equal(await alignedFX.locator('a[href="/reference-fx.json"]').count(),1);
+        assert(await alignedFX.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      }
       const currencyExample = page.locator('#observed-fx-comparison');
       if (await currencyExample.count()) {
         const observed = currencyExample.locator('table');

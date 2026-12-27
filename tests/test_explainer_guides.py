@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE
 
@@ -90,6 +90,30 @@ class ExplainerGuideTests(unittest.TestCase):
         bad_source = deepcopy(series)
         bad_source['ETH']['source_urls'][0] = 'https://example.com/'
         self.assertEqual(published_currency_example('ja',bad_source,('eth',)), '')
+
+    def test_aligned_multi_asset_fx_returns_require_identical_dates_rates_and_receipts(self):
+        def point(day, price, rate):
+            parsed=date.fromisoformat(day);end=datetime.combine(parsed+timedelta(days=1),datetime.min.time(),timezone.utc)
+            return dict(day=day,fx_day=day,end=int(end.timestamp()),usd_price=price,close=price*rate,usd_per_eur=1,jpy_per_eur=rate)
+        def series(s,prices):
+            return dict(source_urls=[KEYHOLE[s.lower()+'.PriceUSD'],ECB_FX],price_retrieved_at='2026-12-26T00:00:00+00:00',
+                        rate_retrieved_at='2026-12-26T00:00:00+00:00',
+                        rows=[point(d,p,r) for d,p,r in zip(('2026-11-24','2026-12-17','2026-12-24'),prices,(150,150,153))])
+        data={'ETH':series('ETH',(100,100,110)),'XRP':series('XRP',(100,125,100)),'SOL':series('SOL',(50,100,100))}
+        for lang in ('ja','en'):
+            page=aligned_currency_comparison(lang,data,('eth','xrp','sol'))
+            self.assertIn('id="aligned-fx-returns"',page)
+            self.assertIn('data-fx-aligned-count="3"',page)
+            self.assertIn('+12.20%',page)
+            self.assertIn('-18.40%',page)
+            self.assertIn('2026-12-24 (ECB 2026-12-24: ¥153.0000/USD)',page)
+            self.assertIn('/reference-fx.json',page)
+        for bad in (dict(fx_day='2026-12-23'),dict(jpy_per_eur=155,close=15500),dict(close=0),dict(end=1798156801)):
+            altered=deepcopy(data);altered['XRP']['rows'][-1].update(bad)
+            self.assertEqual(aligned_currency_comparison('ja',altered,('eth','xrp','sol')),'')
+        missing=deepcopy(data);missing['XRP']['rows'].pop(1)
+        self.assertEqual(aligned_currency_comparison('en',missing,('eth','xrp','sol')),'')
+        self.assertEqual(aligned_currency_comparison('en',data,('eth',)),'')
 
     @unittest.skipUnless(shutil.which('node'), 'Node is required to test the client-side calculator')
     def test_client_round_trip_calculations(self):

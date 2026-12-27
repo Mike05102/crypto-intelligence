@@ -365,6 +365,73 @@ def published_currency_example(language, reference_fx, slugs):
             f'<p>{escape(method)}</p><p>{prices} · {fx} · {data} · {asset}</p></section>')
 
 
+def aligned_currency_comparison(language,reference_fx,slugs):
+    """Same-asset USD versus indicative JPY, with shared dates and FX rates."""
+    ja=language=='ja';sources={};points={}
+    for symbol in ('ETH','XRP','SOL'):
+        if symbol.lower() not in slugs:continue
+        series=reference_fx.get(symbol) or {}
+        source=KEYHOLE.get(symbol.lower()+'.PriceUSD')
+        if not source or series.get('source_urls')!=[source,ECB_FX]:continue
+        try:
+            price_retrieved=datetime.fromisoformat(series['price_retrieved_at'])
+            rate_retrieved=datetime.fromisoformat(series['rate_retrieved_at'])
+            if price_retrieved.tzinfo is None or rate_retrieved.tzinfo is None:continue
+        except (KeyError,TypeError,ValueError):continue
+        aligned={}
+        for row in series.get('rows',[]):
+            try:
+                day=date.fromisoformat(row['day']);fx=date.fromisoformat(row['fx_day'])
+                usd,jpy,usd_eur,jpy_eur=[float(row[k]) for k in ('usd_price','close','usd_per_eur','jpy_per_eur')]
+                end=datetime.fromtimestamp(row['end'],timezone.utc)
+                if (not all(isfinite(x) and x>0 for x in (usd,jpy,usd_eur,jpy_eur)) or not 0<=(day-fx).days<=7
+                    or fx>rate_retrieved.date() or end>price_retrieved
+                    or end.date()!=day+timedelta(days=1) or any((end.hour,end.minute,end.second,end.microsecond))
+                    or not isclose(jpy,usd*jpy_eur/usd_eur,rel_tol=1e-10)):continue
+                aligned[day]=None if day in aligned else (usd,jpy,fx,usd_eur,jpy_eur)
+            except (KeyError,TypeError,ValueError,OverflowError,OSError):continue
+        if aligned:points[symbol]=aligned;sources[symbol]=source
+    if len(points)<2:return ''
+    common=set.intersection(*(set(p) for p in points.values()))
+    selection=None
+    for last in sorted(common,reverse=True):
+        dates=[last-timedelta(days=30),last-timedelta(days=7),last]
+        if not all(d in common for d in dates):continue
+        rows={s:[p[d] for d in dates] for s,p in points.items()}
+        if any(row is None for values in rows.values() for row in values):continue
+        if any(len({row[i][2:] for row in rows.values()})!=1 for i in range(3)):continue
+        selection=dates,rows;break
+    if not selection:return ''
+    dates,rows=selection
+    rates=[row[4]/row[3] for row in next(iter(rows.values()))]
+    if not all(isfinite(x) and x>0 for x in rates):return ''
+    fx_days=[row[2].isoformat() for row in next(iter(rows.values()))]
+    cells=[]
+    for symbol,values in rows.items():
+        result=[]
+        for start in (1,0):
+            numbers=[values[-1][k]/values[start][k]-1 for k in (0,1)]
+            if any(not isfinite(x) for x in numbers):return ''
+            result.append('USD '+f'{numbers[0]:+.2%}'+' / '+('参考円 ' if ja else 'Indicative JPY ')+f'{numbers[1]:+.2%}')
+        cells.append((symbol,*result))
+    fx7=rates[-1]/rates[1]-1;fx30=rates[-1]/rates[0]-1
+    heading='同じ7日・30日で比較：'+ '・'.join(rows) +'のドル建てと参考円換算' if ja else 'Same 7- and 30-day windows: USD and indicative JPY returns'
+    n=len(rows)
+    note=(f'同じ3つの日足終値が揃う{n}銘柄で比較。円／ドルの参照レートは7日で{fx7:+.2%}、30日で{fx30:+.2%}変化しました。'
+          '円換算騰落率はUSD価格と円／ドルの両方の比率を掛けて計算。ECBの参照日が各銘柄で完全一致する場合だけ表示します。'
+          '日付はUTC日足の開始日で終値は翌日0時。参考円換算は国内実際の円価格、約定、手数料控除後の損益ではありません。' if ja else
+          f'Compare {n} assets with the same three daily closes. The JPY-per-USD reference rate changed {fx7:+.2%} in seven days and {fx30:+.2%} in 30 days. '
+          'JPY returns multiply the USD price ratio by the FX ratio. Only assets with matching ECB reference dates and rates are shown. Dates identify UTC candle starts; closes occur the next UTC midnight. '
+          'Indicative JPY is not an actual Japanese exchange quote, fill or after-fee return.')
+    date_text=' · '.join(f'{d.isoformat()} (ECB {fx}: ¥{r:.4f}/USD)' for d,fx,r in zip(dates,fx_days,rates))
+    credits=' · '.join(link(sources[s],s+' · CryptoKeyhole · CC BY 4.0') for s in rows)
+    credits+=' · '+link(ECB_FX,'ECB reference rates')+' · '+link('/reference-fx.json','計算元JSON' if ja else 'Source JSON')
+    labels=('銘柄','7日 USD / 参考円','30日 USD / 参考円') if ja else ('Asset','7d USD / JPY','30d USD / JPY')
+    caption='同一日付・同一参照為替の終値間比較' if ja else 'Close-to-close returns with matching dates and reference FX'
+    return (f'<section id="aligned-fx-returns"><h2>{escape(heading)}</h2><p data-fx-aligned-count="{n}">{escape(note)}</p>'
+            f'<p>{escape(date_text)}</p>'+table(labels,cells,caption)+f'<p>{credits}</p></section>')
+
+
 def published_example(language, turnover, slugs):
     """Use the same published reference as the asset pages; no new feed or trading rule."""
     ja = language == 'ja'
@@ -395,10 +462,17 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
         for language in ('ja', 'en'):
             i = language == 'en'
             title, description = TITLES[n][i], DESCRIPTIONS[n][i]
+            body=page(language,listing_available)
+            if n==0:body+=published_example(language,turnover or {},slugs)
+            if n==2:
+                aligned=aligned_currency_comparison(language,reference_fx or {},slugs)
+                if aligned:
+                    jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
+                    body='<p>'+jump+'</p>'+body
+                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の公式手数料と往復費用を比較し、7・30日のドル建て・参考円換算の騰落率を実データで比較。' if language=='ja' else 'Compare Japanese spot quotes and four official fee schedules, calculate execution cost, and check observed USD versus JPY 7- and 30-day returns.')
+                body+=published_currency_example(language,reference_fx or {},slugs)+aligned
             write_page(output, origin, public, language, PATHS[slug], title, description,
-                       'Crypto Intelligence', page(language, listing_available) +
-                       (published_example(language, turnover or {}, slugs) if n == 0 else '') +
-                       (published_currency_example(language, reference_fx or {}, slugs) if n == 2 else ''),
+                       'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                        breadcrumb_title=LABELS[n][i], updated='2026-12-27' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
