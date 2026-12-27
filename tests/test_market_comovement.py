@@ -32,6 +32,11 @@ class ComovementTests(unittest.TestCase):
         m,s=self.fixture();report=compute(m)
         self.assertEqual(report['cohort'],12)
         self.assertEqual(len(report['rows']),12)
+        days=report['breadth']
+        self.assertEqual(len(days),30)
+        self.assertEqual(sum(d['down']>=.8*12 for d in days),15)
+        self.assertEqual(sum(d['up']>=.8*12 for d in days),15)
+        self.assertTrue(all(d['up']+d['flat']+d['down']==12 for d in days))
         outlier=next(r for r in report['rows'] if r['symbol']==s[-1])
         self.assertAlmostEqual(outlier['corr'],-1)
         self.assertEqual(outlier['co_down'],0)
@@ -41,6 +46,10 @@ class ComovementTests(unittest.TestCase):
             self.assertIn('data-comovement-count="12"',html)
             self.assertIn('CryptoKeyhole · CC BY 4.0',html)
             self.assertEqual(html.count('data-comovement-symbol='),12)
+            self.assertIn('id="shared-down-days"',html)
+            self.assertIn('data-broad-down="15"',html)
+            self.assertIn('data-broad-up="15"',html)
+            self.assertEqual(html.count('data-breadth-day='),30)
         m['history'][s[0]]['rows'].pop(0)
         m['history'][s[1]]['display_only']=True
         self.assertIsNone(compute(m))

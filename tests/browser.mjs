@@ -729,18 +729,30 @@ try {
       if (await comovement.count()) {
         const n=Number(await comovement.locator('[data-comovement-count]').getAttribute('data-comovement-count'));
         assert(n>=10);
-        assert.equal(await comovement.locator('tbody tr').count(),n);
-        await comovement.locator('summary').click();
+        const breadthHistorical=comovement.locator('#shared-down-days');
+        const cohort=Number(await breadthHistorical.locator('[data-breadth-cohort]').getAttribute('data-breadth-cohort'));
+        assert(cohort>=n);
+        assert.equal(await breadthHistorical.locator('tbody tr').count(),30);
+        await breadthHistorical.locator('summary').click();
+        assert.equal(await breadthHistorical.locator('tbody tr:visible').count(),30);
+        for(const row of await breadthHistorical.locator('tbody tr').all()){
+          const cells=await row.locator('td').allTextContents();
+          assert.equal(cells.slice(0,3).map(Number).reduce((a,b)=>a+b,0),cohort);
+        }
+        assert(await breadthHistorical.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        await breadthHistorical.locator('summary').click();
+        assert.equal(await comovement.locator('#market-comovement-table tbody tr').count(),n);
+        await comovement.locator('#market-comovement-results summary').click();
         await comovement.locator('#market-comovement-filter').waitFor();
-        const symbol=await comovement.locator('tbody tr').first().getAttribute('data-comovement-symbol');
+        const symbol=await comovement.locator('#market-comovement-table tbody tr').first().getAttribute('data-comovement-symbol');
         await comovement.locator('#market-comovement-query').fill(symbol);
-        assert(await comovement.locator('tbody tr[data-comovement-symbol="'+symbol+'"]').isVisible());
+        assert(await comovement.locator('#market-comovement-table tbody tr[data-comovement-symbol="'+symbol+'"]').isVisible());
         await comovement.locator('#market-comovement-query').fill('NOT-A-CRYPTO-ASSET-123');
-        assert.equal(await comovement.locator('tbody tr:visible').count(),0);
+        assert.equal(await comovement.locator('#market-comovement-table tbody tr:visible').count(),0);
         await comovement.locator('#market-comovement-query').fill('');
-        assert.equal(await comovement.locator('tbody tr:visible').count(),n);
+        assert.equal(await comovement.locator('#market-comovement-table tbody tr:visible').count(),n);
         assert(await comovement.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
-        await comovement.locator('summary').click();
+        await comovement.locator('#market-comovement-results summary').click();
       }
       const activity = page.locator('#activity-price');
       if (await activity.count()) {

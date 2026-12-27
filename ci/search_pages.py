@@ -530,7 +530,7 @@ def price_move_report(market, language, slugs=()):
         result += '<p>' + href('#drawdown-study', '直近30日・最大下落と高値への回復率' if ja else '30-day drawdowns and gain to recover') + '</p>'
     comovement = comovement_report(market,language)
     if comovement:
-        result += '<p>' + href('#market-comovement','仮想通貨の市場連動性・同時下落' if ja else 'Crypto market comovement and co-declines') + '</p>'
+        result += '<p>' + href('#market-comovement','仮想通貨の市場連動性・同時下落' if ja else 'Crypto market comovement and co-declines') + ' · ' + href('#shared-down-days','30日で一斉に下落した回数' if ja else 'Days with widespread losses') + '</p>'
     activity = activity_price_report(market,language)
     if activity:
         result += '<p>'+href('#activity-price','出来高増加と価格方向を比較' if ja else 'Compare activity and price direction')+'</p>'
