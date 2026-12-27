@@ -867,9 +867,9 @@ def multi_asset_evidence(reviewed, operators, slugs):
         asset = operator['assets'].setdefault(symbol, {})
         urls = {url for key in ('source_url', 'retail_account_source_url')
                 if (url := row.get(key)) and url.startswith('https://')}
-        for mode in modes:
+        for mode in sorted(modes):
             asset[mode] = sorted(set(asset.get(mode, ())) | urls)
-    return sorted(result.values(), key=lambda row: row['name'])
+    return sorted(result.values(), key=lambda row: (row['name'],row['id']))
 
 
 def multi_asset_matches(evidence, symbols, mode):
@@ -967,7 +967,7 @@ def multi_asset_compare(reviewed, operators, slugs, language):
     controls.append(f'<label for="listing-compare-mode">{("取引方式" if ja else "Trading mode")}</label>'
                     f'<select id="listing-compare-mode"><option value="book">{("現物板取引" if ja else "Spot order book")}</option>'
                     f'<option value="all">{("現物取引（全方式）" if ja else "Any spot mode")}</option></select>')
-    payload = escape(json.dumps(evidence, ensure_ascii=False, separators=(',', ':')), quote=True)
+    payload = escape(json.dumps(evidence, ensure_ascii=False, separators=(',', ':'),sort_keys=True), quote=True)
     return (f'<section id="listing-compare" data-evidence="{payload}"><h2>{escape(heading)}</h2><p>{escape(note)}</p>'
             f'<div id="listing-compare-controls" hidden>{"".join(controls)}</div>'
             f'<p id="listing-compare-count" role="status" aria-live="polite">{escape(example_text)}</p>'

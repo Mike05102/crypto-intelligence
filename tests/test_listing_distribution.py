@@ -1,4 +1,5 @@
 import unittest
+import json,os,subprocess,sys
 from ci.listing_breadth import operator_sets, pair_coverage, coverage_examples, render
 from ci.search_pages import listing_access_distribution, listing_mode_group, listing_mode_distribution, multi_asset_evidence, multi_asset_matches, multi_asset_compare, multi_asset_coverage_plan, coverage_plan_html
 
@@ -51,6 +52,23 @@ class ListingAccessDistributionTests(unittest.TestCase):
             self.assertNotIn('https://example.com/y/XRP',html)
             self.assertEqual(html.count(' selected>'),3)
 
+    def test_serialized_selected_evidence_stable_with_multiple_modes(self):
+        operators=[dict(id='a',name='A'),dict(id='b',name='A')]
+        rows=[dict(operator_id='a',symbol='BTC',modes=['dealer','order_book','brokered_dealer'],
+                   source_url='https://example.com/btc',retail_account_source_url='https://example.com/terms'),
+              dict(operator_id='b',symbol='ETH',modes=['order_book'],source_url='https://example.com/eth',
+                   retail_account_source_url='https://example.com/terms')]
+        ev=multi_asset_evidence(rows,operators,['btc','eth'])
+        self.assertEqual([r['id'] for r in ev],['a','b'])
+        self.assertEqual(list(ev[0]['assets']['BTC']),['brokered_dealer','dealer','order_book'])
+        self.assertEqual(multi_asset_compare(rows,operators,['btc','eth'],'en'),
+                         multi_asset_compare([dict(rows[0],modes=list(reversed(rows[0]['modes']))),rows[1]],operators,['btc','eth'],'en'))
+        script='import json,sys;from ci.search_pages import multi_asset_compare;r,o=json.load(sys.stdin);print(multi_asset_compare(r,o,["btc","eth"],"en"))'
+        outputs=[subprocess.run([sys.executable,'-c',script],input=json.dumps((rows,operators)),text=True,
+                                capture_output=True,check=True,env=dict(os.environ,PYTHONHASHSEED=seed)).stdout
+                 for seed in ('1','27','123')]
+        self.assertTrue(all(output==outputs[0] for output in outputs))
+        self.assertIn('data-selection-coverage',outputs[0])
     def test_selected_coverage_only_pairs_when_no_single_and_source_mode(self):
         evidence=[dict(id='a',name='A',assets={'BTC':{'order_book':['https://a.example']},'XRP':{'dealer':['https://a.example/dealer']}}),
                   dict(id='b',name='B',assets={'XRP':{'order_book':['https://b.example']},'ETH':{'order_book':['https://b.example/eth']}}),
