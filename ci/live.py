@@ -24,6 +24,7 @@ from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
+from ci.market_search import asset_search_names
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule)
@@ -372,6 +373,8 @@ def verify(revision):
         raise ValueError('Search Console verification file differs from the committed file')
     verify_missing_sitemap()
     market = json.loads(get('/market.json', revision))
+    if market.get('asset_search_names') != asset_search_names(market['registry']):
+        raise ValueError('Market search names do not match official register and canonical guide records')
     if market['built_at'] != snapshot['built_at'] or set(market['sources']) != set(snapshot['sources']):
         raise ValueError('Production snapshot and market data disagree')
     if market.get('btc_coinlore_daily')!=read_btc_daily():

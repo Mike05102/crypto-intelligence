@@ -551,6 +551,10 @@
 #observed:not([hidden]) { display:flex; flex-wrap:wrap; gap:.2rem .7rem; align-items:center; }
 #observed [data-freshness-clock] { overflow-wrap:anywhere; }
 
+#market-search-controls:not([hidden]) { display:grid; gap:.25rem; margin:.5rem 0; min-width:0; }
+.market-search-input { display:flex; gap:.4rem; align-items:center; min-width:0; }
+#market-search { flex:1; width:100%; min-width:0; min-height:44px; font-size:16px; }
+#market-search-clear { min-height:44px; flex:none; }
 #market-order-controls:not([hidden]) { display:flex; flex-wrap:wrap; gap:.4rem .7rem; align-items:center; margin:.5rem 0; }
 #market-order-controls select { min-height:44px; min-width:0; max-width:100%; font-size:16px; padding:.35rem; }
 #market-order-status { flex-basis:100%; margin:0; font-size:.8rem; color:var(--muted); overflow-wrap:anywhere; }

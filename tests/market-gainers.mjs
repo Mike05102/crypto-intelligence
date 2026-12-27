@@ -124,3 +124,15 @@ assert.deepEqual(marketAccessEvidence(accessRegistry,'COT',Date.parse('2027-01-2
 assert.deepEqual(marketAccessEvidence(accessRegistry,'BTC',Date.now()),{count:0,warning:false,reported:false});
 assert.equal(retailSpotSymbols(accessRegistry.venue_notices,Date.parse('2027-01-22T13:00:00+09:00')).size,0);
 console.log('Market rows: distinct documented venues, separate warnings and conservative future cutoffs verified');
+
+const {marketSearchSymbols,normalizeMarketQuery}=await import('../web/market-search.mjs');
+const aliases={BTC:['ビットコイン','Bitcoin'],WBTC:['ラップドビットコイン','Wrapped Bitcoin'],
+  XRP:['リップル','エックスアールピー','XRP'],BCH:['ビットコインキャッシュ','Bitcoin Cash'],BCC:['ビットコインキャッシュ','Bitcoin Cash (BCC venue code)']};
+const universe=Object.keys(aliases);
+assert.equal(normalizeMarketQuery(' ＢＴＣ '),'btc');
+assert.deepEqual([...marketSearchSymbols(universe,aliases,'BTC')],['BTC']);
+assert.deepEqual([...marketSearchSymbols(universe,aliases,'りっぷる')],['XRP']);
+assert.deepEqual([...marketSearchSymbols(universe,aliases,'bitcoin cash')],['BCH','BCC']);
+assert.deepEqual([...marketSearchSymbols(universe,aliases,'no such asset')],[]);
+assert.equal(marketSearchSymbols(universe,aliases,' '),null);
+console.log('Market asset search NFKC, kana, exact ticker identity, shared names and no-result handling verified');

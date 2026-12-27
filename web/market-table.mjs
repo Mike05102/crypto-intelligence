@@ -1,5 +1,6 @@
 import {marketBreadth} from './market-gainers.mjs';
 import {marketAccessEvidence,retailSpotSymbols} from './market-access.mjs';
+import {marketSearchSymbols,normalizeMarketQuery} from './market-search.mjs';
 
 export function rankedChangeSymbols(tickers,eligible,now,mode) {
   const sample=marketBreadth(tickers,eligible,now);
@@ -22,6 +23,9 @@ export function mountMarketTable(ui, readTickers) {
   const host = $('market-table');
   const expand = $('market-expand');
   const controls=$('market-order-controls'),order=$('market-order'),status=$('market-order-status');
+  const searchControls=$('market-search-controls'),search=$('market-search'),clear=$('market-search-clear'),searchStatus=$('market-search-status');
+  search.placeholder=t('例：BTC、リップル、ソラナ','e.g. BTC, XRP, Solana');
+  const searchNames=Object.fromEntries(symbols.map(symbol=>[symbol,[names.get(symbol)??symbol,...(market.asset_search_names?.[symbol]??[])]]));
 
 
   const table = node('table');
@@ -83,6 +87,16 @@ export function mountMarketTable(ui, readTickers) {
       table.setAttribute('aria-label',t('市場一覧・時価総額降順','Market overview, ordered by market cap'));
       header.cells[3].removeAttribute('aria-sort');header.cells[1].setAttribute('aria-sort','descending');
     }
+    const selected=marketSearchSymbols(symbols,searchNames,search.value);
+    if (selected) {
+      rows=rows.filter(row=>selected.has(row.symbol));
+      searchStatus.textContent=t('検索結果 ','Matches: ')+rows.length+'/'+selected.size+t(' 銘柄（現在の表示順）',' assets in this view')+
+        (selected.size===0?t('。銘柄名・記号を確認してください。','. Check name or ticker.'):
+          rows.length===0&&mode!=='cap'?t('。同時点騰落が未取得です。時価総額順で候補を確認できます。','. No eligible return. Switch to market cap to view candidates.'):'');
+    } else {
+      searchStatus.textContent = t('全候補から銘柄名・記号で検索できます。','Search all candidates by name or ticker.');
+    }
+    clear.hidden=!normalizeMarketQuery(search.value);
     table.dataset.order=mode;
     body.replaceChildren();
     for (const {symbol, ticker, cap, quote,rankChange} of expanded ? rows : rows.slice(0,10)) {
@@ -126,9 +140,12 @@ export function mountMarketTable(ui, readTickers) {
     if (!expanded) host.scrollIntoView({block:'nearest'});
   });
   order.addEventListener('change',()=>{expanded=false;render();});
+  search.addEventListener('input',()=>{expanded=false;render();});
+  clear.addEventListener('click',()=>{search.value='';expanded=false;render();search.focus();});
   // Keep the dated static observation table if rendering fails.
   render();
   host.replaceChildren(table);
   controls.hidden=false;
+  searchControls.hidden=false;
   return render;
 }

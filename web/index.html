@@ -50,6 +50,12 @@
         <h3 id="breadth-title" data-ja="24時間騰落：国内対象銘柄とBTC" data-en="24-hour moves: Japan-listed assets and BTC">24時間騰落：国内対象銘柄とBTC</h3>
         <div id="market-breadth-data"></div>
       </section>
+        <div id="market-search-controls" hidden>
+          <label for="market-search" data-ja="銘柄を検索" data-en="Find an asset">銘柄を検索</label>
+          <div class="market-search-input"><input id="market-search" type="search" autocomplete="off" spellcheck="false" aria-controls="market-table" maxlength="80">
+          <button id="market-search-clear" type="button" hidden data-ja="クリア" data-en="Clear">クリア</button></div>
+          <p id="market-search-status" class="market-meta" role="status" aria-live="polite"></p>
+        </div>
         <div id="market-order-controls" hidden><label for="market-order" data-ja="表示順" data-en="Order">表示順</label>
           <select id="market-order" aria-controls="market-table"><option value="cap" data-ja="時価総額順" data-en="Market cap">時価総額順</option>
           <option value="up" data-ja="24h騰落率 高い順" data-en="24h change, high to low">24h騰落率 高い順</option>

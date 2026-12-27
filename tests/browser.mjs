@@ -288,6 +288,27 @@ try {
     assert.equal(await marketTable.locator('tbody tr').count(),Math.min(10,market.data_coverage.candidates));
     assert.equal(await marketTable.locator('thead th').nth(1).getAttribute('aria-sort'),'descending');
     assert(await page.locator('#market-order-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const marketSearch=page.locator('#market-search');
+    assert(await marketSearch.isVisible());
+    assert(await page.locator('#market-search-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert(await marketSearch.evaluate(el=>el.getBoundingClientRect().height>=44));
+    await marketSearch.fill('ＢＴＣ');
+    assert.deepEqual(await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.symbol)),['BTC']);
+    assert(await marketTable.locator('a[href="#signals/BTC/chart"]').count());
+    await marketSearch.fill('りっぷる');
+    assert.deepEqual(await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.symbol)),['XRP']);
+    await marketSearch.fill('Solana');
+    assert(await marketTable.locator('tr[data-symbol="SOL"]').count());
+    await marketSearch.fill('ビットコインキャッシュ');
+    const cash=await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.symbol));
+    assert(cash.includes('BCH')&&cash.includes('BCC'));
+    await marketSearch.fill('zzzz-no-such-asset-12345');
+    assert.equal(await marketTable.locator('tbody tr').count(),0);
+    assert.match(await page.locator('#market-search-status').textContent(),/0\/0/);
+    await page.locator('#market-search-clear').click();
+    assert.equal(await marketSearch.inputValue(),'');
+    assert.equal(await order.inputValue(),'cap');
+    assert.equal(await marketTable.locator('tbody tr').count(),Math.min(10,market.data_coverage.candidates));
 
     await page.locator('#market-expand').click();
     assert.equal(await marketTable.locator('tbody tr').count(), market.data_coverage.candidates);
