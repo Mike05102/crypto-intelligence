@@ -34,3 +34,45 @@ const {newestVerified}=await import('../web/market-freshness.mjs');
 const clock=Date.parse('2026-12-27T00:00:00Z');
 assert.equal(newestVerified(['2026-12-26T23:40:00Z','invalid','2026-12-27T00:10:00Z',null,'2026-12-26T23:55:00Z'],clock),Date.parse('2026-12-26T23:55:00Z'));
 assert.equal(newestVerified([null,'invalid','2026-12-27T00:10:00Z'],clock),0);
+
+{
+// A superseded document must not launch a saved-index fetch or accept an old
+// promise's result. The ordinary active fallback remains exactly one request.
+const {createPageRequestScope,readOfficialIndex}=await import('../web/news-request-scope.mjs');
+const check='2026-12-27T10:00:00Z';
+const index={version:1,checked_at:check,sources:{feed:{status:'observed'}},edition:[]};
+const now=()=>Date.parse('2026-12-27T10:30:00Z');
+const json=(body,headers={})=>new Response(JSON.stringify(body),{status:200,headers});
+const saved={version:1,state:'saved_observation',checked_at:check,index};
+let calls=[];
+const active=createPageRequestScope(async(address,options)=>{
+  calls.push(address);assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-cache');
+  return address.includes('format=index')?new Response(null,{status:503}):json(saved);
+});
+assert.deepEqual(await readOfficialIndex(active,active.capture(),undefined,now),{data:index,saved:true});
+assert.deepEqual(calls,['/news/?format=index','/news-index-saved.json']);
+calls=[];
+assert.deepEqual(await readOfficialIndex(active,active.capture(),index,now),{data:index,saved:true});
+assert.deepEqual(calls,['/news/?format=index']);
+let release,aborted=false;
+const abandoned=createPageRequestScope((address,options)=>{
+  calls.push(address);
+  return new Promise(resolve=>{
+    release=()=>resolve(new Response(null,{status:503}));
+    options.signal.addEventListener('abort',()=>{aborted=true;},{once:true});
+  });
+});
+calls=[];
+const token=abandoned.capture(),request=readOfficialIndex(abandoned,token,undefined,now);
+abandoned.leave();assert(aborted);assert.equal(abandoned.capture(),null);
+assert(abandoned.restore());const next=abandoned.capture();assert.notEqual(next,token);
+release();assert.equal(await request,null);assert.deepEqual(calls,['/news/?format=index']);
+assert.equal(await abandoned.read('/news-index-saved.json',5000,token),null);
+assert.deepEqual(calls,['/news/?format=index']);
+const observed=createPageRequestScope(async()=>json(index,{'X-CI-News-Checked':check}));
+assert.deepEqual(await readOfficialIndex(observed,observed.capture(),undefined,now),{data:index,saved:false});
+const mismatch=createPageRequestScope(async(address)=>address.includes('format=index')?json(index,{'X-CI-News-Checked':'bad'}):json({...saved,checked_at:'bad'}));
+assert.equal(await readOfficialIndex(mismatch,mismatch.capture(),undefined,now),null);
+console.log('News receipt navigation scope: active fallback, retained source, abort and generation isolation verified.');
+
+}

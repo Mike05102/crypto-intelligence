@@ -11,6 +11,7 @@ import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, no
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
 import {mergeAssetNews} from './asset-news.mjs';
 import {featuredHeadlines, jstDay, newsAvailability, recentHeadlines} from './today-news.mjs';
+import {createPageRequestScope,readOfficialIndex} from './news-request-scope.mjs';
 
 if (document.documentElement.lang !== t('ja', 'en')) {
   document.documentElement.lang = t('ja', 'en');
@@ -729,6 +730,7 @@ function render(market, openingTickers, initialDirect) {
       host.append(section);
     }
   }
+  const newsPageScope=createPageRequestScope();
   let officialIndexRequest;
   let officialIndexAttemptedAt = 0;
   let publicEdition;
@@ -957,30 +959,11 @@ function render(market, openingTickers, initialDirect) {
       'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/news-index/official-news.json'));
   }
   function loadOfficialIndex() {
-    if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
+    const generation=newsPageScope.capture();
+    if (generation===null || officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
     officialIndexAttemptedAt = Date.now();
-    officialIndexRequest = (async () => {
-      const valid=data=>data?.version===1&&data.sources&&typeof data.sources==='object'&&!Array.isArray(data.sources)
-        &&Number.isFinite(Date.parse(data.checked_at))&&Date.parse(data.checked_at)<=Date.now();
-      async function read(address, timeout){
-        const controller=new AbortController();
-        const timer=setTimeout(()=>controller.abort(),timeout);
-        try{
-          const response=await fetch(address,{signal:controller.signal,cache:'no-cache',credentials:'omit'});
-          if(!response.ok)return null;
-          return {body:await response.json(),header:response.headers.get('X-CI-News-Checked')};
-        }catch{return null;}finally{clearTimeout(timer);}
-      }
-      const fresh=await read('/news/?format=index',12000);
-      if(valid(fresh?.body)&&fresh.header===fresh.body.checked_at)return {data:fresh.body,saved:false};
-      // Only a same-origin, already saved build receipt; not another upstream
-      // attempt and never a claim that the latest index was fetched.
-      if(officialIndex)return {data:officialIndex,saved:true};
-      const saved=(await read('/news-index-saved.json',5000))?.body;
-      if(saved?.version===1&&saved.state==='saved_observation'&&valid(saved.index)&&saved.checked_at===saved.index.checked_at)
-        return {data:saved.index,saved:true};
-      return null;
-    })().then(result => {
+    officialIndexRequest = readOfficialIndex(newsPageScope,generation,officialIndex).then(result => {
+      if (!newsPageScope.isActive(generation)) return;
       if (!result) throw Error('News index unavailable');
       const {data,saved}=result;
       const checkedAt = Date.parse(data.checked_at);
@@ -988,7 +971,8 @@ function render(market, openingTickers, initialDirect) {
       officialIndex = data;
       if (!saved && data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
       officialIndexFailed = saved;
-    }).catch(() => { officialIndexFailed = true; }).finally(() => {
+    }).catch(() => { if(newsPageScope.isActive(generation))officialIndexFailed = true; }).finally(() => {
+      if(!newsPageScope.isActive(generation))return;
       officialIndexRequest = null;
       updateMarketFreshness();
       updateReadings?.();
@@ -1004,7 +988,7 @@ function render(market, openingTickers, initialDirect) {
     });
   }
   function refreshVisibleNews() {
-    if (document.hidden) return;
+    if (document.hidden || newsPageScope.capture()===null) return;
     if (!$('home').hidden || !$('news').hidden) loadNewsEdition();
     if (!$('home').hidden) {
       updateMarketFreshness();
@@ -1019,6 +1003,13 @@ function render(market, openingTickers, initialDirect) {
   }
   setInterval(refreshVisibleNews, 60000);
   document.addEventListener('visibilitychange', refreshVisibleNews);
+  window.addEventListener('pagehide',()=>{
+    newsPageScope.leave();
+    officialIndexRequest=null;
+  });
+  window.addEventListener('pageshow',()=>{
+    if(newsPageScope.restore())refreshVisibleNews();
+  });
   function publicationDay(value) {
     if (!value) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -1038,13 +1029,13 @@ function render(market, openingTickers, initialDirect) {
       date_kind:article.date_kind ?? (article.date.length === 10 ? 'date' : undefined), publisher:t(...article.publisher)}));
   }
   async function loadNewsEdition() {
-    const now = Date.now();
-    if (now - editionAttemptedAt < 300000) return;
+    const now = Date.now(),generation=newsPageScope.capture();
+    if (generation===null || now - editionAttemptedAt < 300000) return;
     editionAttemptedAt = now;
     try {
-      const response = await fetch('/news/?format=edition', {signal:AbortSignal.timeout(5000)});
-      if (!response.ok) return;
-      const edition = await response.json();
+      const receipt=await newsPageScope.read('/news/?format=edition',5000,generation);
+      if(!receipt||!newsPageScope.isActive(generation))return;
+      const edition=receipt.body;
       const checked = Date.parse(edition?.checked_at);
       if (!Number.isFinite(checked) || checked > Date.now() || !Array.isArray(edition.edition)
           || (publicEdition && checked <= Date.parse(publicEdition.checked_at))) return;

@@ -168,6 +168,37 @@ async function verifyReviewedNewsFrontPage(browser,entry){
   }
 }
 
+
+async function verifyNewsNavigationScope(browser,entry){
+  const page=await newQaPage(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true},entry.href);
+  let release,complete;
+  const held=new Promise(resolve=>{release=resolve;});
+  const done=new Promise(resolve=>{complete=resolve;});
+  let savedRequests=0;const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',request=>{if(new URL(request.url()).pathname==='/news-index-saved.json')savedRequests++;});
+  try{
+    await page.route(url=>url.pathname==='/news/'&&url.searchParams.get('format')==='index',async route=>{
+      await held;
+      try{await route.fulfill({status:503,contentType:'application/json',body:'{}'});}catch{}
+      finally{complete();}
+    });
+    const begun=page.waitForRequest(request=>{
+      const url=new URL(request.url());return url.pathname==='/news/'&&url.searchParams.get('format')==='index';
+    },{timeout:20000});
+    await page.goto(entry.href);
+    await begun;
+    // Real document navigation with the original source response still pending.
+    await page.goto(new URL('/assets/',entry).href);
+    release();await done;
+    await page.locator('#all-assets').waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(savedRequests,0);
+    assert.deepEqual(errors,[]);
+    console.log('News navigation scope: obsolete document made no saved-index request.');
+  } finally {release();await page.close();}
+}
+
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
@@ -181,6 +212,7 @@ const browser = await engine.launch({
 try {
   await verifyAnalyticsGuard(browser);
   await verifyReviewedNewsFrontPage(browser,new URL(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/'));
+  await verifyNewsNavigationScope(browser,new URL(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/'));
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
     const page = await newQaPage(browser,{viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
 
