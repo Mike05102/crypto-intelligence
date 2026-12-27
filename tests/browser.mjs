@@ -292,6 +292,20 @@ try {
     await page.locator('#market-expand').click();
     assert.equal(await marketTable.locator('tbody tr').count(), market.data_coverage.candidates);
     assert(await marketTable.evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1));
+    const evidenceLinks=marketTable.locator('.market-access-link');
+    assert.equal(await evidenceLinks.count(),market.data_coverage.candidates);
+    const cotRow=marketTable.locator('tr[data-symbol="COT"]');
+    if(await cotRow.count()){
+      const cotEvidence=cotRow.locator('.market-access-link');
+      assert.equal(await cotEvidence.getAttribute('href'),'/assets/cot/#access-evidence');
+      assert.equal(await cotEvidence.getAttribute('data-warning'),'true');
+      assert(await cotRow.locator('a[href="#signals/COT/chart"]').count());
+      assert(await cotEvidence.evaluate(el=>el.getBoundingClientRect().height>=24 && el.scrollWidth<=el.clientWidth+1));
+      const lookup=await page.request.get(new URL(await cotEvidence.getAttribute('href'),page.url()).href);
+      assert(lookup.ok());
+      assert.match(await lookup.text(),/id="access-evidence"/);
+    }
+    assert(await page.locator('#market-access-note').isVisible());
     await page.locator('#market-expand').click();
     for (const row of market.home_market.rows) {
       const tile = page.locator('.home-quote[data-symbol="' + row.symbol + '"]');

@@ -5,6 +5,7 @@ import {compareIndices} from './compare.mjs';
 import {DAY} from './price-chart.mjs';
 import {renderHomeQuotes} from './home-market.mjs';
 import {mountMarketTable} from './market-table.mjs';
+import {availableModes,retailSpotSymbols} from './market-access.mjs';
 import {rankGainers, requestDirectTickers, marketBreadth, renderMarketBreadth} from './market-gainers.mjs';
 import {url, english, t, locale, $, missing, format, percent, jpy, pct, date, node, link} from './app-ui.mjs';
 import {initialMarket, makePortrait, showGainers} from './home-opening.mjs';
@@ -132,9 +133,7 @@ function render(market, openingTickers, initialDirect) {
   let liveMarket;
   let officialIndex;
   let officialIndexFailed = false;
-  const retailGainers = new Set((registry.venue_notices ?? []).filter(notice =>
-    notice.retail_account_source_url && notice.state === 'spot_modes_listed' &&
-    notice.modes?.some(mode => ['dealer','order_book','brokered_dealer'].includes(mode))).map(notice => notice.symbol));
+  const retailGainers = now => retailSpotSymbols(registry.venue_notices??[],now);
   function hourlyTickers() {
     const tickers = {...market.latest_tickers};
     for (const [symbol, quote] of Object.entries(liveMarket?.table ?? {})) {
@@ -187,7 +186,7 @@ function render(market, openingTickers, initialDirect) {
   const refreshMarketTable = mountMarketTable({
     node, link, t, names, symbols, market, presentQuote, newer, yenAt, jpy, $,
   }, hourlyTickers);
-  let recentBreadth = marketBreadth(market.latest_tickers,retailGainers,Date.parse(market.built_at));
+  let recentBreadth = marketBreadth(market.latest_tickers,retailGainers(Date.parse(market.built_at)),Date.parse(market.built_at));
   let directTickers = initialDirect?.rows ?? {};
   let directRequest = Boolean(initialDirect && !initialDirect.rows);
   let directAttemptedAt = initialDirect?.attemptedAt ?? -Infinity;
@@ -206,7 +205,7 @@ function render(market, openingTickers, initialDirect) {
   function refreshGainers() {
     const tickers = hourlyTickers();
     const now = Date.now();
-    if (!officialIndex && rankGainers(tickers, retailGainers, now).length < 3) {
+    if (!officialIndex && rankGainers(tickers, retailGainers(now), now).length < 3) {
       for (const [symbol, quote] of Object.entries(openingTickers)) {
         if (!tickers[symbol] || Date.parse(quote.time) > Date.parse(tickers[symbol].time)) tickers[symbol] = quote;
       }
@@ -222,13 +221,13 @@ function render(market, openingTickers, initialDirect) {
     }
     // Independent source display: never feed CoinLore into rankings, primary quotes or research.
     if (!$('home').hidden) updateCoinlore($('coinlore-comparison'),liveMarket?.coinlore,hourlyTickers(),!english);
-    const breadth = marketBreadth(breadthTickers, retailGainers, now);
+    const breadth = marketBreadth(breadthTickers, retailGainers(now), now);
     if (breadth && (!recentBreadth || breadth.end >= recentBreadth.end)) recentBreadth = breadth;
     if (recentBreadth && !$('home').hidden) {
       renderMarketBreadth($('market-breadth-data'),recentBreadth,!english,
         Boolean(breadth && recentBreadth === breadth));
     }
-    const ranked = rankGainers(tickers, retailGainers, now);
+    const ranked = rankGainers(tickers, retailGainers(now), now);
     if (!$('home').hidden && ranked.length < 3 && !directRequest && now - directAttemptedAt >= 300000) {
       directRequest = true;
       directAttemptedAt = now;
@@ -419,9 +418,7 @@ function render(market, openingTickers, initialDirect) {
   }
   const cutoffPassed = notice => notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
   const plannedPassed = notice => Object.values(notice.planned_mode_ends ?? {}).some(end => Date.parse(end) <= Date.now());
-  const availableModes = notice => (cutoffPassed(notice)
-    ? notice.modes?.filter(mode => notice.ending_modes && !notice.ending_modes.includes(mode))
-    : notice.modes)?.filter(mode => !notice.planned_mode_ends?.[mode] || Date.parse(notice.planned_mode_ends[mode]) > Date.now());
+
   function venueEvidence(symbol) {
     const entries = (registry.venue_notices ?? []).filter(notice => notice.symbol === symbol);
     if (!entries.length) return t('未確認', 'Unverified');

@@ -1,4 +1,5 @@
 import {marketBreadth} from './market-gainers.mjs';
+import {marketAccessEvidence,retailSpotSymbols} from './market-access.mjs';
 
 export function rankedChangeSymbols(tickers,eligible,now,mode) {
   const sample=marketBreadth(tickers,eligible,now);
@@ -21,8 +22,7 @@ export function mountMarketTable(ui, readTickers) {
   const host = $('market-table');
   const expand = $('market-expand');
   const controls=$('market-order-controls'),order=$('market-order'),status=$('market-order-status');
-  const eligible=new Set((market.registry.venue_notices??[]).filter(n=>n.retail_account_source_url&&n.state==='spot_modes_listed'&&
-    n.modes?.some(mode=>['dealer','order_book','brokered_dealer'].includes(mode))).map(n=>n.symbol));
+
 
   const table = node('table');
   const headings = [t('銘柄', 'Asset'), t('時価総額', 'Market cap'), t('参考価格 円', 'Price JPY'), t('24h騰落', '24h change')];
@@ -57,6 +57,7 @@ export function mountMarketTable(ui, readTickers) {
   function render() {
     const tickers = readTickers();
     const now = Date.now();
+    const eligible=retailSpotSymbols(market.registry.venue_notices??[],now);
     const commonYen = yenAt(1, new Date(now));
     let rows = symbols.map(symbol => {
       const ticker = tickers[symbol];
@@ -92,6 +93,17 @@ export function mountMarketTable(ui, readTickers) {
       const name = node('th');
       name.scope = 'row';
       name.append(link(symbol, '#signals/' + encodeURIComponent(symbol) + '/chart'), node('small', names.get(symbol) ?? symbol));
+      const access=marketAccessEvidence(market.registry,symbol,now);
+      const base=t('/','/en/');
+      const target=access.reported ? base+'assets/'+encodeURIComponent(symbol.toLowerCase())+'/#access-evidence' : base+'japan-crypto-listings/#assets-in-japan';
+      const accessLabel=access.count ? t('資料 '+access.count+'社',access.count+' venues documented') : t('資料未確認','Evidence missing');
+      const evidence=link(accessLabel+(access.warning?t(' · 停止等',' · notices'):''),target);
+      evidence.className='market-access-link';
+      evidence.dataset.count=String(access.count);
+      evidence.dataset.warning=String(access.warning);
+      evidence.setAttribute('aria-label',symbol+' '+t('国内取扱・個人口座資料、届出照合：','Japan spot and individual-account evidence, register matched: ')+accessLabel+
+        (access.warning?t('、停止・予定の告知あり',', suspension or cutoff notices'):''));
+      name.append(evidence);
       row.append(name);
       measure(row.insertCell(), cap && ((commonYen ? '¥' : '$') + capFormat.format(cap.amount_usd * (commonYen || 1))),
         cap?.time, now - Date.parse(cap?.time) > 36 * 3600000, cap?.estimated);

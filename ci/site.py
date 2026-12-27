@@ -19,6 +19,7 @@ from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
+from ci.market_access import market_access_evidence
 from ci.reader_hub import research_hub, home_shortcuts, compact_links, summary as reader_observations
 from ci.coinlore_view import render as coinlore_render
 from ci.drawdown_report import drawdown_report
@@ -162,7 +163,12 @@ def price_fallback(market, language, slugs):
         except (KeyError,TypeError, ValueError, OverflowError):
             continue
         price = format(Decimal(format(amount, '.6g')), ',f')
-        rows.append(f'<tr><th scope="row">{href(base + "assets/" + slug + "/", symbol)}</th>'
+        count, warning, reported = market_access_evidence(market['registry'],symbol,built)
+        label = (f'資料 {count}社' if ja else f'{count} venues documented') if count else ('資料未確認' if ja else 'Evidence missing')
+        label += (' · 停止等' if ja else ' · notices') if warning else ''
+        target = base + 'assets/' + slug + '/#access-evidence' if reported else base + 'japan-crypto-listings/#assets-in-japan'
+        rows.append(f'<tr><th scope="row">{href(base + "assets/" + slug + "/", symbol)}'
+                    f'<a class="market-access-link" data-count="{count}" data-warning="{str(warning).lower()}" href="{target}">{escape(label)}</a></th>'
                     f'<td>¥{price}</td><td>{stamp}</td></tr>')
     if not rows:
         return ''

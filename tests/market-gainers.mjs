@@ -109,3 +109,18 @@ assert.deepEqual(selectedAssetReturns(['XRP','ETH',''],comparisonAssets),[compar
 assert.deepEqual(selectedAssetReturns(['ETH','XRP','SOL'],comparisonAssets),comparisonAssets);
 for(const invalid of [['ETH','ETH',''],['ETH','XRP','BTC'],['ETH','','SOL'],['ETH','XRP']])
   assert.equal(selectedAssetReturns(invalid,comparisonAssets),null);
+
+const {marketAccessEvidence,availableModes,retailSpotSymbols}=await import('../web/market-access.mjs');
+const accessRegistry={operators:[{id:'zaif',assets:{COT:'COT'}},{id:'bittrade',assets:{COT:'COT'}},{id:'unreported',assets:{}}],
+  venue_notices:[
+    {operator_id:'zaif',symbol:'COT',state:'spot_modes_listed',modes:['order_book'],paused_modes:['dealer'],retail_account_source_url:'source',planned_mode_ends:{order_book:'2027-01-22T13:00:00+09:00'}},
+    {operator_id:'zaif',symbol:'COT',state:'spot_modes_listed',modes:['order_book'],retail_account_source_url:'source',planned_mode_ends:{order_book:'2027-01-22T13:00:00+09:00'}},
+    {operator_id:'bittrade',symbol:'COT',state:'spot_modes_listed',modes:['dealer','order_book'],retail_account_source_url:'source',scheduled_end:'2026-12-09T15:00:00+09:00',ending_modes:['order_book'],planned_mode_ends:{dealer:'2027-01-20T15:00:00+09:00'}},
+    {operator_id:'unreported',symbol:'COT',state:'modes_unverified',modes:['dealer'],retail_account_source_url:'source'}
+  ]};
+assert.deepEqual(marketAccessEvidence(accessRegistry,'COT',Date.parse('2026-12-27T16:35:00+09:00')),{count:2,warning:true,reported:true});
+assert.deepEqual(availableModes(accessRegistry.venue_notices[2],Date.parse('2027-01-20T15:00:00+09:00')),[]);
+assert.deepEqual(marketAccessEvidence(accessRegistry,'COT',Date.parse('2027-01-22T13:00:00+09:00')),{count:0,warning:true,reported:true});
+assert.deepEqual(marketAccessEvidence(accessRegistry,'BTC',Date.now()),{count:0,warning:false,reported:false});
+assert.equal(retailSpotSymbols(accessRegistry.venue_notices,Date.parse('2027-01-22T13:00:00+09:00')).size,0);
+console.log('Market rows: distinct documented venues, separate warnings and conservative future cutoffs verified');
