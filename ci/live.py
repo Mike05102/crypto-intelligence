@@ -407,11 +407,11 @@ def verify(revision):
     if market.get('btc_coinlore_daily')!=read_btc_daily():
         raise ValueError('Published BTC standalone daily receipt differs from the committed source cache')
     for language, route in PRICE_MOVE_PAGES.items():
+        page = get(route,revision).decode('utf-8')
         quick=surge_quick_answer(market['signals']['spike_research'],language,market['signals']['rules'])
         if quick and (quick not in page or ('id="research-report-jumps"' in page and page.find('id="surge-quick-answer"') > page.find('id="research-report-jumps"'))):
             raise ValueError(f'First-answer surge evidence differs from historical study on {route}')
         report = comovement_report(market,language)
-        page = get(route,revision).decode('utf-8')
         if (report and report not in page) or (not report and 'id="market-comovement"' in page):
             raise ValueError(f'Published market comovement differs from eligible observations on {route}')
         btc_relation=btc_correlation(market,language)
