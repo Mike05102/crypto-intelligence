@@ -29,8 +29,8 @@ DESCRIPTIONS = (
      'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
     ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
      'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
-    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内4社のBTC・ETH・XRP等の現物手数料を公式資料で比較し、同じ数量を売買する往復コストを計算できます。',
-     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Compare documented spot fee schedules at four Japanese operators and calculate illustrative round-trip costs.'),
+    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内4社の現物手数料、BTC・ETH・XRPの外部送付手数料と最小数量を公式資料で比較。',
+     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Compare official spot fees, BTC/ETH/XRP withdrawal fees and transfer minimums at Japanese operators.'),
 )
 LABELS = (
     ('出来高急増を読む', 'Read a volume spike'),
@@ -224,6 +224,38 @@ def official_fee_comparison(language):
     return f'<section id="official-spot-fees"><h2>{title}</h2><p>{note}</p>' + table(headers, rows, caption) + f'<p>{gmo} · {sbi} · {check} · {flyer}</p></section>'
 
 
+def crypto_transfer_fee_comparison(language):
+    """Individual-account external crypto transfer terms, not trade fees."""
+    ja=language=='ja'
+    gmo='https://coin.z.com/jp/corp/guide/deposit-withdrawal/'
+    flyer='https://bitflyer.com/ja-jp/s/commission'
+    sbi='https://www.sbivc.co.jp/services/service-overview'
+    check='https://coincheck.com/ja/info/fee'
+    title='仮想通貨の送金手数料・最小送付数量を比較：BTC・ETH・XRP' if ja else 'Japan crypto withdrawal fees and minimum transfers: BTC, ETH and XRP'
+    desc=('国内3社の個人口座の外部送付について2026年12月27日に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
+          'Official terms for external crypto transfers from individual accounts at three Japan operators, reviewed December 27, 2026. Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
+    headers=('取引所','BTC','ETH','XRP') if ja else ('Operator','BTC','ETH','XRP')
+    free='無料' if ja else 'Free';minimum='最小' if ja else 'min.'
+    rows=[
+        ('GMOコイン' if ja else 'GMO Coin',f'{free} / {minimum} 0.02 BTC',f'{free} / {minimum} 0.1 ETH',f'{free} / {minimum} 50 XRP'),
+        ('bitFlyer',f'0.0004 BTC / {minimum} 0.001 BTC',f'0.005 ETH / {minimum} 0.001 ETH',f'{free} / {minimum} 20 XRP'),
+        ('SBI VCトレード' if ja else 'SBI VC Trade',f'{free} / {minimum} 0.00000547 BTC',f'{free} / {minimum} 0.000000000000000001 ETH',f'{free} / {minimum} 10 XRP'),
+    ]
+    caption='各回の外部送付：公表手数料／通常の最小数量' if ja else 'Per external transfer: published fee / ordinary minimum amount'
+    constraints = ('GMOコインは会員ページ・アプリの料金。API送付は1回220円相当を別途徴収し、残高全量の外部送付には通常最小数量の例外があります（BTCはネットワーク下限あり）。新規宛先は審査完了後24時間の制限があります。'
+                   'bitFlyerのBTCは優先確認用追加手数料の設定があり得ます。SBIのETHはEthereumメインネットのみでL2・サイドチェーン非対応です。'
+                   if ja else 'GMO Coin figures apply to its member site/app; API transfers cost JPY220 equivalent per request, and sending the entire balance externally can be exempt from the ordinary minimum (BTC network floor applies). New destinations have a 24-hour wait after approval. bitFlyer permits an optional BTC priority fee. SBI ETH supports Ethereum mainnet only, not L2 or sidechains.')
+    variable=('CoincheckはBTC・ETHの変動型手数料を公表。掲載区分はBTC 0.0005〜0.016 BTC、ETH 0.005〜0.16 ETH。ネットワーク状況等で適用区分が変わるため、現在の確定手数料としては使えません。XRPと最小送付数量はこの比較では未確認です。'
+              if ja else 'Coincheck also publishes variable BTC and ETH fee tiers: 0.0005–0.016 BTC and 0.005–0.16 ETH. Network conditions can change the applicable tier; these are not current exact charges. XRP and minimum quantities are unverified in this comparison.')
+    example=('たとえば0.001 BTCを外部へ送る場合、0.0004 BTCの手数料は送付希望量の40%に相当します。無料の業者でも通常最小数量に満たない場合があります。'
+             '比率＝手数料÷希望送付数量であり、残高から実際に引かれる総量や着金額の保証ではありません。'
+             if ja else 'For example, a fee of 0.0004 BTC is 40% of a planned 0.001 BTC transfer. A free transfer may still fall short of the ordinary minimum. The ratio = fee / desired transfer quantity, not a guarantee of total debit or amount received.')
+    warning=('送付可否は本人確認、宛先審査、停止・利用制限、受取側の最低額やネットワーク、XRPの宛先タグ等に依存します。公表条件を比較したもので、送付・取引や銘柄選択を勧めるものではありません。実行前は各社の最新案内と受取先の条件を照合してください。' if ja else
+             'Availability depends on identity/destination checks, suspensions, receiver minimums, network compatibility and XRP destination tags. This compares published terms, not a recommendation to transfer, trade or choose a token. Verify current operator and receiver requirements first.')
+    sources=' · '.join(link(url,label) for url,label in ((gmo,'GMOコイン 公式入出金' if ja else 'GMO official transfer terms'),(flyer,'bitFlyer 公式手数料' if ja else 'bitFlyer official fees'),(sbi,'SBI VC 公式サービス概要' if ja else 'SBI VC official service terms'),(check,'Coincheck 公式手数料' if ja else 'Coincheck official fees')))
+    return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,warning))+f'<p>{sources}</p></section>'
+
+
 def minimum_order_comparison(language):
     """Dated rules for selected JPY spot order books; not live execution."""
     ja=language=='ja'
@@ -327,7 +359,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 

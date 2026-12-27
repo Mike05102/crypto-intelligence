@@ -1220,6 +1220,15 @@ try {
       assert.match(await quantities.textContent(),/0\.00000001 BTC/);
       assert.match(await quantities.textContent(),/0\.0001 ETH/);
       assert(await quantities.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      const transfers=page.locator('#crypto-transfer-fees');
+      assert.equal(await transfers.locator('tbody tr').count(),3);
+      assert.equal(await transfers.locator('thead th').count(),4);
+      assert.equal(await transfers.locator('a').count(),4);
+      assert.match(await transfers.textContent(),/0\.00000547 BTC/);
+      assert.match(await transfers.textContent(),/0\.0004 BTC/);
+      assert.match(await transfers.textContent(),/0\.016 BTC/);
+      assert.match(await transfers.textContent(),/40%/);
+      assert(await transfers.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const calculator = page.locator('#round-trip-cost');
       await calculator.locator('[data-cost-controls]').waitFor();
       const output = calculator.locator('[data-cost-result]');

@@ -643,6 +643,8 @@ def metadata(output, registry=None, *, market=None):
                         'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
             reading = [(url, label) for url, label in reading if url in search_paths]
             reading.insert(0, ('#market-basics', 'How to read the price table' if english else '価格一覧の見方・用語'))
+            if EXPLAINER_PATHS['japan-crypto-spot-check'][language] in search_paths:
+                reading.append((EXPLAINER_PATHS['japan-crypto-spot-check'][language]+'#crypto-transfer-fees','BTC/ETH/XRP transfer fees and minimums' if english else 'BTC・ETH・XRP送金手数料と最小送付数量'))
             if coinlore_render(market,index,language):
                 reading.append(('#coinlore-comparison','24h volume / market cap comparison' if english else '24時間出来高と時価総額の比率比較'))
             if return_windows_report(market,language):
