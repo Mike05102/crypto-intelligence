@@ -418,9 +418,10 @@ function render(market, openingTickers, initialDirect) {
     return operators.length ? group : missing;
   }
   const cutoffPassed = notice => notice.scheduled_end && Date.parse(notice.scheduled_end) <= Date.now();
-  const availableModes = notice => cutoffPassed(notice)
+  const plannedPassed = notice => Object.values(notice.planned_mode_ends ?? {}).some(end => Date.parse(end) <= Date.now());
+  const availableModes = notice => (cutoffPassed(notice)
     ? notice.modes?.filter(mode => notice.ending_modes && !notice.ending_modes.includes(mode))
-    : notice.modes;
+    : notice.modes)?.filter(mode => !notice.planned_mode_ends?.[mode] || Date.parse(notice.planned_mode_ends[mode]) > Date.now());
   function venueEvidence(symbol) {
     const entries = (registry.venue_notices ?? []).filter(notice => notice.symbol === symbol);
     if (!entries.length) return t('未確認', 'Unverified');
@@ -459,9 +460,9 @@ function render(market, openingTickers, initialDirect) {
       const review = notice.date && modes ? t('公式表 ', 'Official table ') + notice.date
         : notice.date ?? notice.reviewed_at;
       const state = hasModes ? modes.map(mode => labels[mode] + (mode === 'order_book' && notice.quote_asset
-        ? ' (' + symbol + '/' + notice.quote_asset + ')' : '')).join(' / ') : states[passed ? 'cutoff_passed' : notice.state];
+        ? ' (' + symbol + '/' + notice.quote_asset + ')' : '')).join(' / ') : states[passed || plannedPassed(notice) ? 'cutoff_passed' : notice.state];
       evidence.append(link([name, notice.service, state, review].filter(Boolean).join(' · '),
-        passed && !hasModes ? notice.schedule_source_url : notice.source_url));
+        plannedPassed(notice) && !hasModes ? notice.planned_mode_source_url : passed && !hasModes ? notice.schedule_source_url : notice.source_url));
       if (hasModes && notice.retail_account_source_url) {
         evidence.append(link(t('国内居住者の個人口座条件', 'Individual account eligibility in Japan'),
           notice.retail_account_source_url));
@@ -477,6 +478,11 @@ function render(market, openingTickers, initialDirect) {
         evidence.append(node('small', modes.includes('onramp')
           ? t('購入可否は連携先による', 'Availability depends on the connected service')
           : t('既存口座のみ・日本円入金終了', 'Existing accounts only; JPY deposits closed')));
+      }
+      if (notice.paused_modes?.length) evidence.append(link(notice.paused_modes.map(mode => labels[mode]).join(' / ') + ' · ' + t('停止中', 'Suspended'), notice.source_url));
+      for (const [mode,end] of Object.entries(notice.planned_mode_ends ?? {})) {
+        const label=Date.parse(end)<=Date.now() ? t('停止予定時刻を経過・実施未確認 ', 'Announced cutoff passed; completion unverified ') : t('売買終了予定 ', 'Trading scheduled to end ');
+        evidence.append(link(labels[mode] + ' · ' + label + date(end),notice.planned_mode_source_url));
       }
       if (notice.scheduled_end && (!passed || (hasModes && notice.ending_modes))) {
         const channel = notice.ending_modes?.map(mode => labels[mode]).join(' / ');

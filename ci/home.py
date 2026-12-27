@@ -22,6 +22,7 @@ def panels(market, turnover, fx, sol_turnover=()):
         modes = set(row.get('modes', ()))
         if row.get('scheduled_end') and timestamp(row['scheduled_end']) <= now:
             modes.difference_update(row.get('ending_modes', modes))
+        modes.difference_update(mode for mode, end_at in row.get('planned_mode_ends', {}).items() if timestamp(end_at) <= now)
         if modes:
             retail.add(row['symbol'])
     cap_days = {}

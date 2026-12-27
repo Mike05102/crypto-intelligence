@@ -150,6 +150,12 @@ def asset_access_context(registry, symbol, access, language, market=None):
         label = ACCESS_EXCEPTIONS.get(state)
         if not label and row.get('institutional_only'):
             label = ('法人限定の取扱資料', 'Institutional-only listing')
+        if row.get('paused_modes'):
+            labels = ' / '.join(SPOT_MODES[mode][i] for mode in row['paused_modes'] if mode in SPOT_MODES)
+            entries.append(f'<li>{escape(by_id[row["operator_id"]]["name"])}：{escape(labels)} {("停止中" if ja else "Suspended")} · {href(row["source_url"], "公式告知" if ja else "Official notice")}</li>')
+        for mode, end_at in row.get('planned_mode_ends', {}).items():
+            mode_label = SPOT_MODES[mode][i]
+            entries.append(f'<li>{escape(by_id[row["operator_id"]]["name"])}：{escape(mode_label)} {("発表された終了予定" if ja else "Announced cutoff")} {timestamp(end_at, language)} · {href(row["planned_mode_source_url"], "公式告知" if ja else "Official notice")}</li>')
         if not label or not row.get('source_url'):
             continue
         name = by_id[row['operator_id']]['name']
@@ -158,7 +164,7 @@ def asset_access_context(registry, symbol, access, language, market=None):
         date = f' · {timestamp(row.get("date"), language)}' if row.get('date') else ''
         entries.append(f'<li>{escape(name)}：{escape(label[i])}{date} · {href(row["source_url"], "公式告知" if ja else "Official notice")} · {timestamp(row.get("reviewed_at"), language)}</li>')
     if entries:
-        heading = '取扱停止・表記差・未確認の内訳' if ja else 'Suspensions, symbol differences and unverified access'
+        heading = '取扱停止・終了予定・表記差・未確認の内訳' if ja else 'Suspensions, announced cutoffs, symbol differences and unverified access'
         body += f'<h3>{heading}</h3><ul>{"".join(dict.fromkeys(entries))}</ul>'
     if symbol == 'BCC':
         note = ('bitbankのBCCと、他の登録業者が使うBCHはBitcoin Cashの取扱記号です。価格データはBCHのページで別に確認し、BCCという記号だけで別資産の価格を混ぜないでください。'

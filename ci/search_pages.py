@@ -17,7 +17,7 @@ from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.briefing import href, instant, signed, timestamp, JST
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
-from ci.operators import HISTORICAL_NOTICES
+from ci.operators import HISTORICAL_NOTICES, ZAIF_DELIST, BITTRADE_DELIST
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
 from ci.spike_research import COMPONENT_COMPARISON
 
@@ -887,6 +887,37 @@ def listing_access_distribution(by_asset, slugs, language):
             + single + '</section>')
 
 
+def planned_delisting_schedule(language):
+    """Compare announced trading and transfer cutoffs; no claim of future completion."""
+    ja = language == 'ja'
+    heading = '暗号資産の取扱廃止予定：Zaif・ビットトレード（2027年）' if ja else 'Planned crypto delistings: Zaif and BitTrade (2027)'
+    intro = ('2026年12月27日確認。取引停止・送金締切・取扱廃止は同じ日時とは限りません。下記は各社の発表時点の予定（日本時間）で、現時点の注文・出金を保証しません。'
+             if ja else 'Reviewed December 27, 2026. Trading, transfer and delisting dates can differ. These are announced schedules (JST), not guarantees of current orders or withdrawals.')
+    rows = [
+        ('BitTrade COT・XYM', 'BitTrade COT / XYM', BITTRADE_DELIST,
+         '2027/1/20 15:00：現物取引・入出金終了予定', 'Jan 20 2027, 15:00: spot trading and transfers scheduled to end',
+         '同時刻に取扱廃止予定。残存分の円換金は2/1以降予定。', 'Delisting scheduled at same time. Residual JPY conversion planned from Feb 1.'),
+        ('Zaif COT', 'Zaif COT', ZAIF_DELIST,
+         '販売所は12/17から停止。板は1/22 13:00終了予定。', 'Dealer suspended since Dec 17. Order book planned to end Jan 22, 13:00.',
+         '入金1/21 15:00、通常出金・取扱2/3 13:00終了予定。', 'Deposits Jan 21, 15:00; normal withdrawal and handling Feb 3, 13:00.'),
+        ('Zaif MONA', 'Zaif MONA', ZAIF_DELIST,
+         '販売所は8/6から停止。板は1/22 13:00終了予定。', 'Dealer suspended since Aug 6. Order book planned to end Jan 22, 13:00.',
+         '入金停止中。出金は12/25 16:00以降順次再開の告知（再停止あり）。通常出金・取扱2/3 13:00終了予定。', 'Deposits suspended. Withdrawal restart announced from Dec 25, 16:00, subject to interruption. Normal withdrawal and handling Feb 3, 13:00.'),
+        ('Zaif XCP', 'Zaif XCP', ZAIF_DELIST,
+         '販売所対象外。板は1/22 13:00終了予定。', 'No dealer service. Order book planned to end Jan 22, 13:00.',
+         '入金1/21 15:00、通常出金・取扱2/3 13:00終了予定。', 'Deposits Jan 21, 15:00; normal withdrawal and handling Feb 3, 13:00.'),
+        ('Zaif SKEB', 'Zaif SKEB', ZAIF_DELIST,
+         '販売所は1/21 15:00までに終了予定（確定日要確認）。板は1/22 13:00終了予定。', 'Dealer ends by Jan 21, 15:00 (exact date pending). Order book planned to end Jan 22, 13:00.',
+         '入金12/24 15:00停止。出金申請1/25 14:00、処理2/1 15:00、取扱2/3 13:00終了予定。', 'Deposits stopped Dec 24, 15:00. Withdrawal requests Jan 25, 14:00; processing Feb 1, 15:00; delisting Feb 3, 13:00.'),
+    ]
+    labels = ('業者・対象銘柄', '売買の停止と予定', '入出金・廃止予定') if ja else ('Operator and asset', 'Trading stops and plans', 'Transfers and delisting plans')
+    cells = [(href(r[2], r[0 if ja else 1]), escape(r[3 if ja else 4]), escape(r[5 if ja else 6])) for r in rows]
+    note = ('Zaifは新規出金先への出金受付を停止中と12/25告知で再掲しています。期限経過は実施確認ではなく、確認済み取扱集計からは停止予定時刻以降の方式を除外します。未処理資産の扱い・変更は最新の公式告知を確認してください。'
+            if ja else 'Zaif reiterated its pause on withdrawals to new destinations on Dec 25. A passed cutoff is not confirmation of completion; we exclude affected modes from documented access after the announced time pending review. Check official notices for residual assets and schedule changes.')
+    return (f'<section id="planned-delisting-2027"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'+table(labels,cells)
+            +f'<p>{escape(note)} {href("https://jvcea.or.jp/information/statistics-reports/20261225-001/", "JVCEAのZaif廃止告知" if ja else "JVCEA Zaif delisting notice")}</p></section>')
+
+
 def year_end_withdrawal_schedule(language):
     """A dated comparison of six official 2026–27 JPY service schedules (JST)."""
     ja = language == 'ja'
@@ -1105,6 +1136,7 @@ def japan_listing_report(registry, slugs, language):
              href('#listing-mode-summary', '現物方式別の銘柄数' if ja else 'Asset counts by spot mode') + ' · ' +
              href('#registered-operators', '業者別一覧・登録確認' if ja else 'Operator list and registration checks') + ' · ' +
              (href('#operator-notice-history', '過去の取引停止・終了発表' if ja else 'Historical service notices') + ' · ' if historical else '') +
+             href('#planned-delisting-2027', '2027年の取扱廃止予定・送金締切' if ja else '2027 delisting and transfer deadlines') + ' · ' +
              href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金6社比較' if ja else '2026–27 year-end JPY withdrawals: six exchanges') + ' · ' +
              href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#official-spot-fees', '国内4社の現物手数料比較' if ja else 'Spot fees at four operators'))
@@ -1116,7 +1148,7 @@ def japan_listing_report(registry, slugs, language):
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
               f'{table(operator_labels, providers)}{historical}'
-              f'<div id="listing-research-context">{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
+              f'<div id="listing-research-context">{planned_delisting_schedule(language)}{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
     result += crosslinks(language, (2, 1), '取扱を調べたら、次は価格の見方' if ja else 'Once you find a venue, read its prices')

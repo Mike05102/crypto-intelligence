@@ -75,7 +75,10 @@ RAKUTEN_SPOT = 'https://www.rakuten-wallet.co.jp/service/overview.html'
 RAKUTEN_DEALER = 'BTC ETH SOL XRP DOGE SHIB BCH ADA AVAX TRX XLM TON DOT POL'.split()
 ZAIF_ID = '1120101054642'
 ZAIF_SPOT = 'https://zaif.jp/terms_best_execution_policy?lang=ja'
-ZAIF_DEALER = set('BTC ETH SNPT SKEB ZPG ZPGAG ZPGPT JOC BORA XYM XEM FSCC CICC NCXC KAIA POL TRX COT MONA'.split())
+ZAIF_DELIST = 'https://corp.zaif.jp/info/20261225-1'
+ZAIF_DELIST_SYMBOLS = {'COT', 'MONA', 'XCP', 'SKEB'}
+ZAIF_DEALER_PAUSED = {'COT', 'MONA'}
+ZAIF_DEALER = set('BTC ETH SNPT SKEB ZPG ZPGAG ZPGPT JOC BORA XYM XEM FSCC CICC NCXC KAIA POL TRX'.split())
 # CMS:XEM and CMS:ETH are distinct products and cannot be mapped to native XEM or ETH.
 ZAIF_ORDER_BOOK = set('BTC ETH SNPT SKEB JOC BORA XYM XEM FSCC CICC NCXC KAIA POL TRX COT BCH MONA ZAIF XCP'.split())
 SBLOX_ID = '6010001188902'
@@ -97,6 +100,7 @@ BITTRADE_MODE_END = ('https://support.bittrade.co.jp/hc/ja/articles/639604365456
                      '%E8%B2%A9%E5%A3%B2%E6%89%80-JASMY-%E5%8F%96%E6%89%B1%E3%81%84'
                      '%E5%BB%83%E6%AD%A2%E3%81%AE%E3%81%8A%E7%9F%A5%E3%82%89%E3%81%9B')
 BITTRADE_ENDING = {'BAT': 'order_book', 'ASTR': 'order_book', 'COT': 'order_book', 'JASMY': 'dealer'}
+BITTRADE_DELIST = 'https://support.bittrade.co.jp/hc/ja/articles/65452597037849-2026-12-18-%E9%87%8D%E8%A6%81-COT-XYM%E3%81%AE%E5%8F%96%E6%89%B1%E5%BB%83%E6%AD%A2%E3%81%AB%E9%96%A2%E3%81%99%E3%82%8B%E3%81%8A%E7%9F%A5%E3%82%89%E3%81%9B'
 DIGIASSET_ID = '4010001193912'
 DIGIASSET_SPOT = 'https://www.digiasset.co.jp/'
 DIGIASSET_BTC = 'https://corp.digiasset.co.jp/news/20260526'
@@ -294,7 +298,10 @@ VENUE_NOTICES = (
       for symbol in RAKUTEN_DEALER),
     *({'symbol': symbol, 'operator_id': ZAIF_ID, 'state': 'spot_modes_listed',
        'modes': [mode for mode, market in (('dealer', ZAIF_DEALER), ('order_book', ZAIF_ORDER_BOOK)) if symbol in market],
-       'date': '2026-02-04', 'reviewed_at': '2026-12-03', 'source_url': ZAIF_SPOT}
+       'date': '2026-12-25' if symbol in ZAIF_DELIST_SYMBOLS else '2026-02-04',
+       'reviewed_at': '2026-12-27' if symbol in ZAIF_DELIST_SYMBOLS else '2026-12-03',
+       'source_url': ZAIF_DELIST if symbol in ZAIF_DELIST_SYMBOLS else ZAIF_SPOT,
+       **({'paused_modes':['dealer']} if symbol in ZAIF_DEALER_PAUSED else {})}
       for symbol in sorted(ZAIF_DEALER | ZAIF_ORDER_BOOK)),
     *({'symbol': symbol, 'operator_id': SBLOX_ID, 'state': 'spot_modes_listed',
        'modes': ['dealer'], 'date': None, 'reviewed_at': '2026-12-03', 'source_url': SBLOX_SPOT}
@@ -392,20 +399,40 @@ SPOT_CUTOFFS = {
 }
 
 
+# Future dates are announced cutoffs, not confirmation that a service ended.
+# After the announced cutoff conservative access counts drop the mode until
+# fresh evidence establishes its status again.
+PLANNED_MODE_ENDS = {
+    **{(ZAIF_ID, None, symbol): {'order_book': '2027-01-22T13:00:00+09:00'}
+       for symbol in ZAIF_DELIST_SYMBOLS},
+    (ZAIF_ID, None, 'SKEB'): {'dealer': '2027-01-21T15:00:00+09:00',
+                             'order_book': '2027-01-22T13:00:00+09:00'},
+    **{(BITTRADE_ID, None, symbol): {'dealer': '2027-01-20T15:00:00+09:00',
+                                    'order_book': '2027-01-20T15:00:00+09:00'}
+       for symbol in ('COT', 'XYM')},
+}
+
+
 def current_spot_notice(notice, now):
     key = notice['operator_id'], notice.get('service'), notice['symbol']
-    if 'modes' not in notice or key not in SPOT_CUTOFFS:
-        return dict(notice)
-    cutoff, source = SPOT_CUTOFFS[key]
-    row = dict(notice, scheduled_end=cutoff, schedule_source_url=source)
-    if notice['operator_id'] == BITTRADE_ID:
-        row['ending_modes'] = [BITTRADE_ENDING[notice['symbol']]]
-    if now >= datetime.fromisoformat(cutoff):
-        remaining = [mode for mode in row['modes'] if mode not in row.get('ending_modes', row['modes'])]
-        if remaining:
-            row['modes'] = remaining
-        else:
-            row.pop('modes')
-            row['state'] = 'cutoff_passed'
-            row['source_url'] = source
+    row = dict(notice)
+    if 'modes' not in row:
+        return row
+    if key in SPOT_CUTOFFS:
+        cutoff, source = SPOT_CUTOFFS[key]
+        row.update(scheduled_end=cutoff, schedule_source_url=source)
+        if notice['operator_id'] == BITTRADE_ID:
+            row['ending_modes'] = [BITTRADE_ENDING[notice['symbol']]]
+        if now >= datetime.fromisoformat(cutoff):
+            remaining = [mode for mode in row['modes'] if mode not in row.get('ending_modes', row['modes'])]
+            if remaining: row['modes'] = remaining
+            else: row.pop('modes'); row.update(state='cutoff_passed',source_url=source)
+    if key in PLANNED_MODE_ENDS:
+        source = ZAIF_DELIST if notice['operator_id'] == ZAIF_ID else BITTRADE_DELIST
+        schedule = PLANNED_MODE_ENDS[key]
+        row.update(planned_mode_ends=schedule, planned_mode_source_url=source)
+        if 'modes' in row:
+            remaining = [mode for mode in row['modes'] if mode not in schedule or now < datetime.fromisoformat(schedule[mode])]
+            if remaining: row['modes'] = remaining
+            else: row.pop('modes'); row.update(state='cutoff_passed',source_url=source)
     return row

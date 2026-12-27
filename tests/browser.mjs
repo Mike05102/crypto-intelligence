@@ -712,6 +712,12 @@ try {
     assert(await compare.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     const lookup = page.locator('#listing-query');
     await lookup.waitFor();
+    const delist=page.locator('#planned-delisting-2027');
+    assert.equal(await delist.locator('tbody tr').count(),5);
+    assert.equal(await delist.locator('a[href="https://corp.zaif.jp/info/20261225-1"]').count(),4);
+    assert.equal(await delist.locator('a[href*="65452597037849"]').count(),1);
+    assert(await page.locator('a[href="#planned-delisting-2027"]').count());
+    assert(await delist.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     const holiday=page.locator('#year-end-withdrawals-2026');
     assert.equal(await holiday.locator('tbody tr').count(),6);
     assert.equal(await holiday.locator('a[href="https://corp.zaif.jp/info/-new-year-schedule-2026-2027"]').count(),1);

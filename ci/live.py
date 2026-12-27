@@ -26,7 +26,7 @@ from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -309,6 +309,8 @@ def verify(revision):
             if (f'href="{LISTING_CSV}" download' not in page
                     or evidence.get('distribution',{}).get('contentUrl')!=ORIGIN+LISTING_CSV):
                 raise ValueError(f'Missing documented spot-access CSV or Dataset on {route}')
+        if route in JAPAN_LISTING_PAGES.values() and planned_delisting_schedule(language) not in page:
+            raise ValueError(f"Announced delisting and transfer schedule missing or different on {route}")
         if route in JAPAN_LISTING_PAGES.values() and year_end_withdrawal_schedule(language) not in page:
             raise ValueError(f'Published dated withdrawal comparison differs from verified editorial evidence on {route}')
         if route in GUIDE_ROUTES:
