@@ -547,6 +547,30 @@ def saved_news_snapshot(index):
             'checked_at':index.get('checked_at'),'index':index or None}
 
 
+NEWS_RECEIPT_LIMIT=256*1024
+NEWS_RECEIPT_FIELDS=('version','checked_at','sources','edition','publication','editorial_health','news_health','run','last_scheduled','quantum')
+
+def news_saved_projection(saved):
+    """News-only fallback in the existing market payload, never price inputs."""
+    unavailable={'version':1,'state':'unavailable','checked_at':None,'index':None}
+    index=saved.get('index') if isinstance(saved,dict) else None
+    if (not isinstance(index,dict) or saved.get('version')!=1 or saved.get('state')!='saved_observation'
+            or index.get('version')!=1 or saved.get('checked_at')!=index.get('checked_at')
+            or not isinstance(index.get('sources'),dict) or not isinstance(index.get('edition'),list)):
+        return unavailable
+    try:
+        checked=datetime.fromisoformat(index['checked_at'])
+        if checked.tzinfo is None:return unavailable
+    except (KeyError,ValueError,TypeError):return unavailable
+    projected={key:index[key] for key in NEWS_RECEIPT_FIELDS if key in index}
+    # The dashboard exposes at most the latest 12 scheduled records.
+    if isinstance(index.get('scheduled_history'),list):
+        projected['scheduled_history']=index['scheduled_history'][-12:]
+    result=saved_news_snapshot(projected)
+    if len(json.dumps(result,ensure_ascii=False,separators=(',',':')).encode())>NEWS_RECEIPT_LIMIT:
+        return unavailable
+    return result
+
 def metadata(output, registry=None, *, market=None):
     origin = os.getenv('CI_SITE_ORIGIN', '')
     publisher = os.getenv('CI_ADSENSE_PUBLISHER', '')

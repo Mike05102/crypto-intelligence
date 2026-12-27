@@ -52,6 +52,21 @@ class Metadata(unittest.TestCase):
             self.assertIn('架空例' if language == 'ja' else 'Hypothetical example', section)
             self.assertNotIn('href="' + guide + '"', market_basics(language, ()))
 
+    def test_embedded_news_only_receipt_keeps_clock_and_diagnostics(self):
+        from ci.site import saved_news_snapshot,news_saved_projection
+        raw=dict(version=1,checked_at='2026-12-27T12:41:22+00:00',sources={'feed':{'status':'observed'}},
+                 edition=[],quantum={'assets':{}},scheduled_history=[{'run_id':str(i)} for i in range(15)],
+                 market={'price':{'BTC':1}},post_material={'example':1})
+        saved=saved_news_snapshot(raw);projection=news_saved_projection(saved)
+        self.assertEqual(projection['checked_at'],raw['checked_at'])
+        self.assertEqual(projection['index']['sources'],raw['sources'])
+        self.assertEqual(projection['index']['edition'],raw['edition'])
+        self.assertEqual(projection['index']['scheduled_history'],raw['scheduled_history'][-12:])
+        self.assertNotIn('market',projection['index'])
+        self.assertNotIn('post_material',projection['index'])
+        self.assertEqual(news_saved_projection(dict(saved,checked_at='different'))['state'],'unavailable')
+        too_big=dict(raw,sources={'large':{'item':'x'*300000}})
+        self.assertEqual(news_saved_projection(saved_news_snapshot(too_big))['state'],'unavailable')
     def test_saved_news_snapshot_preserves_original_checked_at(self):
         from ci.site import saved_news_snapshot
         raw={'version':1,'checked_at':'2026-12-27T12:41:22.429800+00:00','sources':{'feed':{'status':'observed'}},'edition':[]}

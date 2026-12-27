@@ -49,10 +49,10 @@ const active=createPageRequestScope(async(address,options)=>{
   calls.push(address);assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-cache');
   return address.includes('format=index')?new Response(null,{status:503}):json(saved);
 });
-assert.deepEqual(await readOfficialIndex(active,active.capture(),undefined,now),{data:index,saved:true});
-assert.deepEqual(calls,['/news/?format=index','/news-index-saved.json']);
+assert.deepEqual(await readOfficialIndex(active,active.capture(),undefined,saved,now),{data:index,saved:true});
+assert.deepEqual(calls,['/news/?format=index']);
 calls=[];
-assert.deepEqual(await readOfficialIndex(active,active.capture(),index,now),{data:index,saved:true});
+assert.deepEqual(await readOfficialIndex(active,active.capture(),index,saved,now),{data:index,saved:true});
 assert.deepEqual(calls,['/news/?format=index']);
 let release,aborted=false;
 const abandoned=createPageRequestScope((address,options)=>{
@@ -63,16 +63,16 @@ const abandoned=createPageRequestScope((address,options)=>{
   });
 });
 calls=[];
-const token=abandoned.capture(),request=readOfficialIndex(abandoned,token,undefined,now);
+const token=abandoned.capture(),request=readOfficialIndex(abandoned,token,undefined,saved,now);
 abandoned.leave();assert(aborted);assert.equal(abandoned.capture(),null);
 assert(abandoned.restore());const next=abandoned.capture();assert.notEqual(next,token);
 release();assert.equal(await request,null);assert.deepEqual(calls,['/news/?format=index']);
 assert.equal(await abandoned.read('/news-index-saved.json',5000,token),null);
 assert.deepEqual(calls,['/news/?format=index']);
 const observed=createPageRequestScope(async()=>json(index,{'X-CI-News-Checked':check}));
-assert.deepEqual(await readOfficialIndex(observed,observed.capture(),undefined,now),{data:index,saved:false});
+assert.deepEqual(await readOfficialIndex(observed,observed.capture(),undefined,saved,now),{data:index,saved:false});
 const mismatch=createPageRequestScope(async(address)=>address.includes('format=index')?json(index,{'X-CI-News-Checked':'bad'}):json({...saved,checked_at:'bad'}));
-assert.equal(await readOfficialIndex(mismatch,mismatch.capture(),undefined,now),null);
+assert.equal(await readOfficialIndex(mismatch,mismatch.capture(),undefined,{...saved,checked_at:"bad"},now),null);
 console.log('News receipt navigation scope: active fallback, retained source, abort and generation isolation verified.');
 
 }

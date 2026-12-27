@@ -1435,15 +1435,17 @@ try {
         quotes:{USD:{price:1, percent_change_24h:3 - i, percentage_change_24h:3 - i}}, name:symbol,
       }]));
       let state = 'schedule';
-      await page.route('**/market.json', route => route.fulfill({json:{...market,
+      const savedFixture={version:1,state:'saved_observation',checked_at:expired,index:{version:1,checked_at:expired,sources:{},edition:[],
+        last_scheduled:{trigger:'schedule',run_id:'1431',checked_at:expired,retrieved:['FSA']}}};
+      await page.route('**/market.json', route => route.fulfill({json:{...market,saved_news_receipt:savedFixture,
         ticker_slugs:slugs, refresh:{...market.refresh, trigger:state},
         latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
       }}));
       const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
       const postsIndex = newsIndex.replace('official-news.json', 'market-posts.json');
       await page.route('**/news/?format=index', route => route.fulfill({status:503,json:{}}));
-      const savedFixture={version:1,state:'saved_observation',checked_at:expired,index:{version:1,checked_at:expired,sources:{},edition:[]}};
-      await page.route('**/news-index-saved.json',route=>route.fulfill({json:savedFixture}));
+      let obsoleteSavedRequests=0;
+      await page.route('**/news-index-saved.json',route=>{obsoleteSavedRequests++;return route.abort();});
       // WebKit can consume an early preload before request routing sees the fetch.
       await page.addInitScript(({address, payload}) => {
         const fixture = new URL(location.href).searchParams.get('ci_gainer_fixture');
@@ -1486,11 +1488,15 @@ try {
         assert.equal(await page.locator('#gainers-list > *').count(), 3);
         assert(await page.locator('#gainers-list').evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3));
       }
+      await page.goto(new URL('/#about/monitoring',base).href);
+      await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1431"]').waitFor();
+      assert.equal(obsoleteSavedRequests,0);
       await page.unroute('**/market.json');
       await page.goto(new URL('/#news',base).href);
       await page.waitForFunction(()=>/配信元情報を取得できません|最新確認に失敗|更新が遅れています/.test(document.querySelector('#news-status')?.textContent??''));
       assert(await page.locator('#news-status').isVisible());
       await page.unroute('**/news/?format=index');
+      assert.equal(obsoleteSavedRequests,0);
       await page.unroute('**/news-index-saved.json');
       await page.unroute('https://api.alternative.me/**');
       const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},

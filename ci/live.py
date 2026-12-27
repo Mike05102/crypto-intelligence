@@ -1,5 +1,6 @@
 """Check the connected Pages production revision, index routes and data."""
 import csv
+import gzip
 import io
 import json
 import re
@@ -42,7 +43,7 @@ from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as refer
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer, operator_breadth_report, multi_asset_compare, multi_asset_evidence, multi_asset_coverage_plan)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
-                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback, saved_cap_ranking)
+                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback, saved_cap_ranking, news_saved_projection)
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -475,6 +476,14 @@ def verify(revision):
         saved_body=response.read(512*1024+1)
     if len(saved_body)>512*1024:raise ValueError('Saved news receipt exceeds its data budget')
     saved=json.loads(saved_body)
+    projection=news_saved_projection(saved)
+    if market.get('saved_news_receipt')!=projection:
+        raise ValueError('Embedded news-only receipt differs from the same saved build observation')
+    def compact_bytes(data):
+        return json.dumps(data,ensure_ascii=False,separators=(',',':')).encode()
+    full_bytes=compact_bytes(market);base_bytes=compact_bytes({key:value for key,value in market.items() if key!='saved_news_receipt'})
+    print('Embedded saved news receipt bytes:',len(compact_bytes(projection)),
+          'market raw delta',len(full_bytes)-len(base_bytes),'gzip delta',len(gzip.compress(full_bytes,mtime=0))-len(gzip.compress(base_bytes,mtime=0)))
     if saved.get('version')!=1 or saved.get('state') not in ('saved_observation','unavailable'):
         raise ValueError('Invalid saved news receipt state')
     if saved['state']=='saved_observation':

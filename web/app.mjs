@@ -962,7 +962,7 @@ function render(market, openingTickers, initialDirect) {
     const generation=newsPageScope.capture();
     if (generation===null || officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
     officialIndexAttemptedAt = Date.now();
-    officialIndexRequest = readOfficialIndex(newsPageScope,generation,officialIndex).then(result => {
+    officialIndexRequest = readOfficialIndex(newsPageScope,generation,officialIndex,market.saved_news_receipt).then(result => {
       if (!newsPageScope.isActive(generation)) return;
       if (!result) throw Error('News index unavailable');
       const {data,saved}=result;

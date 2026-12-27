@@ -25,7 +25,7 @@ from ci.sources import SOL_TURNOVER, SPECTRUM_LIVE, TON_NATIVE_IDENTITY
 from ci.registry_log import append as append_registry, notes as registry_notes, read as read_registry
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.signals import analyze
-from ci.site import metadata
+from ci.site import metadata,news_saved_projection
 from ci.sol_turnover import append as append_sol_turnover, read as read_sol_turnover
 from ci.turnover import append as append_turnover, coverage as turnover_coverage, read as read_turnover, write as write_turnover
 
@@ -197,11 +197,15 @@ def main():
         series['rows'] = [{key: row[key] for key in ('day', 'fx_day', 'end', 'close')} for row in series['rows']]
     market['asset_search_names'] = asset_search_names(market['registry'])
     market['aligned_return_periods'] = period_payload(market)
+    shutil.copytree('web', output, dirs_exist_ok=True)
+    guide_slugs = metadata(output, market['registry'], market=market)
+    # Reuse the exact already-fetched saved news file; no second source query.
+    # Attach only the presentation fallback after all market/research work.
+    saved_path=output/'news-index-saved.json'
+    market['saved_news_receipt']=news_saved_projection(json.loads(saved_path.read_text(encoding='utf-8')) if saved_path.is_file() else {})
     payload = json.dumps(market, ensure_ascii=False, allow_nan=False, default=serialize, separators=(',', ':'))
     if len(payload.encode()) > 8 * 1024 * 1024:
         raise SystemExit('Market snapshot exceeds the configured artifact budget')
-    shutil.copytree('web', output, dirs_exist_ok=True)
-    guide_slugs = metadata(output, market['registry'], market=market)
     write_compact_portraits(output, guide_slugs)
     revision = os.getenv('CF_PAGES_COMMIT_SHA') or os.getenv('GITHUB_SHA', '')
     if revision and not re.fullmatch(r'[0-9a-f]{40}', revision):
