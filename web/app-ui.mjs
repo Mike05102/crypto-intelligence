@@ -1,7 +1,8 @@
 import {normalizeLegacyHome} from './canonical-home.mjs';
 const canonical=normalizeLegacyHome(location.href,document.documentElement.lang);
 export const url=canonical.url;
-if(canonical.crossRoute)location.replace(url.href);
+export const canonicalRedirectPending=canonical.crossRoute;
+if(canonicalRedirectPending)location.replace(url.href);
 else if(canonical.changed)window.history.replaceState(window.history.state,'',url);
 export const english=canonical.language==='en';
 export const t = (ja, en) => english ? en : ja;

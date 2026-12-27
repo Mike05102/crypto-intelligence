@@ -1,7 +1,7 @@
 import {rankGainers, renderGainers} from './market-gainers.mjs';
 import {homeRoute, openingEligible, openingFeed, openingNames} from './home-feed.mjs';
 import {portraitRenderer} from './portraits.mjs';
-import {$, t, node, link, date} from './app-ui.mjs';
+import {$, t, node, link, date, canonicalRedirectPending} from './app-ui.mjs';
 
 export const makePortrait = portraitRenderer(node, t);
 let gainerMotion;
@@ -20,9 +20,9 @@ export function showGainers(ranked, loading, names) {
   });
 }
 
-if (homeRoute()) showGainers([], true);
+if (!canonicalRedirectPending && homeRoute()) showGainers([], true);
 const opening = openingFeed.then(async ({tickers, names, direct}) => {
-  if (homeRoute() && Object.keys(tickers).length) {
+  if (!canonicalRedirectPending && homeRoute() && Object.keys(tickers).length) {
     showGainers(rankGainers(tickers, openingEligible), false, names);
   }
   if (direct) {
@@ -38,7 +38,7 @@ const opening = openingFeed.then(async ({tickers, names, direct}) => {
   return {tickers, direct};
 });
 
-export const initialMarket = opening.then(async ({tickers, direct}) => {
+export const initialMarket = canonicalRedirectPending ? Promise.resolve(null) : opening.then(async ({tickers, direct}) => {
   const response = await fetch(new URL('market.json', import.meta.url), {priority:homeRoute() ? 'low' : 'auto'});
   if (!response.ok) throw Error(response.status);
   return {market:await response.json(), tickers, direct};
@@ -49,7 +49,7 @@ initialMarket.catch(() => {});
 const dashboardReady = document.readyState === 'loading'
   ? new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}))
   : Promise.resolve();
-Promise.all([opening, dashboardReady]).then(() => import('./app.mjs')).catch(() => {
+if (!canonicalRedirectPending) Promise.all([opening, dashboardReady]).then(() => import('./app.mjs')).catch(() => {
   $('load').classList.add('load-error');
   $('load').textContent = t('市場画面を読み込めませんでした。', 'The market dashboard could not be loaded.');
 });

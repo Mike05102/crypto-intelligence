@@ -46,3 +46,29 @@ for(const [path,docLang,result,lang,cross] of [
   assert.equal(normalized.language,lang);
   assert.equal(normalized.crossRoute,cross);
 }
+
+// Execute the actual bootstrap import graph under a cross-language legacy URL.
+// A redirecting document must never start feed/market requests or initialize
+// the obsolete dashboard, even when a feed configuration is present.
+const originalFetch=globalThis.fetch;
+const redirectCalls=[],bootFetches=[],bootNodes=[];
+globalThis.location={href:legacyOrigin+'/?lang=en&utm_source=x#home',hash:'#home',replace:href=>redirectCalls.push(href)};
+globalThis.document={documentElement:{lang:'ja'},readyState:'complete',getElementById:id=>{
+  bootNodes.push(id);
+  assert.equal(id,'home-feed-config','Old document initialized dashboard');
+  return {textContent:JSON.stringify({feed:'https://fixture.invalid/market-posts.json',eligible:['BTC'],slugs:{BTC:'bitcoin'}})};
+}};
+globalThis.fetch=async input=>{bootFetches.push(String(input));throw Error('Redirecting documents must not fetch');};
+try {
+  const {initialMarket}=await import('../web/home-opening.mjs');
+  assert.equal(await initialMarket,null);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(redirectCalls,[legacyOrigin+'/en/?utm_source=x#home']);
+  assert.deepEqual(bootFetches,[]);
+  assert.deepEqual(bootNodes,['home-feed-config']);
+} finally {
+  globalThis.fetch=originalFetch;
+  delete globalThis.location;
+  delete globalThis.document;
+}
+console.log('Legacy cross-language navigation stops old-document market and news bootstrap before any network request.');

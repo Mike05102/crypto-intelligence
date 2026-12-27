@@ -82,16 +82,29 @@ try {
     await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
     assert.equal(await page.locator('#saved-market-prices').count(),0);
     if(viewport.width===390){
-      // A saved EN preference must not alter the explicit Japanese canonical.
-      await page.evaluate(()=>localStorage.setItem('ci-language','en'));
-      await page.goto(new URL('/?lang=ja&utm_source=legacy-test#home',entry).href);
-      await page.waitForURL(value=>value.pathname==='/'&&!value.searchParams.has('lang')&&value.searchParams.get('utm_source')==='legacy-test');
-      assert.equal(await page.locator('html').getAttribute('lang'),'ja');
-      await page.goto(new URL('/?lang=en&utm_source=legacy-test#home',entry).href);
-      await page.waitForURL(value=>value.pathname==='/en/'&&!value.searchParams.has('lang')&&value.searchParams.get('utm_source')==='legacy-test');
-      assert.equal(await page.locator('html').getAttribute('lang'),'en');
-      await page.goto(entry.href);
-      await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
+      // Exercise the old URLs in a separate guarded browser. Do not navigate
+      // away from a real page while its market/news requests are still pending.
+      const legacy=await newQaPage(browser,{viewport,isMobile:true,hasTouch:true},entry.href);
+      const legacyErrors=[];
+      legacy.on('pageerror',error=>legacyErrors.push(error.message));
+      await legacy.addInitScript(()=>{
+        localStorage.setItem('ci-language','en');
+        window.__ciLegacyMarketSettled=false;
+        document.addEventListener('ci-market-observations',()=>{window.__ciLegacyMarketSettled=true;});
+      });
+      try {
+        async function visitLegacy(address,pathname,language){
+          await legacy.goto(new URL(address,entry).href);
+          await legacy.waitForURL(value=>value.pathname===pathname&&!value.searchParams.has('lang')&&value.searchParams.get('utm_source')==='legacy-test');
+          assert.equal(await legacy.locator('html').getAttribute('lang'),language);
+          await legacy.waitForSelector('#market-table table[data-order="cap"] tbody tr');
+          await legacy.waitForFunction(()=>window.__ciLegacyMarketSettled===true);
+          await legacy.waitForLoadState('networkidle');
+        }
+        await visitLegacy('/?lang=ja&utm_source=legacy-test#home','/','ja');
+        await visitLegacy('/?lang=en&utm_source=legacy-test#home','/en/','en');
+        assert.deepEqual(legacyErrors,[]);
+      } finally { await legacy.close(); }
       assert.equal(await page.locator('html').getAttribute('lang'),'ja');
     }
 

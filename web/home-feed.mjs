@@ -1,5 +1,6 @@
 import {GAINER_PORTRAIT_SIZES, gainerPortraitSrcset, hourlyPostTickers, rankGainers,
   requestDirectTickers} from './market-gainers.mjs';
+import {canonicalRedirectPending} from './app-ui.mjs';
 
 export function homeRoute() {
   return !/^#(?:directory|signals|profiles|news|about)(?:\/|$)/.test(location.hash);
@@ -42,7 +43,7 @@ async function readPosts() {
 }
 
 async function openFeed() {
-  if (!homeRoute() || !config.feed) return {tickers:{}, names:openingNames, direct:null};
+  if (canonicalRedirectPending || !homeRoute() || !config.feed) return {tickers:{}, names:openingNames, direct:null};
   const posts = await readPosts();
   const tickers = posts?.tickers ?? {};
   const names = posts?.names ?? openingNames;
