@@ -545,3 +545,6 @@
 #return-compare-controls:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:center; gap:.45rem; }
 #return-compare-controls select { width:100%; min-width:0; box-sizing:border-box; min-height:44px; padding:.45rem; font:inherit; font-size:16px; }
 #return-compare-controls [data-return-pick-status] { grid-column:1/-1; margin:.25rem 0; }
+
+#observed:not([hidden]) { display:flex; flex-wrap:wrap; gap:.2rem .7rem; align-items:center; }
+#observed [data-freshness-clock] { overflow-wrap:anywhere; }

@@ -152,6 +152,15 @@ try {
       if (!response.ok) throw new Error('Unable to read the market snapshot');
       return response.json();
     });
+    const freshness=page.locator('#observed');
+    if(market.refresh?.recorded_at&&Date.parse(market.refresh.recorded_at)<=Date.now())await freshness.waitFor({state:'visible'});
+    if(await freshness.isVisible()){
+      const clocks=await freshness.locator('[data-freshness-clock]').evaluateAll(rows=>rows.map(row=>({name:row.dataset.freshnessClock,time:row.querySelector('time')?.dateTime})));
+      assert.deepEqual(clocks.map(row=>row.name),['price','news','analysis']);
+      for(const row of clocks)if(row.time)assert(Number.isFinite(Date.parse(row.time))&&Date.parse(row.time)<=Date.now());
+      if(market.refresh?.recorded_at&&Date.parse(market.refresh.recorded_at)<=Date.now())assert.equal(Date.parse(clocks.find(r=>r.name==='analysis').time),Date.parse(market.refresh.recorded_at));
+      assert(await freshness.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
     const breadthCoverage = page.locator('#breadth-coverage');
     if (await breadthCoverage.count()) {
       const measured = Number(await breadthCoverage.getAttribute('data-measured'));

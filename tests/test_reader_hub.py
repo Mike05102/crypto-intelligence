@@ -28,7 +28,8 @@ class ReaderHubTests(unittest.TestCase):
         price=built-timedelta(minutes=5)
         news=built-timedelta(minutes=25)
         assets=['BTC']+[f'S{i}' for i in range(10)]
-        market=dict(built_at=built.isoformat(),registry=dict(venue_notices=[
+        analysis=built-timedelta(hours=3)
+        market=dict(built_at=built.isoformat(),refresh=dict(recorded_at=analysis.isoformat(),slot='v2:test/0',run_id='123'),registry=dict(venue_notices=[
             dict(symbol=s,state='spot_modes_listed',modes=['dealer'],retail_account_source_url='https://example.com/')
             for s in assets]),latest_tickers={s:dict(source_url=MARKET_TICKERS,time=price.isoformat(),
                 retrieved_at=(built-timedelta(minutes=1)).isoformat(),change_24h=.01,value=100)
@@ -39,6 +40,8 @@ class ReaderHubTests(unittest.TestCase):
             self.assertIn('data-observation="btc-price"',html)
             self.assertIn('data-observation="breadth"',html)
             self.assertIn('data-observation="news"',html)
+            self.assertIn('data-observation="analysis"',html)
+            self.assertIn(f'datetime="{analysis.isoformat()}"',html)
             self.assertIn('11/11',html)
             self.assertIn(f'datetime="{price.isoformat()}"',html)
             self.assertIn(f'datetime="{news.isoformat()}"',html)

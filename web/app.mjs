@@ -1,3 +1,4 @@
+import {newestVerified, renderFreshnessTimes} from './market-freshness.mjs';
 import {coverageReason} from './market-data.mjs';
 import {updateCoinlore} from './coinlore-view.mjs';
 import {compareIndices} from './compare.mjs';
@@ -146,21 +147,12 @@ function render(market, openingTickers, initialDirect) {
   });
   function updateMarketFreshness() {
     const now = Date.now();
-    const newest = values => Math.max(0, ...values.map(value => Date.parse(value)).filter(time => time <= now));
-    const price = newest([...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
-      ...Object.values(hourlyTickers()).filter(ticker => ticker.value > 0), ...Object.values(directTickers)].map(row => row.time));
+    const price = newestVerified([...Object.values(market.indicative_usd ?? {}), ...Object.values(liveMarket?.price ?? {}),
+      ...Object.values(hourlyTickers()).filter(ticker => ticker.value > 0), ...Object.values(directTickers)].map(row => row.time),now);
     const feeds = Object.values(officialIndex?.sources ?? {});
-    const news = newest(feeds.map(feed => feed.last_success));
-    const analysis = newest([market.refresh?.recorded_at]);
-    const latest = Math.max(price, news, analysis);
-    const stamp = $('observed');
-    stamp.hidden = !latest;
-    if (latest) {
-      stamp.dateTime = new Date(latest).toISOString();
-      stamp.textContent = t('最終更新 ', 'Last update ') + freshnessClock.format(latest) + ' JST';
-      stamp.title = t('価格観測・ニュース取得・分析更新のうち最も新しい実績',
-        'Latest of a price observation, a successful news retrieval, or an analysis refresh');
-    }
+    const news = newestVerified(feeds.map(feed => feed.last_success),now);
+    const analysis = newestVerified([market.refresh?.recorded_at],now);
+    renderFreshnessTimes($('observed'),{price,news,analysis},t('ja','en')==='ja',freshnessClock);
     const alerts = [];
     if (!price || now - price > 3600000) alerts.push(price ? t('価格更新が遅れています', 'Price updates delayed') : t('価格の更新時刻は未確認', 'Price update time unverified'));
     if (officialNewsDelayed(now)) {

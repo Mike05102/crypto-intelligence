@@ -39,6 +39,14 @@ def summary(market, index, language):
                          f'{timestamp(index["checked_at"],language)}</li>')
     except (KeyError,ValueError,TypeError,AttributeError):
         pass
+    try:
+        refreshed=market.get('refresh') or {}
+        recorded=datetime.fromisoformat(refreshed['recorded_at'])
+        if recorded.tzinfo is not None and recorded <= built and refreshed.get('slot') and refreshed.get('run_id'):
+            items.append(f'<li data-observation="analysis">{href(base+"price-move-research/","分析実行記録" if ja else "Recorded research refresh")} '
+                         f'{timestamp(refreshed["recorded_at"],language)}</li>')
+    except (KeyError,ValueError,TypeError,AttributeError):
+        pass
     if not items:
         return ''
     label = '保存時点の観測（現在値・発表時刻とは別）' if ja else 'Saved observations (not current prices or publication times)'

@@ -27,3 +27,8 @@ assert.equal(newsAvailability(index, false, now), 'current');
 assert.equal(newsAvailability(index, false, now + 7200000), 'delayed');
 assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:0}}, false, now), 'unavailable');
 assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:7}}, false, now), 'partial');
+
+const {newestVerified}=await import('../web/market-freshness.mjs');
+const clock=Date.parse('2026-12-27T00:00:00Z');
+assert.equal(newestVerified(['2026-12-26T23:40:00Z','invalid','2026-12-27T00:10:00Z',null,'2026-12-26T23:55:00Z'],clock),Date.parse('2026-12-26T23:55:00Z'));
+assert.equal(newestVerified([null,'invalid','2026-12-27T00:10:00Z'],clock),0);
