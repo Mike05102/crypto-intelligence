@@ -303,6 +303,35 @@ try {
     const shareCount=Number(await secondary.locator('#coinlore-cap-share').getAttribute('data-cap-share-count'));
     assert(shareCount>=0&&shareCount<=measuredSecondary);
     assert.equal(await secondary.locator('[data-volume-cap-ratio]').count(),measuredSecondary);
+    const staleness=secondary.locator('[data-coinlore-freshness]');
+    assert(await staleness.isVisible());
+    assert(await staleness.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(viewport.width===390){
+      const states=await secondary.evaluate(async original=>{
+        const {updateCoinlore}=await import('/coinlore-view.mjs');
+        const host=original.cloneNode(true),label=()=>host.querySelector('[data-coinlore-freshness]');
+        const now=Date.parse('2026-12-27T23:36:00Z');
+        host.dataset.syncedAt='2026-12-27T22:24:01Z';host.dataset.retrievedAt='2026-12-27T22:24:59Z';
+        const preserved=host.querySelector('#coinlore-table').textContent;
+        updateCoinlore(host,null,{},true,now);
+        const stale={state:label().dataset.coinloreFreshness,text:label().textContent,preserved:host.querySelector('#coinlore-table').textContent===preserved};
+        const [symbol,identity]=Object.entries(JSON.parse(host.dataset.identities))[0];
+        const [id,nameid,name,kind,canonical_contract]=identity;
+        // Synthetic detached-node quote fixture; never displayed to a site visitor.
+        const fresh={version:1,state:'observed',source_url:host.dataset.sourceUrl,synced_at:'2026-12-27T23:11:02Z',retrieved_at:'2026-12-27T23:11:41Z',observations:{[symbol]:{id,nameid,name,kind,canonical_contract,amount_usd:100,cap_usd:1000,volume_usd_24h:100}}};
+        updateCoinlore(host,fresh,{},false,now);
+        const recovered={state:label().dataset.coinloreFreshness,text:label().textContent,sync:host.dataset.syncedAt,receipt:host.dataset.retrievedAt,rows:host.querySelectorAll('#coinlore-table tbody tr').length};
+        const previous=host.querySelector('#coinlore-table').textContent;
+        updateCoinlore(host,{...fresh,synced_at:'2026-12-27T23:37:00Z',retrieved_at:'2026-12-27T23:38:00Z'}, {},false,now);
+        const rejected={sync:host.dataset.syncedAt,preserved:host.querySelector('#coinlore-table').textContent===previous};
+        host.dataset.retrievedAt='';updateCoinlore(host,null,{},false,now);
+        return {stale,recovered,rejected,invalid:label().dataset.coinloreFreshness};
+      });
+      assert.equal(states.stale.state,'stale');assert.match(states.stale.text,/1時間超/);assert(states.stale.preserved);
+      assert.equal(states.recovered.state,'within-window');assert.match(states.recovered.text,/24 minutes ago/);
+      assert.equal(states.recovered.sync,'2026-12-27T23:11:02Z');assert.equal(states.recovered.receipt,'2026-12-27T23:11:41Z');assert.equal(states.recovered.rows,1);
+      assert.equal(states.rejected.sync,states.recovered.sync);assert(states.rejected.preserved);assert.equal(states.invalid,'unverified');
+    }
     if (measuredSecondary) {
       await secondary.locator('#coinlore-details summary').click();
       assert(await secondary.locator('#coinlore-table').isVisible());

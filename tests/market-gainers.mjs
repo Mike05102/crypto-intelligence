@@ -83,6 +83,19 @@ assert.equal(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:4
 assert(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:59:00Z',retrieved_at:syncedAt},Date.parse(syncedAt)));
 console.log('Independent market reference identity and time gates verified');
 
+// Actual 08:36 JST scenario: old static build vs the later hourly receipt.
+const {coinloreFreshness,renderCoinloreFreshness}=await import('../web/coinlore-view.mjs');
+const scenarioNow=Date.parse('2026-12-27T23:36:00Z');
+assert.deepEqual(coinloreFreshness('2026-12-27T22:24:01Z','2026-12-27T22:24:59Z',scenarioNow),{state:'stale',ageMinutes:71});
+assert.deepEqual(coinloreFreshness('2026-12-27T23:11:02Z','2026-12-27T23:11:41Z',scenarioNow),{state:'within-window',ageMinutes:24});
+assert.equal(coinloreFreshness('2026-12-27T22:36:00Z','2026-12-27T22:36:00Z',scenarioNow).state,'within-window');
+assert.equal(coinloreFreshness('2026-12-27T22:35:59Z','2026-12-27T22:36:00Z',scenarioNow).state,'stale');
+for(const [synced,received] of [[null,null],['bad','bad'],['2026-12-27T23:37:00Z','2026-12-27T23:38:00Z'],['2026-12-27T23:30:00Z','2026-12-27T23:29:00Z'],['2026-12-27T21:00:00Z','2026-12-27T23:30:00Z']])assert.equal(coinloreFreshness(synced,received,scenarioNow).state,'unverified');
+const label={dataset:{}};const savedHost={dataset:{syncedAt:'2026-12-27T22:24:01Z',retrievedAt:'2026-12-27T22:24:59Z'},querySelector:()=>label};
+renderCoinloreFreshness(savedHost,true,scenarioNow);assert.equal(label.dataset.coinloreFreshness,'stale');assert.match(label.textContent,/1時間超/);
+savedHost.dataset={syncedAt:'2026-12-27T23:11:02Z',retrievedAt:'2026-12-27T23:11:41Z'};renderCoinloreFreshness(savedHost,false,scenarioNow);assert.equal(label.dataset.coinloreFreshness,'within-window');assert.match(label.textContent,/24 minutes ago/);
+console.log('CoinLore saved quote age, valid recovery, future and missing receipts verified');
+
 const {turnoverRatio,ratioText,turnoverSummary,capShareSummary}=await import('../web/coinlore-view.mjs');
 assert.equal(turnoverRatio({cap_usd:100,volume_usd_24h:10}),.1);
 assert.equal(turnoverRatio({cap_usd:100,volume_usd_24h:0}),0);

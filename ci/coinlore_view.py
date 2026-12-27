@@ -146,7 +146,7 @@ def render(market,index,language):
                                       for symbol in reviewed},ensure_ascii=False,separators=(',', ':')),quote=True)
     synced_marker = escape(source['synced_at'] if source else '',quote=True)
     header=(f'<section id="coinlore-comparison" aria-labelledby="coinlore-title" data-identities="{identity_map}" '
-            f'data-source-url="{escape(PRICE_URL,quote=True)}" data-synced-at="{synced_marker}"><h3 id="coinlore-title">{heading}</h3>'
+            f'data-source-url="{escape(PRICE_URL,quote=True)}" data-synced-at="{synced_marker}" data-retrieved-at="{escape(source["retrieved_at"],quote=True)}"><h3 id="coinlore-title">{heading}</h3>'
             f'<p id="coinlore-coverage" data-eligible="{len(eligible)}" data-reviewed="{len(reviewed)}" data-observed="{len(rows)}" class="market-meta">{escape(status)}</p>'
             f'<p id="coinlore-turnover-summary" data-ratio-count="{n_ratio}" class="market-meta">{escape(ratio_summary)}</p>'
             f'<p class="market-meta">{href(CREDIT,"Data provided by CoinLore")} · {href(DOCS,"API・利用条件" if ja else "API and terms")}</p>')
@@ -178,5 +178,7 @@ def render(market,index,language):
            +''.join(f'<th scope="col">{escape(s)}</th>' for s in labels)
            +'</tr></thead><tbody>'+''.join(entries)+'</tbody></table>') if entries else ''
     summary='価格の別配信比較を見る' if ja else 'Open independent-price comparison'
-    return (header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p>'
+    freshness_note=('保存参考値。閲覧時点で同期から1時間を超えた場合、最新観測ではありません。' if ja else 'Saved reference values. More than one hour after synchronization, these are not latest observations.')
+    freshness=f'<p data-coinlore-freshness="saved" class="market-meta">{freshness_note}</p>'
+    return (header+timing+freshness+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p>'
            f'<p id="coinlore-cap-share" data-cap-share-count="{n_share}">{escape(share_summary)}</p><p>{escape(ratio_note)}</p>{table}</details></section>')

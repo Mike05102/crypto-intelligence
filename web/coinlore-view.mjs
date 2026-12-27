@@ -48,10 +48,28 @@ export function capShareSummary(rows,ja) {
   return {count,text:scope+(shares||(ja?'主要3銘柄の値は未取得。':'The three major references are unobserved.'))+caveat};
 }
 
-export function updateCoinlore(host, snapshot, alternative, ja) {
+// State of the displayed receipt, not a new quote or a claim of real-time pricing.
+export function coinloreFreshness(syncedAt, retrievedAt, now) {
+  const synced=typeof syncedAt==='string'?Date.parse(syncedAt):NaN;
+  const received=typeof retrievedAt==='string'?Date.parse(retrievedAt):NaN;
+  if(!Number.isFinite(now)||!Number.isFinite(synced)||!Number.isFinite(received)||synced>received||received>now||received-synced>3600000)return {state:'unverified',ageMinutes:null};
+  const age=now-synced;
+  return {state:age>3600000?'stale':'within-window',ageMinutes:Math.floor(age/60000)};
+}
+export function renderCoinloreFreshness(host,ja,now=Date.now()) {
+  const label=host?.querySelector('[data-coinlore-freshness]');
+  if(!label)return;
+  const {state,ageMinutes}=coinloreFreshness(host.dataset.syncedAt,host.dataset.retrievedAt,now);
+  label.dataset.coinloreFreshness=state;
+  label.textContent=state==='unverified'?(ja?'保存参考値・観測時刻未確認。最新観測ではありません。':'Saved reference; observation time unverified. Not a latest observation.'):
+    state==='stale'?(ja?'同期から'+ageMinutes+'分経過した保存参考値。1時間超のため最新観測は未確認。':'Saved reference from '+ageMinutes+' minutes ago; over one hour old, latest observation unverified.'):
+    (ja?'保存参考値（同期から'+ageMinutes+'分）。':'Saved reference (synced '+ageMinutes+' minutes ago).');
+}
+export function updateCoinlore(host, snapshot, alternative, ja, now=Date.now()) {
   if (!host) return;
+  renderCoinloreFreshness(host,ja,now);
   const identities=JSON.parse(host.dataset.identities);
-  const sample=checkedCoinlore(snapshot,identities,host.dataset.sourceUrl,Date.now());
+  const sample=checkedCoinlore(snapshot,identities,host.dataset.sourceUrl,now);
   if (!sample || sample.synced<=(Date.parse(host.dataset.syncedAt)||0)) return;
   const coverage=host.querySelector('#coinlore-coverage');
   const capCount=sample.rows.filter(([,r])=>Number.isFinite(r.cap_usd)&&r.cap_usd>0).length;
@@ -97,4 +115,6 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
   const prior=details.querySelector('#coinlore-table');
   if(prior)prior.replaceWith(table);else details.append(table);
   host.dataset.syncedAt=snapshot.synced_at;
+  host.dataset.retrievedAt=snapshot.retrieved_at;
+  renderCoinloreFreshness(host,ja,now);
 }
