@@ -239,11 +239,21 @@ try {
     assert.equal(await basics.locator('h2').count(), 1);
     assert(await basics.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
     await verifyMarketCapExample(page, market, 'ja');
-    const clock = page.locator('#home #market-freshness time');
+    const clock = page.locator('#home #observed');
     await clock.waitFor();
-    assert.equal(await page.locator('#market-freshness time').count(), 1);
-    assert.match(await clock.textContent(), /^最終更新.* JST$/);
-    assert(Date.parse(await clock.getAttribute('datetime')) <= Date.now());
+    const separate=clock.locator('[data-freshness-clock]');
+    assert.equal(await separate.count(),3);
+    for(const [kind,label] of [['price','価格 最新観測'],['news','ニュース 取得成功'],['analysis','分析 実行記録']]){
+      const row=clock.locator('[data-freshness-clock="'+kind+'"]');
+      assert((await row.textContent()).includes(label));
+      const time=row.locator('time');
+      if(await time.count()){
+        assert.equal(await time.count(),1);
+        assert.match(await time.textContent(),/JST$/);
+        assert(Date.parse(await time.getAttribute('datetime'))<=Date.now());
+      }else assert.match(await row.textContent(),/未確認/);
+    }
+    assert.doesNotMatch(await clock.textContent(),/最終更新/);
     assert(await page.locator('.ci-shell .world-header').evaluate(header => {
       const brand = header.querySelector('.world-brand').getBoundingClientRect();
       return [...header.querySelectorAll('#language')].every(item => {
