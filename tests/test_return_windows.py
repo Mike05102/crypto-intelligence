@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison,asset_selection
 from ci.market_periods import period_payload, period_summary
+from ci.close_extremes import classify, compute as extremes, render as extreme_render
 from ci.btc_coinlore_daily import record
 from ci.sources import KEYHOLE_PRICE_SYMBOLS,SOURCES
 from ci.search_pages import research_navigation,price_report_description
@@ -23,6 +24,27 @@ class ReturnWindowsTests(unittest.TestCase):
         market=dict(built_at=now.isoformat(),history=history,registry=dict(operators=[],venue_notices=[dict(symbol=s,retail_account_source_url='https://example.com/',state='spot_modes_listed',modes=['dealer']) for s in syms]))
         return market,syms
 
+    def test_closing_extreme_groups_strict_prior_and_same_cohort(self):
+        self.assertEqual(classify([100]*7+[101],7)[0],'high')
+        self.assertEqual(classify([100]*7+[99],7)[0],'low')
+        self.assertEqual(classify([100]*8,7),('tie',0.))
+        self.assertEqual(classify([100,80]+[90]*6,7),('inside',0.))
+        self.assertIsNone(classify([100]*7+[float('nan')],7))
+        m,syms=self.fixture();d=extremes(m)
+        self.assertEqual(d['count'],12)
+        self.assertEqual(d['eligible'],12)
+        self.assertEqual(len(d['windows'][7]['high']),12)
+        self.assertEqual(len(d['windows'][30]['high']),1)
+        self.assertEqual(len(d['windows'][30]['inside']),11)
+        for lang in ('ja','en'):
+            home=extreme_render(m,lang,compact=True); report=extreme_render(m,lang)
+            self.assertIn('data-extreme-count="12" data-extreme-eligible="12"',home)
+            self.assertIn('data-extreme-days="7" data-high="12" data-low="0"',home)
+            self.assertIn('data-extreme-days="30" data-high="1" data-low="0"',report)
+            self.assertEqual(report.count('data-extreme-symbol='),13)
+            self.assertIn('/price-move-research/#close-extremes',home)
+        m['history'][syms[0]]['display_only']=True
+        self.assertEqual(extremes(m)['count'],11)
     def test_window_alignment_and_sign_groups(self):
         market,syms=self.fixture();r=compute(market)
         self.assertEqual(WINDOWS,(7,30,60))

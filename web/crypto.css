@@ -628,3 +628,8 @@
 #saved-cap-ranking th:nth-child(3) { width:35%; }
 #saved-cap-ranking td { overflow-wrap:anywhere; }
 #saved-cap-ranking time { display:block; }
+
+.close-extremes-table { table-layout:fixed; width:100%; }
+.close-extremes-table th, .close-extremes-table td { overflow-wrap:anywhere; padding:.4rem .24rem; }
+.close-extreme-assets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem 1rem; padding-inline-start:1.2rem; }
+.close-extreme-assets li { overflow-wrap:anywhere; }

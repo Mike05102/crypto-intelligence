@@ -12,6 +12,7 @@ from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report, compute as comovement_data
 from ci.listing_breadth import render as listing_breadth_render
 from ci.activity_price import report as activity_price_report
+from ci.close_extremes import render as close_extremes
 from ci.return_windows import report as return_windows_report, compute as return_window_data
 from ci.volatility_report import report as volatility_report
 from ci.btc_coinlore_daily import report as btc_daily_report
@@ -639,11 +640,13 @@ def price_move_report(market, language, slugs=()):
     btc_relation = btc_correlation(market,language)
     activity = activity_price_report(market,language)
     windows = return_windows_report(market,language)
+    extremes = close_extremes(market,language)
     volatility=volatility_report(market,language,slugs)
     links=[]
     if recovery: links.append(('#recovery-holdout-evidence','低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day results'))
     if activity: links.append(('#activity-price','出来高増加と価格方向を比較' if ja else 'Activity and price direction'))
     if windows: links.append(('#return-windows','7日・30日・60日騰落率を比較' if ja else '7-, 30- and 60-day returns'))
+    if extremes: links.append(('#close-extremes','7日・30日高値・安値更新銘柄' if ja else 'New 7- and 30-day closing highs/lows'))
     if 'id="return-asset-compare"' in windows:
         links.append(('#return-asset-compare','2〜3銘柄の騰落率を選んで比較' if ja else 'Choose two or three asset returns'))
     if 'id="btc-altcoin-return-compare"' in windows:
@@ -658,7 +661,7 @@ def price_move_report(market, language, slugs=()):
         btc_path=('/assets/btc/' if ja else '/en/assets/btc/')+'#btc-independent-daily'
         links.append((btc_path,'BTCの別配信確定日足（母集団外）' if ja else 'BTC independent daily reference (outside cohort)'))
     result += research_navigation(market,language,links)
-    result += activity + windows + volatility
+    result += activity + windows + extremes + volatility
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += historical_risk

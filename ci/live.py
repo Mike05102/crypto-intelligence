@@ -21,6 +21,7 @@ from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
+from ci.close_extremes import render as close_extremes, compute as extreme_data
 from ci.volatility_report import report as volatility_report
 from ci.asset_price_reference import render as price_reference
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
@@ -502,6 +503,14 @@ def verify(revision):
         activity=activity_price_report(market,language)
         if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
             raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')
+        extremes=close_extremes(market,language)
+        if (extremes and extremes not in page) or (not extremes and 'id="close-extremes"' in page):
+            raise ValueError(f'Closing high/low updates differ from aligned source observations on {language}')
+        if extremes:
+            d=extreme_data(market)
+            print('Closing record updates',language,d['count'],d['eligible'],d['end'],
+                  {days:{k:len(v) for k,v in groups.items()} for days,groups in d['windows'].items()},
+                  {days:{k:v for k,v in groups.items() if k in ('high','low')} for days,groups in d['windows'].items()})
         windows=return_windows_report(market,language)
         if (windows and windows not in page) or (not windows and 'id="return-windows"' in page):
             raise ValueError(f'Published return windows differ from aligned daily observations on {route}')

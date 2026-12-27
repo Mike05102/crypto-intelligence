@@ -445,6 +445,12 @@ try {
     if(dailyPeriods?.rows?.length){
       const periodSummary=page.locator('#market-period-returns');
       assert.equal(await periodSummary.locator('tbody tr').count(),2);
+      const closeExtremes=page.locator('#market-close-extremes');
+      assert.equal(await closeExtremes.locator('[data-extreme-days]').count(),2);
+      assert.equal(Number(await closeExtremes.getAttribute('data-extreme-count')),dailyPeriods.rows.length);
+      const groupTotals=await closeExtremes.locator('[data-extreme-days]').evaluateAll(rows=>rows.map(r=>['high','low','tie','inside'].reduce((n,k)=>n+Number(r.dataset[k]),0)));
+      assert.deepEqual(groupTotals,[dailyPeriods.rows.length,dailyPeriods.rows.length]);
+      assert(await closeExtremes.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert(await periodSummary.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const {alignedPeriodRanking}=await import('../web/market-table.mjs');
       for(const mode of ['7up','7down','30up','30down']){
@@ -1133,6 +1139,14 @@ try {
         assert.equal(await windows.locator('#return-windows-table tbody tr:visible').count(),n);
         assert(await windows.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         await windows.locator('summary').click();
+      }
+      const closingRecords=page.locator('#close-extremes');
+      if(await closingRecords.count()){
+        const counts=await closingRecords.locator('[data-extreme-days]').evaluateAll(rows=>rows.map(r=>({total:['high','low','tie','inside'].reduce((n,k)=>n+Number(r.dataset[k]),0),changed:Number(r.dataset.high)+Number(r.dataset.low)})));
+        const n=Number(await closingRecords.getAttribute('data-extreme-count'));
+        assert.deepEqual(counts.map(r=>r.total),[n,n]);
+        assert.equal(await closingRecords.locator('[data-extreme-symbol]').count(),counts.reduce((n,r)=>n+r.changed,0));
+        assert(await closingRecords.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       }
       const volatility = page.locator('#volatility');
       if (await volatility.count()) {
