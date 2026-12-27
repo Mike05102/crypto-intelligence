@@ -88,3 +88,14 @@ console.log('Volume-to-market-cap ratio and missing values verified');
 const caps=capShareSummary([['BTC',{cap_usd:100}],['ETH',{cap_usd:50}],['XRP',{cap_usd:25}],['OTHER',{cap_usd:25}],['MISSING',{cap_usd:null}],['INVALID',{cap_usd:Infinity}]],false);
 assert.equal(caps.count,4);assert(caps.text.includes('BTC 50.00%')&&caps.text.includes('ETH 25.00%')&&caps.text.includes('XRP 12.50%')&&caps.text.includes('Not global Bitcoin dominance'));
 assert(!capShareSummary([['BTC',{cap_usd:1}]],false).text.includes('BTC 100.00%'));
+
+const {selectedAssetReturns}=await import('../web/return-compare.mjs');
+const comparisonAssets=[
+  {symbol:'ETH',values:['+5.00%','-2.00%','-20.00%']},
+  {symbol:'XRP',values:['+2.00%','-4.00%','-10.00%']},
+  {symbol:'SOL',values:['+1.00%','+0.00%','-3.00%']}
+];
+assert.deepEqual(selectedAssetReturns(['XRP','ETH',''],comparisonAssets),[comparisonAssets[1],comparisonAssets[0]]);
+assert.deepEqual(selectedAssetReturns(['ETH','XRP','SOL'],comparisonAssets),comparisonAssets);
+for(const invalid of [['ETH','ETH',''],['ETH','XRP','BTC'],['ETH','','SOL'],['ETH','XRP']])
+  assert.equal(selectedAssetReturns(invalid,comparisonAssets),null);

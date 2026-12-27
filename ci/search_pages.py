@@ -570,6 +570,8 @@ def price_move_report(market, language, slugs=()):
     if recovery: links.append(('#recovery-holdout-evidence','低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day results'))
     if activity: links.append(('#activity-price','出来高増加と価格方向を比較' if ja else 'Activity and price direction'))
     if windows: links.append(('#return-windows','7日・30日・60日騰落率を比較' if ja else '7-, 30- and 60-day returns'))
+    if 'id="return-asset-compare"' in windows:
+        links.append(('#return-asset-compare','2〜3銘柄の騰落率を選んで比較' if ja else 'Choose two or three asset returns'))
     if 'id="btc-altcoin-return-compare"' in windows:
         links.append(('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'BTC and altcoin returns (separate feeds)'))
     if historical_risk: links.append(('#drawdown-study','30日最大下落と高値への回復率' if ja else 'Drawdown and gain to recover'))

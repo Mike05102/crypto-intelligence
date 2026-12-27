@@ -540,3 +540,8 @@
 #market-reading-resources ul.search-reports { margin:.2rem 0; gap:.25rem .6rem; }
 #market-reading-resources a { min-height:44px; overflow-wrap:anywhere; }
 @media(max-width:580px) { #market-table,#research-links { scroll-margin-top:36px; } }
+
+#return-asset-compare { border:1px solid var(--line); border-radius:.7rem; padding:.7rem; margin:1rem 0; }
+#return-compare-controls:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:center; gap:.45rem; }
+#return-compare-controls select { width:100%; min-width:0; box-sizing:border-box; min-height:44px; padding:.45rem; font:inherit; font-size:16px; }
+#return-compare-controls [data-return-pick-status] { grid-column:1/-1; margin:.25rem 0; }

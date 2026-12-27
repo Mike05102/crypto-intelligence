@@ -65,6 +65,29 @@ def independent_btc_comparison(market,data,language):
             f'{href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p></section>')
 
 
+def asset_selection(rows,language):
+    """Crawlable default comparison, enhanced using only the existing table."""
+    ja=language=='ja';by_symbol={r['symbol']:r for r in rows}
+    if len(by_symbol)<3:return ''
+    defaults=list(dict.fromkeys([s for s in ('ETH','XRP','SOL') if s in by_symbol]+sorted(by_symbol)))[:3]
+    labels=('銘柄','7日','30日','60日') if ja else ('Asset','7 days','30 days','60 days')
+    heading='比較したい2〜3銘柄を選ぶ' if ja else 'Choose two or three assets to compare'
+    note=('同じ確定終値61日分の対象だけを、7・30・60日で横並びに確認できます。入力は送信されません。' if ja else
+          'Compare only assets with the same 61 closed daily prices over 7, 30 and 60 days. Selections are not transmitted.')
+    controls=[]
+    for i,s in enumerate(defaults):
+        options=[f'<option value=""{" disabled" if i<2 else ""}>{"なし" if ja else "None"}</option>'] if i==2 else []
+        options += [f'<option value="{escape(symbol,quote=True)}"{" selected" if symbol==s else ""}>{escape(symbol)}</option>' for symbol in sorted(by_symbol)]
+        label=f'銘柄 {i+1}' if ja else f'Asset {i+1}'
+        controls.append(f'<label for="return-pick-{i}">{label}</label><select id="return-pick-{i}" data-return-pick="{i}"{" required" if i<2 else ""}>{"".join(options)}</select>')
+    initial=''.join(f'<tr data-return-selected="{escape(s,quote=True)}"><th scope="row">{escape(s)}</th>'+''.join(f'<td>{x:+.2%}</td>' for x in by_symbol[s]['returns'])+'</tr>' for s in defaults)
+    headers=''.join(f'<th scope="col">{label}</th>' for label in labels)
+    return (f'<section id="return-asset-compare"><h3>{heading}</h3><p>{note}</p>'
+            f'<div id="return-compare-controls" hidden>{"".join(controls)}<p data-return-pick-status role="status" aria-live="polite"></p></div>'
+            f'<table class="search-report-table"><thead><tr>{headers}</tr></thead><tbody id="return-compare-body">{initial}</tbody></table>'
+            '<script type="module" src="/return-compare.mjs"></script></section>')
+
+
 def report(market,language):
     data=compute(market)
     if not data:return ''
@@ -95,5 +118,5 @@ def report(market,language):
     return (f'<section id="return-windows"><h2>{escape(heading)}</h2><p class="research-answer" data-return-window-count="{n}">{escape(summary)}</p>'
             f'<p data-short-up-long-down="{up}">{escape(groups)}</p><p>{escape(example)} {escape(absent)}</p>'
             f'<p>{"起点" if ja else "Starting boundaries"}: {dates} · {"共通終点" if ja else "Common end"}: {timestamp(data["end"],language)}</p>'
-            f'<p>{"取得時刻の範囲" if ja else "Retrieval range"}: {timestamp(min(retr).isoformat(),language)} – {timestamp(max(retr).isoformat(),language)} · {href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p><p>{escape(explanation)}</p>{independent_btc_comparison(market,data,language)}'
+            f'<p>{"取得時刻の範囲" if ja else "Retrieval range"}: {timestamp(min(retr).isoformat(),language)} – {timestamp(max(retr).isoformat(),language)} · {href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p><p>{escape(explanation)}</p>{independent_btc_comparison(market,data,language)}{asset_selection(rows,language)}'
             f'<details id="return-windows-results"><summary>{n}{"銘柄を比較" if ja else " assets to compare"}</summary><div id="return-windows-filter" hidden><label for="return-windows-query">{"銘柄を検索" if ja else "Find an asset"}</label> <input id="return-windows-query" type="search" autocomplete="off"><p id="return-windows-count" role="status" aria-live="polite"></p></div><table class="search-report-table" id="return-windows-table"><thead><tr>{columns}</tr></thead><tbody>{"".join(cells)}</tbody></table></details><script type="module" src="/drawdown-filter.mjs"></script></section>')

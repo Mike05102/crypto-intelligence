@@ -2,7 +2,7 @@ import unittest
 import copy,json
 from pathlib import Path
 from datetime import datetime,timezone
-from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison
+from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison,asset_selection
 from ci.btc_coinlore_daily import record
 from ci.sources import KEYHOLE_PRICE_SYMBOLS,SOURCES
 from ci.search_pages import research_navigation,price_report_description
@@ -36,7 +36,20 @@ class ReturnWindowsTests(unittest.TestCase):
             self.assertIn('data-return-window-count="12"',html)
             self.assertIn('data-short-up-long-down="11"',html)
             self.assertEqual(html.count('data-return-window-symbol='),12)
+            self.assertIn('id="return-asset-compare"',html)
+            self.assertEqual(html.count('data-return-selected='),3)
+            self.assertEqual(html.count('data-return-pick='),3)
+            self.assertIn('/return-compare.mjs',html)
             self.assertIn('CryptoKeyhole · CC BY 4.0',html)
+
+    def test_selection_prefers_available_majors_and_never_fills_missing(self):
+        rows=[dict(symbol=s,returns=[0.1,0,-.2]) for s in ('ETH','XRP','SOL','ADA')]
+        page=asset_selection(rows,'en')
+        for s in ('ETH','XRP','SOL'):
+            self.assertIn(f'data-return-selected="{s}"',page)
+        self.assertNotIn('data-return-selected="ADA"',page)
+        self.assertNotIn('value="BTC"',page)
+        self.assertEqual(asset_selection(rows[:2],'ja'),'')
 
     def test_btc_separate_reference_only_when_dates_match(self):
         m,s=self.fixture()

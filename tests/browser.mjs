@@ -794,7 +794,28 @@ try {
           assert(Number(await btcComparison.locator('[data-non-btc-count]').getAttribute('data-non-btc-count'))>=10);
           assert.equal(await btcComparison.locator('a[href="https://www.coinlore.com/"]').count(),1);
           assert(await btcComparison.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
-        }assert.equal(await windows.locator('#return-windows-table tbody tr').count(),n);
+        }
+        const compare=windows.locator('#return-asset-compare');
+        await compare.locator('#return-compare-controls').waitFor();
+        const picks=compare.locator('[data-return-pick]');
+        assert.equal(await picks.count(),3);
+        assert.equal(await compare.locator('[data-return-selected]').count(),3);
+        const initialValues=await picks.evaluateAll(inputs=>inputs.map(input=>input.value));
+        assert.equal(new Set(initialValues).size,3);
+        assert(await picks.nth(1).locator('option[value="'+initialValues[0]+'"]').isDisabled());
+        await picks.nth(2).selectOption('');
+        assert.equal(await compare.locator('[data-return-selected]').count(),2);
+        const alternative=await picks.nth(1).locator('option:not(:disabled)').evaluateAll(opts=>opts.find(o=>o.value&&o.value!==opts[0].parentElement.value)?.value);
+        if(alternative)await picks.nth(1).selectOption(alternative);
+        for(const row of await compare.locator('[data-return-selected]').all()){
+          const symbol=await row.getAttribute('data-return-selected');
+          const original=windows.locator('#return-windows-table tr[data-return-window-symbol="'+symbol+'"]');
+          assert.deepEqual(await row.locator('td').allTextContents(),await original.locator('td').allTextContents());
+        }
+        await picks.nth(1).selectOption(initialValues[1]);
+        await picks.nth(2).selectOption(initialValues[2]);
+        assert(await compare.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        assert.equal(await windows.locator('#return-windows-table tbody tr').count(),n);
         await windows.locator('summary').click();
         await windows.locator('#return-windows-filter').waitFor();
         const symbol=await windows.locator('#return-windows-table tbody tr').first().getAttribute('data-return-window-symbol');
