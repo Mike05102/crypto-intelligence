@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE
 
@@ -90,6 +90,21 @@ class ExplainerGuideTests(unittest.TestCase):
         bad_source = deepcopy(series)
         bad_source['ETH']['source_urls'][0] = 'https://example.com/'
         self.assertEqual(published_currency_example('ja',bad_source,('eth',)), '')
+
+    def test_minimum_order_quantity_does_not_conflate_order_increment(self):
+        for lang in ('ja','en'):
+            page=minimum_order_comparison(lang)
+            self.assertIn('id="minimum-spot-order"',page)
+            self.assertIn('0.00000001 BTC',page)
+            self.assertIn('0.00001 BTC',page)
+            self.assertIn('0.001 ETH',page)
+            self.assertIn('0.0001 ETH',page)
+            self.assertIn('0.1 XRP',page)
+            self.assertIn('8,000',page)
+            self.assertIn('https://www.sbivc.co.jp/services/service-overview',page)
+            self.assertIn('https://bitflyer.com/ja-jp/faq/4-27',page)
+            self.assertIn('https://coin.z.com/jp/corp/product/info/exchange/',page)
+            self.assertIn('1円未満' if lang=='ja' else 'sub-yen',page)
 
     def test_aligned_multi_asset_fx_returns_require_identical_dates_rates_and_receipts(self):
         def point(day, price, rate):

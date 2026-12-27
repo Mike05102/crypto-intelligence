@@ -1082,6 +1082,12 @@ try {
       assert.equal(await fees.locator('a').count(), 4);
       assert.match(await fees.textContent(), /10–150/);
       assert(await fees.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
+      const quantities=page.locator('#minimum-spot-order');
+      assert.equal(await quantities.locator('tbody tr').count(),3);
+      assert.equal(await quantities.locator('thead th').count(),4);
+      assert.match(await quantities.textContent(),/0\.00000001 BTC/);
+      assert.match(await quantities.textContent(),/0\.0001 ETH/);
+      assert(await quantities.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const calculator = page.locator('#round-trip-cost');
       await calculator.locator('[data-cost-controls]').waitFor();
       const output = calculator.locator('[data-cost-result]');

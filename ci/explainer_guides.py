@@ -224,6 +224,36 @@ def official_fee_comparison(language):
     return f'<section id="official-spot-fees"><h2>{title}</h2><p>{note}</p>' + table(headers, rows, caption) + f'<p>{gmo} · {sbi} · {check} · {flyer}</p></section>'
 
 
+def minimum_order_comparison(language):
+    """Dated rules for selected JPY spot order books; not live execution."""
+    ja=language=='ja'
+    gmo=link('https://coin.z.com/jp/corp/product/info/exchange/','GMOコイン現物ルール' if ja else 'GMO spot rules')
+    sbi=link('https://www.sbivc.co.jp/services/service-overview','SBI VCトレード現物取引所' if ja else 'SBI VC spot rules')
+    flyer=link('https://bitflyer.com/ja-jp/faq/4-27','bitFlyer Lightning注文数量' if ja else 'bitFlyer Lightning order sizes')
+    dealer=link('https://faq.coincheck.com/answer/6886c19819ba80a66bfdc917/','Coincheck販売所' if ja else 'Coincheck dealer')
+    rows=(('GMOコイン' if ja else 'GMO Coin','0.00001 BTC','0.001 ETH','1 XRP'),
+          ('SBI VCトレード' if ja else 'SBI VC Trade','0.00000001 BTC','0.00001 ETH','1 XRP'),
+          ('bitFlyer Lightning','0.001 BTC','0.01 ETH','0.1 XRP'))
+    heading='仮想通貨はいくらから？国内現物3社の最小注文数量' if ja else 'How small can a crypto order be? Minimum spot order sizes at three Japanese exchanges'
+    intro=('2026年12月27日、円建て現物板の公式ルールを確認したBTC・ETH・XRPの最小注文数量を比較します。'
+           '単価が高い銘柄でも、1枚を買う必要はありません。' if ja else
+           'Official JPY spot-book rules checked December 27, 2026. Compare published minimum quantities for BTC, ETH and XRP. An order does not necessarily require an entire coin.')
+    example=('仮にBTCが1枚800万円なら、GMOの0.00001 BTCは80円相当、bitFlyer Lightningの0.001 BTCは8,000円相当です。'
+             'これは同じ架空価格を数量に掛けた計算例。実際の購入には各社の約定条件・価格・手数料・必要余力・端数処理があるため、表示された数量から購入可能金額を保証できません。'
+             'SBI VCの0.00000001 BTCも数量ルールであって、1円未満の注文が実際に成立することを示しません。'
+             'また、GMOのETHの最小注文数量は0.001 ETHですが、注文数量の刻みは0.0001 ETHであり、刻みと最小数量は異なります。' if ja else
+             'At a hypothetical ¥8,000,000 per BTC, GMO’s 0.00001 BTC is worth ¥80, while bitFlyer Lightning’s 0.001 BTC is worth ¥8,000. '
+             'These are same-price arithmetic illustrations, not guaranteed executable amounts. Check order requirements, live price, fees, funds and rounding. '
+             'SBI VC’s 0.00000001 BTC is a quantity rule, not a promise that a sub-yen order will execute. '
+             'GMO’s 0.001 ETH minimum differs from its 0.0001 ETH order increment.')
+    extra=(f'{dealer}の円建て最低注文額は500円相当ですが、販売所の提示価格で売買する別方式です。板取引の最小数量と混同せず、各サービスの最新条件を確認してください。' if ja else
+           f'{dealer} has a ¥500 equivalent minimum for JPY orders, but this is a dealer quote, not the spot-book minimum. Check the latest conditions for each service.')
+    labels=('業者（現物板）','BTC/JPY','ETH/JPY','XRP/JPY') if ja else ('Spot order book','BTC/JPY','ETH/JPY','XRP/JPY')
+    caption='公式の最小注文数量（2026年12月27日確認・選定3社）' if ja else 'Published minimum quantities (three selected operators, checked December 27, 2026)'
+    return (f'<section id="minimum-spot-order"><h2>{heading}</h2><p>{intro}</p>'+table(labels,rows,caption)
+            +f'<p>{example}</p><p>{extra}</p><p>{gmo} · {sbi} · {flyer}</p></section>')
+
+
 def cost_comparison(language):
     ja = language == 'ja'
     start = ('手数料が低い方式ほど往復コストが小さいとは限りません。同じ数量を同時に比較するもう一つの架空例です。'
@@ -297,7 +327,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -465,11 +495,12 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
             body=page(language,listing_available)
             if n==0:body+=published_example(language,turnover or {},slugs)
             if n==2:
+                body='<p>'+link('#minimum-spot-order','国内現物3社の最小注文数量' if language=='ja' else 'Minimum spot order sizes at three operators')+'</p>'+body
                 aligned=aligned_currency_comparison(language,reference_fx or {},slugs)
                 if aligned:
                     jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
                     body='<p>'+jump+'</p>'+body
-                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の公式手数料と往復費用を比較し、7・30日のドル建て・参考円換算の騰落率を実データで比較。' if language=='ja' else 'Compare Japanese spot quotes and four official fee schedules, calculate execution cost, and check observed USD versus JPY 7- and 30-day returns.')
+                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の手数料・3社の最小注文数量、往復費用と7・30日のドル・参考円騰落率を実データで比較。' if language=='ja' else 'Compare Japanese spot order minimums, four official fee schedules, round-trip costs and observed USD versus JPY returns.')
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
