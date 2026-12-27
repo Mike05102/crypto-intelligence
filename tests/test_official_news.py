@@ -437,3 +437,40 @@ class ReviewedNewsTests(unittest.TestCase):
         now=datetime.fromisoformat('2026-12-27T06:45:00+00:00')
         self.assertEqual(editorial_health({'x':{'items':[row]}},[],now)['unreviewed_timed_candidates_72h'],1)
         self.assertEqual(editorial_health({'x':{'items':[reviewed]}},[],now)['unreviewed_timed_candidates_72h'],0)
+
+
+class IndependentEditorialTests(unittest.TestCase):
+    def test_genuine_dates_and_independent_receipts_converge_into_normal_edition(self):
+        from ci.reviewed_news import REVIEWED, independent_edition, editorial_health, editorial_facts
+        from ci.official_news import news_edition
+        from copy import deepcopy
+        now=datetime.fromisoformat(REVIEWED['reviewed_at'])
+        articles=independent_edition(now)
+        self.assertEqual(len(articles),3)
+        self.assertEqual({row['date'] for row in articles},{'2026-12-25','2026-12-26'})
+        self.assertTrue(all(row['date_kind']=='date' and row['independent_review'] and row['first_retrieved_at']<=row['reviewed_at'] for row in articles))
+        self.assertTrue(all('feed' not in row for row in articles))
+        # The original publisher/source and exact date survive the scheduled merge.
+        result=news_edition({},now)
+        independently=[row for row in result if row.get('independent_review')]
+        self.assertEqual(len(independently),3)
+        self.assertEqual({r['url']:r for r in independently},{r['url']:r for r in articles})
+        self.assertEqual(len({r['url'] for r in result}),len(result))
+        status=editorial_health({'A':{'status':'observed'},'B':{'status':'unavailable'}},result,now,{'A'})
+        self.assertEqual((status['source_observed'],status['source_expected'],status['editorial_source_observed'],status['editorial_source_expected']),(1,2,0,1))
+        self.assertEqual(status['independently_reviewed_articles'],3)
+        self.assertEqual(status['latest_editorial_publication'],'2026-12-26')
+        self.assertEqual(status['latest_independent_review'],REVIEWED['reviewed_at'])
+        self.assertEqual(status['unreviewed_timed_candidates_72h'],0)
+        facts={r['url']:r for r in editorial_facts(now) if r.get('independent_review')}
+        self.assertEqual(len(facts),3)
+        self.assertTrue(all(r['date']==facts[r['url']]['published_at'][:10] and facts[r['url']]['date_kind']=='date' for r in articles))
+        self.assertEqual(independent_edition(now-timedelta(minutes=1)),[])
+        bad=deepcopy(REVIEWED)
+        for row in bad['articles']:
+            if row.get('independent_review'):row['url']='https://user:pass@example.com/'
+        self.assertEqual(independent_edition(now,bad),[])
+        bad=deepcopy(REVIEWED)
+        for row in bad['articles']:
+            if row.get('independent_review'):row['first_retrieved_at']='2026-12-28T00:00:00+00:00'
+        self.assertEqual(independent_edition(now,bad),[])

@@ -6,6 +6,7 @@ import re
 import sys
 import time
 from html.parser import HTMLParser
+from datetime import datetime,timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -27,6 +28,8 @@ from ci.btc_comovement import render as btc_correlation
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
 from ci.reader_hub import market_pulse
+from ci.reviewed_news import independent_edition
+from ci.news_timing import canonical_receipts
 from ci.price_source_comparison import render as price_feed_comparison
 from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
@@ -165,6 +168,35 @@ def fetch_sitemap_mirror(url, media_types):
         if len(body) > SITEMAP_BYTES:
             raise ValueError(f'Independent sitemap exceeds its size limit: {url}')
         return body
+
+
+def verify_pending_editorial_overlay(saved_index):
+    """Confirm all six public formats only until pending reviews enter raw.
+
+    Public news endpoints are deliberately nonindexable projections. This does
+    not invoke any external news/provider collection or change source clocks.
+    """
+    checked_at=saved_index.get('checked_at')
+    if not checked_at:return
+    now=datetime.now(timezone.utc);checked=datetime.fromisoformat(checked_at)
+    pending=[row for row in independent_edition(now) if datetime.fromisoformat(row['first_retrieved_at'])>checked]
+    if not pending:return
+    url=ORIGIN+'/news/?format=edition'
+    with urlopen(Request(url,headers={'Cache-Control':'no-cache','User-Agent':'Crypto-Intelligence-Release-Check/1.0'}),timeout=12) as response:
+        if response.status!=200 or response.url!=url or response.headers.get_content_type()!='application/json' or 'noindex' not in response.headers.get('X-Robots-Tag',''):
+            raise ValueError('Independent editorial JSON projection unavailable')
+        body=response.read(256*1024+1);observed=response.headers.get('X-CI-News-Checked')
+    if len(body)>256*1024:raise ValueError('News editorial projection too large')
+    edition=json.loads(body);rows=edition['edition'];receipt=edition['checked_at']
+    if receipt!=observed or not checked<=datetime.fromisoformat(receipt)<=now or len({row['url'] for row in rows})!=len(rows) or len(rows)>12:
+        raise ValueError('Independent editorial projection changed raw clock or has duplicate URLs')
+    expected={row['url']:row for row in rows}
+    for article in pending:expected[article['url']]=article
+    selected=sorted(expected.values(),key=lambda row:(row['date'],bool(row.get('priority')),row['url']),reverse=True)[:12]
+    if rows!=selected:raise ValueError('Independent primary-source facts not correctly included in the public edition')
+    reasons={};receipts=canonical_receipts(receipt,(),rows,diagnostics=reasons)
+    if not all(receipts.values()):raise ValueError('Independent editorial six-route mismatch: '+str(reasons))
+    print('Verified independent review and original raw receipt across six public routes:',receipt,reasons)
 
 
 def verify(revision):
@@ -397,6 +429,8 @@ def verify(revision):
             raise ValueError('Saved news receipt changed the original observation')
     elif saved.get('checked_at') is not None or saved.get('index') is not None:
         raise ValueError('Unavailable saved news receipt contains unexpected data')
+
+    if saved['state']=='saved_observation':verify_pending_editorial_overlay(saved['index'])
 
     if market.get('aligned_return_periods') != period_payload(market):
         raise ValueError('Price-table period returns differ from the aligned historical cohort')

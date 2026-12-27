@@ -19,7 +19,7 @@ from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci import coinlore
 from ci.news import MARKET_BRIEFINGS, parse_releases
-from ci.reviewed_news import reviewed_source_row, editorial_health
+from ci.reviewed_news import reviewed_source_row, editorial_health, independent_edition
 from ci.news_context import EXPLAINERS, asset_matcher, explanation
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_DIR, save_top3_image
@@ -482,6 +482,8 @@ def news_edition(sources, now, editorial=()):
                              publisher=['Crypto Intelligence', 'Crypto Intelligence'], title=row['title'],
                              change=row['change'], why=row['why'], symbols=[row['symbol']], priority=True,
                              category=row['category'], event_date=row.get('event_date'), references=row.get('references', []))
+    for article in independent_edition(now):
+        articles.setdefault(item_key(article['url']),article)
     return sorted(articles.values(), key=lambda row: (row['date'], row['priority'], row['url']), reverse=True)[:12]
 
 
@@ -628,7 +630,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     report = dict(version=1, checked_at=now.isoformat(), sources=sources, edition=news_edition(sources, now, editorial),
                   publication=dict(newest_at=max((row['published_at'] for row in timed_rows.values()), default=None),
                                    confirmed_past_24h=len(recent)))
-    report['editorial_health']=editorial_health(sources,report['edition'],now)
+    report['editorial_health']=editorial_health(sources,report['edition'],now,PROJECT_FEEDS)
     story_rows = {url: item for url, item in timed_rows.items()
                   if now - timedelta(hours=72) <= datetime.fromisoformat(item['published_at']) <= now}
     on_time = sum(timedelta(0) <= datetime.fromisoformat(item['retrieved_at'])

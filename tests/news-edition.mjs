@@ -94,6 +94,58 @@ assert.deepEqual(converged.edition,supplemented.edition);
 assert.equal(converged.editorial_health.supplement_count,undefined);
 console.log('Reviewed publication dates, genuine collection receipt, candidate count and convergence verified');
 
+// A newly checked primary-source article may precede the previous hourly raw
+// receipt without backdating its discovery or increasing the automatic source count.
+const independentNow=Date.parse(reviewed.reviewed_at)+1000;
+const receipt=reviewed.coverage_snapshot.checked_at;
+const independentFixture={checked_at:receipt,edition:[],editorial_health:{latest_editorial_publication:null,unreviewed_timed_candidates_72h:0}};
+const independentMerged=mergeReviewedEdition(independentFixture,independentNow);
+const independentRows=independentMerged.edition.filter(row=>row.independent_review===true);
+assert.equal(independentRows.length,3);
+assert.equal(independentMerged.checked_at,receipt);
+assert.deepEqual(independentRows.map(row=>row.date),['2026-12-26','2026-12-25','2026-12-25']);
+assert(independentRows.every(row=>Date.parse(row.first_retrieved_at)>Date.parse(receipt)&&Date.parse(row.reviewed_at)<=independentNow&&row.date_kind==='date'));
+assert.equal(independentMerged.editorial_health.source_observed,82);
+assert.equal(independentMerged.editorial_health.source_expected,86);
+assert.equal(independentMerged.editorial_health.independently_reviewed_articles,3);
+assert.equal(independentMerged.editorial_health.latest_editorial_publication,'2026-12-26');
+assert.equal(independentMerged.editorial_health.unreviewed_timed_candidates_72h,0);
+const pythonRows=JSON.parse(execFileSync('python',['-c',`from ci.reviewed_news import independent_edition; from datetime import datetime,timezone; import json,sys; print(json.dumps(independent_edition(datetime.fromtimestamp(int(sys.argv[1])/1000,timezone.utc)),ensure_ascii=False))`,String(independentNow)],{encoding:'utf8'}));
+assert.deepEqual(Object.fromEntries(independentRows.map(row=>[row.url,row])),Object.fromEntries(pythonRows.map(row=>[row.url,row])));
+const laterRaw={checked_at:new Date(independentNow+5000).toISOString(),edition:independentMerged.edition,editorial_health:{...independentMerged.editorial_health,supplement_count:0}};
+const later=mergeReviewedEdition(laterRaw,independentNow+6000);
+assert.deepEqual(later.edition,independentMerged.edition);
+assert.equal(new Set(later.edition.map(row=>row.url)).size,later.edition.length);
+assert.equal(mergeReviewedEdition(independentFixture,Date.parse(reviewed.reviewed_at)-1).edition.filter(row=>row.independent_review).length,0);
+for(const language of ['ja','en']){
+  const html=mergeEdition(seed,independentRows,language,independentNow),xml=rssEdition(independentRows,receipt,language,independentNow);
+  assert.match(html,language==='ja'?/発表日（時刻未確認）/:/Published date \(time unconfirmed\)/);
+  assert.match(html,language==='ja'?/独立確認/:/Independent review/);
+  assert.match(xml,language==='ja'?/独立確認/:/Independent review/);
+  assert(!xml.includes('<pubDate>'),'Date-only official publications must not acquire fabricated midnight RSS timestamps');
+  for(const row of independentRows){assert(html.includes(row.url));assert(xml.includes(row.url));}
+}
+// All six public response formats expose exactly the same edition and checked_at;
+// a saved static health receipt is replaced, not duplicated.
+const nativeNow=Date.now;
+try {
+  Date.now=()=>independentNow;
+  globalThis.fetch=async()=>Response.json(independentFixture);
+  const expected=independentMerged.edition.map(row=>row.url);
+  for(const route of ['/news/','/en/news/']){
+    const next=async()=>new Response('<html><body><!-- editorial-health --><p id="news-editorial-health">Saved receipt</p><!-- /editorial-health -->'+seed+'</body></html>',{headers:{'Content-Type':'text/html'}});
+    const doc=await onRequest({request:new Request('https://crypto-intelligence.pages.dev'+route),next});
+    assert.equal(doc.headers.get('X-CI-News-Checked'),receipt);
+    const markup=await doc.text();assert.equal((markup.match(/id="news-editorial-health"/g)||[]).length,1);assert(!markup.includes('Saved receipt'));assert(markup.includes('82/86'));
+    assert.deepEqual([...markup.matchAll(/data-news-url="([^"]+)"/g)].map(m=>m[1]),expected);
+    const json=await onRequest({request:new Request('https://crypto-intelligence.pages.dev'+route+'?format=edition')});
+    assert.equal(json.headers.get('X-CI-News-Checked'),receipt);assert.deepEqual((await json.json()).edition.map(row=>row.url),expected);
+    const rss=await onRequest({request:new Request('https://crypto-intelligence.pages.dev'+route+'?format=rss')});
+    assert.equal(rss.headers.get('X-CI-News-Checked'),receipt);assert.deepEqual([...String(await rss.text()).matchAll(/<guid isPermaLink="false">ci:(?:ja|en):([^<]+)<\/guid>/g)].map(m=>m[1]),expected);
+  }
+} finally {Date.now=nativeNow;globalThis.fetch=originalFetch;}
+console.log('Independent primary-source review preserves publication precision, separate collection receipt, source counts, six-route order and scheduled convergence.');
+
 // The same-origin index route serves original bytes, never an arbitrary target.
 const rawNow=Date.now();
 const current={version:1,checked_at:new Date(rawNow-1000).toISOString(),sources:{BTC:{status:'observed'}},edition:[]};

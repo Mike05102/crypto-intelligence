@@ -1257,20 +1257,25 @@ def write_news_pages(output, origin, public, market, index):
     for language, base in (('ja', '/'), ('en', '/en/')):
         ja = language == 'ja'
         lang = int(not ja)
-        title = '暗号資産ニュース｜仮想通貨の規制・取引所・市場動向' if ja else 'Crypto News: Japan Exchanges, Regulation and Markets'
-        description = ('国内取引所の取扱や送金制限、海外の規制、暗号資産の技術更新を、発表日時と一次資料付きで解説。投資家への影響を簡潔に確認できます。'
-                       if ja else 'Follow crypto transfer restrictions, Japan exchange listings, global regulation and network updates, with publication dates, investor context and primary sources.')
+        title = '仮想通貨・暗号資産ニュース｜公式発表・規制・取引所' if ja else 'Crypto News: Verified Announcements, Japan Exchanges and Regulation'
+        description = ('仮想通貨ニュースを一次情報URL、発表日・確認日時とともに日英で解説。取引所の取扱・送金制限、海外規制、技術更新。自動収集と独立編集確認を区別し、24時間市場データも確認できます。'
+                       if ja else 'Crypto news with primary sources and original publication dates: exchange listings, transfer restrictions, regulation and network updates. Separate review times and market data.')
         rows = []
         for date, _, row in articles:
             reported = row.get('date_kind') == 'reported'
             label = ('データ・公式資料' if ja else 'Data and official sources') if reported else ('公式発表' if ja else 'Original announcement')
-            date_label = ('報道 ' if ja else 'Reported ') if reported else ''
+            independent=row.get('independent_review') is True
+            date_label = ('報道 ' if ja else 'Reported ') if reported else (('発表日（時刻未確認） ' if ja else 'Published date (time unconfirmed) ') if independent and row.get('date_kind')=='date' else '')
+            reviewed=timestamp(row.get('reviewed_at'),language) if row.get('reviewed_at') else ''
+            review=((' · 独立確認 ' if ja else ' · Independent review ') if independent else (' · 編集確認 ' if ja else ' · Reviewed '))+reviewed if reviewed else ''
+            publication=row.get('publisher') or []
+            issuer=' · '+escape(publication[lang]) if isinstance(publication,(tuple,list)) and len(publication)>lang else ''
             credit = f' · {href(row["credit"], "Bitminer.io")}' if row.get('credit') else ''
             references = ''.join(' · ' + href(ref['url'], ref['label']) for ref in row.get('references', []))
             symbols = ' · ' + escape(' / '.join(sorted(set(row['symbols'])))) if row.get('symbols') else ''
             rows.append(f'<section data-news-date="{escape(date)}" data-news-url="{escape(row["url"])}">'
                         f'<h2>{escape(row["title"][lang])}</h2><p>{date_label}{timestamp(date, language)}{symbols} · '
-                        f'{href(row["url"], label)}{credit}{references}</p><p>{escape(row["change"][lang])} '
+                        f'{href(row["url"], label)}{issuer}{credit}{references}{review}</p><p>{escape(row["change"][lang])} '
                         f'{escape(row["why"][lang])}</p></section>')
         if not rows:
             rows.append('<p>直近14日間に解説を確認できた記事はありません。</p>' if ja else
@@ -1282,9 +1287,16 @@ def write_news_pages(output, origin, public, market, index):
                  (base + 'quantum-readiness/', '仮想通貨の量子耐性比較' if ja else 'Compare crypto quantum readiness'),
                  (PRICE_MOVE_PAGES[language], '過去の値動きを検証' if ja else 'Historical price-move research'),
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
+        checked=index.get('checked_at');all_sources=index.get('sources',{});success=sum(source.get('status')=='observed' for source in all_sources.values())
+        source_count=(f' · {"自動収集成功" if ja else "Automatic sources retrieved"}: {success}/{len(all_sources)}' if all_sources else '')
+        latest=articles[0][0] if articles else None
+        independent=[row for _,_,row in articles if row.get('independent_review') is True]
+        independent_label=(f' · {"独立一次情報確認" if ja else "Independently reviewed primary sources"}: {len(independent)} ({timestamp(max(row["reviewed_at"] for row in independent),language)})' if independent else '')
+        status=(f'<p class="research-answer" id="news-editorial-health">{"保存された自動収集確認" if ja else "Saved automatic collection check"}: {timestamp(checked,language)}{source_count} · {"掲載記事の最新発表日" if ja else "Latest article publication"}: {timestamp(latest,language)}{independent_label}</p>')
         body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])} · '
-                f'{href(NEWS_PAGES[language] + "?format=rss", "RSSで新着を購読" if ja else "Subscribe to news via RSS")}</p>'
-                + '<!-- editorial-health --><!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
+                f'{href(NEWS_PAGES[language] + "?format=rss", "RSSで新着を購読" if ja else "Subscribe to news via RSS")} · '
+                f'{href(base+"#market-pulse","24時間の市場観測（ニュースとは別）" if ja else "24h market observations (separate from news)")}</p>'
+                + '<!-- editorial-health -->'+status+'<!-- /editorial-health --><!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
         body += crosslinks(language, (0, 2), '公式発表の後に価格を見るとき' if ja else 'When a release moves the market')
         write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,

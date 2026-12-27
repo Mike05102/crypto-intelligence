@@ -134,3 +134,28 @@ class NewsReceipts(unittest.TestCase):
         self.assertEqual(diagnostic['/en/news/?format=rss'],'checked_at_mismatch')
         self.assertFalse(result['/news/'])
         self.assertTrue(result['/news/?format=edition'])
+
+
+class IndependentOverlayLiveTests(unittest.TestCase):
+    def test_live_overlay_uses_original_receipt_and_exact_six_route_edition(self):
+        from ci.live import verify_pending_editorial_overlay
+        from datetime import datetime,timedelta,timezone
+        from email.message import Message
+        from io import BytesIO
+        now=datetime.now(timezone.utc)
+        checked=(now-timedelta(minutes=10)).isoformat()
+        article={'url':'https://example.com/primary','date':now.date().isoformat(),'date_kind':'date','independent_review':True,
+                 'first_retrieved_at':(now-timedelta(minutes=5)).isoformat(),'reviewed_at':(now-timedelta(minutes=4)).isoformat(),'priority':True}
+        class Response(BytesIO):
+            status=200;url='https://crypto-intelligence.pages.dev/news/?format=edition'
+            def __init__(self,rows):
+                super().__init__(json.dumps({'checked_at':checked,'edition':rows}).encode())
+                self.headers=Message();self.headers['Content-Type']='application/json; charset=utf-8';self.headers['X-Robots-Tag']='noindex';self.headers['X-CI-News-Checked']=checked
+        with patch('ci.live.independent_edition',return_value=[article]),patch('ci.live.urlopen',return_value=Response([article])) as fetch,patch('ci.live.canonical_receipts',return_value={'six':True}) as receipts:
+            verify_pending_editorial_overlay({'checked_at':checked});fetch.assert_called_once();receipts.assert_called_once()
+            self.assertEqual(receipts.call_args.args,(checked,(),[article]))
+        with patch('ci.live.independent_edition',return_value=[article]),patch('ci.live.urlopen',return_value=Response([])),patch('ci.live.canonical_receipts') as receipts:
+            with self.assertRaisesRegex(ValueError,'not correctly included'):verify_pending_editorial_overlay({'checked_at':checked})
+            receipts.assert_not_called()
+        with patch('ci.live.independent_edition',return_value=[article]),patch('ci.live.urlopen') as fetch:
+            verify_pending_editorial_overlay({'checked_at':now.isoformat()});fetch.assert_not_called()

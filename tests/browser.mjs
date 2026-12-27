@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import {matchesListing, matchesListingMode, matchingOperators} from '../web/listing-filter.mjs';
 import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
 import {verifyAnalyticsGuard} from './analytics-guard-browser.mjs';
+import reviewedNews from '../data/reviewed-news.mjs';
 assert(matchesListing('ＢＴＣ コインチェック','BTC ビットコイン コインチェック'));
 assert(!matchesListing('ETH','BTC ビットコイン'));
 assert(matchesListingMode('book','both'));
@@ -83,6 +84,35 @@ async function verifyFirstScreenPulse(page,viewport){
   if(viewport.width===390)assert(visible.top>=-1&&visible.bottom<=visible.viewportHeight,'Market direction and coverage require scrolling');
 }
 
+async function verifyReviewedNewsFrontPage(browser,entry){
+  const now=Date.now();const recent=reviewedNews.articles.filter(article=>article.independent_review===true&&Date.parse(article.reviewed_at)<=now&&now-Date.parse(article.reviewed_at)<86400000);
+  if(!recent.length)return;
+  for(const language of ['ja','en']){
+    const page=await newQaPage(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true},entry.href),errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    try {
+      await page.goto(new URL(language==='ja'?'/news/':'/en/news/',entry).href);
+      await page.waitForLoadState('networkidle');
+      assert.match(await page.title(),language==='ja'?/仮想通貨・暗号資産ニュース/:/Crypto News: Verified Announcements/);
+      const health=page.locator('#news-editorial-health');assert(await health.isVisible());
+      assert.match(await health.innerText(),language==='ja'?/自動収集確認/:/automatic collection check|Automatic collection checked/);
+      assert.match(await health.innerText(),language==='ja'?/独立一次情報確認/:/Independently reviewed primary sources/);
+      assert(await health.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().top<innerHeight));
+      const urls=await page.locator('[data-news-url]').evaluateAll(rows=>rows.map(row=>row.dataset.newsUrl));
+      assert(urls.length<=12&&new Set(urls).size===urls.length);
+      for(const article of recent){
+        const row=page.locator('[data-news-url="'+article.url+'"]');
+        if(!await row.count())continue; // the latest twelve may change as new genuine articles arrive
+        assert.equal(await row.count(),1);assert.equal(await row.getAttribute('data-news-date'),article.date);
+        assert.match(await row.innerText(),language==='ja'?/発表日（時刻未確認）/:/Published date \(time unconfirmed\)/);
+        assert.match(await row.innerText(),language==='ja'?/独立確認/:/Independent review/);
+        assert(await row.locator('a[href="'+article.url+'"]').count()===1);
+      }
+      assert.deepEqual(errors,[]);
+    } finally {await page.close();}
+  }
+}
+
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const engine = process.env.CI_WEBKIT === '1' ? webkit : chromium;
 const production = readFileSync(new URL('../data/character-production.csv', import.meta.url), 'utf8')
@@ -95,6 +125,7 @@ const browser = await engine.launch({
 });
 try {
   await verifyAnalyticsGuard(browser);
+  await verifyReviewedNewsFrontPage(browser,new URL(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/'));
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
     const page = await newQaPage(browser,{viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
 

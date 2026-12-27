@@ -1,5 +1,5 @@
 export default {
-  "reviewed_at": "2026-12-27T06:39:42+00:00",
+  "reviewed_at": "2026-12-27T14:38:37+00:00",
   "source_snapshot": {
     "checked_at": "2026-12-27T06:24:19.481474+00:00",
     "unreviewed_timed_candidates_72h": 2,
@@ -96,6 +96,114 @@ export default {
       ],
       "priority": true,
       "category": "protocol"
+    },
+    {
+      "first_retrieved_at": "2026-12-27T14:37:54+00:00",
+      "reviewed_at": "2026-12-27T14:38:37+00:00",
+      "date_kind": "date",
+      "independent_review": true,
+      "priority": true,
+      "feed": "LIDO-GOV-REVIEW",
+      "url": "https://research.lido.fi/t/security-disclosure-launchnodes-precautionary-exits/12340",
+      "date": "2026-12-26",
+      "publisher": [
+        "Lido Governance（運用関係者）",
+        "Lido Governance (operator contributors)"
+      ],
+      "title": [
+        "Lidoの運用関係者、Launchnodes検証者の退出状況を12月26日に更新",
+        "Lido contributors update Launchnodes validator exits on December 26"
+      ],
+      "change": [
+        "運用関係者の12月26日追記によると、Launchnodesの基盤事象を受け、1,144検証者（259,596 ETH）の退出を進めており、182,897 ETH分がオフライン。ステークを他の運用者へ移す計画です。",
+        "In a December 26 update, Lido contributors reported precautionary exits of 1,144 validators holding 259,596 ETH after an infrastructure incident at Launchnodes. Validators representing 182,897 ETH were offline, and stake was being reallocated."
+      ],
+      "why": [
+        "追記時点では検証者鍵へのアクセスやスラッシング危険増加の兆候はないと説明しています。オフライン期間のstETHのAPR影響は約9ベーシスポイント減の見込みで、実際の影響と補填額は未確定です。",
+        "The update reported no indication of validator-key access or heightened slashing risk. It estimated a roughly nine-basis-point reduction in stETH APR while validators remain offline; final impact and reimbursement are not yet determined."
+      ],
+      "symbols": [
+        "ETH"
+      ],
+      "category": "protocol"
+    },
+    {
+      "first_retrieved_at": "2026-12-27T14:37:54+00:00",
+      "reviewed_at": "2026-12-27T14:38:37+00:00",
+      "date_kind": "date",
+      "independent_review": true,
+      "priority": true,
+      "feed": "SBI-VC-REVIEW",
+      "url": "https://www.sbivc.co.jp/newsview/antclunyhe",
+      "date": "2026-12-25",
+      "publisher": [
+        "SBI VCトレードほか",
+        "SBI VC Trade and partners"
+      ],
+      "title": [
+        "JPYSC、1月6日にEthereum上での流通開始を予定",
+        "JPYSC plans public Ethereum circulation from January 6"
+      ],
+      "change": [
+        "SBIグループなどは、12月25日の令和9年度税制改正大綱の閣議決定を受け、信託型円建てステーブルコインJPYSCのパブリックチェーン流通を2027年1月6日に開始する予定と公表しました。",
+        "SBI Group and partners announced that trust-backed yen stablecoin JPYSC is scheduled to enter public-chain circulation on January 6, 2027, following the December 25 Cabinet decision on the FY2027 tax reform outline."
+      ],
+      "why": [
+        "SBI VCトレードの入出庫開始は同日のメンテナンス後、16時頃を予定しています。対象はEthereum本体のみで、L2等は対象外。現時点のサービス開始済みを意味せず、実際の受付は公式案内で確認してください。",
+        "SBI VC Trade plans transfers after maintenance, around 16:00 JST on that date. The supported chain is Ethereum mainnet only, not layer-two networks. The announcement is a future schedule, not confirmation that transfers are already available."
+      ],
+      "symbols": [
+        "ETH",
+        "JPYSC"
+      ],
+      "category": "adoption"
+    },
+    {
+      "first_retrieved_at": "2026-12-27T14:37:54+00:00",
+      "reviewed_at": "2026-12-27T14:38:37+00:00",
+      "date_kind": "date",
+      "independent_review": true,
+      "priority": true,
+      "feed": "SBI-VC-REVIEW",
+      "url": "https://www.sbivc.co.jp/newsview/u5b7lsfoif",
+      "date": "2026-12-25",
+      "publisher": [
+        "SBI VCトレード",
+        "SBI VC Trade"
+      ],
+      "title": [
+        "SBI VCトレード、MEXCとの暗号資産入出庫の既存対応を公表",
+        "SBI VC Trade confirms existing MEXC transfer restrictions"
+      ],
+      "change": [
+        "12月25日の公式告知は、FinCENのMEXCに関する措置の公表時点から同社が実施している対応を説明。MEXC宛ての出庫は受付せず、MEXCからの入庫は一時保留して個別確認しています。",
+        "The December 25 notice explained measures already in place since FinCEN announced its MEXC action: outbound transfers to MEXC are not accepted, and incoming transfers from MEXC are held for individual review."
+      ],
+      "why": [
+        "FinCENは12月4日に米国側の措置発効日を2027年1月9日へ延期しましたが、SBIの告知は同社が発効前から対応している点を明示。米国側の発効延期と国内業者の運用は別です。",
+        "FinCEN announced on December 4 that the US order would take effect on January 9, 2027. SBI says its own restrictions preceded that date; the US timetable and the operator’s policy are distinct."
+      ],
+      "symbols": [],
+      "category": "regulation",
+      "references": [
+        {
+          "url": "https://www.fincen.gov/news/news-releases/fincen-extends-effective-date-order-prohibiting-certain-transmittals-funds-involving-mexc-global",
+          "label": "FinCEN, Dec. 4"
+        }
+      ]
     }
-  ]
+  ],
+  "coverage_snapshot": {
+    "checked_at": "2026-12-27T13:52:35.012404+00:00",
+    "source_observed": 82,
+    "source_expected": 86,
+    "editorial_source_observed": 24,
+    "editorial_source_expected": 28,
+    "unavailable_sources": [
+      "MSTR",
+      "SEC-CRYPTO",
+      "SEC-LITIGATION",
+      "SOL-BLOG"
+    ]
+  }
 };
