@@ -1273,6 +1273,22 @@ try {
         }
         assert(await compareCore.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
       }
+      const guideSearch=page.locator('#asset-directory-query');
+      await guideSearch.waitFor();
+      const guideRows=page.locator('#asset-directory-list li[data-directory-symbol]');
+      const guideTotal=await guideRows.count();
+      assert(guideTotal>100);
+      // Same normalizer used by the market search; names work cross-language.
+      for(const [query,expected] of [['ＢＴＣ',['BTC']],['りっぷる',['XRP']],['ビットコインキャッシュ',['BCC','BCH']],['NOT-A-CRYPTO-ASSET-123',[]]]){
+        await guideSearch.fill(query);
+        const shown=await page.locator('#asset-directory-list li[data-directory-symbol]:visible').evaluateAll(rows=>rows.map(r=>r.dataset.directorySymbol).sort());
+        assert.deepEqual(shown,expected);
+      }
+      await page.locator('#asset-directory-clear').click();
+      assert.equal(await guideSearch.inputValue(),'');
+      assert.equal(await page.locator('#asset-directory-list li[data-directory-symbol]:visible').count(),guideTotal);
+      assert.equal(await guideRows.count(),guideTotal);
+      assert(await page.locator('#all-assets').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const archive = await page.evaluate(async () => {
         const response = await fetch('/reference-observations.json');
         if (!response.ok) throw Error('Reference archive missing');

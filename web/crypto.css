@@ -652,3 +652,11 @@
 #asset-data-status dt { color:var(--muted); font-size:.8rem; }
 #asset-data-status dd { margin:.15rem 0; overflow-wrap:anywhere; }
 #asset-data-status dd small { display:block; font-size:.74rem; }
+
+#asset-directory-search:not([hidden]) { border:1px solid var(--line); border-radius:.55rem; padding:.65rem; margin:.6rem 0; }
+#asset-directory-search label { font-weight:700; font-size:.9rem; }
+.directory-search-row { display:flex; gap:.45rem; align-items:center; margin-top:.3rem; }
+#asset-directory-query { flex:1; min-width:0; max-width:100%; width:100%; min-height:44px; font:inherit; box-sizing:border-box; padding:.45rem; }
+#asset-directory-clear { min-height:44px; }
+#asset-directory-count { font-size:.82rem; color:var(--muted); margin:.35rem 0; }
+.market-directory li[hidden] { display:none !important; }

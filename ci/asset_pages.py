@@ -341,7 +341,10 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             title = name if name == symbol or f'（{symbol}）' in name else f'{name} ({symbol})'
             slug = symbol.lower() + '/'
             path = routes(slug)[language]
-            index.append(f'<li><a href="{path}">{escape(title)}</a>' + reference_archive_count(market, symbol, language) + '</li>')
+            aliases={symbol,names[symbol],guide.get('name') or CORE_NAMES.get(symbol,symbol),name}
+            aliases.update((market or {}).get('asset_search_names',{}).get(symbol,[]))
+            alias_json=escape(json.dumps(sorted(alias for alias in aliases if isinstance(alias,str) and alias),ensure_ascii=False,separators=(',', ':')),quote=True)
+            index.append(f'<li data-directory-symbol="{escape(symbol,quote=True)}" data-directory-names="{alias_json}"><a href="{path}">{escape(title)}</a>' + reference_archive_count(market, symbol, language) + '</li>')
             heading = title
             search = None
             description = guide[language][0]
@@ -506,9 +509,15 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                             ' Compare the utility, technology and supply of major assets such as BTC, ETH and XRP.')
         directory_heading = '全銘柄の通貨解説一覧' if language == 'ja' else 'All crypto asset guides'
         directory_title = ('ビットコイン・イーサリアム・リップルなど仮想通貨の違い' if language == 'ja' else 'Crypto asset differences: Bitcoin, Ethereum, XRP and more') if compare else index_title
+        search_label='名前・銘柄記号を検索' if language=='ja' else 'Search by name or ticker'
+        search_placeholder='例：リップル、XRP、びっとこいん' if language=='ja' else 'e.g. XRP, Bitcoin, Solana'
+        search_controls=(f'<div id="asset-directory-search" hidden><label for="asset-directory-query">{search_label}</label>'
+                         f'<div class="directory-search-row"><input type="search" id="asset-directory-query" autocomplete="off" spellcheck="false" maxlength="80" placeholder="{search_placeholder}" aria-controls="asset-directory-list">'
+                         f'<button type="button" id="asset-directory-clear" hidden>{"解除" if language=="ja" else "Clear"}</button></div>'
+                         '<p id="asset-directory-count" role="status" aria-live="polite"></p></div>')
         write_page(output, origin, public, language, routes(), directory_title, description, home_label,
-                   compare + f'<section id="all-assets"><h2>{directory_heading}</h2>' +
-                   reference_directory_summary(market, symbols, language) + f'<ul class="market-directory">{"".join(index)}</ul></section>',
+                   compare + f'<section id="all-assets"><h2>{directory_heading}</h2>' + search_controls +
+                   reference_directory_summary(market, symbols, language) + f'<ul class="market-directory" id="asset-directory-list">{"".join(index)}</ul><script type="module" src="/asset-directory-search.mjs"></script></section>',
                    search=f'{directory_title} | Crypto Intelligence' if compare else None)
 
     slugs = [symbol.lower() for symbol in records]

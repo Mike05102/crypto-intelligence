@@ -109,7 +109,7 @@ def quick_comparison(symbols, language):
     return (f'<div class="core-quick"><table id="core-quick-table"><caption>{escape(caption)}</caption><thead><tr>'
             + ''.join(f'<th scope="col">{escape(heading)}</th>' for heading in headings)
             + '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
-            + f'<p class="market-meta">{escape(note)}</p></div>')
+            + f'<p class="market-meta">{escape(note)} {href("#all-assets","全銘柄を名前で検索" if ja else "Search all asset names")}</p></div>')
 
 
 def comparison(market, registry, records, language):

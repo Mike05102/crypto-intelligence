@@ -626,6 +626,21 @@ def verify(revision):
             if ((expected and expected not in page) or
                     (not expected and 'id="reference-archive-coverage"' in page)):
                 raise ValueError(f'Reference archive summary differs from raw archive on {route}')
+            class DirectoryNames(HTMLParser):
+                def __init__(self):
+                    super().__init__();self.rows={}
+                def handle_starttag(self,tag,attrs):
+                    attrs=dict(attrs)
+                    if tag=='li' and 'data-directory-symbol' in attrs:
+                        symbol=attrs['data-directory-symbol']
+                        if symbol in self.rows:raise ValueError('Duplicate guide directory symbol')
+                        self.rows[symbol]=json.loads(attrs['data-directory-names'])
+            parsed=DirectoryNames();parsed.feed(page)
+            if ('id="asset-directory-query"' not in page or 'src="/asset-directory-search.mjs"' not in page
+                    or set(parsed.rows)!={slug.upper() for slug in slugs}
+                    or any(symbol not in aliases or not set(market['asset_search_names'].get(symbol,[]))<=set(aliases) for symbol,aliases in parsed.rows.items())):
+                raise ValueError(f'Directory search differs from canonical asset names on {route}')
+            print('Asset directory search',language,len(parsed.rows),'canonical guides')
             for slug in slugs:
                 expected_count = reference_archive_count(market, slug.upper(), language)
                 if expected_count and not re.search(
