@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import json
 from html import escape
-from math import isfinite
+from math import isfinite, fsum
 from statistics import median
 
 from ci.briefing import href, spot_symbols, timestamp
@@ -103,6 +103,22 @@ def turnover_summary(rows,ja):
     return n,text+(' '+examples if examples else '')
 
 
+def cap_share_summary(rows,ja):
+    """Share of the measured domestic-eligible subset, never global dominance."""
+    values={symbol:row['cap_usd'] for symbol,row in rows.items()
+            if type(row.get('cap_usd')) in (int,float) and isfinite(row['cap_usd']) and row['cap_usd']>0}
+    n=len(values)
+    try: total=fsum(values.values())
+    except OverflowError: total=0
+    if n<2 or not isfinite(total) or total<=0:
+        return n, ('対象内比率を算出できる時価総額が未取得です。' if ja else 'Insufficient market caps to compute a subset share.')
+    shares=' · '.join(f'{symbol} {ratio_text(values[symbol]/total)}' for symbol in ('BTC','ETH','XRP') if symbol in values)
+    scope=(f'取得できた{n}銘柄のUSD時価総額合計に占める割合（対象内）：' if ja else
+           f'Share of the summed USD market caps of {n} measured assets (subset only): ')
+    caveat=(' 世界全体のBTCドミナンスではありません。' if ja else ' Not global Bitcoin dominance.')
+    return n,scope+(shares or ('主要3銘柄の値は未取得。' if ja else 'The three major references are unobserved.'))+caveat
+
+
 def render(market,index,language):
     ja=language=='ja'
     source=choose_snapshot(market,index)
@@ -124,6 +140,7 @@ def render(market,index,language):
           'Existing price, market-cap, gainers, signal and research datasets are unchanged. Alternative.me USD prices appear only with a matching asset and observations within ten minutes; '
           'difference = (CoinLore / Alternative.me − 1) × 100. Independent reference feeds can differ.')
     n_ratio,ratio_summary=turnover_summary(rows,ja)
+    n_share,share_summary=cap_share_summary(rows,ja)
     ratio_note=('出来高÷時価総額＝同じ配信・同じ確認版の24時間USD出来高÷USD時価総額。時価総額100ドル、出来高10ドルなら10%。複数回の売買を含み、流通枚数の何割が取引されたかや国内取引所の約定可能性・板の厚さ・スプレッドを表さず、高低から相場の方向も判定できません。未取得は—。' if ja else '24h volume / market cap divides the same edition’s reported USD volume by reported USD market cap. $10 volume and $100 market cap gives 10%. Repeated trades can be included; this does not measure the share of tokens traded, domestic execution, order-book depth or spreads, nor predict price direction. Missing values are shown as a dash.')
     identity_map = escape(json.dumps({symbol:[IDENTITIES[symbol]['id'],IDENTITIES[symbol]['nameid'],IDENTITIES[symbol]['name'],IDENTITIES[symbol]['kind'],IDENTITIES[symbol].get('canonical_contract')]
                                       for symbol in reviewed},ensure_ascii=False,separators=(',', ':')),quote=True)
@@ -161,4 +178,5 @@ def render(market,index,language):
            +''.join(f'<th scope="col">{escape(s)}</th>' for s in labels)
            +'</tr></thead><tbody>'+''.join(entries)+'</tbody></table>') if entries else ''
     summary='価格の別配信比較を見る' if ja else 'Open independent-price comparison'
-    return header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p><p>{escape(ratio_note)}</p>{table}</details></section>'
+    return (header+timing+f'<details id="coinlore-details"><summary>{summary}</summary><p>{escape(note)}</p>'
+           f'<p id="coinlore-cap-share" data-cap-share-count="{n_share}">{escape(share_summary)}</p><p>{escape(ratio_note)}</p>{table}</details></section>')

@@ -71,7 +71,7 @@ assert.equal(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:4
 assert(comparableAlternate({source_url,amount_usd:90,time:'2026-12-26T11:59:00Z',retrieved_at:syncedAt},Date.parse(syncedAt)));
 console.log('Independent market reference identity and time gates verified');
 
-const {turnoverRatio,ratioText,turnoverSummary}=await import('../web/coinlore-view.mjs');
+const {turnoverRatio,ratioText,turnoverSummary,capShareSummary}=await import('../web/coinlore-view.mjs');
 assert.equal(turnoverRatio({cap_usd:100,volume_usd_24h:10}),.1);
 assert.equal(turnoverRatio({cap_usd:100,volume_usd_24h:0}),0);
 for(const row of [{cap_usd:0,volume_usd_24h:10},{cap_usd:100},{cap_usd:100,volume_usd_24h:-1}])assert.equal(turnoverRatio(row),null);
@@ -84,3 +84,7 @@ assert( turnoverSummary(observed,true).text.includes('5.00%'));
 assert( turnoverSummary(observed,false).text.includes('BTC 10.00%'));
 assert(!turnoverSummary(observed,false).text.includes('XRP'));
 console.log('Volume-to-market-cap ratio and missing values verified');
+
+const caps=capShareSummary([['BTC',{cap_usd:100}],['ETH',{cap_usd:50}],['XRP',{cap_usd:25}],['OTHER',{cap_usd:25}],['MISSING',{cap_usd:null}],['INVALID',{cap_usd:Infinity}]],false);
+assert.equal(caps.count,4);assert(caps.text.includes('BTC 50.00%')&&caps.text.includes('ETH 25.00%')&&caps.text.includes('XRP 12.50%')&&caps.text.includes('Not global Bitcoin dominance'));
+assert(!capShareSummary([['BTC',{cap_usd:1}]],false).text.includes('BTC 100.00%'));

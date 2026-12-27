@@ -120,6 +120,8 @@ try {
     assert.equal(await secondary.locator('#coinlore-table tbody tr').count(),measuredSecondary);
     const ratioCount=Number(await secondary.locator('#coinlore-turnover-summary').getAttribute('data-ratio-count'));
     assert(ratioCount>=0&&ratioCount<=measuredSecondary);
+    const shareCount=Number(await secondary.locator('#coinlore-cap-share').getAttribute('data-cap-share-count'));
+    assert(shareCount>=0&&shareCount<=measuredSecondary);
     assert.equal(await secondary.locator('[data-volume-cap-ratio]').count(),measuredSecondary);
     if (measuredSecondary) {
       await secondary.locator('#coinlore-details summary').click();

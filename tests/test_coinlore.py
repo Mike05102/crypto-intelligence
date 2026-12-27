@@ -5,7 +5,7 @@ from urllib.error import URLError
 
 from ci.coinlore import collect,parse
 from ci.coinlore_identity import IDENTITIES,PRICE_URL,IDS,BASE,NEW
-from ci.coinlore_view import comparable_alt,render,validated_snapshot,turnover_ratio,ratio_text,turnover_summary
+from ci.coinlore_view import comparable_alt,render,validated_snapshot,turnover_ratio,ratio_text,turnover_summary,cap_share_summary
 from ci.sources import MARKET_TICKERS,SOURCES
 
 class CoinLoreTests(unittest.TestCase):
@@ -125,6 +125,19 @@ class CoinLoreTests(unittest.TestCase):
             self.assertNotIn(symbol,validated_snapshot(altered)['observations'])
         self.assertFalse(set(IDENTITIES)&{'MNT','CHZ','BORA','RENDER','WBTC','POL','ZIL'})
 
+    def test_cap_shares_use_only_measured_subset(self):
+        rows={'BTC':{'cap_usd':100},'ETH':{'cap_usd':50},'XRP':{'cap_usd':25},
+              'OTHER':{'cap_usd':25},'MISSING':{'cap_usd':None},'INVALID':{'cap_usd':float('inf')}}
+        for ja in (True,False):
+            count,text=cap_share_summary(rows,ja)
+            self.assertEqual(count,4)
+            self.assertIn('BTC 50.00%',text)
+            self.assertIn('ETH 25.00%',text)
+            self.assertIn('XRP 12.50%',text)
+            self.assertIn('世界全体のBTCドミナンスではありません' if ja else 'Not global Bitcoin dominance',text)
+        self.assertNotIn('BTC 100.00%',cap_share_summary({'BTC':{'cap_usd':5}},True)[1])
+        self.assertNotIn('BTC 0.00%',cap_share_summary({'BTC':{'cap_usd':None},'ETH':{'cap_usd':1},'XRP':{'cap_usd':2}},False)[1])
+
     def test_same_edition_turnover_ratio_including_zero_and_missing(self):
         self.assertEqual(turnover_ratio({'cap_usd':100,'volume_usd_24h':10}),.1)
         self.assertEqual(turnover_ratio({'cap_usd':100,'volume_usd_24h':0}),0)
@@ -143,5 +156,6 @@ class CoinLoreTests(unittest.TestCase):
         for lang in ('ja','en'):
             page=render(m,{},lang)
             self.assertIn('data-ratio-count="3"',page)
+            self.assertIn('data-cap-share-count="3"',page)
             self.assertEqual(page.count('data-volume-cap-ratio='),3)
             self.assertIn('20.00%',page)

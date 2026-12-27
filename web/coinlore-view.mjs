@@ -38,6 +38,16 @@ export function turnoverSummary(rows,ja) {
   return {count:n,text:(ja?'24時間出来高÷時価総額を比較できる'+n+'銘柄の中央値は'+mid+'。':'Median 24-hour volume / market cap across '+n+' measurable assets: '+mid+'.')+(examples?' '+examples:'')};
 }
 
+export function capShareSummary(rows,ja) {
+  const values=new Map(rows.filter(([,row])=>Number.isFinite(row.cap_usd)&&row.cap_usd>0).map(([s,row])=>[s,row.cap_usd]));
+  const count=values.size,total=[...values.values()].reduce((a,b)=>a+b,0);
+  if(count<2||!Number.isFinite(total)||total<=0)return {count,text:ja?'対象内比率を算出できる時価総額が未取得です。':'Insufficient market caps to compute a subset share.'};
+  const shares=['BTC','ETH','XRP'].filter(s=>values.has(s)).map(s=>s+' '+ratioText(values.get(s)/total)).join(' · ');
+  const scope=ja?'取得できた'+count+'銘柄のUSD時価総額合計に占める割合（対象内）：':'Share of the summed USD market caps of '+count+' measured assets (subset only): ';
+  const caveat=ja?' 世界全体のBTCドミナンスではありません。':' Not global Bitcoin dominance.';
+  return {count,text:scope+(shares||(ja?'主要3銘柄の値は未取得。':'The three major references are unobserved.'))+caveat};
+}
+
 export function updateCoinlore(host, snapshot, alternative, ja) {
   if (!host) return;
   const identities=JSON.parse(host.dataset.identities);
@@ -50,6 +60,8 @@ export function updateCoinlore(host, snapshot, alternative, ja) {
   coverage.textContent=ja
     ? '国内個人口座の現物取扱の公式根拠を確認した'+count+'銘柄のうちID確認済み'+reviewed+'銘柄。価格'+sample.rows.length+'銘柄・時価総額'+capCount+'銘柄を取得。'
     : 'Of '+count+' assets with documented Japan retail spot access, '+reviewed+' have reviewed provider identities. Prices: '+sample.rows.length+'; market caps: '+capCount+'.';
+  const shares=capShareSummary(sample.rows,ja),shareSummary=host.querySelector('#coinlore-cap-share');
+  if(shareSummary){shareSummary.dataset.capShareCount=shares.count;shareSummary.textContent=shares.text;}
   const ratios=turnoverSummary(sample.rows,ja);
   const ratioSummary=host.querySelector('#coinlore-turnover-summary');
   if(ratioSummary){ratioSummary.dataset.ratioCount=ratios.count;ratioSummary.textContent=ratios.text;}
