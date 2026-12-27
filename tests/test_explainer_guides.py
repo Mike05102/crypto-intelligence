@@ -43,6 +43,15 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertEqual(source.count('data-cost-field='), 8)
                         self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
+                        self.assertIn('id="official-spot-fees"', source)
+                        self.assertIn('www.sbivc.co.jp/services/fee', source)
+                        self.assertIn('coincheck.com/ja/exchange/fee', source)
+                        self.assertIn('BTC / ETH / XRP / DAI', source)
+                        self.assertIn('ETC / IOST / FNCT', source)
+                        self.assertIn('0.09%', source)
+                        self.assertIn('0.10%', source)
+                        self.assertIn('10–150', source)
+                        self.assertIn('2026年12月27日' if lang == 'ja' else 'December 27, 2026', source)
 
     def test_observed_fx_example_requires_aligned_exact_days_and_reconciled_values(self):
         def row(day, dollars, rate, fx_day=None):

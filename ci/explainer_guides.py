@@ -29,8 +29,8 @@ DESCRIPTIONS = (
      'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
     ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
      'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
-    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内取扱の公式資料に加え、異なる価格差と手数料で同じ数量を売買する往復コストを比較できます。',
-     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Distinguish an indicative reference from a dealer or spot quote and compare round-trip costs with a calculator.'),
+    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内4社のBTC・ETH・XRP等の現物手数料を公式資料で比較し、同じ数量を売買する往復コストを計算できます。',
+     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Compare documented spot fee schedules at four Japanese operators and calculate illustrative round-trip costs.'),
 )
 LABELS = (
     ('出来高急増を読む', 'Read a volume spike'),
@@ -171,10 +171,10 @@ def execution_cost(language):
                '売買往復の概算コストは、購入額－売却額＋購入手数料＋売却手数料。' if ja else
                'Zero explicit trading fee does not mean zero execution cost. Assume the same quantity costs ¥100,000 to buy and yields ¥99,000 on immediate resale. '
                'Illustrative round-trip cost = gross purchase minus gross sale plus both explicit fees.')
-    sources = (f'料率は2026年12月24日に公式表で確認：{gmo}のBTC等の現物はTaker 0.05%、Maker -0.01%。'
+    sources = (f'料率は2026年12月27日に公式表で確認：{gmo}のBTC等の現物はTaker 0.05%、Maker -0.01%。'
                f'{flyer}のBTC現物は直近30日取引量に応じ日次で変わり、10万円未満の区分は0.15%。'
                f'指値でも板にある注文を直ちに取ればTakerになり得ます。{maker}。' if ja else
-               f'Official fee schedules checked December 24, 2026: {gmo} lists 0.05% taker and -0.01% maker for BTC and certain other spot assets. '
+               f'Official fee schedules checked December 27, 2026: {gmo} lists 0.05% taker and -0.01% maker for BTC and certain other spot assets. '
                f'The {flyer} BTC spot rate varies by prior 30-day volume; the tier below ¥100,000 is 0.15%, updated daily. '
                f'An immediately matching limit order may be a taker; see {maker}.')
     caveat = ('価格差をあえて全行で同じにした計算例です。実際のスプレッドや注文別の約定価格は測定していないため、業者の安さを順位づけできません。'
@@ -186,6 +186,42 @@ def execution_cost(language):
                   ('Illustrative route and rate', 'Buy fee', 'Sell fee', 'Round-trip cost'), rows,
                   '価格差1,000円がすべて同じ場合の比較（架空価格）' if ja else 'Identical hypothetical ¥1,000 price gap in each row') +
             f'<p>{sources}</p><p>{caveat}</p>')
+
+
+def official_fee_comparison(language):
+    """Dated selection of official spot fee schedules, not live spread or execution."""
+    ja = language == 'ja'
+    gmo = link('https://coin.z.com/jp/corp/guide/fees/', 'GMOコイン' if ja else 'GMO Coin')
+    sbi = link('https://www.sbivc.co.jp/services/fee', 'SBI VCトレード' if ja else 'SBI VC Trade')
+    check = link('https://coincheck.com/ja/exchange/fee', 'Coincheck')
+    flyer = link('https://bitflyer.com/ja-jp/s/commission', 'bitFlyer Lightning')
+    # Both the rate and the numerical equivalent are shown; a ten-man-yen
+    # yen-equivalent execution is just a common scale, not an observed fill.
+    entries = (
+        (('GMOコイン' if ja else 'GMO Coin'), 'BTC / ETH / XRP / DAI', '-0.01%', '0.05%', 50),
+        (('GMOコイン' if ja else 'GMO Coin'), 'その他の現物銘柄' if ja else 'Other listed spot assets', '-0.03%', '0.09%', 90),
+        (('SBI VCトレード' if ja else 'SBI VC Trade'), '現物取引所の公表料率' if ja else 'Published spot exchange rate', '-0.01%', '0.05%', 50),
+        ('Coincheck', 'BTC / ETH / XRP / SOL', '0%', '0%', 0),
+        ('Coincheck', 'ETC / IOST / FNCT', '0.05%', '0.10%', 100),
+        ('bitFlyer Lightning', 'BTC/JPY / ETH/JPY / XRP/JPY', '0.01–0.15%', '0.01–0.15%', (10,150)),
+    )
+    def money(value):
+        text = f'{value[0]:,}–{value[1]:,}' if isinstance(value,tuple) else f'{value:,}'
+        return text+'円' if ja else '¥'+text
+    rows = [(provider+' · '+assets, maker, taker, money(cost)) for provider,assets,maker,taker,cost in entries]
+    title = '国内4社の現物取引所手数料：BTC・ETH・XRPなど' if ja else 'Spot exchange fees at four Japanese operators: BTC, ETH, XRP and more'
+    note = ('2026年12月27日に各社の公式手数料表を確認。10万円相当の片道約定で料率分だけを比較した計算例です。'
+            'bitFlyerはMaker/Taker別の一律料率ではなく、直近30日の取引量による共通の適用範囲を両欄に表示しています。'
+            '10万円未満の取引量区分は0.15%（150円相当）。手数料徴収通貨や丸めは業者・通貨ペアで異なります。'
+            '銘柄による料率差だけでも、同じ10万円相当でCoincheckのBTCとETCは0円と100円、GMOのBTCとその他の現物銘柄は50円と90円になります。'
+            'これは実際の提示価格、板の厚さ、注文受付、約定、入出金費用や総コストの比較ではありません。最新の公式条件をご確認ください。' if ja else
+            'Official schedules checked on December 27, 2026. The monetary column estimates just the explicit fee for one hypothetical ¥100,000-equivalent fill. '
+            'For bitFlyer both columns show its shared volume-tier rate range, not distinct maker/taker schedules; prior 30-day volume below ¥100,000 corresponds to 0.15% (¥150 equivalent). '
+            'Fee settlement currency and rounding vary. Coincheck’s BTC and ETC examples differ by ¥100, while GMO’s BTC and other listed spot asset examples differ by ¥40. '
+            'This is not a comparison of live quotes, depth, order availability, fills, funding costs or total costs. Check the official terms for the pair.')
+    headers = ('業者・対象','Maker','Taker','10万円相当・片道') if ja else ('Operator and scope','Maker','Taker','¥100k, one side')
+    caption = '公表料率と片道の手数料相当額（架空約定、選定例）' if ja else 'Published rates and illustrative one-way fee equivalents (selected examples)'
+    return f'<section id="official-spot-fees"><h2>{title}</h2><p>{note}</p>' + table(headers, rows, caption) + f'<p>{gmo} · {sbi} · {check} · {flyer}</p></section>'
 
 
 def cost_comparison(language):
@@ -261,7 +297,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -364,5 +400,5 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        (published_example(language, turnover or {}, slugs) if n == 0 else '') +
                        (published_currency_example(language, reference_fx or {}, slugs) if n == 2 else ''),
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-24' if n in (1, 2) else '2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-27' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]

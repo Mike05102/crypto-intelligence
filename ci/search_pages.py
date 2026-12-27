@@ -1068,7 +1068,8 @@ def japan_listing_report(registry, slugs, language):
              href('#registered-operators', '業者別一覧・登録確認' if ja else 'Operator list and registration checks') + ' · ' +
              (href('#operator-notice-history', '過去の取引停止・終了発表' if ja else 'Historical service notices') + ' · ' if historical else '') +
              href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金6社比較' if ja else '2026–27 year-end JPY withdrawals: six exchanges') + ' · ' +
-             href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration'))
+             href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
+             href(base + 'guides/japan-crypto-spot-check/#official-spot-fees', '国内4社の現物手数料比較' if ja else 'Spot fees at four operators'))
     # A reader searching for a coin or exchange should encounter the actual
     # filter immediately, not after the long analytical and seasonal reports.
     result = (f'<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'

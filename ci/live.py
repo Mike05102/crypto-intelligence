@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
                             reference_directory_summary)
-from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example
+from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
@@ -320,6 +320,8 @@ def verify(revision):
                     or not any(f'href="{parent}{suffix}"' in page for suffix in ('', '#volume-surge', '#spot-modes'))):
                 raise ValueError(f'Editorial guide is missing a reciprocal or contextual link on {route}')
         if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]:
+            if official_fee_comparison(language) not in page:
+                raise ValueError(f'Official fee comparison missing or different on {route}')
             expected = published_currency_example(language, reference_fx, slugs)
             if (expected and expected not in page) or (not expected and 'id="observed-fx-comparison"' in page):
                 raise ValueError(f'FX comparison does not reconcile with the published dataset on {route}')

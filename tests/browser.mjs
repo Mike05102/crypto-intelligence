@@ -1013,6 +1013,12 @@ try {
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(guide.href);
+      const fees = page.locator('#official-spot-fees');
+      assert.equal(await fees.locator('tbody tr').count(), 6);
+      assert.equal(await fees.locator('thead th').count(), 4);
+      assert.equal(await fees.locator('a').count(), 4);
+      assert.match(await fees.textContent(), /10–150/);
+      assert(await fees.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
       const calculator = page.locator('#round-trip-cost');
       await calculator.locator('[data-cost-controls]').waitFor();
       const output = calculator.locator('[data-cost-result]');
