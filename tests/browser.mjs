@@ -950,7 +950,7 @@ try {
         const n=Number(await btcCorr.locator('[data-btc-correlation-count]').getAttribute('data-btc-correlation-count'));
         assert.equal(await btcCorr.locator('tbody tr').count(),n);
         assert.equal(await btcCorr.locator('[data-btc-correlation-symbol="BTC"],[data-btc-correlation-symbol="WBTC"]').count(),0);
-        assert.match(await page.title(),language==='ja'?/BTC相関/:/BTC Correlation/);
+        assert.match(await btcCorr.locator('h2').innerText(),language==='ja'?/BTCとの30日・60日相関/:/BTC 30- and 60-day correlations/);
         assert(await researchJumps.locator('a[href="#btc-altcoin-correlation"]').count());
         assert.match(await btcCorr.locator('[data-co-up]').getAttribute('data-co-up'),/^\d+\/\d+$/);
         await btcCorr.locator('summary').click();
