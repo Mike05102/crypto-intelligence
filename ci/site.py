@@ -30,6 +30,7 @@ from ci.btc_comovement import render as btc_correlation
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
+from ci.seo_lastmod import merge_dates
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -753,7 +754,10 @@ def metadata(output, registry=None, *, market=None):
     if quantum_paths:
         checked = next(row['reviewed_on'] for row in market['news']['topics'] if row['id'] == 'post-quantum')
         modified.update(dict.fromkeys(quantum_paths, checked))
-    write_sitemaps(output, origin, [*entry_paths, *asset_paths], slugs, core_entries, modified)
+    all_paths=[*entry_paths,*asset_paths]
+    # Use actual source/verified editorial dates, never deployment time.
+    modified=merge_dates(all_paths,modified,(market or {}).get('built_at'))
+    write_sitemaps(output, origin, all_paths, slugs, core_entries, modified)
     # Publisher verification is independent of loading advertising scripts.
     (output / 'ads.txt').write_text(
         f'google.com, {publisher}, DIRECT, f08c47fec0942fa0\n' if publisher else '# No authorized sellers configured.\n',

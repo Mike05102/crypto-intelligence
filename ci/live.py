@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from ci.seo_audit import Page
+from ci.seo_lastmod import verify_dates
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
                             reference_directory_summary)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison
@@ -329,8 +330,10 @@ def verify(revision):
     groups = (expected_routes - guide_paths,
               {route for route in guide_paths if route.startswith('/assets/')},
               {route for route in guide_paths if route.startswith('/en/assets/')})
+    sitemap_variants=[core_body]
     for name, paths in zip(SITEMAP_GROUPS, groups):
         body = get('/' + name, media_type='application/xml', user_agent=GOOGLEBOT)
+        sitemap_variants.append(body)
         if sitemap_urls(body, SITEMAP_BYTES) != {ORIGIN + route for route in paths}:
             raise ValueError(f'Unexpected URLs in {name}')
     core_routes = {'/', '/en/'} | policies | base_paths | quantum_routes | research_routes | news_routes | GUIDE_ROUTES | {
@@ -462,6 +465,7 @@ def verify(revision):
         raise ValueError('Search Console verification file differs from the committed file')
     verify_missing_sitemap()
     market = json.loads(get('/market.json', revision))
+    print('Verified source/editorial lastmod dates:',verify_dates(sitemap_body,sitemap_variants,ORIGIN,market['built_at']))
     # This is intentionally nonindexable saved data, unlike canonical HTML.
     saved_url=ORIGIN+'/news-index-saved.json?revision='+revision
     with urlopen(Request(saved_url,headers={'User-Agent':'Crypto-Intelligence-Release-Check/1.0','Cache-Control':'no-cache'}),timeout=12) as response:
