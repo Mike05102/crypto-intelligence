@@ -25,6 +25,7 @@ from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
+from ci.price_source_comparison import render as price_feed_comparison
 from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
@@ -415,6 +416,9 @@ def verify(revision):
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):
             raise ValueError(f'Published CoinLore comparison differs from independently verified observations for {language}')
     for language, page in entry_pages.items():
+        feed=price_feed_comparison(market,language)
+        if (feed and feed not in page) or (not feed and 'id="price-feed-comparison"' in page):
+            raise ValueError(f'Price reference comparison differs from eligible original source observations for {language}')
         expected = market_cap_example(market, language)
         if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):
             raise ValueError(f'Market cap comparison differs from same-time provider observations for {language}')

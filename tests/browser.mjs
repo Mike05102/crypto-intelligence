@@ -240,6 +240,15 @@ try {
     assert(accents.every(([, marker]) => marker === '2px'));
     // The additional SEO primer is a separate editorial section, not a market dashboard accent.
     const basics = page.locator('#market-basics');
+    const feedCompare=page.locator('#price-feed-comparison');
+    if(await feedCompare.count()){
+      assert(await feedCompare.isVisible());
+      assert.equal(await feedCompare.locator('tbody tr').count(),Number(await feedCompare.getAttribute('data-feed-count')));
+      assert.equal(await feedCompare.locator('time').count(),2*Number(await feedCompare.getAttribute('data-feed-count')));
+      assert(await feedCompare.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      assert.equal(await feedCompare.locator('a[href="https://bitflyer.com/ja-jp/faq/4-9"]').count(),1);
+    }
+
     assert(await basics.getByRole('heading', {name:'暗号資産（仮想通貨）とは？価格一覧の見方'}).isVisible());
     assert.equal(await basics.locator('dl dt').count(), 4);
     assert(await basics.locator('a[href^="https://www.boj.or.jp/"]').isVisible());
@@ -1194,6 +1203,13 @@ try {
       const englishMarket = await result.json();
       await englishHome.goto(homeURL.href);
       await verifyMarketCapExample(englishHome, englishMarket, 'en');
+      const englishFeeds=englishHome.locator('#price-feed-comparison');
+      if(await englishFeeds.count()){
+        assert.equal(await englishFeeds.locator('tbody tr').count(),Number(await englishFeeds.getAttribute('data-feed-count')));
+        assert.match(await englishFeeds.textContent(),/not a current price/);
+        assert(await englishFeeds.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      }
+
       const saved=englishHome.locator('#saved-market-prices');
       if(await saved.count()){
         assert(await saved.isVisible());

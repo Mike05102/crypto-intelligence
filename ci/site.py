@@ -19,6 +19,7 @@ from ci.research_context import research_footer
 from ci.search_pages import JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, write_news_pages, write_search_pages
 from ci.sources import MARKET_TICKERS, PUBLIC_NEWS_INDEX
 from ci.market_breadth import render_breadth
+from ci.price_source_comparison import render as price_feed_comparison
 from ci.market_access import market_access_evidence
 from ci.market_periods import period_summary
 from ci.reader_hub import research_hub, home_shortcuts, compact_links, summary as reader_observations
@@ -326,7 +327,7 @@ def market_basics(language, available, market=None):
             f'<header class="market-section-heading"><h2 id="market-basics-title">{escape(title)}</h2></header>'
             f'<p>{escape(definition)}</p><p>{escape(sources)}：{boj} · {fsa}</p>'
             f'<h3>{escape(heading)}</h3><dl class="market-basics-terms">{items}</dl>'
-            f'{market_cap_example(market, language)}'
+            f'{market_cap_example(market, language)}{price_feed_comparison(market, language)}'
             f'<h3>{escape(example_heading)}</h3><p>{escape(example)}{detail}</p>'
             f'<p class="market-meta">{escape(note)}</p>'
             + (f'<h3>{escape(guide_heading)}</h3><ul class="search-reports">{links}</ul>' if links else '')
@@ -654,6 +655,8 @@ def metadata(output, registry=None, *, market=None):
                        (EXPLAINER_PATHS['japan-crypto-spot-check'][language],
                         'How to check an actual JPY quote' if english else '参考円価格と実際の取引価格の違い')]
             reading = [(url, label) for url, label in reading if url in search_paths]
+            if price_feed_comparison(market,language):
+                reading.append(('#price-feed-comparison','Why prices differ between feeds' if english else '価格サイトで数値が違う理由・実測比較'))
             reading.insert(0, ('#market-basics', 'How to read the price table' if english else '価格一覧の見方・用語'))
             if EXPLAINER_PATHS['japan-crypto-spot-check'][language] in search_paths:
                 reading.append((EXPLAINER_PATHS['japan-crypto-spot-check'][language]+'#crypto-transfer-fees','BTC/ETH/XRP transfer fees and minimums' if english else 'BTC・ETH・XRP送金手数料と最小送付数量'))
