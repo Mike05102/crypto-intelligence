@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mergeEdition, onRequest} from '../functions/news.js';
+import {mergeEdition, mergeReviewedEdition, onRequest} from '../functions/news.js';
 
 const article = {
   url: 'https://www.justice.gov/opa/pr/example', date: '2026-12-21T03:12:00Z', symbols: ['BTC'],
@@ -29,7 +29,7 @@ try {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('X-CI-News-Checked'), checked);
   assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
-  assert.deepEqual(await response.json(), {checked_at:checked, edition:[]});
+  assert.deepEqual(await response.json(), mergeReviewedEdition({checked_at:checked,edition:[]},Date.now()));
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -76,3 +76,20 @@ try {
   assert.equal(stale.headers.get('X-Robots-Tag'),'noindex');
 } finally { globalThis.fetch = originalFetch; }
 console.log('RSS bilingual XML parsed; source links, escaping, dates, deduplication and stale handling verified');
+
+const {default:reviewed}=await import('../data/reviewed-news.json',{with:{type:'json'}});
+const reviewNow=Date.parse('2026-12-27T06:45:00Z');
+const official={checked_at:reviewed.source_snapshot.checked_at,edition:[article]};
+const supplemented=mergeReviewedEdition(official,reviewNow);
+assert.equal(supplemented.checked_at,official.checked_at);
+assert.equal(supplemented.editorial_health.supplement_count,3);
+assert.equal(supplemented.editorial_health.unreviewed_timed_candidates_72h,0);
+assert.equal(supplemented.editorial_health.latest_editorial_publication,reviewed.articles[0].date);
+assert.equal(new Set(supplemented.edition.map(x=>x.url)).size,4);
+assert.match(mergeEdition(seed,supplemented.edition,'ja',reviewNow),/編集確認/);
+assert.match(rssEdition(supplemented.edition,official.checked_at,'en',reviewNow),/Reviewed:/);
+assert.equal(mergeReviewedEdition(official,Date.parse('2026-12-27T06:35:00Z')).editorial_health.supplement_count,0);
+const converged=mergeReviewedEdition({checked_at:'2026-12-27T07:00:00Z',edition:supplemented.edition,editorial_health:{latest_editorial_publication:reviewed.articles[0].date,unreviewed_timed_candidates_72h:0}},Date.parse('2026-12-27T07:01:00Z'));
+assert.deepEqual(converged.edition,supplemented.edition);
+assert.equal(converged.editorial_health.supplement_count,undefined);
+console.log('Reviewed publication dates, genuine collection receipt, candidate count and convergence verified');

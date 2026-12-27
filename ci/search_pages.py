@@ -1177,7 +1177,7 @@ def write_news_pages(output, origin, public, market, index):
                  (base + 'terms/#research-policy', '出典と編集方針' if ja else 'Sources and editorial policy'))
         body = (f'<p class="research-answer">{escape(description)}</p><p>{href(*links[0])} · '
                 f'{href(NEWS_PAGES[language] + "?format=rss", "RSSで新着を購読" if ja else "Subscribe to news via RSS")}</p>'
-                + '<!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
+                + '<!-- editorial-health --><!-- news-edition -->' + ''.join(rows) + '<!-- /news-edition -->' + sources(links[1:]))
         body += crosslinks(language, (0, 2), '公式発表の後に価格を見るとき' if ja else 'When a release moves the market')
         write_page(output, origin, public, language, NEWS_PAGES, title, description, 'Crypto Intelligence',
                    body, search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,

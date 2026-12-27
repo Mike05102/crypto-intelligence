@@ -1,3 +1,4 @@
+import reviewedNews from '../data/reviewed-news.json' with {type:'json'};
 const upstream = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/';
 const section = /<!-- news-edition -->([\s\S]*?)<!-- \/news-edition -->/;
 const credit = 'https://bitminer.io/ledger/enforcement/';
@@ -9,6 +10,46 @@ const clocks = [
   new Intl.DateTimeFormat('sv-SE', {dateStyle:'short', timeStyle:'short', timeZone:'Asia/Tokyo'}),
   new Intl.DateTimeFormat('sv-SE', {dateStyle:'short', timeStyle:'short', timeZone:'UTC'}),
 ];
+
+export function mergeReviewedEdition(raw, now, reviewed=reviewedNews) {
+  if(!raw||!Array.isArray(raw.edition))return raw;
+  const rows=new Map(raw.edition.map(row=>[row.url,row]));
+  const supplements=[];
+  const checked=Date.parse(raw.checked_at);
+  for(const article of reviewed.articles){
+    const published=Date.parse(article.date),reviewedAt=Date.parse(article.reviewed_at);
+    if(!Number.isFinite(published)||published>now||published<now-14*day||!Number.isFinite(reviewedAt)||reviewedAt>now
+      ||!Number.isFinite(checked)||Date.parse(article.first_retrieved_at)>checked||rows.has(article.url))continue;
+    const {feed,...publicArticle}=article;
+    publicArticle.symbols=[...publicArticle.symbols].sort();
+    publicArticle.credit=null;
+    rows.set(article.url,publicArticle);supplements.push(article.url);
+  }
+  const edition=[...rows.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)||Number(Boolean(b.priority))-Number(Boolean(a.priority))||
+    (a.url<b.url?1:-1)).slice(0,12);
+  if(!supplements.length&&raw.editorial_health)return {...raw,edition};
+  const snapshot=reviewed.source_snapshot;
+  const original=raw.editorial_health?.unreviewed_timed_candidates_72h ??
+    (snapshot.checked_at===raw.checked_at?snapshot.unreviewed_timed_candidates_72h:null);
+  const removed=snapshot.checked_at===raw.checked_at?supplements.filter(url=>snapshot.reviewed_candidate_urls.includes(url)).length:0;
+  return {...raw,edition,editorial_health:{latest_editorial_publication:edition[0]?.date??null,
+    unreviewed_timed_candidates_72h:Number.isInteger(original)?Math.max(0,original-removed):null,
+    candidate_basis:'Timed source items, including technical logs; not published editorial news',
+    supplement_count:supplements.filter(url=>edition.some(r=>r.url===url)).length,
+    ...(supplements.length?{reviewed_at:reviewed.reviewed_at}:{}),source_checked_at:raw.checked_at}};
+}
+
+function editorialStatus(health,checked,language) {
+  const ja=language==='ja';
+  const latest=health?.latest_editorial_publication;
+  if(!latest)return '';
+  const stamp=date=>!Number.isFinite(Date.parse(date))?'—':typeof date==='string'&&date.length===10?date:clocks[ja?0:1].format(Date.parse(date))+(ja?' JST':' UTC');
+  const candidate=Number.isInteger(health.unreviewed_timed_candidates_72h)
+    ? (ja?'未編集の時刻付き候補（72時間、技術ログ含む）':'Unreviewed timed candidates (72h, including technical logs)')+': '+health.unreviewed_timed_candidates_72h
+    : (ja?'未編集候補数は未確認':'Unreviewed candidate count unavailable');
+  const overlay=health.supplement_count ? ' · '+(ja?'公式原文確認済みの編集補足':'Reviewed editorial additions')+': '+health.supplement_count : '';
+  return '<p class="research-answer" id="news-editorial-health">'+escape((ja?'収集確認':'Collection checked')+': '+stamp(checked)+' · '+(ja?'掲載記事の最新発表日':'Latest article publication')+': '+stamp(latest)+' · '+candidate+overlay)+'</p>';
+}
 
 export function mergeEdition(html, edition, language, now) {
   const block = section.exec(html);
@@ -37,8 +78,9 @@ export function mergeEdition(html, edition, language, now) {
     const affected = symbols.length ? ` · ${symbols.join(' / ')}` : '';
     const published = date.length === 10 ? date : clocks[lang].format(publishedAt) + (lang ? ' UTC' : ' JST');
     const dateLabel = row.date_kind === 'reported' ? (lang ? 'Reported ' : '報道 ') : '';
+    const review=typeof row.reviewed_at==='string'&&Number.isFinite(Date.parse(row.reviewed_at))&&Date.parse(row.reviewed_at)<=now ? ' · '+(lang?'Reviewed ':'編集確認 ')+clocks[lang].format(Date.parse(row.reviewed_at))+(lang?' UTC':' JST') : '';
     items.set(url, {date, html:`<section data-news-date="${date}" data-news-url="${url}"><h2>${escape(row.title[lang])}</h2>
-<p>${dateLabel}<time datetime="${date}">${published}</time>${affected} · <a href="${url}">${row.date_kind === 'reported' ? (lang ? 'Data and official sources' : 'データ・公式資料') : label}</a>${attribution}${references}</p>
+<p>${dateLabel}<time datetime="${date}">${published}</time>${affected} · <a href="${url}">${row.date_kind === 'reported' ? (lang ? 'Data and official sources' : 'データ・公式資料') : label}</a>${attribution}${references}${review}</p>
 <p>${escape(row.change[lang])} ${escape(row.why[lang])}</p></section>`});
   }
   const fresh = [...items.values()].filter(row => Date.parse(row.date) >= now - 14 * day)
@@ -58,8 +100,8 @@ async function latestEdition(now) {
     return Number.isFinite(checked) && checked <= now && checked >= now - 2 * day
       && Array.isArray(data.edition) && data.edition.length <= 12 ? data : null;
   }));
-  return responses.map(result => result.value).filter(Boolean)
-    .sort((a,b) => Date.parse(b.checked_at) - Date.parse(a.checked_at))[0];
+  const raw=responses.map(result=>result.value).filter(Boolean).sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at))[0];
+  return mergeReviewedEdition(raw,now);
 }
 
 // Syndicate original dated editorial explanations, not scraped bodies.
@@ -79,7 +121,8 @@ export function rssEdition(edition, checkedAt, language, now) {
     const refs = (Array.isArray(row.references) ? row.references : []).flatMap(ref => {
       try { const address = new URL(ref.url); return address.protocol === 'https:' && !address.username && !address.password && typeof ref.label === 'string' ? ['<a href="'+rssText(address.href)+'">'+rssText(ref.label)+'</a>'] : []; } catch { return []; }
     });
-    const summary = '<p>'+[label + ': ' + date, row.change[lang], row.why[lang]].map(rssText).join('</p><p>')+'</p><p><a href="'+rssText(source.href)+'">'+(ja ? '公式資料' : 'Original source')+'</a>'+creditLine+(refs.length ? ' · '+refs.join(' · ') : '')+'</p>';
+    const reviewLine = typeof row.reviewed_at==='string'&&Number.isFinite(Date.parse(row.reviewed_at))&&Date.parse(row.reviewed_at)<=now ? [(ja?'編集確認: ':'Reviewed: ')+row.reviewed_at] : [];
+    const summary = '<p>'+[label + ': ' + date, ...reviewLine, row.change[lang], row.why[lang]].map(rssText).join('</p><p>')+'</p><p><a href="'+rssText(source.href)+'">'+(ja ? '公式資料' : 'Original source')+'</a>'+creditLine+(refs.length ? ' · '+refs.join(' · ') : '')+'</p>';
     const pubDate = date.length > 10 ? '<pubDate>'+new Date(published).toUTCString()+'</pubDate>' : '';
     entries.set(source.href, {published, xml:'<item><title>'+rssText(row.title[lang])+'</title><link>'+escape(home)+'</link><guid isPermaLink="false">'+escape('ci:'+language+':'+source.href)+'</guid>'+pubDate+'<description>'+rssText(summary)+'</description></item>'});
   }
@@ -109,7 +152,7 @@ export async function onRequest({request, next}) {
   if (!edition) return response;
   const page = await response.clone().text();
   const language = url.pathname.startsWith('/en/') ? 'en' : 'ja';
-  const html = mergeEdition(page, edition.edition, language, now);
+  const html = mergeEdition(page, edition.edition, language, now).replace('<!-- editorial-health -->',editorialStatus(edition.editorial_health,edition.checked_at,language));
   const headers = new Headers(response.headers);
   for (const name of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(name);
   headers.set('Cache-Control', 'public, max-age=60');

@@ -19,6 +19,7 @@ from ci.market import documented_spot, get, registry
 from ci.market_table import collect as collect_market_table
 from ci import coinlore
 from ci.news import MARKET_BRIEFINGS, parse_releases
+from ci.reviewed_news import reviewed_source_row, editorial_health
 from ci.news_context import EXPLAINERS, asset_matcher, explanation
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_DIR, save_top3_image
@@ -466,6 +467,9 @@ def news_edition(sources, now, editorial=()):
                            symbols=sorted(set(row.get('symbols', ())) | ({feed['asset']} if feed['asset'] else set())),
                            priority=row.get('priority', True), credit=row.get('credit'),
                            category=row.get('category', feed['category']))
+            if row.get('reviewed_at'):
+                article['reviewed_at']=row['reviewed_at']
+                article['first_retrieved_at']=row.get('first_retrieved_at',row['retrieved_at'])
             prior = articles.get(url)
             if not prior or (len(date) > 10, not article['credit']) > (len(prior['date']) > 10, not prior['credit']):
                 articles[url] = article
@@ -610,7 +614,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
         except (ValueError, KeyError, TypeError, AttributeError, URLError, TimeoutError, ElementTree.ParseError) as exc:
             status = 'unavailable'
             error = f'HTTP {exc.code}' if isinstance(exc, HTTPError) else type(exc).__name__
-        items = sorted((row for row in articles.values() if row['published_at'] >= cutoff),
+        items = sorted((reviewed_source_row(name,row) for row in articles.values() if row['published_at'] >= cutoff),
                        key=lambda row: (row['published_at'], row['url']), reverse=True)
         return name, dict(status=status, last_success=last_success, latest_published_at=items[0]['published_at'] if items else None,
                           items=items[:8 if name in PROJECT_FEEDS or name in BRIEF_FEEDS else LIMIT], **({'error': error} if error else {}))
@@ -624,6 +628,7 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     report = dict(version=1, checked_at=now.isoformat(), sources=sources, edition=news_edition(sources, now, editorial),
                   publication=dict(newest_at=max((row['published_at'] for row in timed_rows.values()), default=None),
                                    confirmed_past_24h=len(recent)))
+    report['editorial_health']=editorial_health(sources,report['edition'],now)
     story_rows = {url: item for url, item in timed_rows.items()
                   if now - timedelta(hours=72) <= datetime.fromisoformat(item['published_at']) <= now}
     on_time = sum(timedelta(0) <= datetime.fromisoformat(item['retrieved_at'])
@@ -782,7 +787,7 @@ def main():
     temp = path.with_suffix('.tmp')
     temp.write_text(body, encoding='utf-8')
     temp.replace(path)
-    edition = {key: report[key] for key in ('checked_at', 'edition')}
+    edition = {key: report[key] for key in ('checked_at', 'edition', 'editorial_health')}
     path.with_name('news-edition.json').write_text(
         json.dumps(edition, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     print('Checked at', report['checked_at'], 'publication', report['publication'])

@@ -422,3 +422,18 @@ class OfficialNews(unittest.TestCase):
         self.assertNotIn('特別な文章', str(article))
         self.assertNotIn('本文', str(article))
         self.assertEqual(len({feed['source'] for feed in catalog()}), len(URLS))
+
+class ReviewedNewsTests(unittest.TestCase):
+    def test_exact_source_identity_and_publication_receipt(self):
+        from ci.reviewed_news import REVIEWED, reviewed_source_row, editorial_health
+        article=REVIEWED['articles'][0]
+        row={'url':article['url'],'published_at':article['date'],'retrieved_at':article['first_retrieved_at']}
+        self.assertEqual(reviewed_source_row('OTHER',row),row)
+        self.assertEqual(reviewed_source_row(article['feed'],dict(row,published_at='2026-12-26T07:05:44+00:00')),dict(row,published_at='2026-12-26T07:05:44+00:00'))
+        reviewed=reviewed_source_row(article['feed'],row)
+        self.assertEqual(reviewed['published_at'],row['published_at'])
+        self.assertEqual(reviewed['retrieved_at'],row['retrieved_at'])
+        self.assertEqual(reviewed['reviewed_at'],article['reviewed_at'])
+        now=datetime.fromisoformat('2026-12-27T06:45:00+00:00')
+        self.assertEqual(editorial_health({'x':{'items':[row]}},[],now)['unreviewed_timed_candidates_72h'],1)
+        self.assertEqual(editorial_health({'x':{'items':[reviewed]}},[],now)['unreviewed_timed_candidates_72h'],0)
