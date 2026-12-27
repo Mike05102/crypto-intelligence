@@ -552,3 +552,8 @@
 #market-order-controls:not([hidden]) { display:flex; flex-wrap:wrap; gap:.4rem .7rem; align-items:center; margin:.5rem 0; }
 #market-order-controls select { min-height:44px; min-width:0; max-width:100%; font-size:16px; padding:.35rem; }
 #market-order-status { flex-basis:100%; margin:0; font-size:.8rem; color:var(--muted); overflow-wrap:anywhere; }
+
+#home #market-table #saved-market-prices time { display:block; }
+#market-table #saved-market-prices th:first-child { width:25%; }
+#market-table #saved-market-prices th:nth-child(2) { width:40%; }
+#market-table #saved-market-prices th:nth-child(3) { width:35%; }

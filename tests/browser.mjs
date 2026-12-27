@@ -79,7 +79,8 @@ try {
     if (viewport.width === 390) entry.searchParams.set('view','rankings');
     await page.goto(entry.href);
     if (viewport.width === 390) await page.waitForURL(value=>!value.searchParams.has('view'));
-    await page.waitForSelector('#market-table tbody tr');
+    await page.waitForSelector('#market-table table[data-order="cap"] tbody tr');
+    assert.equal(await page.locator('#saved-market-prices').count(),0);
     const hub = page.locator('#research-links');
     assert.deepEqual(await hub.locator('[data-research-path]').evaluateAll(rows=>rows.map(row=>row.dataset.researchPath)),
       ['market','access','history','assets']);
@@ -1107,7 +1108,33 @@ try {
       const englishMarket = await result.json();
       await englishHome.goto(homeURL.href);
       await verifyMarketCapExample(englishHome, englishMarket, 'en');
+      const saved=englishHome.locator('#saved-market-prices');
+      if(await saved.count()){
+        assert(await saved.isVisible());
+        assert(await saved.locator('tbody tr').count()>0);
+        assert(await saved.locator('time').first().isVisible());
+        assert.match(await saved.textContent(),/Not current or executable prices/);
+        assert.equal(await saved.locator('a[href="https://alternative.me/crypto/api/"]').count(),1);
+      }
     } finally { await englishHome.close(); }
+    if(viewport.width===390){
+      const noMarket=await browser.newPage({viewport,isMobile:true,hasTouch:true});
+      try{
+        const homeUrl=new URL(process.env.CI_TEST_URL??'http://127.0.0.1:3000/');
+        await noMarket.route(url=>url.pathname==='/market.json'||url.origin!==homeUrl.origin||url.pathname.startsWith('/cdn-cgi/rum'),route=>route.abort());
+        await noMarket.goto(homeUrl.href);
+        const fallback=noMarket.locator('#saved-market-prices');
+        if(await fallback.count()){
+          assert(await fallback.isVisible());
+          await noMarket.locator('#load.load-error').waitFor();
+          assert(await fallback.isVisible());
+          assert(await fallback.locator('time').first().isVisible());
+          assert.equal(await noMarket.locator('#market-table table[data-order]').count(),0);
+          assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        }
+      }finally{await noMarket.close();}
+    }
+
     for (const language of ['ja','en']) {
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');

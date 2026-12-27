@@ -6,6 +6,7 @@ import re
 from html import escape
 from math import isclose, isfinite
 from decimal import Decimal
+from datetime import datetime
 from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
@@ -134,10 +135,10 @@ def research_preview(brief, language):
 
 
 def price_fallback(market, language, slugs):
-    """Saved provider observations for browsers without JavaScript.
+    """Saved provider observations visible before a successful dashboard load.
 
-    This is deliberately not a substitute for the dynamically updated market
-    table: only verified reference JPY quotes are shown, each with its time.
+    This is deliberately not a live market table: only verified reference JPY
+    quotes are shown with their original times, even if the dashboard fails.
     """
     ja = language == 'ja'
     base = '/' if ja else '/en/'
@@ -152,24 +153,28 @@ def price_fallback(market, language, slugs):
                 or quote.get('source_url') != MARKET_TICKERS):
             continue
         try:
+            observed=datetime.fromisoformat(quote['time'])
+            retrieved=datetime.fromisoformat(quote['retrieved_at'])
+            built=datetime.fromisoformat(market['built_at'])
+            if observed.tzinfo is None or retrieved.tzinfo is None or built.tzinfo is None or not observed<=retrieved<=built:
+                continue
             stamp = timestamp(quote['time'], language)
-        except (TypeError, ValueError, OverflowError):
+        except (KeyError,TypeError, ValueError, OverflowError):
             continue
         price = format(Decimal(format(amount, '.6g')), ',f')
         rows.append(f'<tr><th scope="row">{href(base + "assets/" + slug + "/", symbol)}</th>'
                     f'<td>¥{price}</td><td>{stamp}</td></tr>')
     if not rows:
         return ''
-    note = ('保存済みの参考円価格（海外配信の円換算値）。最新値や国内取引所の約定価格ではありません。'
-            'JavaScriptを有効にすると市場一覧を更新できます。' if ja else
-            'Saved indicative JPY prices from international quotes, not current executable prices in Japan. '
-            'Enable JavaScript for the updating market table.')
+    note = ('保存済みの主要銘柄の参考円価格（海外配信の円換算値）。各行の観測時点の値であり、現在値や国内取引所の約定価格ではありません。'
+            '市場一覧の読み込みに成功すると更新版に切り替わります。' if ja else
+            'Saved indicative JPY prices for major assets from international quotes, at the observation times shown. Not current or executable prices in Japan. The updated market table replaces this view after a successful load.')
     labels = ('銘柄', '参考円価格', '観測時点') if ja else ('Asset', 'Indicative JPY price', 'Observed')
-    return ('<noscript><p class="market-meta">' + note + '</p><table><thead><tr>'
+    return ('<section id="saved-market-prices" aria-label="' + ('保存済み参考円価格' if ja else 'Saved indicative JPY prices') + '"><p class="market-meta">' + note + '</p><table><thead><tr>'
             + ''.join(f'<th scope="col">{label}</th>' for label in labels)
             + '</tr></thead><tbody>' + ''.join(rows)
             + '</tbody></table><p class="market-meta">'
-            + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p></noscript>')
+            + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p><noscript><p class="market-meta">' + ('JavaScriptを有効にすると市場一覧を読み込めます。' if ja else 'Enable JavaScript to load the market dashboard.') + '</p></noscript></section>')
 
 
 CAP_EXAMPLE_ASSETS = ('XRP', 'SOL')

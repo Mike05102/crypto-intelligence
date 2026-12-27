@@ -28,7 +28,7 @@ from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as refer
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
-                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations)
+                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback)
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -394,6 +394,9 @@ def verify(revision):
     for language,page in entry_pages.items():
         if render_breadth(market,language) not in page:
             raise ValueError(f'Published same-source breadth and declines do not match the saved market snapshot for {language}')
+        fallback=price_fallback(market,language,slugs)
+        if (fallback and fallback not in page) or (not fallback and 'id="saved-market-prices"' in page):
+            raise ValueError(f'Saved HTML reference prices differ from eligible source observations on {language}')
         secondary=coinlore_render(market,{},language)
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):
             raise ValueError(f'Published CoinLore comparison differs from independently verified observations for {language}')

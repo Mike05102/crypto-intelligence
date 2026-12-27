@@ -35,7 +35,6 @@ export function mountMarketTable(ui, readTickers) {
     header.append(th);
   }
   const body = table.createTBody();
-  host.append(table);
   let expanded = false;
   function measure(cell, text, when, stale, estimated = false) {
     if (!text || !when) {
@@ -115,7 +114,9 @@ export function mountMarketTable(ui, readTickers) {
     if (!expanded) host.scrollIntoView({block:'nearest'});
   });
   order.addEventListener('change',()=>{expanded=false;render();});
-  controls.hidden=false;
+  // Keep the dated static observation table if rendering fails.
   render();
+  host.replaceChildren(table);
+  controls.hidden=false;
   return render;
 }

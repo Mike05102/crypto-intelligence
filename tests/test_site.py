@@ -53,9 +53,9 @@ class Metadata(unittest.TestCase):
             self.assertNotIn('href="' + guide + '"', market_basics(language, ()))
 
     def test_saved_price_fallback_has_dated_eligible_provider_quotes_only(self):
-        quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', source_url=MARKET_TICKERS)
+        quote = dict(value=12345678.9, time='2026-12-22T06:00:00+00:00', retrieved_at='2026-12-22T06:01:00+00:00', source_url=MARKET_TICKERS)
         eligibility = dict(state='spot_modes_listed', modes=['dealer'], retail_account_source_url='https://example.invalid/')
-        market = dict(registry={'venue_notices': [dict(eligibility, symbol=symbol)
+        market = dict(built_at='2026-12-22T06:02:00+00:00',registry={'venue_notices': [dict(eligibility, symbol=symbol)
                                                 for symbol in ('BTC', 'XRP', 'SOL')]},
                       latest_tickers=dict(BTC=quote, ETH=quote,
                                          XRP=dict(quote, source_url='https://example.invalid/'),
@@ -63,7 +63,9 @@ class Metadata(unittest.TestCase):
         for language, path, stamp in (('ja', '/assets/btc/', '2026-12-22 15:00 JST'),
                                       ('en', '/en/assets/btc/', '2026-12-22 06:00 UTC')):
             result = price_fallback(market, language, ['btc', 'eth', 'xrp', 'sol'])
+            self.assertIn('<section id="saved-market-prices"',result)
             self.assertIn('<noscript>', result)
+            self.assertLess(result.index('<table>'),result.index('<noscript>'))
             self.assertIn(path, result)
             self.assertIn('¥12,345,700', result)
             self.assertIn(stamp, result)
@@ -71,6 +73,8 @@ class Metadata(unittest.TestCase):
             self.assertNotIn('>XRP<', result)
             self.assertNotIn('>SOL<', result)
         self.assertEqual(price_fallback(market, 'ja', ['xrp']), '')
+        market['latest_tickers']['BTC']['retrieved_at']='2026-12-22T05:59:00+00:00'
+        self.assertEqual(price_fallback(market,'ja',['btc']),'')
 
     def test_news_pages_render_dated_original_sources_in_both_languages(self):
         release = dict(url='https://example.invalid/news', published_at='2026-12-19T12:00:00Z',
