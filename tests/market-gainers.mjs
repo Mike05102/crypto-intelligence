@@ -47,6 +47,8 @@ assert.equal(breadth.flat,3);
 assert.equal(breadth.median, -.00005);
 assert.equal(breadth.btc,.03);
 assert(Math.abs(breadth.btc_delta-3.005)<1e-8);
+assert.deepEqual(breadth.losers,[['I',-.04],['C',-.03],['G',-.02]]);
+assert.deepEqual(marketBreadth(Object.fromEntries([...Array(10)].map((_,i)=>[String(i),ticker(.0001)])),new Set([...Array(10)].map((_,i)=>String(i))),now).losers,[]);
 assert.equal(marketBreadth({BTC:ticker(.03),A:ticker(.1),B:ticker(.2)},breadthEligible,now),null);
 assert.equal(marketBreadth(breadthPrices,breadthEligible,now+3600000),null);
 console.log('Comparable market breadth, coverage and sparse-sample gating verified');

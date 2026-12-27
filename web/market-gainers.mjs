@@ -130,6 +130,7 @@ export function marketBreadth(tickers, eligible, now = Date.now()) {
   const down = changes.filter(change => change < -.0001).length;
   return {eligible:eligible.size,count,up,down,flat:count-up-down,median,btc,
     btc_delta:btc === null ? null : (btc-median)*100,
+    losers:comparable.filter(r=>r.change<-.0001).sort((a,b)=>a.change-b.change||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0)).slice(0,3).map(r=>[r.symbol,r.change]),
     start:Math.min(...comparable.map(row => row.observed)),end};
 }
 
@@ -168,5 +169,13 @@ export function renderMarketBreadth(host, sample, ja, fresh = false) {
   const source = node('a','Data from Alternative.me'); source.href='https://alternative.me/crypto/api/'; time.append(' · ',source);
   const method = node('details',''); method.className='home-disclosure';
   method.append(node('summary',ja?'集計条件':'Method'),note);
-  host.replaceChildren(coverage,stats,compare,time,method);
+  const losers=node('p','');losers.id='breadth-losers';losers.dataset.loserCount=sample.losers.length;
+  losers.append(node('strong',ja?'24時間値下がり上位（同じ集計対象）':'Largest 24h declines in this measured subset'),' · ');
+  if (!sample.losers.length)losers.append(ja?'該当なし':'No qualifying declines');
+  for(const [i,[symbol,change]] of sample.losers.entries()){
+    if(i)losers.append(' · ');
+    const a=node('a',symbol+' '+signed(change*100)+'%');a.dataset.breadthLoser=symbol;a.dataset.change=change;
+    a.href=(ja?'/':'/en/')+'assets/'+encodeURIComponent(symbol.toLowerCase())+'/';losers.append(a);
+  }
+  host.replaceChildren(coverage,stats,compare,losers,time,method);
 }

@@ -21,6 +21,9 @@ class MarketBreadthTests(unittest.TestCase):
         for key,value in dict(eligible=14,count=10,up=3,down=4,flat=3,median=-.00005,btc=.03).items():
             self.assertEqual(result[key],value)
         self.assertAlmostEqual(result['btc_delta'],3.005)
+        self.assertEqual(result['losers'],[('I',-.04),('C',-.03),('G',-.02)])
+        none=breadth({s:self.row(.0001) for s in values},set(values),self.now)
+        self.assertEqual(none['losers'],[])
         self.assertIsNone(breadth({'BTC':rows['BTC']},eligible,self.now))
         self.assertIsNone(breadth(rows,eligible,self.now+timedelta(hours=1)))
         without_btc={symbol:row for symbol,row in rows.items() if symbol!='BTC'}
@@ -40,6 +43,10 @@ class MarketBreadthTests(unittest.TestCase):
             self.assertIn('https://alternative.me/crypto/api/',rendered)
             self.assertIn('2026-12-26 20:57:00 JST',rendered)
             self.assertIn('data-breadth-group="flat" data-count="1"',rendered)
+            self.assertIn('data-loser-count="3"',rendered)
+            self.assertEqual(rendered.count('data-breadth-loser='),3)
+            self.assertIn(('' if lang=='ja' else '/en')+'/assets/i/',rendered)
+            self.assertIn('I -4.00%',rendered)
         market['latest_tickers']={'BTC':rows['BTC']}
         self.assertNotIn('breadth-comparison',render_breadth(market,'ja'))
 

@@ -23,6 +23,7 @@ from ci.volatility_report import report as volatility_report
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.coinlore_view import render as coinlore_render
+from ci.market_breadth import render_breadth
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule)
@@ -387,6 +388,8 @@ def verify(revision):
             btc_path=('/assets/btc/' if language=='ja' else '/en/assets/btc/')+'#btc-independent-daily'
             if f'href="{btc_path}"' not in page:raise ValueError('Missing separate BTC research link')
     for language,page in entry_pages.items():
+        if render_breadth(market,language) not in page:
+            raise ValueError(f'Published same-source breadth and declines do not match the saved market snapshot for {language}')
         secondary=coinlore_render(market,{},language)
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):
             raise ValueError(f'Published CoinLore comparison differs from independently verified observations for {language}')

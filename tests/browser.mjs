@@ -160,6 +160,13 @@ try {
       assert(measured >= 10 && measured <= eligible);
       assert.equal(groups.length,3);
       assert.equal(groups.reduce((a,b)=>a+b,0),measured);
+      const declines=page.locator('#breadth-losers'),declineLinks=declines.locator('[data-breadth-loser]');
+      const declineCount=Number(await declines.getAttribute('data-loser-count'));
+      assert(declineCount>=0&&declineCount<=3);
+      assert.equal(await declineLinks.count(),declineCount);
+      const declineRows=await declineLinks.evaluateAll(rows=>rows.map(row=>({symbol:row.dataset.breadthLoser,change:Number(row.dataset.change),href:row.getAttribute('href')})));
+      assert(declineRows.every((r,i)=>r.change<-.0001&&(i===0||r.change>=declineRows[i-1].change)&&r.href.endsWith('/assets/'+r.symbol.toLowerCase()+'/')));
+      assert.equal(new Set(declineRows.map(r=>r.symbol)).size,declineCount);
       const times = await page.locator('#breadth-time time').evaluateAll(rows=>rows.map(row=>Date.parse(row.dateTime)));
       assert.equal(times.length,2); assert(times[0] <= times[1] && times[1] - times[0] <= 600000);
       assert.equal(await page.locator('#market-breadth-data a[href="https://alternative.me/crypto/api/"]').count(),1);
