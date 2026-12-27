@@ -1395,6 +1395,19 @@ try {
       assert(await priceRef.locator('a[href$="#signals/BTC/chart"]').count());
       assert(await priceRef.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert.match(await page.title(),/参考円価格/);
+      const converter=priceRef.locator('#asset-reference-converter');
+      await converter.waitFor({state:'visible'});
+      const rate=Number(await converter.getAttribute('data-rate'));
+      const amount=converter.locator('#asset-convert-amount'),direction=converter.locator('#asset-convert-direction'),result=converter.locator('#asset-convert-result');
+      const qty=new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:6}).format(10000/rate);
+      assert.equal(await result.textContent(),'≈ '+qty+' BTC');
+      await amount.fill('２，０００');
+      assert.equal(await result.textContent(),'≈ '+new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:6}).format(2000/rate)+' BTC');
+      await direction.selectOption('asset');await amount.fill('0.001');
+      assert.equal(await result.textContent(),'≈ ¥'+new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:6}).format(rate*.001));
+      await amount.fill('invalid');assert.match(await result.textContent(),/数値を入力/);
+      assert.equal(await priceRef.locator('[data-yen-example]').count(),3);
+      assert(await converter.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     }
     const btcDaily=page.locator('#btc-independent-daily');
     if(await btcDaily.count()){
@@ -1420,6 +1433,13 @@ try {
       assert.equal(await englishPriceRef.locator('tbody tr').count(),3);
       assert(await englishPriceRef.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert.match(await page.title(),/Indicative JPY Price/);
+      const converter=englishPriceRef.locator('#asset-reference-converter');
+      await converter.waitFor({state:'visible'});
+      const rate=Number(await converter.getAttribute('data-rate'));
+      assert.equal(await converter.locator('#asset-convert-result').textContent(),'≈ '+new Intl.NumberFormat('en-US',{maximumSignificantDigits:6}).format(10000/rate)+' BTC');
+      await converter.locator('#asset-convert-amount').fill('-1');
+      assert.match(await converter.locator('#asset-convert-result').textContent(),/Enter a number/);
+      assert(await converter.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     }
     const btcDailyEnglish=page.locator('#btc-independent-daily');
     if(await btcDailyEnglish.count()){

@@ -85,3 +85,4 @@ border-radius:6px;background:#0b1b2b;padding:.2rem .42rem;font-size:.72rem;color
 .motion-replay .motion-filters{margin:.35rem 0 .65rem}
 .motion-replay output{font-variant-numeric:tabular-nums;margin-inline-start:.5rem}
 .motion-endpoint{fill:currentColor}
+#asset-reference-converter{min-width:0;border:1px solid var(--line);border-radius:8px;padding:.6rem;margin:.75rem 0}#asset-reference-converter label{display:block;margin-top:.4rem;font-size:.8rem}#asset-reference-converter select,#asset-reference-converter input{width:100%;max-width:20rem;min-height:44px;font-size:16px;box-sizing:border-box}#asset-convert-result{display:block;margin:.5rem 0;font-weight:700;overflow-wrap:anywhere}#asset-yen-to-quantity h3{font-size:1rem}#asset-yen-to-quantity p{overflow-wrap:anywhere}

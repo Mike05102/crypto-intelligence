@@ -18,6 +18,10 @@ class AssetPriceReferenceTest(unittest.TestCase):
             self.assertIn('ECB 2026-12-24',html)
             self.assertEqual(html.count('<time datetime='),3)
             self.assertIn('#signals/BTC/chart',html)
+            for yen,qty in ((1000,'0.000125'),(10000,'0.00125'),(100000,'0.0125')):
+                self.assertIn(f'data-yen-example="{yen}">{qty} BTC',html)
+            self.assertIn('data-rate="8000000"',html)
+            self.assertIn('src="/asset-price-converter.mjs"',html)
     def test_reject_mismatch_and_missing(self):
         for key,value in [('amount_jpy',0),('amount_jpy',8000010),('fx_day','2026-12-01'),('fx_day','2026-12-28'),('rate_retrieved_at','2026-12-28T00:00:00+00:00'),('source_url','https://other.example/')]:
             market=fixture();market['indicative_jpy']['BTC'][key]=value
