@@ -1035,6 +1035,16 @@ try {
     }
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
+    const priceRef=page.locator('#asset-price-reference');
+    const hasPriceRef=await priceRef.count();
+    if(hasPriceRef){
+      assert(await priceRef.isVisible());
+      assert.equal(await priceRef.locator('tbody tr').count(),3);
+      assert.equal(await priceRef.locator('time').count(),3);
+      assert(await priceRef.locator('a[href$="#signals/BTC/chart"]').count());
+      assert(await priceRef.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      assert.match(await page.title(),/参考円価格/);
+    }
     const btcDaily=page.locator('#btc-independent-daily');
     if(await btcDaily.count()){
       assert(await btcDaily.isVisible());
@@ -1048,6 +1058,13 @@ try {
     await page.locator('#cite a[href="/market-brief.json"]').waitFor();
     await page.locator('a[lang="en"]').click();
     await page.waitForURL('**/en/assets/btc/');
+    const englishPriceRef=page.locator('#asset-price-reference');
+    assert.equal(await englishPriceRef.count(),hasPriceRef);
+    if(await englishPriceRef.count()){
+      assert.equal(await englishPriceRef.locator('tbody tr').count(),3);
+      assert(await englishPriceRef.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      assert.match(await page.title(),/Indicative JPY Price/);
+    }
     const btcDailyEnglish=page.locator('#btc-independent-daily');
     if(await btcDailyEnglish.count()){
       assert.equal(await btcDailyEnglish.locator('dl dt').count(),6);

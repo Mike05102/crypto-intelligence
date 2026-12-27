@@ -246,9 +246,9 @@ def candidate_snapshot(market, symbol, language, news):
         changed.append(instant(date))
         price_label = ('参考円価格 ' if ja else 'Indicative JPY price ') + f'¥{price:,.7g}'
         point = '<data value="' + str(price) + '">' + escape(price_label) + '</data>'
-        section += f'<h2>{headings[i]}</h2><p>{point}</p>'
-        section += (f'<details class="source-details"><summary>{"価格の観測時点・出典" if ja else "Price observation and source"}</summary>'
-                    f'<p>{timestamp(date, language)} · {href(source, "出典" if ja else "Source")}</p></details>')
+        section += f'<h2>{headings[i]}</h2><p>{point} · {timestamp(date, language)} · {href(source, "価格出典" if ja else "Price source")}</p>'
+        section += ('<p class="market-meta">保存時点の参考値。現在値・約定価格ではありません。</p>' if ja else
+                    '<p class="market-meta">Saved indicative observation, not a current or executable quote.</p>')
     moves, move_dates = price_move_context(market, symbol, language)
     section += moves
     changed.extend(move_dates)

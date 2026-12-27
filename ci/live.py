@@ -20,6 +20,7 @@ from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
+from ci.asset_price_reference import render as price_reference
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
 from ci.coinlore_view import render as coinlore_render
@@ -476,6 +477,9 @@ def verify(revision):
                     raise ValueError(f'Reference archive count differs for {slug} on {route}')
         else:
             symbol = route.rstrip('/').rsplit('/', 1)[-1].upper()
+            price_expected=price_reference(market,symbol,language)
+            if (price_expected and price_expected not in page) or (not price_expected and 'id="asset-price-reference"' in page):
+                raise ValueError(f'Asset price conversion differs from verified saved observation on {route}')
             expected = asset_reference_coverage(market, symbol, language)
             if ((expected and expected not in page) or
                     (not expected and 'id="reference-history-coverage"' in page)):
