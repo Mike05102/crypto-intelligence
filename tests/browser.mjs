@@ -72,6 +72,8 @@ try {
 
     if (viewport.width === 390) await page.addInitScript(() => { window.IntersectionObserver = undefined; });
     const errors = [];
+    const rawIndexRequests=[];
+    page.on('request',request=>{if(request.url().startsWith('https://raw.githubusercontent.com/Mike05102/crypto-intelligence/')&&request.url().endsWith('/official-news.json'))rawIndexRequests.push(request.url());});
     page.on('pageerror', error => errors.push(error.message));
     const entry = new URL(process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
     if (viewport.width === 390) entry.searchParams.set('view','rankings');
@@ -1124,10 +1126,8 @@ try {
         latest_tickers:state === 'schedule' || state === 'workflow_dispatch' ? quoteRows : staleRows,
       }}));
       const newsIndex = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json';
-      const alternateNewsIndex = newsIndex.replace('/refs/heads/', '/');
       const postsIndex = newsIndex.replace('official-news.json', 'market-posts.json');
-      await page.route(newsIndex, route => route.abort());
-      await page.route(alternateNewsIndex, route => route.abort());
+      await page.route('**/news/?format=index', route => route.fulfill({status:503,json:{}}));
       // WebKit can consume an early preload before request routing sees the fetch.
       await page.addInitScript(({address, payload}) => {
         const fixture = new URL(location.href).searchParams.get('ci_gainer_fixture');
@@ -1171,21 +1171,20 @@ try {
         assert(await page.locator('#gainers-list').evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3));
       }
       await page.unroute('**/market.json');
-      await page.unroute(newsIndex);
-      await page.unroute(alternateNewsIndex);
+      await page.goto(new URL('/#news',base).href);
+      await page.waitForFunction(()=>document.querySelector('#news-status')?.textContent.includes('配信元情報を取得できません'));
+      assert(await page.locator('#news-status').isVisible());
+      await page.unroute('**/news/?format=index');
       await page.unroute('https://api.alternative.me/**');
       const fixtureIndex = (checked_at, run_id) => ({version:1, checked_at, sources:{},
         last_scheduled:{trigger:'schedule', run_id, checked_at, retrieved:['FSA']}});
-      await page.route(newsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
-        json:fixtureIndex(expired, '1432')}));
-      await page.route(alternateNewsIndex, route => route.fulfill({headers:{'access-control-allow-origin':'*'},
+      await page.route('**/news/?format=index', route => route.fulfill({headers:{'X-CI-News-Checked':time},
         json:fixtureIndex(time, '1433')}));
       await page.goto(new URL('/en/#about/monitoring', base).href);
       await page.locator('#monitoring[open]').waitFor();
       await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1433"]').waitFor();
       assert.equal(await page.locator('a[href="https://github.com/Mike05102/crypto-intelligence/actions/runs/1432"]').count(), 0);
-      await page.unroute(newsIndex);
-      await page.unroute(alternateNewsIndex);
+      await page.unroute('**/news/?format=index');
       await page.goto('about:blank');
       let releaseMarket;
       const pendingMarket = new Promise(resolve => { releaseMarket = resolve; });
@@ -1326,6 +1325,7 @@ try {
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     }
+    assert.deepEqual(rawIndexRequests,[]);
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed', viewport);

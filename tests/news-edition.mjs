@@ -93,3 +93,58 @@ const converged=mergeReviewedEdition({checked_at:'2026-12-27T07:00:00Z',edition:
 assert.deepEqual(converged.edition,supplemented.edition);
 assert.equal(converged.editorial_health.supplement_count,undefined);
 console.log('Reviewed publication dates, genuine collection receipt, candidate count and convergence verified');
+
+// The same-origin index route serves original bytes, never an arbitrary target.
+const rawNow=Date.now();
+const current={version:1,checked_at:new Date(rawNow-1000).toISOString(),sources:{BTC:{status:'observed'}},edition:[]};
+const rawBody=JSON.stringify(current)+'\n';
+let sourceCalls=[];
+const originalIndexFetch=globalThis.fetch;
+globalThis.fetch=async(address)=>{sourceCalls.push(address);return new Response(rawBody,{status:200});};
+try{
+  const result=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index&url=https://example.invalid')});
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get('X-CI-News-Checked'),current.checked_at);
+  assert.equal(result.headers.get('Cache-Control'),'public, max-age=60');
+  assert.equal(result.headers.get('X-Robots-Tag'),'noindex');
+  assert.equal(await result.text(),rawBody);
+  assert.deepEqual(sourceCalls,['https://raw.githubusercontent.com/Mike05102/crypto-intelligence/refs/heads/news-index/official-news.json']);
+  for(const status of [401,403,429]){
+    sourceCalls=[];
+    globalThis.fetch=async address=>{sourceCalls.push(address);return new Response(null,{status});};
+    const denied=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+    assert.equal(denied.status,503);
+    assert.equal(sourceCalls.length,1);
+  }
+  sourceCalls=[];
+  globalThis.fetch=async address=>{
+    sourceCalls.push(address);
+    return new Response(sourceCalls.length===1?null:rawBody,{status:sourceCalls.length===1?503:200});
+  };
+  const recovered=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(recovered.status,200);
+  assert.equal(await recovered.text(),rawBody);
+  assert.equal(sourceCalls.length,2);
+  sourceCalls=[];
+  globalThis.fetch=async address=>{
+    sourceCalls.push(address);
+    return new Response(JSON.stringify({...current,checked_at:new Date(rawNow+86400000).toISOString()}));
+  };
+  assert.equal((await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')})).status,503);
+  assert.equal(sourceCalls.length,2);
+  globalThis.fetch=async()=>new Response('x'.repeat(512*1024+1));
+  assert.equal((await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')})).status,503);
+}finally{globalThis.fetch=originalIndexFetch;}
+const keepFetch=globalThis.fetch;
+try {
+  const older={...current,checked_at:new Date(rawNow-70*60000).toISOString()};
+  const newest={...current,checked_at:new Date(rawNow-60*60000).toISOString()};
+  let calls=0;
+  globalThis.fetch=async()=>Response.json(++calls===1?older:newest);
+  const result=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(result.headers.get('X-CI-News-Checked'),newest.checked_at);
+  assert.equal(calls,2);
+  globalThis.fetch=async()=>Response.json(older);
+  const stale=await onRequest({request:new Request('https://crypto-intelligence.pages.dev/news/?format=index')});
+  assert.equal(stale.headers.get('X-CI-News-Checked'),older.checked_at);
+}finally{globalThis.fetch=keepFetch;}

@@ -29,7 +29,8 @@ export function featuredHeadlines(rows, now) {
 export function newsAvailability(index, failed, now = Date.now()) {
   if (!index) return failed ? 'unavailable' : 'pending';
   const age = now - Date.parse(index.checked_at);
-  if (!Number.isFinite(age) || age < 0 || age >= 2 * DAY / 24) return 'delayed';
+  if (!Number.isFinite(age) || age < 0 || age >= 65 * 60000) return 'delayed';
+  if (failed) return 'retained';
   const health = index.news_health;
   if (health?.expected) {
     if (!health.retrieved) return 'unavailable';

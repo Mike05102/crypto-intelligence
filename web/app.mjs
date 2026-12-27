@@ -736,11 +736,12 @@ function render(market, openingTickers, initialDirect) {
   let officialProfileHost;
   const officialSources = news.official_feeds ?? [];
   function officialNewsDelayed(now = Date.now()) {
-    return ['delayed', 'unavailable'].includes(newsAvailability(officialIndex, officialIndexFailed, now));
+    return ['delayed', 'unavailable', 'retained'].includes(newsAvailability(officialIndex, officialIndexFailed, now));
   }
   function newsUpdateNotice(state) {
     if (state === 'pending') return t('最新ニュースを確認中です。', 'Checking for new stories.');
-    if (state === 'unavailable') return t('ニュースを取得できません。取得済みの記事を表示しています。', 'News sources are unavailable. Previously retrieved stories are shown.');
+    if (state === 'unavailable') return t('ニュースの配信元情報を取得できません。確認済み記事を表示しています。', 'News source records are unavailable. Previously verified stories are shown.');
+    if (state === 'retained') return t('配信元の最新確認に失敗したため、前回取得した記事・時刻を表示しています。', 'The latest source check failed. Previous articles and observation times are retained.');
     if (state === 'delayed') return t('ニュースの更新が遅れています。', 'The news refresh is delayed.');
     if (state === 'partial') return t('一部の情報源を取得できていません。', 'Some news sources could not be retrieved.');
     return '';
@@ -857,7 +858,7 @@ function render(market, openingTickers, initialDirect) {
       list.append(row);
     }
     const health = newsAvailability(officialIndex, officialIndexFailed);
-    if (!items.length || !recentHeadlines(items, now).length || ['delayed','unavailable'].includes(health)) {
+    if (!items.length || !recentHeadlines(items, now).length || ['delayed','unavailable','retained','partial'].includes(health)) {
       list.append(node('p', newsUpdateNotice(health) ||
         t('直近24時間に発表時刻を確認できた記事はありません。', 'No stories with verified release times in the past 24 hours.'), 'today-empty'));
     }
@@ -956,34 +957,21 @@ function render(market, openingTickers, initialDirect) {
   function loadOfficialIndex() {
     if (officialIndexRequest || Date.now() - officialIndexAttemptedAt < 300000) return;
     officialIndexAttemptedAt = Date.now();
-    const raw = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/';
-    async function readIndex(path) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      try {
-        const response = await fetch(raw + path + '/official-news.json',
-          {signal:controller.signal, cache:'no-cache', credentials:'omit', referrerPolicy:'no-referrer'});
-        if (!response.ok) return null;
-        const data = await response.json();
-        const checked = Date.parse(data?.checked_at);
-        return data?.version === 1 && data.sources && typeof data.sources === 'object' &&
-          Number.isFinite(checked) && checked <= Date.now() ? data : null;
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
     officialIndexRequest = (async () => {
-      const primary = await readIndex('refs/heads/news-index');
-      const received = Date.parse(primary?.checked_at);
-      if (primary && Date.now() - received < 15 * 60 * 1000) return primary;
-      const alternate = await readIndex('news-index');
-      return alternate && (!primary || Date.parse(alternate.checked_at) > received) ? alternate : primary;
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),7000);
+      try{
+        const response=await fetch('/news/?format=index',{signal:controller.signal,cache:'no-cache',credentials:'omit'});
+        if(!response.ok)return null;
+        const data=await response.json();
+        const checked=Date.parse(data?.checked_at);
+        return data?.version===1&&data.sources&&typeof data.sources==='object'&&!Array.isArray(data.sources)
+          &&Number.isFinite(checked)&&checked<=Date.now()&&response.headers.get('X-CI-News-Checked')===data.checked_at?data:null;
+      }catch{return null;}finally{clearTimeout(timeout);}
     })().then(data => {
       if (!data) throw Error('News index unavailable');
       const checkedAt = Date.parse(data.checked_at);
-      if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) return;
+      if (officialIndex && checkedAt < Date.parse(officialIndex.checked_at)) {officialIndexFailed=true;return;}
       officialIndex = data;
       if (data.market?.price && !Array.isArray(data.market.price)) liveMarket = data.market;
       officialIndexFailed = false;
@@ -1030,7 +1018,8 @@ function render(market, openingTickers, initialDirect) {
     return edition ?? mergeAssetNews('', news.items, [], officialKey);
   }
   function editionItems() {
-    const published = publicEdition?.edition ?? officialIndex?.edition;
+    const canonicalPreferred=publicEdition&&(!officialIndex||Date.parse(publicEdition.checked_at)>=Date.parse(officialIndex.checked_at));
+    const published = canonicalPreferred ? publicEdition.edition : officialIndex?.edition;
     if (!Array.isArray(published)) return null;
     return published.map(article => ({...article, published_at:article.date, edited:true,
       date_kind:article.date_kind ?? (article.date.length === 10 ? 'date' : undefined), publisher:t(...article.publisher)}));
@@ -1066,7 +1055,7 @@ function render(market, openingTickers, initialDirect) {
       .filter(entry => (!category || entry.category === category) && (!after || publicationDay(entry.published_at) >= after));
     const recent = recentHeadlines(entries.filter(entry => !entry.technical_log), Date.now(), 72);
     const notice = $('news-status');
-    notice.textContent = newsUpdateNotice(health) || (!recent.length && !(asset || category || after)
+    notice.textContent = newsUpdateNotice(health) || ((!recent.length && !(asset || category || after))
       ? t('直近72時間に公表された時刻付きの新着は確認できていません。', 'No stories with a verified publication time in the past 72 hours were found.') : '');
     notice.hidden = !notice.textContent;
     renderNews($('news-list'), entries, t('条件に合うニュースはありません。', 'No news matches these filters.'));

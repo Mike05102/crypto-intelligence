@@ -24,6 +24,8 @@ assert.ok(featured.includes('date-only') && featured.includes('reported'));
 assert.ok(!featured.includes('observed') && !featured.includes('future'));
 const index = {checked_at:new Date(now).toISOString(), news_health:{expected:8,retrieved:8}};
 assert.equal(newsAvailability(index, false, now), 'current');
+assert.equal(newsAvailability(index,true,now),'retained');
+assert.equal(newsAvailability(index,false,now+65*60000),'delayed');
 assert.equal(newsAvailability(index, false, now + 7200000), 'delayed');
 assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:0}}, false, now), 'unavailable');
 assert.equal(newsAvailability({...index,news_health:{expected:8,retrieved:7}}, false, now), 'partial');

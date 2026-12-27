@@ -115,3 +115,22 @@ class NewsReceipts(unittest.TestCase):
                 self.assertFalse(verify({'checked_at':CHECKED,'edition':[STORY]},delivery,raw_edge_verified=False))
             notify.assert_not_called()
             self.assertEqual(len(json.loads(delivery.read_text())),1)
+
+    def test_diagnostics_distinguish_timeout_http_and_timestamp(self):
+        from urllib.error import HTTPError,URLError
+        def probe(req,**kw):
+            self.assertEqual(kw['timeout'],8)
+            path=req.full_url.removeprefix(SITE)
+            if path=='/news/':raise TimeoutError()
+            if path=='/news/?format=rss':raise HTTPError(req.full_url,503,'service outage',{},None)
+            if path=='/en/news/':raise URLError('network')
+            return response(req,bad_path='/en/news/?format=rss',mode='stale')
+        diagnostic={}
+        with patch('ci.news_timing.urlopen',side_effect=probe):
+            result=canonical_receipts(CHECKED,[],[STORY],diagnostics=diagnostic)
+        self.assertEqual(diagnostic['/news/'],'timeout')
+        self.assertEqual(diagnostic['/news/?format=rss'],'http_503')
+        self.assertEqual(diagnostic['/en/news/'],'network_error')
+        self.assertEqual(diagnostic['/en/news/?format=rss'],'checked_at_mismatch')
+        self.assertFalse(result['/news/'])
+        self.assertTrue(result['/news/?format=edition'])

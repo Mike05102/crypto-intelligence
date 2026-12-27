@@ -90,6 +90,45 @@ export function mergeEdition(html, edition, language, now) {
     .replace(/("dateModified":\s*")[^"]+(")/, (_, start, end) => start + fresh[0].date + end);
 }
 
+// Same-origin view of the already-public, repository-owned index. No arbitrary
+// upstream address, credential, permission bypass, or new data source.
+const INDEX_LIMIT=512*1024;
+export async function readPublicIndex(now, fetcher=fetch) {
+  async function read(alias) {
+    const address=upstream+alias+'/official-news.json';
+    try {
+      const response=await fetcher(address,{signal:AbortSignal.timeout(2500),redirect:'error',cf:{cacheTtl:30}});
+      if ([401,403,429].includes(response.status)) return {denied:true};
+      if (!response.ok||response.redirected||!response.body) return {};
+      const reader=response.body.getReader();
+      let size=0; const chunks=[];
+      try {
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          size+=value.byteLength;
+          if(size>INDEX_LIMIT){await reader.cancel();return {};}
+          chunks.push(value);
+        }
+      } finally {reader.releaseLock();}
+      const bytes=new Uint8Array(size);
+      let offset=0;
+      for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+      const checked=Date.parse(data?.checked_at);
+      if(data?.version!==1||!data.sources||typeof data.sources!=='object'||Array.isArray(data.sources)
+        ||!Array.isArray(data.edition)||data.edition.length>12||!Number.isFinite(checked)||checked>now||checked<now-2*day) return {};
+      return {bytes,checked,checked_at:data.checked_at};
+    } catch {return {};}
+  }
+  const primary=await read('refs/heads/news-index');
+  if(primary.denied)return null;
+  if(primary.bytes&&now-primary.checked<15*60000)return primary;
+  const alternate=await read('news-index');
+  if(alternate.bytes&&(!primary.bytes||alternate.checked>primary.checked))return alternate;
+  return primary.bytes?primary:null;
+}
+
 async function latestEdition(now) {
   const responses = await Promise.allSettled(['refs/heads/news-index', 'news-index'].map(async alias => {
     const response = await fetch(upstream + alias + '/news-edition.json',
@@ -132,6 +171,12 @@ export function rssEdition(edition, checkedAt, language, now) {
 
 export async function onRequest({request, next}) {
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.searchParams.get('format') === 'index') {
+    const data=await readPublicIndex(Date.now());
+    if(!data)return Response.json({}, {status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
+    return new Response(data.bytes,{headers:{'Content-Type':'application/json; charset=utf-8',
+      'Cache-Control':'public, max-age=60','X-Robots-Tag':'noindex','X-CI-News-Checked':data.checked_at}});
+  }
   if (request.method === 'GET' && url.searchParams.get('format') === 'rss') {
     const now = Date.now(), edition = await latestEdition(now);
     if (!edition) return new Response('News feed temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
