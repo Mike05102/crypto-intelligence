@@ -26,6 +26,7 @@ from ci.reader_hub import research_hub, home_shortcuts, compact_links, summary a
 from ci.coinlore_view import render as coinlore_render
 from ci.drawdown_report import drawdown_report
 from ci.market_comovement import comovement_report
+from ci.btc_comovement import render as btc_correlation
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
@@ -635,6 +636,8 @@ def metadata(output, registry=None, *, market=None):
                              '30-day drawdowns and gains to recover' if english else '仮想通貨30日間の最大下落率と高値への回復率')]
             if PRICE_MOVE_PAGES[language] in search_paths and comovement_report(market, language):
                 reports += [(PRICE_MOVE_PAGES[language] + '#market-comovement', 'Crypto market comovement' if english else '仮想通貨の市場連動性・同時下落')]
+            if PRICE_MOVE_PAGES[language] in search_paths and btc_correlation(market,language):
+                reports.append((PRICE_MOVE_PAGES[language]+'#btc-altcoin-correlation','BTC-altcoin correlation and shared up/down days' if english else 'BTCとアルトコインの相関・同時上昇下落'))
             if PRICE_MOVE_PAGES[language] in search_paths and activity_price_report(market,language):
                 reports += [(PRICE_MOVE_PAGES[language] + '#activity-price','Activity ratios and price direction' if english else '出来高比と価格方向の比較')]
             if PRICE_MOVE_PAGES[language] in search_paths and return_windows_report(market,language):

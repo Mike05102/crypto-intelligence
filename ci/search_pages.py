@@ -14,6 +14,7 @@ from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report, compute as return_window_data
 from ci.volatility_report import report as volatility_report
 from ci.btc_coinlore_daily import report as btc_daily_report
+from ci.btc_comovement import render as btc_correlation
 from ci.briefing import href, instant, signed, timestamp, JST
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.policy import SOURCE_LEDGER
@@ -563,6 +564,7 @@ def price_move_report(market, language, slugs=()):
     recovery = recovery_regime_evidence(study, market['signals']['rules'], language)
     historical_risk = drawdown_report(market, language)
     comovement = comovement_report(market,language)
+    btc_relation = btc_correlation(market,language)
     activity = activity_price_report(market,language)
     windows = return_windows_report(market,language)
     volatility=volatility_report(market,language,slugs)
@@ -574,6 +576,7 @@ def price_move_report(market, language, slugs=()):
         links.append(('#return-asset-compare','2〜3銘柄の騰落率を選んで比較' if ja else 'Choose two or three asset returns'))
     if 'id="btc-altcoin-return-compare"' in windows:
         links.append(('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'BTC and altcoin returns (separate feeds)'))
+    if btc_relation: links.append(('#btc-altcoin-correlation','BTCとアルトコインの相関・同方向日数（別配信）' if ja else 'BTC-altcoin correlations and shared direction (separate feeds)'))
     if historical_risk: links.append(('#drawdown-study','30日最大下落と高値への回復率' if ja else 'Drawdown and gain to recover'))
     if comovement:
         links.append(('#market-comovement','市場連動性・同時下落' if ja else 'Market comovement and co-declines'))
@@ -587,7 +590,7 @@ def price_move_report(market, language, slugs=()):
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
     result += historical_risk
-    result += comovement
+    result += btc_relation + comovement
     result += recovery
     result += holdout_chart(study, rule_labels, language)
     result += f'<h2>{heading}</h2><p>{escape(legend)}</p>'
@@ -1231,6 +1234,9 @@ def write_search_pages(output, origin, public, market, slugs):
         ja = language == 'ja'
         title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
         description = price_report_description(market,language)
+        if btc_correlation(market,language):
+            title = '仮想通貨の急騰・急落とBTC相関｜過去データ検証' if ja else 'Crypto Surges, Crashes and BTC Correlation: Historical Research'
+            description = ('仮想通貨の急騰・急落を過去検証。BTCとアルトコインの30・60日相関・同時上昇下落、出来高条件と騰落率を同じ期間の確定終値で比較。出典・欠測を公開。' if ja else 'Historical crypto research: BTC-altcoin 30/60-day correlations, shared up/down days, volume spikes and return comparisons. See samples and sources.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language, slugs), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')

@@ -862,6 +862,19 @@ try {
         assert(await drawdown.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
         await drawdown.locator('#drawdown-results summary').click();
       }
+      const btcCorr=page.locator('#btc-altcoin-correlation');
+      if(await btcCorr.count()){
+        const n=Number(await btcCorr.locator('[data-btc-correlation-count]').getAttribute('data-btc-correlation-count'));
+        assert.equal(await btcCorr.locator('tbody tr').count(),n);
+        assert.equal(await btcCorr.locator('[data-btc-correlation-symbol="BTC"],[data-btc-correlation-symbol="WBTC"]').count(),0);
+        assert.match(await page.title(),language==='ja'?/BTC相関/:/BTC Correlation/);
+        assert(await researchJumps.locator('a[href="#btc-altcoin-correlation"]').count());
+        assert.match(await btcCorr.locator('[data-co-up]').getAttribute('data-co-up'),/^\d+\/\d+$/);
+        await btcCorr.locator('summary').click();
+        assert(await btcCorr.locator('tbody tr').first().isVisible());
+        assert(await btcCorr.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await btcCorr.locator('summary').click();
+      }
       const comovement = page.locator('#market-comovement');
       if (await comovement.count()) {
         const n=Number(await comovement.locator('[data-comovement-count]').getAttribute('data-comovement-count'));

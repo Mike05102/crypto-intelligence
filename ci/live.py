@@ -23,6 +23,7 @@ from ci.volatility_report import report as volatility_report
 from ci.asset_price_reference import render as price_reference
 from ci.asset_risk import compute as risk_study, report as asset_risk_report
 from ci.btc_coinlore_daily import read as read_btc_daily, report as btc_daily_report
+from ci.btc_comovement import render as btc_correlation
 from ci.coinlore_view import render as coinlore_render
 from ci.market_breadth import render_breadth
 from ci.price_source_comparison import render as price_feed_comparison
@@ -391,6 +392,9 @@ def verify(revision):
         page = get(route,revision).decode('utf-8')
         if (report and report not in page) or (not report and 'id="market-comovement"' in page):
             raise ValueError(f'Published market comovement differs from eligible observations on {route}')
+        btc_relation=btc_correlation(market,language)
+        if (btc_relation and btc_relation not in page) or (not btc_relation and 'id="btc-altcoin-correlation"' in page):
+            raise ValueError(f'BTC-altcoin correlation differs from independently sourced aligned closes on {route}')
         activity=activity_price_report(market,language)
         if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
             raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')
