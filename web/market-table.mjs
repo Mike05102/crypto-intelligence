@@ -1,3 +1,13 @@
+import {marketBreadth} from './market-gainers.mjs';
+
+export function rankedChangeSymbols(tickers,eligible,now,mode) {
+  const sample=marketBreadth(tickers,eligible,now);
+  if(!sample)return null;
+  if(mode==='down')return sample.ranked;
+  if(mode==='up')return [...sample.ranked].sort(([a,x],[b,y])=>y-x||(a<b?-1:a>b?1:0));
+  return null;
+}
+
 export function mountMarketTable(ui, readTickers) {
   const {node, link, t, names, symbols, market, presentQuote, newer, yenAt, $} = ui;
   const locale = t('ja-JP', 'en-US');
@@ -10,6 +20,10 @@ export function mountMarketTable(ui, readTickers) {
   const percent = new Intl.NumberFormat(locale, {style:'percent', signDisplay:'exceptZero', maximumFractionDigits:2});
   const host = $('market-table');
   const expand = $('market-expand');
+  const controls=$('market-order-controls'),order=$('market-order'),status=$('market-order-status');
+  const eligible=new Set((market.registry.venue_notices??[]).filter(n=>n.retail_account_source_url&&n.state==='spot_modes_listed'&&
+    n.modes?.some(mode=>['dealer','order_book','brokered_dealer'].includes(mode))).map(n=>n.symbol));
+
   const table = node('table');
   const headings = [t('銘柄', 'Asset'), t('時価総額', 'Market cap'), t('参考価格 円', 'Price JPY'), t('24h騰落', '24h change')];
   table.setAttribute('aria-label', t('市場一覧・時価総額降順', 'Market overview, ordered by market cap'));
@@ -45,7 +59,7 @@ export function mountMarketTable(ui, readTickers) {
     const tickers = readTickers();
     const now = Date.now();
     const commonYen = yenAt(1, new Date(now));
-    const rows = symbols.map(symbol => {
+    let rows = symbols.map(symbol => {
       const ticker = tickers[symbol];
       const marketCap = market.market_caps?.[symbol];
       // FET's archive is an Ethereum-holdings proxy with a different scope.
@@ -54,10 +68,27 @@ export function mountMarketTable(ui, readTickers) {
       const cap = reported && (!historical || Date.parse(reported.time) >= Date.parse(historical.time)) ? reported : historical;
       return {symbol, ticker, cap, quote:newer([ticker,presentQuote(symbol, market.home_market?.rows.find(row => row.symbol === symbol))])};
     }).sort((a,b) => (b.cap?.amount_usd ?? 0) - (a.cap?.amount_usd ?? 0) || a.symbol.localeCompare(b.symbol));
+    const mode=order.value;
+    if(mode==='up'||mode==='down'){
+      const comparable=rankedChangeSymbols(tickers,eligible,now,mode);
+      const map=new Map(rows.map(row=>[row.symbol,row]));
+      rows=(comparable??[]).flatMap(([symbol,change])=>map.has(symbol)?[{...map.get(symbol),rankChange:change}]:[]);
+      status.textContent=rows.length
+        ? t('同じ提供元・同時点のUSD 24h騰落 ', 'Comparable USD 24h returns: ')+rows.length+'/'+eligible.size+t(' 銘柄（未取得は除外）',' assets (missing excluded)')
+        : t('同時点の適格USD騰落が未取得です。','Comparable USD returns are unavailable.');
+      table.setAttribute('aria-label',mode==='up'?t('24時間騰落率の高い順','24h change high to low'):t('24時間騰落率の低い順','24h change low to high'));
+      header.cells[1].removeAttribute('aria-sort');header.cells[3].setAttribute('aria-sort',mode==='up'?'descending':'ascending');
+    }else{
+      status.textContent=t('時価総額の参考値がある銘柄を先に表示。','Assets with a reference market cap are shown first.');
+      table.setAttribute('aria-label',t('市場一覧・時価総額降順','Market overview, ordered by market cap'));
+      header.cells[3].removeAttribute('aria-sort');header.cells[1].setAttribute('aria-sort','descending');
+    }
+    table.dataset.order=mode;
     body.replaceChildren();
-    for (const {symbol, ticker, cap, quote} of expanded ? rows : rows.slice(0,10)) {
+    for (const {symbol, ticker, cap, quote,rankChange} of expanded ? rows : rows.slice(0,10)) {
       const row = body.insertRow();
       row.dataset.symbol = symbol;
+      if(Number.isFinite(rankChange))row.dataset.rankChange=rankChange;
       if (cap) row.dataset.capUsd = cap.amount_usd;
       const name = node('th');
       name.scope = 'row';
@@ -74,15 +105,17 @@ export function mountMarketTable(ui, readTickers) {
       } else change.textContent = '—';
     }
     expand.textContent = expanded ? t('上位10銘柄に戻す', 'Show top 10') :
-      t('全', 'Show all ') + symbols.length + t('銘柄を表示', ' assets');
+      t('全', 'Show all ') + rows.length + t('銘柄を表示', ' assets');
     expand.setAttribute('aria-expanded', String(expanded));
-    expand.hidden = symbols.length <= 10;
+    expand.hidden = rows.length <= 10;
   }
   expand.addEventListener('click', () => {
     expanded = !expanded;
     render();
     if (!expanded) host.scrollIntoView({block:'nearest'});
   });
+  order.addEventListener('change',()=>{expanded=false;render();});
+  controls.hidden=false;
   render();
   return render;
 }

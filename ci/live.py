@@ -196,6 +196,8 @@ def verify(revision):
         if not re.search(r'<h2 id="gainers-title"[^>]*>' + title + r'</h2>', page) or not (
                 0 <= page.find('id="market-gainers"') < page.find('class="market-overview"')):
             raise ValueError(f'The home gainers section is missing or misplaced on {route}')
+        if 'id="market-order"' not in page or not all(f'<option value="{mode}"' in page for mode in ('cap','up','down')):
+            raise ValueError(f'Missing accessible market order controls on {route}')
         if ('id="research-links"' not in page or f'href="{route}#signals/market"' not in page
                 or 'id="research-path-title"' not in page or f'href="{route}?view=rankings#signals/BTC/chart"' in page):
             raise ValueError(f'Market research and canonical ranking links are missing on {route}')

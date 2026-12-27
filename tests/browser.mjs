@@ -271,6 +271,23 @@ try {
     assert.equal(await marketTable.locator('tbody tr').count(), Math.min(10, market.data_coverage.candidates));
     const caps = await marketTable.locator('tbody tr').evaluateAll(rows => rows.map(row => Number(row.dataset.capUsd ?? 0)));
     assert(caps.every((cap,i) => i === 0 || cap <= caps[i-1]));
+    const order=page.locator('#market-order');
+    await order.waitFor({state:'visible'});
+    assert.equal(await order.inputValue(),'cap');
+    for(const mode of ['down','up']){
+      await order.selectOption(mode);
+      assert.equal(await marketTable.locator('table').getAttribute('data-order'),mode);
+      const measured=await marketTable.locator('tbody tr').evaluateAll(rows=>rows.map(row=>Number(row.dataset.rankChange)));
+      assert(measured.every((v,i)=>Number.isFinite(v)&&(i===0||(mode==='up'?v<=measured[i-1]:v>=measured[i-1]))));
+      assert.equal(await marketTable.locator('thead th').nth(3).getAttribute('aria-sort'),mode==='up'?'descending':'ascending');
+      assert(await page.locator('#market-order-status').isVisible());
+      if(measured.length===0) assert.match(await page.locator('#market-order-status').textContent(),/未取得/);
+    }
+    await order.selectOption('cap');
+    assert.equal(await marketTable.locator('tbody tr').count(),Math.min(10,market.data_coverage.candidates));
+    assert.equal(await marketTable.locator('thead th').nth(1).getAttribute('aria-sort'),'descending');
+    assert(await page.locator('#market-order-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+
     await page.locator('#market-expand').click();
     assert.equal(await marketTable.locator('tbody tr').count(), market.data_coverage.candidates);
     assert(await marketTable.evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1));

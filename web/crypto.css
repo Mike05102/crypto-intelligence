@@ -548,3 +548,7 @@
 
 #observed:not([hidden]) { display:flex; flex-wrap:wrap; gap:.2rem .7rem; align-items:center; }
 #observed [data-freshness-clock] { overflow-wrap:anywhere; }
+
+#market-order-controls:not([hidden]) { display:flex; flex-wrap:wrap; gap:.4rem .7rem; align-items:center; margin:.5rem 0; }
+#market-order-controls select { min-height:44px; min-width:0; max-width:100%; font-size:16px; padding:.35rem; }
+#market-order-status { flex-basis:100%; margin:0; font-size:.8rem; color:var(--muted); overflow-wrap:anywhere; }

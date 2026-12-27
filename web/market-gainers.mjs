@@ -130,6 +130,7 @@ export function marketBreadth(tickers, eligible, now = Date.now()) {
   const down = changes.filter(change => change < -.0001).length;
   return {eligible:eligible.size,count,up,down,flat:count-up-down,median,btc,
     btc_delta:btc === null ? null : (btc-median)*100,
+    ranked:comparable.map(r=>[r.symbol,r.change]).sort(([a,x],[b,y])=>x-y||(a<b?-1:a>b?1:0)),
     losers:comparable.filter(r=>r.change<-.0001).sort((a,b)=>a.change-b.change||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0)).slice(0,3).map(r=>[r.symbol,r.change]),
     start:Math.min(...comparable.map(row => row.observed)),end};
 }
