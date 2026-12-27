@@ -1182,6 +1182,18 @@ try {
         assert.equal(await cards.count(),6);
         const tickers = await cards.evaluateAll(rows=>rows.map(row=>row.dataset.compareAsset));
         assert.deepEqual(tickers,['BTC','ETH','XRP','SOL','ADA','DOGE']);
+        const quickCompare = compareCore.locator('#core-quick-table');
+        assert.deepEqual(await quickCompare.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.dataset.quickAsset)),tickers);
+        await page.evaluate(()=>scrollTo(0,0));
+        assert(await quickCompare.evaluate(table=>{
+          const b=table.getBoundingClientRect();return b.top>=0 && (innerHeight<700 || b.bottom<=innerHeight) && table.scrollWidth<=table.clientWidth+1;
+        }));
+        for (const symbol of tickers) {
+          assert.equal(await quickCompare.locator('a[href="#compare-'+symbol.toLowerCase()+'"]').count(),1);
+        }
+        await quickCompare.locator('a[href="#compare-xrp"]').click();
+        assert.equal(await page.evaluate(()=>location.hash),'#compare-xrp');
+        assert(await compareCore.locator('#compare-xrp').isVisible());
         assert(await page.locator('#all-assets').count());
         for (const symbol of tickers) {
           const card = cards.filter({has:page.locator('a[href="'+prefix+'/assets/'+symbol.toLowerCase()+'/"]')});

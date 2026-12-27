@@ -492,10 +492,10 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                        'Browse crypto asset guides for Japan, with each asset’s history, technology, supply, risks and official sources.')
         compare = purpose_comparison(market, registry, records, language)
         if compare:
-            description += (' BTC・ETH・XRPなど主要仮想通貨の用途と違いを比較。' if language == 'ja' else
+            description += (' BTC・ETH・XRP・SOL・ADA・DOGEの用途、合意方式、供給上限の違いを比較。' if language == 'ja' else
                             ' Compare the utility, technology and supply of major assets such as BTC, ETH and XRP.')
         directory_heading = '全銘柄の通貨解説一覧' if language == 'ja' else 'All crypto asset guides'
-        directory_title = ('仮想通貨の種類・特徴と銘柄一覧' if language == 'ja' else 'Crypto asset types, utility and directory') if compare else index_title
+        directory_title = ('ビットコイン・イーサリアム・リップルなど仮想通貨の違い' if language == 'ja' else 'Crypto asset differences: Bitcoin, Ethereum, XRP and more') if compare else index_title
         write_page(output, origin, public, language, routes(), directory_title, description, home_label,
                    compare + f'<section id="all-assets"><h2>{directory_heading}</h2>' +
                    reference_directory_summary(market, symbols, language) + f'<ul class="market-directory">{"".join(index)}</ul></section>',

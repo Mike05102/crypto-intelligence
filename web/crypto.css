@@ -609,3 +609,15 @@
   #listing-breadth article { padding:.4rem .55rem; }
   #listing-breadth .breadth-maxima { margin:.2rem 0; line-height:1.35; }
 }
+
+/* A compact, source-linked comparison fits phone screens before the long guides. */
+.core-quick { margin:0 0 1rem; }
+#core-quick-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:clamp(.68rem,2.6vw,.92rem); line-height:1.25; }
+#core-quick-table caption { text-align:left; font-weight:700; font-size:1rem; padding:.25rem 0 .45rem; }
+#core-quick-table th, #core-quick-table td { text-align:left; overflow-wrap:anywhere; padding:.37rem .2rem; border-bottom:1px solid var(--line); vertical-align:middle; }
+#core-quick-table th:first-child { width:15%; }
+#core-quick-table th:nth-child(2) { width:33%; }
+#core-quick-table th:nth-child(3) { width:22%; }
+#core-quick-table a { display:flex; align-items:center; min-height:30px; font-weight:700; }
+.core-quick .market-meta { margin:.35rem 0; padding:0; }
+.core-asset-card { scroll-margin-top:1rem; }

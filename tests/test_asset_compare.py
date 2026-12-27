@@ -41,6 +41,11 @@ class AssetComparisonTests(unittest.TestCase):
         for lang in ('ja','en'):
             result=comparison(market,registry,records,lang)
             self.assertEqual(result.count('data-compare-asset='),6)
+            self.assertEqual(result.count('data-quick-asset='),6)
+            self.assertLess(result.index('id="core-quick-table"'),result.index('data-compare-asset='))
+            for symbol in CARDS:
+                self.assertIn(f'href="#compare-{symbol.lower()}"',result)
+                self.assertIn(f'id="compare-{symbol.lower()}"',result)
             self.assertEqual(result.count('data-addresses='),1)
             self.assertIn('href="#all-assets"',result)
             self.assertIn('https://ethereum.org/what-is-ether/supply/',result)

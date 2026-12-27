@@ -85,6 +85,33 @@ def actual_network(market, symbol, language):
             f'{"取得" if ja else "Retrieved"} {timestamp(row["retrieved_at"],language)} · {refs}</p>')
 
 
+# Short forms of the source-backed CARDS values, not additional market claims.
+QUICK = {
+    'BTC': (('価値移転・保存','Value transfer / holding'), ('PoW','PoW'), ('約2,100万上限','~21M cap')),
+    'ETH': (('アプリ・契約','Apps / contracts'), ('PoS','PoS'), ('固定上限なし','No fixed cap')),
+    'XRP': (('送金・価値移転','Payments / transfer'), ('台帳合意','Ledger consensus'), ('初期1,000億・焼却','100B initial / burns')),
+    'SOL': (('アプリ・取引','Apps / trading'), ('PoS + PoH','PoS + PoH'), ('報酬・手数料で変動','Rewards / fees')),
+    'ADA': (('委任・統治','Delegation / governance'), ('PoS','PoS'), ('450億上限','45B cap')),
+    'DOGE': (('送金・チップ','Payments / tips'), ('PoW','PoW'), ('固定上限なし','No fixed cap')),
+}
+
+def quick_comparison(symbols, language):
+    ja = language == 'ja'
+    lang = int(not ja)
+    headings = ('銘柄','代表用途','合意','供給ルール') if ja else ('Asset','Typical use','Consensus','Supply rule')
+    rows = []
+    for symbol in symbols:
+        rows.append(f'<tr data-quick-asset="{symbol}"><th scope="row">{href("#compare-"+symbol.lower(),symbol)}</th>'
+                    + ''.join(f'<td>{escape(value[lang])}</td>' for value in QUICK[symbol]) + '</tr>')
+    caption = f'主要{len(symbols)}銘柄の違いを一目で比較' if ja else f'{len(symbols)} major assets at a glance'
+    note = ('同じPoSでも設計は異なります。固定上限は現在の流通量ではありません。銘柄をタップすると公式資料・ネットワーク観測・国内取扱根拠へ移動します。'
+            if ja else 'PoS designs differ. Supply caps are not circulating supply. Tap an asset for official sources, network observations and domestic listing evidence.')
+    return (f'<div class="core-quick"><table id="core-quick-table"><caption>{escape(caption)}</caption><thead><tr>'
+            + ''.join(f'<th scope="col">{escape(heading)}</th>' for heading in headings)
+            + '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
+            + f'<p class="market-meta">{escape(note)}</p></div>')
+
+
 def comparison(market, registry, records, language):
     if not market:
         return ''
@@ -113,7 +140,7 @@ def comparison(market, registry, records, language):
     for symbol in symbols:
         name,utility,consensus,supply,extra=CARDS[symbol]
         asset=base+'assets/'+symbol.lower()+'/'
-        items.append(f'<article class="core-asset-card" data-compare-asset="{symbol}">'
+        items.append(f'<article class="core-asset-card" id="compare-{symbol.lower()}" data-compare-asset="{symbol}">'
                      f'<header><img src="/art/{symbol.lower()}.webp" alt="" width="72" height="72" loading="lazy">'
                      f'<h3>{href(asset,name[lang]+" ("+symbol+")")}</h3></header>'
                      '<dl>'+''.join(f'<div><dt>{heading}</dt><dd>{escape(value[lang])}</dd></div>'
@@ -123,7 +150,7 @@ def comparison(market, registry, records, language):
                      f'<p class="core-asset-access" data-operator-count="{counts[symbol]}">{href(asset+"#spot-access",f"国内現物資料 {counts[symbol]}業者" if ja else f"Japan spot evidence: {counts[symbol]} operators") if counts[symbol] else ("国内個人口座の現物資料未収録" if ja else "No domestic retail spot evidence collected")}</p>'
                      f'<details><summary>{"実際のネットワーク観測" if ja else "Observed network activity"}</summary>'
                      f'{actual_network(market,symbol,language)}</details></article>')
-    return (f'<section id="asset-purpose-compare"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
+    return (f'<section id="asset-purpose-compare">{quick_comparison(symbols,language)}<h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
             f'<p>{href("#all-assets","全銘柄一覧に移動" if ja else "Jump to all asset guides")}</p>'
             f'<p class="research-answer">{escape(explain)}</p>'
             f'<div class="core-asset-grid">{"".join(items)}</div>'
