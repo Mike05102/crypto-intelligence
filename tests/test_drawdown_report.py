@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timezone
-from ci.drawdown_report import DAY, path_metrics, select_window, drawdown_report
+from ci.drawdown_report import DAY, path_metrics, select_window, drawdown_report, path_episode, episode_fields
 from ci.sources import KEYHOLE_PRICE_SYMBOLS, SOURCES
 
 
@@ -28,6 +28,18 @@ class DrawdownReportTests(unittest.TestCase):
         self.assertEqual(x['recovery'],0)
         self.assertIsNone(path_metrics([100]*30+[0]))
 
+    def test_dated_episode_preserves_order_and_distinct_final_recovery(self):
+        start=self.end-30*DAY
+        x=path_episode([100]*28+[60,80,110],start)
+        self.assertEqual(x['peak'],(start,100))
+        self.assertEqual(x['trough'],(start+28*DAY,60))
+        self.assertEqual(x['high'],(self.end,110))
+        self.assertEqual(x['last'],(self.end,110))
+        self.assertAlmostEqual(x['max_drawdown'],.4)
+        self.assertEqual(x['recovery'],0.)
+        y=path_episode([80]*30+[100],start)
+        self.assertIsNone(y['peak']);self.assertIsNone(y['trough'])
+        self.assertIn('None',episode_fields(y,'en')['peak'])
     def test_fixed_window_excludes_missing_fallback_and_wrong_source(self):
         syms=list(KEYHOLE_PRICE_SYMBOLS[:15])
         data={s:self.record(s) for s in syms}
@@ -50,6 +62,10 @@ class DrawdownReportTests(unittest.TestCase):
             self.assertIn('data-eligible="15" data-measured="10"',output)
             self.assertEqual(output.count('data-drawdown-symbol='),10)
             self.assertIn('+25.00%',output)
+            self.assertIn('id="drawdown-case-asset"',output)
+            self.assertEqual(output.count('data-case-field='),6)
+            self.assertEqual(output.count('<option value='),10)
+            self.assertIn('/drawdown-case.mjs',output)
             self.assertIn('CryptoKeyhole · CC BY 4.0',output)
         market['history']={}
         self.assertEqual(drawdown_report(market,'ja'),'')

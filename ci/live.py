@@ -21,6 +21,7 @@ from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
+from ci.drawdown_report import drawdown_report, select_window, path_episode, episode_fields
 from ci.close_extremes import render as close_extremes, compute as extreme_data
 from ci.volatility_report import report as volatility_report
 from ci.asset_price_reference import render as price_reference
@@ -503,6 +504,14 @@ def verify(revision):
         activity=activity_price_report(market,language)
         if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
             raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')
+        risk=drawdown_report(market,language)
+        if (risk and risk not in page) or (not risk and 'id="drawdown-study"' in page):
+            raise ValueError(f'Drawdown cases differ from eligible source closes on {route}')
+        if risk:
+            details=select_window(market,include_prices=True)
+            case=next((r for r in details['rows'] if r['symbol']=='XRP'),details['rows'][0])
+            print('Dated drawdown case',language,len(details['rows']),details['eligible'],case['symbol'],
+                  episode_fields(path_episode(case['prices'],details['start']),language))
         extremes=close_extremes(market,language)
         if (extremes and extremes not in page) or (not extremes and 'id="close-extremes"' in page):
             raise ValueError(f'Closing high/low updates differ from aligned source observations on {language}')

@@ -4,6 +4,7 @@ from html import escape
 from ci.briefing import href, timestamp
 from ci.return_windows import compute
 from ci.close_extremes import render as close_extremes
+from ci.drawdown_report import drawdown_home_link
 
 SOURCE='https://cryptokeyhole.com/data-access/'
 
@@ -33,4 +34,4 @@ def period_summary(market,language):
           'Ending close / starting close − 1. The end is fixed two UTC days before build day. No separately sourced BTC or saved chart fallback is inserted. These are not rolling live returns.')
     return (f'<section id="market-period-returns"><h3>{escape(heading)}</h3><p class="market-meta">{escape(explanation)} {timestamp(data["end"],language)}.</p>'
             '<table class="search-report-table"><thead><tr>'+''.join(f'<th scope="col">{label}</th>' for label in labels)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table>'
-            f'<p class="market-meta">{escape(note)} {href(SOURCE,"CryptoKeyhole · CC BY 4.0")} · {href(base+"price-move-research/#return-windows","全銘柄・算出方法" if ja else "All assets and methodology")}</p></section>' + close_extremes(market,language,compact=True))
+            f'<p class="market-meta">{escape(note)} {href(SOURCE,"CryptoKeyhole · CC BY 4.0")} · {href(base+"price-move-research/#return-windows","全銘柄・算出方法" if ja else "All assets and methodology")}</p></section>' + close_extremes(market,language,compact=True) + drawdown_home_link(market,language))

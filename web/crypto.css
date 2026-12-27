@@ -633,3 +633,10 @@
 .close-extremes-table th, .close-extremes-table td { overflow-wrap:anywhere; padding:.4rem .24rem; }
 .close-extreme-assets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem 1rem; padding-inline-start:1.2rem; }
 .close-extreme-assets li { overflow-wrap:anywhere; }
+
+#drawdown-case { border:1px solid var(--line); border-radius:.55rem; padding:.7rem; }
+#drawdown-case-asset { max-width:100%; min-height:44px; }
+#drawdown-case-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+#drawdown-case-fields > div { padding:.45rem; border-bottom:1px solid var(--line); }
+#drawdown-case-fields dt { font-size:.82rem; color:var(--muted); }
+#drawdown-case-fields dd { margin:.35rem 0 0; font-weight:700; overflow-wrap:anywhere; }

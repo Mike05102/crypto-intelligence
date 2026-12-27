@@ -24,6 +24,77 @@ def path_metrics(prices):
     return metrics if all(isfinite(value) for value in metrics.values()) else None
 
 
+def path_episode(prices,start):
+    metrics=path_metrics(prices)
+    if metrics is None:return None
+    peak_i=0;worst_peak=0;worst_low=0;draw=0.
+    for i,price in enumerate(prices):
+        if price>prices[peak_i]:peak_i=i
+        drop=1-price/prices[peak_i]
+        # Deterministic earliest equal drawdown; a high must precede its low.
+        if drop>draw:
+            draw=drop;worst_peak=peak_i;worst_low=i
+    high_i=max(range(len(prices)),key=lambda i:prices[i])
+    return dict(**metrics,peak=None if not draw else (start+worst_peak*DAY,prices[worst_peak]),
+                trough=None if not draw else (start+worst_low*DAY,prices[worst_low]),
+                high=(start+high_i*DAY,prices[high_i]),last=(start+DAYS*DAY,prices[-1]))
+
+
+def episode_fields(episode,language):
+    ja=language=='ja'
+    def observation(value):
+        if value is None:return '該当なし' if ja else 'None'
+        stamp=datetime.fromtimestamp(value[0],timezone.utc).strftime('%Y-%m-%d UTC')
+        return f'{stamp} · ${value[1]:,.6g}'
+    return dict(peak=observation(episode['peak']),trough=observation(episode['trough']),
+                drawdown=f'{-episode["max_drawdown"] if episode["max_drawdown"] else 0:.2%}',
+                high=observation(episode['high']),last=observation(episode['last']),
+                recovery=f'{episode["recovery"]:+.2%}')
+
+
+def drawdown_case(market,rows,start,language):
+    ja=language=='ja'
+    episodes={}
+    for row in rows:
+        episode=path_episode(row['prices'],start)
+        if episode is None:return ''
+        episodes[row['symbol']]=episode_fields(episode,language)
+    default='XRP' if 'XRP' in episodes else next(iter(episodes))
+    names=name_map(market['registry'])
+    labels={'peak':('最大下落の前の高値','High before largest fall'),
+            'trough':('その後の安値','Subsequent low'),
+            'drawdown':('期間内最大下落率','Largest closing drawdown'),
+            'high':('期間最高終値','Window highest close'),
+            'last':('末日終値','Final close'),
+            'recovery':('期間最高終値まで必要な上昇率','Gain required to regain window high')}
+    options=[]
+    for symbol,fields in episodes.items():
+        attrs=' '.join(f'data-{k}="{escape(v,quote=True)}"' for k,v in fields.items())
+        shortname=names.get(symbol,'') if ja else ''
+        options.append(f'<option value="{escape(symbol,quote=True)}" {attrs}{" selected" if symbol==default else ""}>{escape(symbol+" "+shortname)}</option>')
+    title='銘柄を選んで、いつ・どこまで下がったか確認' if ja else 'Choose an asset: when and how far did its price fall?'
+    note=('同一31日確定USD終値。前の高値から後の安値までの最大下落と、期間最高終値から末日終値までの距離は別です。'
+          '回復率＝期間最高終値÷末日終値−1。過去30日内であり、史上最高値・現在価格・必要回復時間ではありません。選択は端末内のみ。'
+          if ja else 'Same 31 closed USD prices. The largest high-to-later-low fall and distance from the window high at the final close are different measures. '
+          'Required gain = window high / final close − 1. Not all-time highs, current prices or time needed to recover. Selection stays on device.')
+    return (f'<section id="drawdown-case"><h3>{title}</h3><p><label for="drawdown-case-asset">{"銘柄" if ja else "Asset"}</label> '
+            f'<select id="drawdown-case-asset">{"".join(options)}</select></p>'
+            '<dl id="drawdown-case-fields" aria-live="polite">'+''.join(f'<div><dt>{labels[k][int(not ja)]}</dt><dd data-case-field="{k}">{escape(v)}</dd></div>' for k,v in episodes[default].items())+'</dl>'
+            f'<p>{escape(note)}</p><noscript><p>{"初期表示のみです。切替にはJavaScriptが必要です。" if ja else "Initial asset only; JavaScript is needed to switch."}</p></noscript>'
+            '<script type="module" src="/drawdown-case.mjs"></script></section>')
+
+
+def drawdown_home_link(market,language):
+    if not market.get('history') or not market.get('registry',{}).get('venue_notices'):return ''
+    report=select_window(market)
+    if not report or len(report['rows'])<10:return ''
+    ja=language=='ja';base='/' if ja else '/en/'
+    n=len(report['rows']);count=sum(r['max_drawdown']>=.2 for r in report['rows'])
+    label=(f'過去30日の最大下落：{n}/{report["eligible"]}銘柄測定、20%以上の下落{count}銘柄。高値・安値の実日付と回復に必要な上昇率を銘柄別に確認。'
+           if ja else f'30-day drawdown: {n}/{report["eligible"]} assets measured, {count} fell at least 20% from an earlier closing high. View dated highs/lows and required gain by asset.')
+    return f'<p id="drawdown-case-home" class="market-meta">{escape(label)} {timestamp(report["end"],language)} · {href(base+"price-move-research/#drawdown-case","銘柄を選んで確認" if ja else "Choose an asset")}</p>'
+
+
 def select_window(market, *, days=DAYS, include_prices=False):
     """Use a fixed cutoff two UTC boundaries before the build day, not best returns."""
     now = datetime.fromisoformat(market['built_at'])
@@ -79,10 +150,10 @@ def drawdown_report(market, language):
     ja = language == 'ja'
     if not market.get('history') or not market.get('registry',{}).get('venue_notices'):
         return ''
-    report = select_window(market)
+    report = select_window(market,include_prices=True)
     if not report or len(report['rows']) < 10:
         return ''
-    rows=report['rows']
+    rows=[dict(row,**path_metrics(row['prices'])) for row in report['rows']]
     n=len(rows)
     titles = ('銘柄','30日騰落率','最大下落率','高値まで必要な上昇率') if ja else (
         'Asset','30-day return','Max drawdown','Gain needed to regain high')
@@ -126,7 +197,7 @@ def drawdown_report(market, language):
             f'<p>{"日足終了時刻" if ja else "Daily-close boundaries"}: {timestamp(report["start"],language)} – {timestamp(report["end"],language)} · '
             f'{href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p>'
             f'<p>{"データ取得時刻の範囲" if ja else "Retrieval range"}: {timestamp(retrieved[0].isoformat(),language)} – {timestamp(retrieved[-1].isoformat(),language)}</p>'
-            f'<p>{escape(explanation)}</p>'
+            f'<p>{escape(explanation)}</p>{drawdown_case(market,rows,report["start"],language)}'
             f'<details id="drawdown-results"><summary>{escape(table_label)}</summary>'
             '<div id="drawdown-filter" hidden>'
             f'<label for="drawdown-query">{escape(label)}</label> '

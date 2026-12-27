@@ -652,7 +652,9 @@ def price_move_report(market, language, slugs=()):
     if 'id="btc-altcoin-return-compare"' in windows:
         links.append(('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'BTC and altcoin returns (separate feeds)'))
     if btc_relation: links.append(('#btc-altcoin-correlation','BTCとアルトコインの相関・同方向日数（別配信）' if ja else 'BTC-altcoin correlations and shared direction (separate feeds)'))
-    if historical_risk: links.append(('#drawdown-study','30日最大下落と高値への回復率' if ja else 'Drawdown and gain to recover'))
+    if historical_risk:
+        links.append(('#drawdown-study','30日最大下落と高値への回復率' if ja else 'Drawdown and gain to recover'))
+        links.append(('#drawdown-case','銘柄別の高値・安値・必要回復率' if ja else 'Dated highs/lows and required gain by asset'))
     if comovement:
         links.append(('#market-comovement','市場連動性・同時下落' if ja else 'Market comovement and co-declines'))
         if 'id="shared-down-days"' in comovement: links.append(('#shared-down-days','30日で一斉に下落した回数' if ja else 'Days with widespread losses'))
