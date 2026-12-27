@@ -1,4 +1,4 @@
-import reviewedNews from '../data/reviewed-news.json' with {type:'json'};
+import reviewedNews from '../data/reviewed-news.mjs';
 const upstream = 'https://raw.githubusercontent.com/Mike05102/crypto-intelligence/';
 const section = /<!-- news-edition -->([\s\S]*?)<!-- \/news-edition -->/;
 const credit = 'https://bitminer.io/ledger/enforcement/';

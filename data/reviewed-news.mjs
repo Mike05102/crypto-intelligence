@@ -1,4 +1,4 @@
-{
+export default {
   "reviewed_at": "2026-12-27T06:39:42+00:00",
   "source_snapshot": {
     "checked_at": "2026-12-27T06:24:19.481474+00:00",
@@ -98,4 +98,4 @@
       "category": "protocol"
     }
   ]
-}
+};

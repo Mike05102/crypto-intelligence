@@ -77,7 +77,7 @@ try {
 } finally { globalThis.fetch = originalFetch; }
 console.log('RSS bilingual XML parsed; source links, escaping, dates, deduplication and stale handling verified');
 
-const {default:reviewed}=await import('../data/reviewed-news.json',{with:{type:'json'}});
+const {default:reviewed}=await import('../data/reviewed-news.mjs');
 const reviewNow=Date.parse('2026-12-27T06:45:00Z');
 const official={checked_at:reviewed.source_snapshot.checked_at,edition:[article]};
 const supplemented=mergeReviewedEdition(official,reviewNow);

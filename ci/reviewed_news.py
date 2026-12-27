@@ -3,8 +3,11 @@ import json
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 
-PATH=Path(__file__).resolve().parents[1]/'data/reviewed-news.json'
-REVIEWED=json.loads(PATH.read_text(encoding='utf-8'))
+PATH=Path(__file__).resolve().parents[1]/'data/reviewed-news.mjs'
+_module=PATH.read_text(encoding='utf-8').strip()
+if not _module.startswith('export default ') or not _module.endswith(';'):
+    raise ValueError('Unexpected reviewed news module format')
+REVIEWED=json.loads(_module[len('export default '):-1])
 
 
 def reviewed_source_row(feed,row):
