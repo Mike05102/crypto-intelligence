@@ -145,8 +145,6 @@ try {
     assert.equal(await page.locator('#spike-study a[href="/spike-research.json"]').count(), 1);
     assert.doesNotMatch(await page.locator('#quantum-comparison').innerText(), /NIST|新規発表なし|前回の差分/);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.locator('#navigation a[href="#directory"]').click();
-    await page.locator('#quotes h2').waitFor();
     const market = await page.evaluate(async () => {
       const response = await fetch('/market.json');
       if (!response.ok) throw new Error('Unable to read the market snapshot');
@@ -161,6 +159,8 @@ try {
       if(market.refresh?.recorded_at&&Date.parse(market.refresh.recorded_at)<=Date.now())assert.equal(Date.parse(clocks.find(r=>r.name==='analysis').time),Date.parse(market.refresh.recorded_at));
       assert(await freshness.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     }
+    await page.locator('#navigation a[href="#directory"]').click();
+    await page.locator('#quotes h2').waitFor();
     const breadthCoverage = page.locator('#breadth-coverage');
     if (await breadthCoverage.count()) {
       const measured = Number(await breadthCoverage.getAttribute('data-measured'));
