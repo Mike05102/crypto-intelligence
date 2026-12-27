@@ -86,6 +86,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: node --check web/app.mjs && node tests/technical-indicators.mjs && node tests/today-news.mjs && node tests/asset-news.mjs && node tests/market-gainers.mjs
+      - run: node tests/test-analytics-guard.mjs
       - run: node tests/adsense.mjs
       - run: node tests/news-edition.mjs
       - run: node tests/mcp-referrals.mjs

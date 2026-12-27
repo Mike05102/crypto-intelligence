@@ -1,3 +1,4 @@
+import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -16,9 +17,7 @@ const landscape = {width:844, height:390};
 async function screens(viewport, homeOnly = false) {
   const directory = join(output, String(viewport.width));
   await mkdir(directory, {recursive:true});
-  const page = await browser.newPage({viewport, isMobile:viewport.width < 1000, hasTouch:viewport.width < 1000});
-  await page.route(url => ['static.cloudflareinsights.com','cloudflareinsights.com'].includes(url.hostname) ||
-    url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
+  const page = await newQaPage(browser,{viewport, isMobile:viewport.width < 1000, hasTouch:viewport.width < 1000},base);
   try {
     await page.goto(base + '#home');
     await page.locator('#home-quote-grid article').first().waitFor();
@@ -61,4 +60,5 @@ try {
   }
 } finally {
   await browser.close();
+  console.log('Visual QA RUM isolation totals:',JSON.stringify(analyticsGuardTotals()));
 }

@@ -1,11 +1,10 @@
+import {newQaPage} from './analytics-guard.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
 export async function verifyAssetSignals(browser, base, output, viewport) {
-  const page = await browser.newPage({viewport, isMobile:true, hasTouch:true});
-  await page.route(url => ['static.cloudflareinsights.com','cloudflareinsights.com'].includes(url.hostname) ||
-    url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
+  const page = await newQaPage(browser,{viewport, isMobile:true, hasTouch:true},base);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const examples = [

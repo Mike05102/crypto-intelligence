@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {matchesListing, matchesListingMode, matchingOperators} from '../web/listing-filter.mjs';
+import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
+import {verifyAnalyticsGuard} from './analytics-guard-browser.mjs';
 assert(matchesListing('ＢＴＣ コインチェック','BTC ビットコイン コインチェック'));
 assert(!matchesListing('ETH','BTC ビットコイン'));
 assert(matchesListingMode('book','both'));
@@ -64,13 +66,9 @@ const browser = await engine.launch({
   ...(process.env.CI_BROWSER_PROXY ? {proxy: {server: process.env.CI_BROWSER_PROXY}} : {}),
 });
 try {
+  await verifyAnalyticsGuard(browser);
   for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}, {width: 1440, height: 900}]) {
-    const page = await browser.newPage({viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
-    // Prevent synthetic browser visits from polluting production audience metrics.
-    // Register before the first navigation and apply to every viewport.
-    const analyticsHosts = new Set(['static.cloudflareinsights.com', 'cloudflareinsights.com']);
-    await page.route(url => analyticsHosts.has(url.hostname) ||
-      url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
+    const page = await newQaPage(browser,{viewport, isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
 
     if (viewport.width === 390) await page.addInitScript(() => { window.IntersectionObserver = undefined; });
     const errors = [];
@@ -952,7 +950,7 @@ try {
         assert(await volatility.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         const riskLink=volatility.locator('a[href$="/#historical-price-risk"]').first();
         assert(await riskLink.count(),'historical observations link to existing asset guidance');
-        const riskPage=await browser.newPage({viewport,isMobile:viewport.width<1000,hasTouch:viewport.width<1000});
+        const riskPage=await newQaPage(browser,{viewport,isMobile:viewport.width<1000,hasTouch:viewport.width<1000});
         try {
           const destination=new URL(await riskLink.getAttribute('href'),page.url());
           await riskPage.goto(destination.href,{waitUntil:'domcontentloaded'});
@@ -1161,11 +1159,9 @@ try {
     // disabled in an isolated context. Avoid abandoning the dynamic news
     // requests mid-navigation; the existing interactive English routes above
     // still exercise and audit the application with scripting enabled.
-    const englishHome = await browser.newPage({viewport, javaScriptEnabled:false,
+    const englishHome = await newQaPage(browser,{viewport, javaScriptEnabled:false,
       isMobile: viewport.width < 1000, hasTouch: viewport.width < 1000});
     try {
-      await englishHome.route(url => analyticsHosts.has(url.hostname) ||
-        url.pathname.startsWith('/cdn-cgi/rum'), route => route.abort());
       const homeURL = new URL('/en/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       const result = await englishHome.request.get(new URL('/market.json', homeURL).href);
       assert(result.ok());
@@ -1182,10 +1178,10 @@ try {
       }
     } finally { await englishHome.close(); }
     if(viewport.width===390){
-      const noMarket=await browser.newPage({viewport,isMobile:true,hasTouch:true});
+      const noMarket=await newQaPage(browser,{viewport,isMobile:true,hasTouch:true});
       try{
         const homeUrl=new URL(process.env.CI_TEST_URL??'http://127.0.0.1:3000/');
-        await noMarket.route(url=>url.pathname==='/market.json'||url.origin!==homeUrl.origin||url.pathname.startsWith('/cdn-cgi/rum'),route=>route.abort());
+        await noMarket.route(url=>url.pathname==='/market.json'||url.origin!==homeUrl.origin,route=>route.abort());
         await noMarket.goto(homeUrl.href);
         const fallback=noMarket.locator('#saved-market-prices');
         if(await fallback.count()){
@@ -1255,4 +1251,5 @@ try {
   }
 } finally {
   await browser.close();
+  console.log('QA RUM isolation totals (local synthetic probe included):',JSON.stringify(analyticsGuardTotals()));
 }
