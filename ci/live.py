@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 from ci.seo_audit import Page
 from ci.seo_lastmod import verify_dates
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
-                            reference_directory_summary, asset_access_quick)
+                            reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
@@ -673,6 +673,20 @@ def verify(revision):
             btc_expected=btc_daily_report(market,language) if symbol=='BTC' else ''
             if (btc_expected and btc_expected not in page) or (not btc_expected and 'id="btc-independent-daily"' in page):
                 raise ValueError(f'BTC standalone daily report differs from saved receipt on {route}')
+    # Measure only the four observed-search-intent snippet experiments, with
+    # the same official access receipts as the visible page and no sitemap expansion.
+    for slug in ('bat','elf'):
+        if slug not in slugs:continue
+        for language,base in (('ja','/assets/'),('en','/en/assets/')):
+            route=base+slug+'/'
+            source=get(route,revision).decode('utf-8');page=Page(source)
+            title=page.h1[0].split('の' if language=='ja' else ':',1)[0]
+            expected=asset_access_search_metadata(market['registry'],slug.upper(),title,language,has_moves='id="price-moves"' in source)
+            if expected:
+                schema=next(row for doc in page.schema for row in doc.get('@graph',[]) if row.get('@type')=='WebPage')
+                if (page.title,page.description)!=expected or (schema.get('name'),schema.get('description'))!=expected or schema.get('url')!=ORIGIN+route or page.canonical!=[ORIGIN+route] or page.alternates.get(language)!=ORIGIN+route or asset_access_quick(market['registry'],slug.upper(),language) not in source:
+                    raise ValueError(f'Targeted access search metadata or visible evidence mismatch on {route}')
+                print('Verified targeted search metadata:',route,page.title)
     # Representative missing-data pages: one per documented limitation type,
     # capped at two, supplementing the six already checked core guides.
     checks=market.get('quote_audit',{}).get('by_asset',{})

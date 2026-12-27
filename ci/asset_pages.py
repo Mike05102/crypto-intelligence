@@ -109,17 +109,44 @@ ACCESS_EXCEPTIONS = {
 }
 
 
-def asset_access_quick(registry, symbol, language):
-    """A concise, crawlable answer to the asset-specific Japan access question."""
-    ja=language=='ja'; i=int(not ja)
+def asset_access_receipts(registry, symbol):
     operators={row['id']:row for row in registry.get('operators',[])}
-    source=registry.get('source_url')
-    if not source:return ''
     registered={key for key,row in operators.items() if symbol in row.get('assets',{})}
     evidence=[row for row in registry.get('venue_notices',[]) if row.get('symbol')==symbol
               and row.get('state')=='spot_modes_listed' and row.get('operator_id') in operators
               and row.get('source_url') and row.get('retail_account_source_url')
               and set(row.get('modes',())) & SPOT_MODES.keys()]
+    return operators,registered,evidence
+
+
+def asset_access_search_metadata(registry, symbol, title, language, *, has_moves):
+    """A narrowly scoped search-snippet experiment for observed BAT/ELF queries."""
+    if symbol not in {'BAT','ELF'} or not registry.get('source_url'):
+        return None
+    _,_,evidence=asset_access_receipts(registry,symbol)
+    confirmed=len({row['operator_id'] for row in evidence})
+    if not confirmed:return None
+    ja=language=='ja';i=int(not ja)
+    counts=spot_mode_counts(evidence)
+    modes='、'.join(f'{label[i]}{counts[mode]}社' for mode,label in SPOT_MODES.items() if counts[mode]) if ja else ', '.join(f'{label[i]}: {counts[mode]}' for mode,label in SPOT_MODES.items() if counts[mode])
+    if ja:
+        focus='価格動向と国内取扱取引所' if has_moves else '国内取扱取引所と通貨解説'
+        detail=f'{symbol}の個人向け現物取扱を{confirmed}社の公式資料で確認（{modes}）。業者名・方式・確認日・取扱状況を掲載。'
+        detail+=('価格変動は観測日・出典付き。' if has_moves else '')+'現在の注文可否は各社公式案内で確認してください。'
+        return f'{title}の{focus} | Crypto Intelligence',detail
+    focus='Price Moves and Japan Spot Listings' if has_moves else 'Japan Spot Listings and Asset Guide'
+    operator_word='operator' if confirmed==1 else 'operators'
+    detail=f'Individual spot access for {symbol} documented at {confirmed} {operator_word} ({modes}). See operator names, modes and source dates. '
+    detail+=('Dated price moves and their sources. ' if has_moves else '')+'Check current availability with each operator.'
+    return f'{title}: {focus} | Crypto Intelligence',detail
+
+
+def asset_access_quick(registry, symbol, language):
+    """A concise, crawlable answer to the asset-specific Japan access question."""
+    ja=language=='ja'; i=int(not ja)
+    source=registry.get('source_url')
+    if not source:return ''
+    operators,registered,evidence=asset_access_receipts(registry,symbol)
     by_operator={row['operator_id'] for row in evidence}
     counts=spot_mode_counts(evidence)
     count_text=(f'金融庁届出記載 {len(registered)}社 · 個人の現物取扱資料 確認{len(by_operator)}社' if ja else
@@ -522,6 +549,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                        f'<button id="asset-share" type="button" hidden>{"共有" if language == "ja" else "Share"}</button>'
                        f'<button id="asset-copy" type="button" hidden>{"リンクをコピー" if language == "ja" else "Copy link"}</button>'
                        '<span id="asset-shared" role="status"></span></nav>')
+            if market and (targeted_metadata:=asset_access_search_metadata(registry,symbol,title,language,has_moves=has_moves)):
+                search,description=targeted_metadata
             social_description = description
             ticker = (market or {}).get('latest_tickers', {}).get(symbol, {})
             if 'change_24h' in ticker and ticker['source_url'] == MARKET_TICKERS:

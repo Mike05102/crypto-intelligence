@@ -1,5 +1,5 @@
 import unittest
-from ci.asset_pages import asset_access_context,asset_access_quick
+from ci.asset_pages import asset_access_context,asset_access_quick,asset_access_search_metadata
 
 class AssetAccess(unittest.TestCase):
     def setUp(self):
@@ -75,3 +75,17 @@ class AssetAccess(unittest.TestCase):
         self.assertIn('data-registered="1" data-confirmed="1"',html)
         self.assertIn('data-operator-id="y"',html)
         self.assertNotIn('data-operator-id="x"',html)
+
+    def test_ctr_metadata_only_two_eligible_assets_and_same_counts(self):
+        import copy
+        registry=copy.deepcopy(self.r)
+        for row in registry['venue_notices']:
+            if row['symbol']=='BCC':row['symbol']='BAT'
+        # Two rows for one operator, not two operators.
+        ja=asset_access_search_metadata(registry,'BAT','BAT','ja',has_moves=True)
+        en=asset_access_search_metadata(registry,'BAT','BAT','en',has_moves=False)
+        self.assertIn('価格動向と国内取扱取引所',ja[0]);self.assertIn('1社の公式資料',ja[1])
+        self.assertIn('現物板取引1社、販売所1社',ja[1]);self.assertIn('観測日・出典',ja[1])
+        self.assertIn('Japan Spot Listings and Asset Guide',en[0]);self.assertNotIn('Price Moves',en[0]);self.assertIn('1 operator (',en[1]);self.assertNotIn('Dated price moves',en[1])
+        self.assertIsNone(asset_access_search_metadata(registry,'BCC','BCC','ja',has_moves=True))
+        self.assertIsNone(asset_access_search_metadata(registry,'ELF','ELF','ja',has_moves=True))
