@@ -773,16 +773,24 @@ try {
       const windows = page.locator('#return-windows');
       if (await windows.count()) {
         const n=Number(await windows.locator('[data-return-window-count]').getAttribute('data-return-window-count'));
-        assert(n>=10);assert.equal(await windows.locator('tbody tr').count(),n);
+        assert(n>=10);
+        const btcComparison=windows.locator('#btc-altcoin-return-compare');
+        if(await btcComparison.count()){
+          assert.equal(await btcComparison.locator('tbody tr').count(),3);
+          assert.equal(await btcComparison.locator('thead th').count(),4);
+          assert(Number(await btcComparison.locator('[data-non-btc-count]').getAttribute('data-non-btc-count'))>=10);
+          assert.equal(await btcComparison.locator('a[href="https://www.coinlore.com/"]').count(),1);
+          assert(await btcComparison.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        }assert.equal(await windows.locator('#return-windows-table tbody tr').count(),n);
         await windows.locator('summary').click();
         await windows.locator('#return-windows-filter').waitFor();
-        const symbol=await windows.locator('tbody tr').first().getAttribute('data-return-window-symbol');
+        const symbol=await windows.locator('#return-windows-table tbody tr').first().getAttribute('data-return-window-symbol');
         await windows.locator('#return-windows-query').fill(symbol);
-        assert(await windows.locator('tbody tr[data-return-window-symbol="'+symbol+'"]').isVisible());
+        assert(await windows.locator('#return-windows-table tbody tr[data-return-window-symbol="'+symbol+'"]').isVisible());
         await windows.locator('#return-windows-query').fill('NOT-A-CRYPTO-ASSET-123');
-        assert.equal(await windows.locator('tbody tr:visible').count(),0);
+        assert.equal(await windows.locator('#return-windows-table tbody tr:visible').count(),0);
         await windows.locator('#return-windows-query').fill('');
-        assert.equal(await windows.locator('tbody tr:visible').count(),n);
+        assert.equal(await windows.locator('#return-windows-table tbody tr:visible').count(),n);
         assert(await windows.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
         await windows.locator('summary').click();
       }

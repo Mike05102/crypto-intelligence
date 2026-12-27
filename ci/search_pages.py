@@ -538,6 +538,8 @@ def price_move_report(market, language, slugs=()):
     windows = return_windows_report(market,language)
     if windows:
         result += '<p>'+href('#return-windows','7日・30日・60日騰落率を比較' if ja else 'Compare 7-, 30- and 60-day returns')+'</p>'
+    if 'id="btc-altcoin-return-compare"' in windows:
+        result += '<p>'+href('#btc-altcoin-return-compare','BTCとアルトコインの同日付比較（別配信）' if ja else 'Bitcoin and altcoin returns on the same dates (separate feeds)')+'</p>'
     result += windows
     if 'btc' in slugs and btc_daily_report(market,language):
         btc_path=('/assets/btc/' if ja else '/en/assets/btc/')+'#btc-independent-daily'

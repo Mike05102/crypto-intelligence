@@ -1,6 +1,9 @@
 import unittest
+import copy,json
+from pathlib import Path
 from datetime import datetime,timezone
-from ci.return_windows import compute,report,WINDOWS
+from ci.return_windows import compute,report,WINDOWS,independent_btc_comparison
+from ci.btc_coinlore_daily import record
 from ci.sources import KEYHOLE_PRICE_SYMBOLS,SOURCES
 
 
@@ -33,6 +36,28 @@ class ReturnWindowsTests(unittest.TestCase):
             self.assertIn('data-short-up-long-down="11"',html)
             self.assertEqual(html.count('data-return-window-symbol='),12)
             self.assertIn('CryptoKeyhole · CC BY 4.0',html)
+
+    def test_btc_separate_reference_only_when_dates_match(self):
+        m,s=self.fixture()
+        # Observed receipt was retrieved after fixture noon. Match the later
+        # build clock while retaining all exact 61 primary closing boundaries.
+        m['built_at']='2026-12-26T23:59:00+00:00'
+        cache=json.loads(Path(__file__).with_name('coinlore-btc-receipt-fixture.json').read_text())
+        btc=record(cache,datetime.fromisoformat(m['built_at']))
+        m['btc_coinlore_daily']=btc
+        original=copy.deepcopy(m);data=compute(m)
+        for lang in ('ja','en'):
+            html=independent_btc_comparison(m,data,lang)
+            self.assertIn('id="btc-altcoin-return-compare"',html)
+            self.assertIn('Data provided by CoinLore',html)
+            self.assertIn('CryptoKeyhole · CC BY 4.0',html)
+            self.assertIn('data-non-btc-count="12"',html)
+            self.assertIn('+6.86%',html)
+            self.assertIn('-23.24%',html)
+        self.assertEqual(m,original)
+        self.assertEqual(independent_btc_comparison(m,dict(data,end=data['end']-86400),'ja'),'')
+        m['btc_coinlore_daily']['rows'].pop(-10)
+        self.assertEqual(independent_btc_comparison(m,data,'en'),'')
 
     def test_missing_duplicate_and_saved_data_excluded(self):
         m,s=self.fixture()

@@ -5,6 +5,8 @@ from math import isfinite
 from statistics import median
 from ci.drawdown_report import select_window, DAY
 from ci.briefing import href, name_map, timestamp
+from ci.btc_coinlore_daily import compute as btc_compute
+from ci.sources import COINLORE_DOCS, COINLORE_CREDIT
 
 WINDOWS=(7,30,60)
 FLAT=.0001
@@ -27,6 +29,40 @@ def compute(market):
     broad=[r for r in rows if all(x>FLAT for x in r['returns'])]
     return dict(end=window['end'],eligible=window['eligible'],rows=rows,medians=medians,
                 short_up_long_down=short_up_long_down,short_down_long_up=short_down_long_up,all_up=broad)
+
+
+def independent_btc_comparison(market,data,language):
+    # This is a presentation-only comparison. The BTC series is never used
+    # in the cohort, asset ranking, signal inputs or any peer-based statistic.
+    btc=btc_compute(market)
+    if not btc or btc['end']!=data['end'] or btc['target']!=data['end']:
+        return ''
+    peers=[row for row in data['rows'] if row['symbol']!='BTC']
+    if len(peers)<10:return ''
+    peer_values=[median(r['returns'][i] for r in peers) for i in range(len(WINDOWS))]
+    btc_values=btc['returns']
+    gaps=[(a-b)*100 for a,b in zip(btc_values,peer_values)]
+    if not all(isfinite(v) for v in gaps):return ''
+    ja=language=='ja';n=len(peers);base='/' if ja else '/en/'
+    title='ビットコインとアルトコインの7日・30日・60日比較（別配信）' if ja else 'Bitcoin versus altcoins over 7, 30 and 60 days (separate feeds)'
+    summary=(f'終点のUTC日界を一致させ、BTCの単独日足（CoinLore）と、同一61日分の終値が揃うBTC以外の{n}銘柄の中央値（CryptoKeyhole）を別々に比較します。'
+             'BTCと中央値の差は、各騰落率の差を百分率ポイントで表示します。' if ja else
+             f'Using the identical UTC closing boundaries, compare BTC alone (CoinLore) with the median of {n} non-BTC assets having all 61 closes (CryptoKeyhole). '
+             'The difference is BTC return minus the non-BTC median in percentage points.')
+    rows=[(href(base+'assets/btc/#btc-independent-daily','BTC · CoinLore'),[f'{x:+.2%}' for x in btc_values]),
+          ((f'BTC以外の{n}銘柄中央値' if ja else f'{n} non-BTC asset median')+' · CryptoKeyhole',[f'{x:+.2%}' for x in peer_values]),
+          ('BTC − 中央値（pt）' if ja else 'BTC − median (pp)',[f'{x:+.2f}' for x in gaps])]
+    cells=''.join(f'<tr><th scope="row">{label}</th>'+''.join(f'<td>{v}</td>' for v in values)+'</tr>' for label,values in rows)
+    columns=''.join(f'<th scope="col">{h}</th>' for h in (('比較対象','7日','30日','60日') if ja else ('Series','7 days','30 days','60 days')))
+    note=('日付・USD建て・算出方法は同じでも市場集計の提供元が異なり、銘柄母集団は限定されています。BTCを既存母集団、シグナル、ランキングや検証の基準には加えません。'
+          '全アルトコイン市場や投資指数、将来の相対成績ではありません。' if ja else
+          'The dates, USD denomination and return formula match, but the aggregated-market providers differ and the non-BTC cohort is limited. '
+          'BTC is not inserted into the existing cohort, signals, rankings or backtests. This is neither the entire altcoin market nor an investable index or a forecast of relative performance.')
+    return (f'<section id="btc-altcoin-return-compare"><h3>{escape(title)}</h3><p class="research-answer" data-non-btc-count="{n}">{escape(summary)}</p>'
+            f'<table class="search-report-table"><thead><tr>{columns}</tr></thead><tbody>{cells}</tbody></table>'
+            f'<p>{escape(note)}</p><p>{href(COINLORE_CREDIT,"Data provided by CoinLore")} · {href(COINLORE_DOCS,"API・利用条件" if ja else "API and terms")} · '
+            f'{"BTC保存版の取得" if ja else "BTC saved retrieval"} {timestamp(btc["source"]["retrieved_at"],language)} · '
+            f'{href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p></section>')
 
 
 def report(market,language):
@@ -59,5 +95,5 @@ def report(market,language):
     return (f'<section id="return-windows"><h2>{escape(heading)}</h2><p class="research-answer" data-return-window-count="{n}">{escape(summary)}</p>'
             f'<p data-short-up-long-down="{up}">{escape(groups)}</p><p>{escape(example)} {escape(absent)}</p>'
             f'<p>{"起点" if ja else "Starting boundaries"}: {dates} · {"共通終点" if ja else "Common end"}: {timestamp(data["end"],language)}</p>'
-            f'<p>{"取得時刻の範囲" if ja else "Retrieval range"}: {timestamp(min(retr).isoformat(),language)} – {timestamp(max(retr).isoformat(),language)} · {href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p><p>{escape(explanation)}</p>'
+            f'<p>{"取得時刻の範囲" if ja else "Retrieval range"}: {timestamp(min(retr).isoformat(),language)} – {timestamp(max(retr).isoformat(),language)} · {href("https://cryptokeyhole.com/data-access/","CryptoKeyhole · CC BY 4.0")}</p><p>{escape(explanation)}</p>{independent_btc_comparison(market,data,language)}'
             f'<details id="return-windows-results"><summary>{n}{"銘柄を比較" if ja else " assets to compare"}</summary><div id="return-windows-filter" hidden><label for="return-windows-query">{"銘柄を検索" if ja else "Find an asset"}</label> <input id="return-windows-query" type="search" autocomplete="off"><p id="return-windows-count" role="status" aria-live="polite"></p></div><table class="search-report-table" id="return-windows-table"><thead><tr>{columns}</tr></thead><tbody>{"".join(cells)}</tbody></table></details><script type="module" src="/drawdown-filter.mjs"></script></section>')
