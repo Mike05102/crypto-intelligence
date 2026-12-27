@@ -1198,6 +1198,15 @@ try {
       if(await saved.count()){
         assert(await saved.isVisible());
         assert(await saved.locator('tbody tr').count()>0);
+        assert.equal(await saved.locator('tbody tr').count(),Number(await saved.getAttribute('data-saved-count')));
+        const more=saved.locator('#saved-market-more');
+        if(await more.count()){
+          assert(await more.locator('summary').isVisible());
+          await more.locator('summary').click();
+          assert(await more.locator('tbody tr').first().isVisible());
+          assert(await more.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        }
+
         assert(await saved.locator('time').first().isVisible());
         assert.match(await saved.textContent(),/Not current or executable prices/);
         assert.equal(await saved.locator('a[href="https://alternative.me/crypto/api/"]').count(),1);
@@ -1217,6 +1226,14 @@ try {
           assert(await fallback.locator('time').first().isVisible());
           assert.equal(await noMarket.locator('#market-table table[data-order]').count(),0);
           assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          assert.equal(await fallback.locator('tbody tr').count(),Number(await fallback.getAttribute('data-saved-count')));
+          const more=fallback.locator('#saved-market-more');
+          if(await more.count()){
+            await more.locator('summary').click();
+            assert(await more.locator('tbody tr').first().isVisible());
+            assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          }
+
         }
       }finally{await noMarket.close();}
     }

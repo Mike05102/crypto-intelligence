@@ -145,8 +145,12 @@ def price_fallback(market, language, slugs):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
     eligible = spot_symbols(market['registry']['venue_notices'])
+    names = name_map(market['registry']) if 'operators' in market['registry'] else {}
     rows = []
-    for slug in CORE_GUIDES:
+    extra = []
+    # Preserve the familiar six core assets above the fold, and include all
+    # remaining verified saved observations in a native, no-script disclosure.
+    for slug in (*CORE_GUIDES, *sorted(set(slugs)-set(CORE_GUIDES))):
         symbol = slug.upper()
         quote = market.get('latest_tickers', {}).get(symbol, {})
         amount = quote.get('value')
@@ -168,19 +172,27 @@ def price_fallback(market, language, slugs):
         label = (f'資料 {count}社' if ja else f'{count} venues documented') if count else ('資料未確認' if ja else 'Evidence missing')
         label += (' · 停止等' if ja else ' · notices') if warning else ''
         target = base + 'assets/' + slug + '/#access-evidence' if reported else base + 'japan-crypto-listings/#assets-in-japan'
-        rows.append(f'<tr><th scope="row">{href(base + "assets/" + slug + "/", symbol)}'
+        name = names.get(symbol) if ja else quote.get('name')
+        label_name = f'<small>{escape(name)}</small>' if isinstance(name,str) and name and name != symbol else ''
+        (rows if slug in CORE_GUIDES else extra).append(f'<tr data-saved-symbol="{escape(symbol,quote=True)}"><th scope="row">{href(base + "assets/" + slug + "/", symbol)}{label_name}'
                     f'<a class="market-access-link" data-count="{count}" data-warning="{str(warning).lower()}" href="{target}">{escape(label)}</a></th>'
                     f'<td>¥{price}</td><td>{stamp}</td></tr>')
-    if not rows:
+    if not rows and not extra:
         return ''
-    note = ('保存済みの主要銘柄の参考円価格（海外配信の円換算値）。各行の観測時点の値であり、現在値や国内取引所の約定価格ではありません。'
+    count = len(rows) + len(extra)
+    coverage = (f'国内個人現物の資料対象{len(eligible)}銘柄のうち保存参考円価格{count}銘柄。残り{len(eligible)-count}銘柄はこの保存一覧の適格価格が未取得です。0円や取扱不可という意味ではありません。' if ja else
+                f'Saved indicative JPY observations for {count} of {len(eligible)} assets with documented individual spot access in Japan. The other {len(eligible)-count} are missing from this saved table, not priced at zero or necessarily unavailable.')
+    note = ('海外配信から円換算した各行の観測時点の値であり、現在値や国内取引所の約定価格ではありません。'
             '市場一覧の読み込みに成功すると更新版に切り替わります。' if ja else
-            'Saved indicative JPY prices for major assets from international quotes, at the observation times shown. Not current or executable prices in Japan. The updated market table replaces this view after a successful load.')
+            'Saved indicative JPY prices from international quotes, at the observation times shown. Not current or executable prices in Japan. The updated market table replaces this view after a successful load.')
     labels = ('銘柄', '参考円価格', '観測時点') if ja else ('Asset', 'Indicative JPY price', 'Observed')
-    return ('<section id="saved-market-prices" aria-label="' + ('保存済み参考円価格' if ja else 'Saved indicative JPY prices') + '"><p class="market-meta">' + note + '</p><table><thead><tr>'
-            + ''.join(f'<th scope="col">{label}</th>' for label in labels)
-            + '</tr></thead><tbody>' + ''.join(rows)
-            + '</tbody></table><p class="market-meta">'
+    def table(data):
+        return '<table><thead><tr>'+''.join(f'<th scope="col">{label}</th>' for label in labels)+'</tr></thead><tbody>'+''.join(data)+'</tbody></table>'
+    title='暗号資産の日本円参考価格一覧（保存観測）' if ja else 'Crypto indicative JPY price list (saved observations)'
+    remainder = ('<details id="saved-market-more"><summary>' + (f'ほかの保存価格 {len(extra)}銘柄（記号順）' if ja else f'{len(extra)} more saved prices (ticker order)') +
+                 '</summary>'+table(extra)+'</details>') if extra else ''
+    return (f'<section id="saved-market-prices" data-saved-count="{count}" data-eligible-count="{len(eligible)}" aria-label="{escape(title,quote=True)}"><h3>{escape(title)}</h3><p class="market-meta">{escape(coverage)}</p><p class="market-meta">{note}</p>'
+            + (table(rows) if rows else '') + remainder + '<p class="market-meta">'
             + href('https://alternative.me/crypto/api/', 'Data from Alternative.me') + '</p><noscript><p class="market-meta">' + ('JavaScriptを有効にすると市場一覧を読み込めます。' if ja else 'Enable JavaScript to load the market dashboard.') + '</p></noscript></section>')
 
 
@@ -580,8 +592,8 @@ def metadata(output, registry=None, *, market=None):
                                       'Crypto Intelligence | Japan crypto market research')
             content = content.replace('href="/assets/">通貨解説一覧', 'href="/en/assets/">Crypto asset guides')
             content = re.sub(r'(data-en="([^"]+)">)[^<]+(?=</)', r'\1\2', content)
-        title = ('暗号資産・仮想通貨の価格一覧とニュース | Crypto Intelligence' if language == 'ja'
-                 else 'Crypto Prices, News and Market Research in Japan | Crypto Intelligence')
+        title = ('暗号資産・仮想通貨の参考円価格一覧とニュース | Crypto Intelligence' if language == 'ja'
+                 else 'Crypto JPY Reference Prices, News and Market Research in Japan | Crypto Intelligence')
         description = ('ビットコインなどの参考円価格、時価総額、24時間値上がり・値下がりランキングと7・30日確定騰落率。国内取引所の取扱比較、公式ニュース、過去検証を掲載。'
                        if language == 'ja' else
                        'Browse indicative JPY prices, market caps, USD 24h gainers and losers, 7/30-day closed returns, Japan spot access, official news and historical research.')

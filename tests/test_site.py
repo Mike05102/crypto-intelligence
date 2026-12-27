@@ -76,6 +76,23 @@ class Metadata(unittest.TestCase):
         market['latest_tickers']['BTC']['retrieved_at']='2026-12-22T05:59:00+00:00'
         self.assertEqual(price_fallback(market,'ja',['btc']),'')
 
+    def test_saved_price_list_contains_all_and_only_valid_observations(self):
+        q=dict(value=2.5,time='2026-12-22T06:00:00+00:00',retrieved_at='2026-12-22T06:01:00+00:00',source_url=MARKET_TICKERS)
+        eligible=dict(state='spot_modes_listed',modes=['dealer'],retail_account_source_url='https://example.invalid/')
+        symbols=('BTC','ABC','XYZ','SOL','MISSING')
+        registry={'operators':[], 'venue_notices':[dict(eligible,symbol=s) for s in symbols]}
+        market=dict(built_at='2026-12-22T06:02:00+00:00',registry=registry,
+                    latest_tickers={'BTC':q,'ABC':q,'XYZ':q,'SOL':dict(q,value=0),'MISSING':dict(q,source_url='https://example.invalid/'),'OTHER':q})
+        for lang in ('ja','en'):
+            html=price_fallback(market,lang,[s.lower() for s in (*symbols,'OTHER')])
+            self.assertIn('data-saved-count="3" data-eligible-count="5"',html)
+            self.assertIn('id="saved-market-more"',html)
+            self.assertEqual(html.count('data-saved-symbol='),3)
+            self.assertLess(html.index('data-saved-symbol="BTC"'),html.index('id="saved-market-more"'))
+            self.assertLess(html.index('data-saved-symbol="ABC"'),html.index('data-saved-symbol="XYZ"'))
+            self.assertNotIn('data-saved-symbol="MISSING"',html)
+            self.assertNotIn('data-saved-symbol="OTHER"',html)
+
     def test_news_pages_render_dated_original_sources_in_both_languages(self):
         release = dict(url='https://example.invalid/news', published_at='2026-12-19T12:00:00Z',
                        title=['新しい公式発表', 'A new official announcement'],
