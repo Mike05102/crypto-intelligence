@@ -1083,7 +1083,8 @@ try {
         assert.equal(await recovery.locator('thead th').count(), 3);
         assert.equal(await recovery.locator('tbody tr').count(), 8);
         assert.equal(await recovery.locator('a[href="/spike-research.json"]').count(), 1);
-        assert(await page.locator('a[href="#recovery-holdout-evidence"]').isVisible());
+        assert(await researchJumps.locator('a[href="#recovery-holdout-evidence"]').isVisible());
+        if(await quick.locator('[data-surge-rule="CI-S06"] a[href="#recovery-holdout-evidence"]').count())assert(await quick.locator('[data-surge-rule="CI-S06"] a[href="#recovery-holdout-evidence"]').isVisible());
         assert(await recovery.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       }
