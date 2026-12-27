@@ -1,5 +1,5 @@
 import unittest
-from ci.asset_pages import asset_access_context
+from ci.asset_pages import asset_access_context,asset_access_quick
 
 class AssetAccess(unittest.TestCase):
     def setUp(self):
@@ -46,3 +46,32 @@ class AssetAccess(unittest.TestCase):
     def test_skip_unknown_registry(self):
         self.assertEqual(self.section('UNKNOWN','ja'),'')
         self.assertEqual(asset_access_context({},'BCC',[],'ja',{}),'')
+
+    def test_quick_access_counts_unique_operators_and_mode_evidence(self):
+        ja=asset_access_quick(self.r,'BCC','ja');en=asset_access_quick(self.r,'BCC','en')
+        for page in (ja,en):
+            self.assertIn('data-registered="2" data-confirmed="1"',page)
+            self.assertEqual(page.count('data-operator-id="x"'),1)
+            self.assertIn('<a href="https://x.example/bcc2"',page)
+            self.assertNotIn('data-operator-id="y"',page)
+            self.assertIn('2026-12-04',page)
+            self.assertIn('#access-evidence',page)
+        self.assertIn('現物板取引 1 · 販売所 1 · 仲介販売 0',ja)
+        self.assertIn('Spot order book 1 · Dealer 1 · Brokered dealer 0',en)
+        self.assertIn('Unverified does not mean unavailable',en)
+        self.assertIn('未確認は取扱なしを意味しません',ja)
+
+    def test_quick_access_does_not_count_suspension_or_missing_docs(self):
+        for symbol in ('FTT','JMY'):
+            ja=asset_access_quick(self.r,symbol,'ja')
+            self.assertIn('data-confirmed="0"',ja)
+            self.assertNotIn('data-operator-id=',ja)
+            self.assertIn('取扱資料は未収録',ja)
+        self.assertEqual(asset_access_quick({},'BCC','ja'),'')
+
+    def test_quick_access_outside_current_register_is_not_an_intersection(self):
+        self.r['venue_notices'].append({'operator_id':'y','symbol':'FTT','state':'spot_modes_listed','modes':['dealer'],'source_url':'https://y.example/ftt','retail_account_source_url':'https://y.example/account'})
+        html=asset_access_quick(self.r,'FTT','ja')
+        self.assertIn('data-registered="1" data-confirmed="1"',html)
+        self.assertIn('data-operator-id="y"',html)
+        self.assertNotIn('data-operator-id="x"',html)

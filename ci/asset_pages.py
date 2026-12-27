@@ -80,16 +80,10 @@ def priority_asset_intro(market, symbol, access, details, language):
         primary = href(quantum['url'], '一次資料' if ja else 'Primary source')
         parts.append(f'<p><strong>{symbol}</strong> · {stage} · {primary} · {timestamp(quantum.get("reviewed_on"), language)}</p>')
     if access:
-        operators = len({notice['operator_id'] for notice in access})
-        counts = spot_mode_counts(access)
-        links.append(href('#spot-access', '国内業者の資料' if ja else 'Japan spot sources'))
-        label = f'個人の現物取扱を資料で確認した国内業者は{operators}社' if ja else (
-            f'Documented individual spot access in Japan at {operators} operators')
-        modes = ' · '.join(f'{SPOT_MODES[mode][i]} {count}' for mode, count in counts.items() if count)
-        parts.append(f'<p>{label} · {modes}</p>')
+        links.append(href('#asset-access-quick', '国内業者の資料' if ja else 'Japan spot sources'))
     if 'id="price-moves"' in details:
         links.append(href('#price-moves', '価格変動・出典' if ja else 'Price moves and sources'))
-    if not parts:
+    if not parts and not links:
         return ''
     return f'<div class="research-answer">{"".join(parts)}<p>{" · ".join(links)}</p></div>'
 
@@ -113,6 +107,51 @@ ACCESS_EXCEPTIONS = {
     'uses_jasmy': ('業者資料の記号はJASMY', 'Operator uses the JASMY symbol'),
     'uses_pol': ('業者資料の記号はPOL', 'Operator uses the POL symbol'),
 }
+
+
+def asset_access_quick(registry, symbol, language):
+    """A concise, crawlable answer to the asset-specific Japan access question."""
+    ja=language=='ja'; i=int(not ja)
+    operators={row['id']:row for row in registry.get('operators',[])}
+    source=registry.get('source_url')
+    if not source:return ''
+    registered={key for key,row in operators.items() if symbol in row.get('assets',{})}
+    evidence=[row for row in registry.get('venue_notices',[]) if row.get('symbol')==symbol
+              and row.get('state')=='spot_modes_listed' and row.get('operator_id') in operators
+              and row.get('source_url') and row.get('retail_account_source_url')
+              and set(row.get('modes',())) & SPOT_MODES.keys()]
+    by_operator={row['operator_id'] for row in evidence}
+    counts=spot_mode_counts(evidence)
+    count_text=(f'金融庁届出記載 {len(registered)}社 · 個人の現物取扱資料 確認{len(by_operator)}社' if ja else
+                f'FSA register: {len(registered)} operators · documented individual spot access: {len(by_operator)}')
+    count=(f'<p data-access-summary><strong>{count_text}</strong></p>')
+    modes=' · '.join(f'{label[i]} {counts[mode]}' for mode,label in SPOT_MODES.items())
+    date=escape(str(registry.get('observed_at') or '—'))
+    date_link=href(source,'金融庁届出原本' if ja else 'FSA register source')
+    detail=[]
+    for key in sorted(by_operator,key=lambda key:(operators[key]['name'],key)):
+        rows=[row for row in evidence if row['operator_id']==key]
+        # Keep each mode bound to the actual notice that establishes it.
+        per_mode=[]
+        for mode,label in SPOT_MODES.items():
+            receipts=sorted({(row['source_url'],str(row.get('reviewed_at') or ''))
+                          for row in rows if mode in row.get('modes',[])})
+            if receipts:
+                per_mode.append(' / '.join(href(url,label[i])+(f' · {timestamp(checked,language)}' if checked else '') for url,checked in receipts))
+        detail.append(f'<li data-operator-id="{escape(key,quote=True)}">{escape(operators[key]["name"])}：'+ ' · '.join(per_mode)+'</li>')
+    disclaimer=('資料で確認した件数であり、現時点の注文可否ではありません。未確認は取扱なしを意味しません。' if ja else
+                'These are documented disclosures, not live order availability. Unverified does not mean unavailable.')
+    if detail:
+        toggle='方式別の業者名・根拠を見る' if ja else 'See operators and evidence by spot mode'
+        details=f'<details class="source-details"><summary>{toggle}</summary><ul>{"".join(detail)}</ul></details>'
+    else:
+        details='<p>'+('個人口座の現物取扱資料は未収録。' if ja else 'No individual spot-access documents collected.')+'</p>'
+    links=href('#spot-access','個人口座の条件' if ja else 'Individual account terms')
+    if registered:links+=' · '+href('#access-evidence','取扱停止・終了予定等' if ja else 'Suspensions, cutoffs and access context')
+    title=f'{symbol}の国内取扱・取引方式' if ja else f'{symbol}: Japan spot access and trading modes'
+    return (f'<section class="research-answer" id="asset-access-quick" data-registered="{len(registered)}" data-confirmed="{len(by_operator)}">'
+            f'<h2>{title}</h2>{count}<p data-access-modes>{modes}</p>{details}'
+            f'<p>{date_link} · {date} · {timestamp(registry.get("retrieved_at"),language)}<br>{disclaimer} {links}</p></section>')
 
 
 def asset_access_context(registry, symbol, access, language, market=None):
@@ -416,6 +455,8 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                           f'{title} Indicative JPY Price, History and Japan Access | Crypto Intelligence')
                 description = ('観測日・出典・公表為替を明記した保存参考円価格、数量換算、価格推移と国内個人口座取扱の根拠。現在値・約定価格とは異なります。' if language=='ja' else
                                'Saved indicative JPY price with source time, published FX, quantity conversion, price history and Japan individual-access evidence. Not a current or executable quote.') + ' ' + description
+            if market:
+                intro += asset_access_quick(registry,symbol,language)
             if market and (coverage_status:=asset_data_status(market,symbol,language)):
                 intro += coverage_status
             if migration := MIGRATION_ASSETS.get(symbol):

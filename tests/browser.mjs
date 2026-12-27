@@ -1373,6 +1373,19 @@ try {
     await page.goto(new URL('/assets/btc/', process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
     await page.getByRole('heading', {name:/^ビットコイン \(BTC\)/}).waitFor();
     assert.equal(await page.locator('a[href^="/?lang=ja"],a[href^="/en/?lang=en"]').count(),0);
+    const quickAccess=page.locator('#asset-access-quick');
+    if(await quickAccess.count()){
+      const btcNotices=market.registry.venue_notices.filter(n=>n.symbol==='BTC'&&n.state==='spot_modes_listed'&&n.source_url&&n.retail_account_source_url&&n.modes.some(m=>['order_book','dealer','brokered_dealer'].includes(m)));
+      const uniqueOperators=new Set(btcNotices.map(n=>n.operator_id));
+      assert.equal(Number(await quickAccess.getAttribute('data-confirmed')),uniqueOperators.size);
+      assert(await quickAccess.isVisible());
+      assert(await quickAccess.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(uniqueOperators.size){
+        await quickAccess.locator('summary').click();
+        assert.equal(await quickAccess.locator('[data-operator-id]:visible').count(),uniqueOperators.size);
+        await quickAccess.locator('summary').click();
+      }
+    }
     const priceRef=page.locator('#asset-price-reference');
     const hasPriceRef=await priceRef.count();
     if(hasPriceRef){
@@ -1396,6 +1409,11 @@ try {
     await page.locator('#cite a[href="/market-brief.json"]').waitFor();
     await page.locator('a[lang="en"]').click();
     await page.waitForURL('**/en/assets/btc/');
+    const quickAccessEnglish=page.locator('#asset-access-quick');
+    if(await quickAccessEnglish.count()){
+      assert.match(await quickAccessEnglish.textContent(),/Unverified does not mean unavailable/);
+      assert(await quickAccessEnglish.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
     const englishPriceRef=page.locator('#asset-price-reference');
     assert.equal(await englishPriceRef.count(),hasPriceRef);
     if(await englishPriceRef.count()){

@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 from ci.seo_audit import Page
 from ci.seo_lastmod import verify_dates
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
-                            reference_directory_summary)
+                            reference_directory_summary, asset_access_quick)
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
@@ -657,6 +657,9 @@ def verify(revision):
                     raise ValueError(f'Reference archive count differs for {slug} on {route}')
         else:
             symbol = route.rstrip('/').rsplit('/', 1)[-1].upper()
+            quick_expected=asset_access_quick(market['registry'],symbol,language)
+            if (quick_expected and quick_expected not in page) or (not quick_expected and 'id="asset-access-quick"' in page):
+                raise ValueError(f'Asset quick access differs from official register and notice evidence on {route}')
             price_expected=price_reference(market,symbol,language)
             if (price_expected and price_expected not in page) or (not price_expected and 'id="asset-price-reference"' in page):
                 raise ValueError(f'Asset price conversion differs from verified saved observation on {route}')
