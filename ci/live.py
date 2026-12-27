@@ -32,7 +32,7 @@ from ci.market_search import asset_search_names
 from ci.market_periods import period_payload, period_summary
 from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as reference_coverage, last_saved
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
-                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule)
+                             LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
                      SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback)
 from ci.refresh_receipt import read as read_refresh_receipt
@@ -407,6 +407,9 @@ def verify(revision):
     if market.get('btc_coinlore_daily')!=read_btc_daily():
         raise ValueError('Published BTC standalone daily receipt differs from the committed source cache')
     for language, route in PRICE_MOVE_PAGES.items():
+        quick=surge_quick_answer(market['signals']['spike_research'],language,market['signals']['rules'])
+        if quick and (quick not in page or ('id="research-report-jumps"' in page and page.find('id="surge-quick-answer"') > page.find('id="research-report-jumps"'))):
+            raise ValueError(f'First-answer surge evidence differs from historical study on {route}')
         report = comovement_report(market,language)
         page = get(route,revision).decode('utf-8')
         if (report and report not in page) or (not report and 'id="market-comovement"' in page):

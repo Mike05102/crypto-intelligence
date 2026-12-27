@@ -1,7 +1,7 @@
 import json
 import unittest
 from copy import deepcopy
-from ci.search_pages import recovery_regime_evidence
+from ci.search_pages import recovery_regime_evidence, surge_quick_answer
 from ci.signals import HOLDOUT_START, DAY, RULES
 
 
@@ -72,6 +72,33 @@ class RecoveryEvidenceTests(unittest.TestCase):
             (100, 20, 2), (200, 10, 8), [.01,.4], [-.1,.1])
         stable['patterns'][0]['horizons'][0]['late']['contrasts'][10]['up']['difference_adjusted_interval'] = [.1,.8]
         self.assertIn('meeting this comparison’s replication criterion', recovery_regime_evidence(stable, RULES, 'en'))
+
+
+    def test_surge_quick_answer_preserves_both_periods_and_missing_counts(self):
+        study=fixture()
+        empty={'count':0,'tails':{10:{'up':{'hits':0,'rate':None}}}}
+        window={'hours':168,'early':{'matched':deepcopy(empty),'comparison':deepcopy(empty)},'late':{'matched':deepcopy(empty),'comparison':deepcopy(empty)}}
+        study['patterns'].insert(0,{'rules':['CI-S01'],'horizons':[window]})
+        before=deepcopy(study)
+        for lang in ('ja','en'):
+            html=surge_quick_answer(study,lang)
+            self.assertIn('data-surge-rule="CI-S01" data-surge-status="insufficient"',html)
+            self.assertIn('data-surge-rule="CI-S06" data-surge-status="reversed"',html)
+            self.assertIn('6/100 (6.0%)',html);self.assertIn('24/200 (12.0%)',html)
+            self.assertIn('12/20 (60.0%)',html);self.assertIn('10/100 (10.0%)',html)
+            self.assertIn('data-matched-count="0"',html);self.assertNotIn('0/0',html)
+            self.assertIn('評価0件' if lang=='ja' else '0 evaluated',html)
+            self.assertIn('href="/spike-research.json"',html)
+            self.assertEqual(html,surge_quick_answer(json.loads(json.dumps(study)),lang))
+        self.assertEqual(study,before)
+
+    def test_surge_quick_answer_never_infers_missing_or_invalid_adjustment(self):
+        study=fixture();study['patterns'][0]['horizons'][0]['late']['contrasts'][10]['up']=None
+        self.assertIn('data-surge-status="unverified"',surge_quick_answer(study,'ja'))
+        bad=fixture();bad['patterns'][0]['horizons'][0]['early']['contrasts'][10]['up']['rate_difference']=.9
+        self.assertEqual(surge_quick_answer(bad,'en'),'')
+        bad=fixture();bad['patterns'][0]['horizons'][0]['early']['matched']['tails'][10]['up']['rate']=.9
+        self.assertEqual(surge_quick_answer(bad,'en'),'')
 
 
 if __name__ == '__main__':

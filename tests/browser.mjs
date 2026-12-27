@@ -890,6 +890,28 @@ try {
     for (const language of ['ja','en']) {
       const route = (language === 'en' ? '/en' : '') + '/price-move-research/';
       await page.goto(new URL(route, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const quick=page.locator('#surge-quick-answer');
+      assert(await page.title().then(value=>language==='ja'?value.includes('急騰・急落の前兆'):value.includes('Crypto Surge Signals')));
+      if(await quick.count()){
+        assert(await quick.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        assert(await quick.locator('h2').isVisible());
+        assert(await quick.evaluate(section=>!document.querySelector('#research-report-jumps')||Boolean(section.compareDocumentPosition(document.querySelector('#research-report-jumps'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+        if(viewport.width===390)assert(await quick.locator('h2').evaluate(h=>h.getBoundingClientRect().top<innerHeight),'Surge answer is not discoverable in the first viewport');
+        const study=market.signals.spike_research;
+        const cards=await quick.locator('[data-surge-rule]').evaluateAll(rows=>rows.map(row=>({rule:row.dataset.surgeRule,status:row.dataset.surgeStatus,periods:[...row.querySelectorAll('[data-surge-period]')].map(p=>({period:p.dataset.surgePeriod,matched:[Number(p.dataset.matchedHits),Number(p.dataset.matchedCount)],comparison:[Number(p.dataset.comparisonHits),Number(p.dataset.comparisonCount)]}))})));
+        assert(cards.length>=1&&cards.length<=3);
+        for(const card of cards){
+          assert(['insufficient','unverified','reversed','not_replicated','replicated'].includes(card.status));
+          const window=study.patterns.find(pattern=>pattern.rules.length===1&&pattern.rules[0]===card.rule)?.horizons.find(row=>row.hours===168);
+          assert(window);assert.deepEqual(card.periods.map(p=>p.period),['early','late']);
+          for(const period of card.periods){
+            for(const key of ['matched','comparison'])assert.deepEqual(period[key],[window[period.period][key].tails['10'].up.hits,window[period.period][key].count]);
+          }
+        }
+        const links=await quick.locator('a[href^="#"]').evaluateAll(rows=>rows.map(a=>a.getAttribute('href')));
+        for(const link of links)assert.equal(await page.locator(link).count(),1);
+        assert.equal(await quick.locator('a[href="/spike-research.json"]').count(),1);
+      }
       const researchJumps=page.locator('#research-report-jumps');
       if(await researchJumps.count()){
         assert(await researchJumps.evaluate(nav=>nav.scrollWidth<=nav.clientWidth+1));

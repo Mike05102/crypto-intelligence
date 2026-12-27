@@ -372,6 +372,76 @@ def recovery_regime_evidence(study, rules, language):
             + table(labels, rows) + f'<p>{escape(method)}</p><p>{data}</p></section>')
 
 
+def surge_quick_answer(study, language, rules=None):
+    """Show fixed historical comparisons before unrelated market research.
+
+    No later-period cherry picking, no outcome rate for an empty denominator,
+    and no replication judgment without the published adjusted contrasts.
+    """
+    ja=language=='ja'
+    minimum=study.get('minimum_per_group_per_period')
+    if not isinstance(minimum,int) or minimum<=0:return ''
+    if not (type(study.get('split')) is int and type(study.get('cutoff')) is int and study['cutoff']>=study['split']):return ''
+    policy=study.get('multiple_comparisons',{})
+    comparable=policy.get('method')=='bonferroni_wilson' and policy.get('alpha')==.05
+    rules=rules or {}
+    details=seven_day_evidence(study,rules,language) if rules else ''
+    detailed_recovery=recovery_regime_evidence(study,rules,language) if rules else ''
+    cards=[]
+    for rule,title_en,title_ja,target in [
+        ('CI-S01','Volume spike','出来高急増','#volume-surge'),
+        ('CI-S03','Network usage surge','ネットワーク利用急増','#usage-vs-momentum'),
+        ('CI-S06','Recovery from weakness','下落・低迷からの回復','#recovery-holdout-evidence')]:
+        window=seven_day_window(study,rule)
+        if window is None:continue
+        periods=[];intervals=[];gaps=[];counts=[]
+        try:
+            for period,period_ja,period_en in [('early','分割前','Before split'),('late','分割後','After split')]:
+                data=window[period];groups=[]
+                for key in ('matched','comparison'):
+                    group=data[key];n=group['count'];tails=group['tails'];hits=tails.get(10,tails.get('10'))['up']['hits']
+                    if type(n) is not int or type(hits) is not int or n<0 or not 0<=hits<=n:raise ValueError('Invalid study count')
+                    rate=tails.get(10,tails.get('10'))['up'].get('rate')
+                    if n and rate is not None and (not isfinite(rate) or not isclose(rate,hits/n,rel_tol=1e-10,abs_tol=1e-12)):raise ValueError('Invalid study frequency')
+                    groups.append((hits,n));counts.append(n)
+                def fmt(pair):
+                    hits,n=pair
+                    return f'{hits}/{n} ({hits/n:.1%})' if n else ('評価0件' if ja else '0 evaluated')
+                a,b=groups;periods.append(f'<p data-surge-period="{period}" data-matched-hits="{a[0]}" data-matched-count="{a[1]}" data-comparison-hits="{b[0]}" data-comparison-count="{b[1]}"><strong>{period_ja if ja else period_en}</strong> {fmt(a)} <span class="surge-vs">vs</span> {fmt(b)}</p>')
+                if a[1] and b[1] and comparable:
+                    contrast=(data.get('contrasts',{}).get(10,data.get('contrasts',{}).get('10')) or {}).get('up')
+                    if not contrast:continue
+                    gap=a[0]/a[1]-b[0]/b[1];lo,hi=contrast['difference_adjusted_interval']
+                    if not all(isfinite(x) for x in (gap,lo,hi)) or not -1<=lo<=gap<=hi<=1 or not isclose(contrast['rate_difference'],gap,rel_tol=1e-10,abs_tol=1e-12):raise ValueError('Invalid adjusted contrast')
+                    intervals.append((lo,hi));gaps.append(gap)
+        except (KeyError,TypeError,AttributeError,ValueError,ZeroDivisionError):continue
+        if min(counts)<minimum:
+            message=(f'標本不足：各群・各期間{minimum}件が再現判定に必要。急騰しないという意味ではありません。' if ja else f'Insufficient sample: replication requires {minimum} windows per group and period. This does not establish no effect.')
+            state='insufficient'
+        elif len(intervals)!=2:
+            message='補正区間が揃わず、再現判定は未確認。' if ja else 'Replication unverified: adjusted intervals unavailable.';state='unverified'
+        elif gaps[0]*gaps[1]<0:
+            message='前後で割合差が逆転。後半だけを根拠に予測できません。' if ja else 'The rate gap reversed across periods. The later result alone is not predictive evidence.';state='reversed'
+        elif any(lo<=0<=hi for lo,hi in intervals):
+            message='補正後の差は少なくとも一方で0を含み、再現判定に未達。' if ja else 'At least one adjusted interval contains zero; the replication criterion is not met.';state='not_replicated'
+        elif all(lo>0 for lo,hi in intervals) or all(hi<0 for lo,hi in intervals):
+            message='設定した再現条件を満たす。ただし将来の価格や因果は保証しません。' if ja else 'Meets the specified replication criterion, not proof of causality or future prices.';state='replicated'
+        else:
+            message='両期間の同方向の差は再現判定に未達。' if ja else 'The same-direction replication criterion is not met.';state='not_replicated'
+        # A method link is only offered if the existing detailed section would render.
+        detailed=details+detailed_recovery
+        detail=target if f'id="{target[1:]}"' in detailed else '#surge-study-method'
+        label='条件・根拠を見る' if ja else 'Method and evidence'
+        cards.append(f'<article data-surge-rule="{rule}" data-surge-status="{state}"><h3>{title_ja if ja else title_en}</h3>{"".join(periods)}<p class="surge-verdict">{escape(message)}</p><p>{href(detail,label)}</p></article>')
+    if not cards:return ''
+    heading='仮想通貨の急騰の前兆はあるのか？ 3条件の検証結果' if ja else 'What signals precede crypto surges? Start with the evidence'
+    lead=('次のUTC確定日足終値から7日後に10%以上上昇した割合。各行の左は条件に該当した観測区間、右は同じ条件を判定できた非該当区間。銘柄数や期間中高値ではありません。' if ja else 'Frequency of gains of at least 10% from the next UTC daily close to the close seven days later. Qualifying versus assessable nonqualifying windows, not asset counts or intraperiod highs.')
+    method=('時系列分割と多重比較補正により、たまたま後半だけ当たる条件と一貫した差を区別します。7日後を評価できない観測は欠測として扱います。' if ja else 'The chronological split and multiple-comparison adjustment distinguish a later-period result from a consistent historical contrast. Windows without an evaluable outcome remain missing.')
+    return (f'<section id="surge-quick-answer"><h2>{heading}</h2><p>{lead}</p><div class="surge-quick-grid">{"".join(cards)}</div>'
+            f'<p id="surge-study-method">{"時系列分割" if ja else "Time split"} {timestamp(study["split"],language)} · {"集計基準" if ja else "Cutoff"} {timestamp(study["cutoff"],language)}. {method} '
+            f'{href("/spike-research.json","元データ（JSON）" if ja else "Original study data (JSON)")}</p></section>')
+
+
 def seven_day_evidence(study, rules, language):
     ja = language == 'ja'
     volume = seven_day_window(study, 'CI-S01')
@@ -493,8 +563,8 @@ def price_report_description(market,language):
     data=return_window_data(market)
     if data:
         n=len(data['rows'])
-        return (f'仮想通貨の急騰・急落を過去データで検証。{n}銘柄の7・30・60日騰落率、出来高条件と7日後の結果を比較。標本数・出典・欠測を公開。' if ja else
-                f'Crypto surge and crash evidence: {n} assets on matched 7/30/60-day windows and outcomes after volume spikes. See samples and sources.')
+        return (f'仮想通貨の急騰の前兆はある？出来高急増・ネットワーク利用急増・低迷からの回復を、7日後の上昇率と比較群で過去検証。分割前後の標本数・欠測・{n}銘柄の過去騰落率を公開。' if ja else
+                f'Crypto surge signals: compare volume spikes, network activity and recovery by seven-day outcomes, samples, missing data and {n}-asset historical returns.')
     return ('仮想通貨の出来高急増後に何が起きたか。急騰・急落を7日後の過去結果、標本数、価格条件、出典で確認。' if ja else
             'What happened after crypto volume spikes? Compare seven-day surge and crash outcomes, sample counts, price-only rules and original sources.')
 
@@ -557,6 +627,7 @@ def price_move_report(market, language, slugs=()):
               if ja else 'These tests estimate how often a move followed an observable condition. '
               'The price-only comparison shows how the signals performed against a simple seven-day momentum rule, '
               'with a separate BTC benchmark and a round-trip cost scenario.')
+    result += surge_quick_answer(study,language,market['signals']['rules'])
     result += f'<h2>{question}</h2><p>{answer}</p>'
     live_link = guide_link(language, 0, '実際の出来高急増を見分ける3ステップ' if ja else 'three checks for an observed volume spike')
     live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
@@ -1232,11 +1303,8 @@ def write_search_pages(output, origin, public, market, slugs):
         write_listing_evidence_csv(output,registry,slugs,origin)
     for language in ('ja', 'en'):
         ja = language == 'ja'
-        title = '仮想通貨の急騰・急落の前兆は？過去データで検証' if ja else 'Crypto Signals Before Surges and Crashes: A Backtest'
+        title = '仮想通貨の急騰・急落の前兆は？出来高・利用急増・回復の過去検証' if ja else 'Crypto Surge Signals: Volume, Network Usage and Recovery Backtest'
         description = price_report_description(market,language)
-        if btc_correlation(market,language):
-            title = '仮想通貨の急騰・急落とBTC相関｜過去データ検証' if ja else 'Crypto Surges, Crashes and BTC Correlation: Historical Research'
-            description = ('仮想通貨の急騰・急落を過去検証。BTCとアルトコインの30・60日相関・同時上昇下落、出来高条件と騰落率を同じ期間の確定終値で比較。出典・欠測を公開。' if ja else 'Historical crypto research: BTC-altcoin 30/60-day correlations, shared up/down days, volume spikes and return comparisons. See samples and sources.')
         write_page(output, origin, public, language, PRICE_MOVE_PAGES, title, description, 'Crypto Intelligence',
                    price_move_report(market, language, slugs), search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                    breadcrumb_title='急騰・急落の検証' if ja else 'Price move research')
