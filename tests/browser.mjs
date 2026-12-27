@@ -101,7 +101,12 @@ async function verifyOperatorBreadth(page,viewport,language){
     assert.equal(ties,pairs.filter(row=>row.combined===pair).length);
   }
   assert(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&(!document.querySelector('#listing-compare')||Boolean(el.compareDocumentPosition(document.querySelector('#listing-compare'))&Node.DOCUMENT_POSITION_FOLLOWING))));
-  if(viewport.width===390)assert(await section.locator('.breadth-maxima').first().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),'First operator coverage result requires scrolling');
+  if(viewport.width===390){
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.waitForFunction(()=>scrollY<=1);
+    const framing=await section.evaluate(el=>{const result=el.querySelector('.breadth-maxima').getBoundingClientRect(),reviewed=el.querySelector('#listing-breadth-reviewed').getBoundingClientRect();return {top:result.top,bottom:result.bottom,reviewBottom:reviewed.bottom,height:innerHeight,scroll:scrollY};});
+    assert(framing.top>=0&&framing.bottom<=framing.height&&framing.reviewBottom<=framing.height,'First operator coverage result or review date requires scrolling: '+JSON.stringify(framing));
+  }
   const details=section.locator('#listing-breadth-personal');await details.locator(':scope > summary').click();
   const first=section.locator('#listing-breadth-first'),second=section.locator('#listing-breadth-second'),mode=section.locator('#listing-breadth-mode'),result=section.locator('#listing-breadth-result');
   const original=[await first.inputValue(),await second.inputValue(),await mode.inputValue()];

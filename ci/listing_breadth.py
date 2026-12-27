@@ -82,8 +82,8 @@ def render(evidence, language, reviewed_at=''):
     heading='取扱銘柄数は1社と2社でどれくらい違う？' if ja else 'How much documented asset coverage does a second exchange add?'
     note=('個人口座・現物方式の公式資料を照合し、同じ銘柄記号の業者間重複を除いた件数です。旧名称・移行前後など異なる記号は同一資産として統合していません。最多の例は購入推奨や安全性・手数料の順位ではありません。未収録は取引不可を意味しません。' if ja else 'Distinct documented ticker symbols across operators, not deduplicated underlying identities across aliases or migrations. Largest-coverage examples are not buying recommendations or safety/fee rankings. Missing documentation is not proof of unavailability.')
     asof=('業者資料の最終確認 ' if ja else 'Latest operator evidence check ')+timestamp(reviewed_at,language) if reviewed_at else ''
-    return (f'<section id="listing-breadth"><h2>{heading}</h2><p>{note}</p><div class="listing-breadth-grid">{"".join(rows)}</div>'
-            f'<p class="market-meta">{asof} · {href("#registered-operators","業者別資料・登録" if ja else "Operator evidence and register")} · {href("#listing-data","元データCSV" if ja else "Evidence CSV")}</p>'
+    return (f'<section id="listing-breadth"><h2>{heading}</h2><p class="market-meta" id="listing-breadth-reviewed">{asof}</p><div class="listing-breadth-grid">{"".join(rows)}</div><p>{note}</p>'
+            f'<p class="market-meta">{href("#registered-operators","業者別資料・登録" if ja else "Operator evidence and register")} · {href("#listing-data","元データCSV" if ja else "Evidence CSV")}</p>'
             f'<details id="listing-breadth-personal"><summary>{"自分の利用予定の2社で比較" if ja else "Compare two operators you choose"}</summary>'
             f'<div id="listing-breadth-controls" hidden><label for="listing-breadth-first">{"1社目" if ja else "First operator"}</label><select id="listing-breadth-first">{operator_options(example["first"])}</select>'
             f'<label for="listing-breadth-second">{"2社目" if ja else "Second operator"}</label><select id="listing-breadth-second">{operator_options(example["second"])}</select>'

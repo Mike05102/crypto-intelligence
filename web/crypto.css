@@ -602,3 +602,10 @@
 #listing-breadth .listing-breadth-stats dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
 #listing-breadth-result a { display:inline-flex; min-height:36px; padding:.2rem .25rem; align-items:center; }
 @media(max-width:540px){#listing-breadth .listing-breadth-grid { grid-template-columns:1fr; }#listing-breadth .listing-breadth-grid article { font-size:.88rem; }}
+@media(max-width:540px){
+  #listing-breadth { margin:.4rem 0 .8rem; padding:.5rem .6rem; }
+  #listing-breadth h2 { font-size:1.06rem; line-height:1.4; }
+  #listing-breadth #listing-breadth-reviewed { margin:.15rem 0 .35rem; }
+  #listing-breadth article { padding:.4rem .55rem; }
+  #listing-breadth .breadth-maxima { margin:.2rem 0; line-height:1.35; }
+}

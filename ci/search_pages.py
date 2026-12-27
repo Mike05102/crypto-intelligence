@@ -1225,8 +1225,8 @@ def japan_listing_report(registry, slugs, language):
              href(base + 'guides/japan-crypto-spot-check/#crypto-transfer-fees','BTC・ETH・XRP送付手数料・最小数量' if ja else 'BTC/ETH/XRP transfer fees and minimums'))
     # A reader searching for a coin or exchange should encounter the actual
     # filter immediately, not after the long analytical and seasonal reports.
-    result = (f'<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
-              f'<p>{date_label} {timestamp(last_review, language)}</p>{breadth_report}<p>{jumps}</p>'
+    result = (f'{breadth_report}<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
+              f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
               f'{comparison}<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
