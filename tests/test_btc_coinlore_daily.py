@@ -1,4 +1,4 @@
-import copy,json,hashlib,tempfile,unittest
+import copy,json,hashlib,tempfile,unittest,subprocess,os,shutil,textwrap
 from pathlib import Path
 from datetime import datetime,timedelta,timezone
 from urllib.error import URLError
@@ -36,6 +36,42 @@ class BtcDailyTests(unittest.TestCase):
                     dict(payload,data=[dict(payload['data'][0],time='2026-12-26T00:00:00Z'),*payload['data'][1:]])):
             with self.assertRaises(ValueError):parse(json.dumps(bad).encode(),retrieved)
         self.assertIsNone(record(dict(cache,source_sha256='bad'),retrieved))
+    def test_scheduled_duplicate_slot_has_independent_daily_only_lane(self):
+        workflow=Path('.github/workflows/verify.yml').read_text()
+        slot=workflow.split('if [[ "$duplicate" == true ]]; then',1)[1].split('echo "marker=$marker"',1)[0]
+        self.assertIn('"$GITHUB_EVENT_NAME" == schedule',slot)
+        self.assertIn('"$GITHUB_RUN_ATTEMPT" == 1',slot)
+        self.assertIn('10#$hour -lt 6',slot)
+        self.assertIn('.last_attempt_date',slot)
+        self.assertIn("btc_daily_only=true",slot)
+        self.assertIn("exit 0",slot)
+        daily=workflow.split('name: Preserve the daily BTC receipt',1)[1].split('name: Verify the daily-only receipt',1)[0]
+        self.assertIn("steps.collect.outputs.btc_daily_only == 'true'",daily)
+        self.assertEqual(daily.count('python -m ci.btc_coinlore_daily'),1)
+        self.assertIn('git diff --quiet -- data/coinlore-btc-daily.json',daily)
+        self.assertIn('git push origin HEAD:main',daily)
+        self.assertNotIn('ci.build',daily)
+        self.assertNotIn('ci.news',daily)
+        self.assertNotIn('ci.ton_dex',daily)
+        if shutil.which('bash') and shutil.which('jq'):
+            branch='if [[ true == true ]]; then\n'+slot
+            with tempfile.TemporaryDirectory() as d:
+                root=Path(d); (root/'data').mkdir()
+                cache=root/'data/coinlore-btc-daily.json'; output=root/'github-output'
+                for date, hour, event, attempt, expected in (
+                    ('2026-12-26','00','schedule','1',True),
+                    ('2026-12-27','00','schedule','1',False),
+                    ('2026-12-26','06','schedule','1',False),
+                    ('2026-12-26','00','workflow_dispatch','1',False),
+                    ('2026-12-26','00','schedule','2',False),
+                ):
+                    cache.write_text(json.dumps({'last_attempt_date':date}))
+                    output.write_text('')
+                    env=dict(os.environ,GITHUB_EVENT_NAME=event,GITHUB_RUN_ATTEMPT=attempt,
+                             GITHUB_OUTPUT=str(output),hour=hour)
+                    subprocess.run(['bash','-c','date() { echo 2026-12-27; }; '+branch],cwd=root,env=env,check=True)
+                    self.assertEqual('btc_daily_only=true' in output.read_text(),expected)
+
     def test_once_day_refresh_and_failure_preserves_receipt(self):
         cache=self.load();now=datetime(2026,12,27,0,45,tzinfo=timezone.utc)
         env={'GITHUB_EVENT_NAME':'schedule','GITHUB_RUN_ATTEMPT':'1'}

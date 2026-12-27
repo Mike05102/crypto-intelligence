@@ -195,6 +195,14 @@ jobs:
           fi
           if [[ "$duplicate" == true ]]; then
             echo 'This market slot was already published.'
+            # The hourly recovery can publish UTC slot zero before its cron.
+            # Give that scheduled run a BTC-only cache opportunity without
+            # recollecting the already-published market.
+            if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_RUN_ATTEMPT" == 1 && 10#$hour -lt 6 &&
+                  -f data/coinlore-btc-daily.json ]] &&
+               [[ $(jq -r '.last_attempt_date // empty' data/coinlore-btc-daily.json) != "$(date -u '+%Y-%m-%d')" ]]; then
+              echo 'btc_daily_only=true' >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
           echo "marker=$marker" >> "$GITHUB_OUTPUT"
@@ -205,11 +213,31 @@ jobs:
             fi
           done
       - uses: actions/setup-python@v5
-        if: steps.collect.outputs.marker != ''
+        if: steps.collect.outputs.marker != '' || steps.collect.outputs.btc_daily_only == 'true'
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-        if: steps.collect.outputs.marker != ''
+        if: steps.collect.outputs.marker != '' || steps.collect.outputs.btc_daily_only == 'true'
+      - name: Preserve the daily BTC receipt when market recovery already filled the slot
+        if: steps.collect.outputs.btc_daily_only == 'true'
+        id: btc_daily
+        run: |
+          set -euo pipefail
+          python -m ci.btc_coinlore_daily
+          if git diff --quiet -- data/coinlore-btc-daily.json; then
+            echo 'No new daily attempt record.'
+            exit 0
+          fi
+          git add data/coinlore-btc-daily.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record independent BTC daily observation attempt'
+          git push origin HEAD:main
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Verify the daily-only receipt is served on Pages
+        if: steps.btc_daily.outputs.revision != ''
+        env:
+          CI_REVISION: ${{ steps.btc_daily.outputs.revision }}
+        run: python -m ci.live "$CI_REVISION"
+
       - name: Record observed signals before they can have outcomes
         if: steps.collect.outputs.marker != ''
         env:
