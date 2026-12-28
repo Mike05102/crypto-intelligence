@@ -1399,4 +1399,4 @@ def write_search_pages(output, origin, public, market, slugs):
             *write_explainers(output, origin, public, bool(registry.get('retail_evidence')),
                               turnover=market.get('rolling_turnover'),
                               reference_fx=json.loads((output / 'reference-fx.json').read_text())
-                              if (output / 'reference-fx.json').is_file() else {}, slugs=slugs)]
+                              if (output / 'reference-fx.json').is_file() else {}, slugs=slugs, market=market)]

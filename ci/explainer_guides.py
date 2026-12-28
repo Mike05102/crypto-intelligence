@@ -1,11 +1,13 @@
 """Editorial field guides, linked to research and market reference pages."""
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from ci.asset_price_reference import observation as reference_price_observation
 from html import escape
 from math import isclose, isfinite
 
 from ci.asset_pages import write_page
 from ci.briefing import timestamp
-from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES
+from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES, SPECTRUM_LIVE
 
 SLUGS = ('crypto-volume-spike', 'crypto-order-book-liquidity', 'japan-crypto-spot-check')
 PATHS = {slug: {'ja': f'/guides/{slug}/', 'en': f'/en/guides/{slug}/'} for slug in SLUGS}
@@ -256,6 +258,53 @@ def crypto_transfer_fee_comparison(language):
     return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,warning))+f'<p>{sources}</p></section>'
 
 
+MINIMUM_SPOT_QUANTITIES = (
+    ("GMOコイン", "GMO Coin", ("0.00001", "0.001", "1")),
+    ("SBI VCトレード", "SBI VC Trade", ("0.00000001", "0.00001", "1")),
+    ("bitFlyer Lightning", "bitFlyer Lightning", ("0.001", "0.01", "0.1")),
+)
+MINIMUM_SPOT_ASSETS = ("BTC", "ETH", "XRP")
+
+
+def observed_minimum_order_values(language, market):
+    """Same indicative reference per asset, never a domestic executable quote."""
+    ja = language == "ja"
+    observations = {symbol: reference_price_observation(market, symbol) for symbol in MINIMUM_SPOT_ASSETS}
+    count = sum(row is not None for row in observations.values())
+    if not count:
+        return ""
+    def fmt(value):
+        return "¥" + format(Decimal(format(value, ".4g")), ",f")
+    rows = []
+    for jp, en, quantities in MINIMUM_SPOT_QUANTITIES:
+        values = []
+        for symbol, quantity in zip(MINIMUM_SPOT_ASSETS, quantities):
+            data = observations[symbol]
+            if data is None:
+                values.append("未確認" if ja else "Unavailable")
+            else:
+                values.append(quantity + " " + symbol + " ≈ " + fmt(data["yen"] * Decimal(quantity)))
+        rows.append((jp if ja else en, *values))
+    heading = "最小注文数量を日本円に換算（保存参考価格）" if ja else "Minimum spot sizes converted to JPY (saved indicative values)"
+    summary = (f"3銘柄中{count}銘柄について、各社の最小注文数量 × 同じ銘柄の保存参考円価格を計算しました。"
+               "金額の大小は数量の差を示すもので、購入できる最低金額ではありません。" if ja else
+               f"Computed for {count} of three assets: published minimum quantity × the same saved indicative JPY price per asset across venues. "
+               "The amounts illustrate quantity differences, not the minimum executable cost.")
+    note = ("海外複数市場のUSD価格をECB公表為替で換算した保存値。現在の価格、国内円建て板の気配値、購入可能額ではありません。"
+            "価格・必要余力・手数料・刻み・端数処理・その他注文条件により実際の結果は異なります。1円未満も数量換算の算術値として表示します。" if ja else
+            "Saved multi-venue USD observations converted at the published ECB reference rate. Not current prices, domestic order-book quotes or executable amounts. "
+            "Actual orders depend on quotes, available funds, fees, increments, rounding and other requirements. Sub-yen amounts are arithmetic values only.")
+    evidence = []
+    for symbol, data in observations.items():
+        if data is not None:
+            target = local(language, "/assets/" + symbol.lower() + "/#asset-price-reference")
+            evidence.append(f'<li>{link(target,symbol)}: 1 {symbol} ≈ {fmt(data["yen"])} · {timestamp(data["observed"],language)} · ECB {escape(data["fx_day"])}</li>')
+    return (f'<section id="observed-minimum-order-values" data-observed-assets="{count}"><h2>{heading}</h2><p>{summary}</p>'
+            + table(("現物板" if ja else "Spot order book", *MINIMUM_SPOT_ASSETS), rows,
+                    "数量 × 保存参考円換算（数量条件は2026年12月27日確認）" if ja else "Quantity × saved indicative price (quantity rules checked December 27, 2026)")
+            + f'<ul>{"".join(evidence)}</ul><p>{note}</p><p>{link(SPECTRUM_LIVE,"CoinSpectrum · CC BY 4.0")} · {link(ECB_FX,"ECB")}</p></section>')
+
+
 def minimum_order_comparison(language):
     """Dated rules for selected JPY spot order books; not live execution."""
     ja=language=='ja'
@@ -263,9 +312,8 @@ def minimum_order_comparison(language):
     sbi=link('https://www.sbivc.co.jp/services/service-overview','SBI VCトレード現物取引所' if ja else 'SBI VC spot rules')
     flyer=link('https://bitflyer.com/ja-jp/faq/4-27','bitFlyer Lightning注文数量' if ja else 'bitFlyer Lightning order sizes')
     dealer=link('https://faq.coincheck.com/answer/6886c19819ba80a66bfdc917/','Coincheck販売所' if ja else 'Coincheck dealer')
-    rows=(('GMOコイン' if ja else 'GMO Coin','0.00001 BTC','0.001 ETH','1 XRP'),
-          ('SBI VCトレード' if ja else 'SBI VC Trade','0.00000001 BTC','0.00001 ETH','1 XRP'),
-          ('bitFlyer Lightning','0.001 BTC','0.01 ETH','0.1 XRP'))
+    rows=tuple((jp if ja else en, *(q + " " + symbol for q, symbol in zip(quantities, MINIMUM_SPOT_ASSETS)))
+               for jp, en, quantities in MINIMUM_SPOT_QUANTITIES)
     heading='仮想通貨はいくらから？国内現物3社の最小注文数量' if ja else 'How small can a crypto order be? Minimum spot order sizes at three Japanese exchanges'
     intro=('2026年12月27日、円建て現物板の公式ルールを確認したBTC・ETH・XRPの最小注文数量を比較します。'
            '単価が高い銘柄でも、1枚を買う必要はありません。' if ja else
@@ -518,7 +566,7 @@ def published_example(language, turnover, slugs):
     return ''
 
 
-def write_explainers(output, origin, public, listing_available, *, turnover=None, reference_fx=None, slugs=()):
+def write_explainers(output, origin, public, listing_available, *, turnover=None, reference_fx=None, slugs=(), market=None):
     for n, page in enumerate((volume, order_book, spot)):
         slug = SLUGS[n]
         for language in ('ja', 'en'):
@@ -527,6 +575,9 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
             body=page(language,listing_available)
             if n==0:body+=published_example(language,turnover or {},slugs)
             if n==2:
+                values=observed_minimum_order_values(language, market)
+                if values:
+                    body=values+body
                 body='<p>'+link('#minimum-spot-order','国内現物3社の最小注文数量' if language=='ja' else 'Minimum spot order sizes at three operators')+'</p>'+body
                 aligned=aligned_currency_comparison(language,reference_fx or {},slugs)
                 if aligned:

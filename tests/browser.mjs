@@ -1709,6 +1709,14 @@ try {
       assert.match(await quantities.textContent(),/0\.00000001 BTC/);
       assert.match(await quantities.textContent(),/0\.0001 ETH/);
       assert(await quantities.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      const minimumValues=page.locator('#observed-minimum-order-values');
+      if(await minimumValues.count()){
+        assert.equal(await minimumValues.locator('tbody tr').count(),3);
+        assert.equal(await minimumValues.locator('thead th').count(),4);
+        assert.match(await minimumValues.textContent(),/ECB/);
+        assert.match(await minimumValues.textContent(),/CoinSpectrum/);
+        assert(await minimumValues.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      }
       const transfers=page.locator('#crypto-transfer-fees');
       assert.equal(await transfers.locator('tbody tr').count(),3);
       assert.equal(await transfers.locator('thead th').count(),4);

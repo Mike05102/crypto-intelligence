@@ -6,9 +6,9 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values
 from ci.seo_audit import Page
-from ci.sources import ECB_FX, KEYHOLE
+from ci.sources import ECB_FX, KEYHOLE, SPECTRUM_LIVE
 
 ORIGIN = 'https://crypto-intelligence.pages.dev'
 
@@ -105,6 +105,37 @@ class ExplainerGuideTests(unittest.TestCase):
             self.assertIn('https://bitflyer.com/ja-jp/faq/4-27',page)
             self.assertIn('https://coin.z.com/jp/corp/product/info/exchange/',page)
             self.assertIn('1円未満' if lang=='ja' else 'sub-yen',page)
+
+    def test_observed_minimum_order_values_are_reconciled_and_never_rounded_to_zero(self):
+        at="2026-12-28T12:20:49+00:00"
+        receipt="2026-12-28T12:20:59+00:00"
+        values={"BTC":48000,"ETH":1500,"XRP":0.75}
+        m={"built_at":"2026-12-28T12:21:02+00:00",
+           "indicative_usd":{s:dict(amount_usd=v,source_url=SPECTRUM_LIVE,time=at,retrieved_at=receipt) for s,v in values.items()},
+           "indicative_jpy":{s:dict(amount_jpy=v*150,source_url=ECB_FX,fx_day="2026-12-24",usd_per_eur="1",jpy_per_eur="150",rate_retrieved_at=receipt) for s,v in values.items()}}
+        for lang in ("ja","en"):
+            page=observed_minimum_order_values(lang,m)
+            self.assertIn('data-observed-assets="3"',page)
+            self.assertIn("0.00000001 BTC ≈ ¥0.072",page)
+            self.assertIn("0.001 ETH ≈ ¥225",page)
+            self.assertIn("1 XRP ≈ ¥112.5",page)
+            self.assertIn("ECB 2026-12-24",page)
+            self.assertIn("2026-12-28",page)
+            self.assertEqual(page.count("<tbody><tr>"),1)
+            self.assertIn(SPECTRUM_LIVE,page)
+            self.assertIn(ECB_FX,page)
+        invalid=deepcopy(m)
+        invalid["indicative_jpy"]["XRP"]["amount_jpy"]=100
+        self.assertIn('data-observed-assets="2"',observed_minimum_order_values("ja",invalid))
+        self.assertIn("未確認",observed_minimum_order_values("ja",invalid))
+        self.assertNotIn("1 XRP ≈",observed_minimum_order_values("ja",invalid))
+        self.assertEqual(observed_minimum_order_values("en",None),"")
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            write_explainers(root,ORIGIN,True,True,market=m)
+            for lang in ("ja","en"):
+                page=(root / PATHS[SLUGS[2]][lang].lstrip("/") / "index.html").read_text()
+                self.assertIn(observed_minimum_order_values(lang,m),page)
 
     def test_aligned_multi_asset_fx_returns_require_identical_dates_rates_and_receipts(self):
         def point(day, price, rate):
