@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {matchesListing, matchesListingMode, matchingOperators, operatorCoveragePair, selectedCoveragePlan} from '../web/listing-filter.mjs';
+import {matchesListing, matchesListingMode, matchesOperatorListingMode, matchingOperators, operatorCoveragePair, selectedCoveragePlan} from '../web/listing-filter.mjs';
 import {newQaPage,analyticsGuardTotals} from './analytics-guard.mjs';
 import {verifyAnalyticsGuard} from './analytics-guard-browser.mjs';
 import reviewedNews from '../data/reviewed-news.mjs';
@@ -1078,6 +1078,27 @@ try {
     await lookup.fill('');
     await modeFilter.selectOption('all');
     assert.equal(await page.locator('#listing-assets tbody tr:visible').count(), listingTotal);
+    const venueFilter=page.locator('#listing-operator');
+    assert(await venueFilter.isVisible());
+    const venueChoices=await venueFilter.locator('option').evaluateAll(rows=>rows.map(r=>r.value).filter(Boolean));
+    const venueRows=await listingRows.evaluateAll(rows=>rows.map(row=>({symbol:row.dataset.listingSymbol,global:row.dataset.listingMode,operators:Object.fromEntries([...row.querySelectorAll('details[data-listing-operators] li[data-listing-operator-id]')].map(item=>[item.dataset.listingOperatorId,item.dataset.listingOperatorMode]))})));
+    const distinguishing=venueRows.find(r=>['both','book_only'].includes(r.global)&&Object.values(r.operators).includes('dealer_only'));
+    assert(distinguishing,'Need a real asset where global book evidence differs from one dealer-only operator');
+    const operator=Object.keys(distinguishing.operators).find(k=>distinguishing.operators[k]==='dealer_only');
+    assert(venueChoices.includes(operator));await venueFilter.selectOption(operator);
+    for(const category of ['all','book','both','book_only','dealer_only','unconfirmed']){
+      await modeFilter.selectOption(category);
+      const actual=await page.locator('#listing-assets tbody tr:visible').evaluateAll(rows=>rows.map(r=>r.dataset.listingSymbol));
+      const expected=venueRows.filter(r=>matchesOperatorListingMode(category,r.operators[operator]||'unconfirmed')).map(r=>r.symbol);
+      assert.deepEqual(actual,expected);
+    }
+    await modeFilter.selectOption('book');await lookup.fill(distinguishing.symbol);
+    assert(!await listingRows.filter({has:page.getByRole('link',{name:distinguishing.symbol,exact:true})}).isVisible());
+    await modeFilter.selectOption('dealer_only');
+    const selectedVenueEvidence=page.locator('#listing-assets tbody tr:visible [data-selected-listing-evidence]').first();assert(await selectedVenueEvidence.locator('a[href^="https://"]').count()>0);
+    await lookup.fill('');await venueFilter.selectOption('');await modeFilter.selectOption('all');
+    assert.equal(await page.locator('#listing-assets tbody tr:visible').count(),listingTotal);
+    assert.equal(await page.locator('[data-selected-listing-evidence]').count(),0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     for (const language of ['ja','en']) {
       const route = (language === 'en' ? '/en' : '') + '/price-move-research/';

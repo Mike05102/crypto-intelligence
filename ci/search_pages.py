@@ -795,7 +795,7 @@ def listing_mode_distribution(groups, language):
             f'</tr></thead><tbody>{rows}</tbody></table><p>{escape(note)}</p></section>')
 
 
-def searchable_listing_table(headers, rows, language):
+def searchable_listing_table(headers, rows, language, operator_evidence=()):
     ja = language == 'ja'
     # All assets remain static HTML; filters are optional mobile conveniences.
     columns = ''.join(f'<th scope="col">{escape(label)}</th>' for label in headers)
@@ -810,12 +810,14 @@ def searchable_listing_table(headers, rows, language):
                ('book', '板取引の根拠あり（両方式を含む）' if ja else 'Order book documented (including both modes)'),
                *((key, title[int(not ja)]) for key, title in MODE_GROUPS.items())]
     option_html = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title in options)
-    note = ('名称・業者名と取扱方式は同時に絞り込めます。ただし方式の区分は銘柄全体の資料であり、検索した特定の業者で方式が確認できたとは限りません。'
-            '一致しない・資料未確認は取引不可を意味しません。' if ja else
-            'Name/operator and mode filters can be combined. The mode category covers the asset across operators, not necessarily the operator entered. '
-            'No matches or missing evidence does not prove an asset is unavailable.')
+    operator_options = '<option value="">'+('全業者（銘柄全体）' if ja else 'All operators (asset-wide)')+'</option>'+''.join(
+        f'<option value="{escape(row["id"],quote=True)}">{escape(row["name"])}</option>' for row in operator_evidence)
+    operator_label = '特定の業者で確認する' if ja else 'Filter one specific operator'
+    note = ('特定業者を選ぶと、その業者の個人口座・銘柄・方式が同時に確認できた資料で絞り込みます。銘柄名または記号を入力できます。全業者では銘柄全体の方式区分。表の業者数は全業者の集計で、選択業者には個別資料を表示します。未確認は取引不可を意味しません。' if ja else
+            'Select one operator to match the asset and spot mode in that operator’s individual-account evidence. Search asset names or tickers. All operators uses asset-wide modes. Counts remain asset-wide; the selected operator’s own evidence is shown. Missing evidence does not prove unavailability.')
     return (f'<section id="listing-filter" hidden><label for="listing-query">{escape(label)}</label>'
             f'<input id="listing-query" type="search" autocomplete="off" placeholder="{escape(placeholder, quote=True)}">'
+            f'<label for="listing-operator">{operator_label}</label><select id="listing-operator">{operator_options}</select>'
             f'<label for="listing-mode">{escape(mode_label)}</label><select id="listing-mode">{option_html}</select>'
             f'<p id="listing-count" role="status" aria-live="polite"></p><p>{escape(note)}</p></section>'
             f'<table id="listing-assets" class="search-report-table"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table>'
@@ -842,7 +844,8 @@ def documented_operator_details(entries, operators, symbol, language):
                       for i, url in enumerate(listing, 1)]
         references += [href(url, ('口座条件' if ja else 'Account terms') + f' {i}')
                        for i, url in enumerate(guides, 1)]
-        items.append(f'<li><strong>{escape(names[operator_id])}</strong> · {escape(labels)}<br>'
+        group=listing_mode_group({mode:mode in modes for mode in SPOT_MODES})
+        items.append(f'<li data-listing-operator-id="{escape(operator_id,quote=True)}" data-listing-operator-mode="{group}"><strong>{escape(names[operator_id])}</strong> · {escape(labels)}<br>'
                      + ' · '.join(references) + '</li>')
     label = (f'{symbol}を取り扱う確認済み業者' if ja else f'Documented operators for {symbol}')
     note = ('資料上の取扱です。現在の注文可否や口座条件は各社公式案内で確認してください。'
@@ -1265,6 +1268,7 @@ def japan_listing_report(registry, slugs, language):
               f'<p><a href="{LISTING_CSV}" download>{download_label}</a></p></section>')
     historical = dated_operator_notices(operators, language, registry.get('observed_at'))
     comparison = multi_asset_compare(reviewed, operators, slugs, language)
+    operator_evidence = multi_asset_evidence(reviewed, operators, slugs)
     breadth_report = operator_breadth_report(registry,slugs,language)
     jumps = ((href('#listing-compare', '複数銘柄を1つの取引所で比較' if ja else 'Compare several assets in one exchange') + ' · ') if comparison else '') + (href('#assets-in-japan', '銘柄名・業者名・取扱方式で検索' if ja else 'Search assets, operators and modes') + ' · ' +
              href('#listing-data', '確認資料のCSV' if ja else 'Evidence CSV') + ' · ' +
@@ -1280,7 +1284,7 @@ def japan_listing_report(registry, slugs, language):
     # filter immediately, not after the long analytical and seasonal reports.
     result = (f'{breadth_report}<p class="research-answer">{escape(intro)}</p><p>{escape(access_summary)}</p>'
               f'<p>{date_label} {timestamp(last_review, language)}</p><p>{jumps}</p>'
-              f'{comparison}<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language)}'
+              f'{comparison}<h2 id="assets-in-japan">{asset_heading}</h2>{searchable_listing_table(labels, rows, language, operator_evidence)}'
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
               f'{table(operator_labels, providers)}{historical}'

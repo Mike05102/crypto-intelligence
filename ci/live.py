@@ -148,6 +148,34 @@ def verify_listing_modes(page, csv_rows, language):
         raise ValueError('The searchable listings must precede supporting reports')
 
 
+def verify_listing_operator_modes(page, evidence):
+    """Exact per-operator select and row modes, independently from HTML aggregates."""
+    class OperatorRows(HTMLParser):
+        def __init__(self):super().__init__();self.symbol=None;self.select=False;self.options=[];self.rows={}
+        def handle_starttag(self,tag,attrs):
+            attrs=dict(attrs)
+            if tag=='select' and attrs.get('id')=='listing-operator':self.select=True
+            if tag=='option' and self.select:self.options.append(attrs.get('value'))
+            if tag=='tr':self.symbol=attrs.get('data-listing-symbol')
+            if tag=='li' and attrs.get('data-listing-operator-id'):
+                key=(self.symbol,attrs['data-listing-operator-id'])
+                if key in self.rows:raise ValueError('Duplicate operator asset evidence')
+                self.rows[key]=attrs.get('data-listing-operator-mode')
+        def handle_endtag(self,tag):
+            if tag=='select':self.select=False
+            if tag=='tr':self.symbol=None
+    parsed=OperatorRows();parsed.feed(page)
+    expected={}
+    for operator in evidence:
+        for symbol,modes in operator['assets'].items():
+            book=bool(modes.get('order_book'));dealer=bool(modes.get('dealer') or modes.get('brokered_dealer'))
+            category=('both' if dealer else 'book_only') if book else ('dealer_only' if dealer else 'unconfirmed')
+            expected[(symbol,operator['id'])]=category
+    if parsed.options!=['']+[row['id'] for row in evidence] or parsed.rows!=expected:
+        raise ValueError('Operator-specific listing filters differ from source-linked venue evidence')
+    return len(expected)
+
+
 def canonical_crawl_identity(page, route):
     """Index-critical HTML from a canonical URL, not a revision query view."""
     p = Page(page)
@@ -581,6 +609,8 @@ def verify(revision):
     for language, page in listing_pages.items():
         verify_listing_modes(page, listing_rows, language)
         reviewed=[row for row in market['registry']['venue_notices'] if row.get('retail_account_source_url')]
+        ev=multi_asset_evidence(reviewed,market['registry']['operators'],slugs)
+        print('Operator-specific listing filters',language,verify_listing_operator_modes(page,ev),'venue-asset pairs')
         comparison=multi_asset_compare(reviewed,market['registry']['operators'],slugs,language)
         if (comparison and comparison not in page) or (not comparison and 'id="listing-selection-plan"' in page):
             raise ValueError(f'Selected-asset alternatives differ from the source-linked register on {language}')

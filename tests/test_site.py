@@ -280,9 +280,17 @@ class Metadata(unittest.TestCase):
         self.assertIn('data-mode-count-group="dealer_only" data-mode-count="1"', listing)
         self.assertIn('data-mode-count-group="unconfirmed" data-mode-count="1"', listing)
         self.assertIn('id="listing-mode"', ja_listing)
+        self.assertIn('id="listing-operator"', ja_listing)
+        self.assertIn('data-listing-operator-mode="dealer_only"', listing)
+        self.assertIn('data-listing-operator-id=',listing)
         self.assertIn('<option value="book">', ja_listing)
-        from ci.live import verify_listing_modes
-        from ci.search_pages import listing_evidence_rows
+        from ci.live import verify_listing_modes,verify_listing_operator_modes
+        from ci.search_pages import listing_evidence_rows,multi_asset_evidence
+        exact=multi_asset_evidence(registry['venue_notices'],registry['operators'],['btc','eth'])
+        for page in (listing,ja_listing):
+            self.assertEqual(verify_listing_operator_modes(page,exact),1)
+        with self.assertRaises(ValueError):
+            verify_listing_operator_modes(listing.replace('data-listing-operator-mode="dealer_only"','data-listing-operator-mode="both"'),exact)
         evidence_rows = [[str(v) for v in row] for row in listing_evidence_rows(
             registry, ['btc', 'eth'], PRODUCTION_ORIGIN)]
         verify_listing_modes(listing, evidence_rows, 'en')

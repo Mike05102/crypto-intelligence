@@ -11,11 +11,17 @@ export function matchesListingMode(filter, group) {
   return ['both', 'book_only', 'dealer_only', 'unconfirmed'].includes(filter) && filter === group;
 }
 
+// A selected operator must document the chosen mode for this exact asset.
+export function matchesOperatorListingMode(filter, group) {
+  return filter==='all' ? ['both','book_only','dealer_only'].includes(group) : matchesListingMode(filter,group||'unconfirmed');
+}
+
 if (typeof document !== 'undefined') {
   const controls = document.getElementById('listing-filter');
   const input = document.getElementById('listing-query');
   const count = document.getElementById('listing-count');
   const mode = document.getElementById('listing-mode');
+  const operator=document.getElementById('listing-operator');
   const table = document.getElementById('listing-assets');
   if (controls && input && count && table) {
     const rows = [...table.querySelectorAll('tbody tr')];
@@ -23,16 +29,34 @@ if (typeof document !== 'undefined') {
     function filter() {
       let visible = 0;
       for (const row of rows) {
-        const matches = matchesListing(input.value, (row.dataset.listingSearchText || '') + ' ' + row.textContent)
-          && matchesListingMode(mode?.value || 'all', row.dataset.listingMode);
+        const selected=operator?.value||'';
+        const evidence=[...row.querySelectorAll('details[data-listing-operators] li[data-listing-operator-id]')].find(item=>item.dataset.listingOperatorId===selected);
+        const category=evidence?.dataset.listingOperatorMode||'unconfirmed';
+        const previous=row.querySelector('[data-selected-listing-evidence]');if(!selected)previous?.remove();
+        const record=(row.dataset.listingSearchText||'')+(selected?'':' '+row.textContent);
+        const matches=matchesListing(input.value,record)&&(selected?matchesOperatorListingMode(mode?.value||'all',category):matchesListingMode(mode?.value||'all',row.dataset.listingMode));
         row.hidden = !matches;
+        let selectedEvidence=row.querySelector('[data-selected-listing-evidence]');
+        if(selected&&matches){
+          if(!selectedEvidence){selectedEvidence=document.createElement('div');selectedEvidence.dataset.selectedListingEvidence='';row.cells[2].prepend(selectedEvidence);}
+          const lead=document.createElement('strong');lead.textContent=ja?'選択業者の資料：':'Selected operator evidence: ';
+          selectedEvidence.replaceChildren(lead);
+          if(evidence){const list=document.createElement('ul');list.append(evidence.cloneNode(true));selectedEvidence.append(list);}
+          else selectedEvidence.append(document.createTextNode(ja?'現物方式の資料未確認':'Spot-mode evidence not collected'));
+          selectedEvidence.dataset.mode=category;selectedEvidence.hidden=false;
+        }else if(selectedEvidence){selectedEvidence.remove();}
         if (matches) visible++;
       }
-      count.textContent = ja ? `表示：${visible} / ${rows.length} 銘柄` : `Showing ${visible} of ${rows.length} assets`;
+      const venue=operator?.value?operator.options[operator.selectedIndex].text:'',prefix=venue?venue+' · ':'';
+      count.textContent = prefix+(ja ? `表示：${visible} / ${rows.length} 銘柄` : `Showing ${visible} of ${rows.length} assets`);
+      const label=controls.querySelector('label[for="listing-query"]');
+      if(label)label.textContent=venue?(ja?'銘柄名・ティッカーで絞り込む':'Filter by asset name or ticker'):(ja?'銘柄名・ティッカー・業者名で絞り込む':'Filter by asset name, ticker or operator');
+      input.placeholder=venue?(ja?'例：ビットコイン、BTC':'e.g. Bitcoin, BTC'):(ja?'例：ビットコイン、BTC、Coincheck':'e.g. Bitcoin, BTC, Coincheck');
     }
     input.addEventListener('input', filter);
     input.addEventListener('search', filter);
     mode?.addEventListener('change', filter);
+    operator?.addEventListener('change', filter);
     controls.hidden = false;
     filter();
   }

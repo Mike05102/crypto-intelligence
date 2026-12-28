@@ -203,3 +203,11 @@ const capRow=(time,capKind='ticker')=>({cap:{time,amount_usd:10},capKind});
 assert.deepEqual(marketCapCoverage([capRow('2026-12-27T15:45:00Z'),
  capRow('2026-12-27T14:59:00Z'),capRow('2026-12-26T00:00:00Z','other'),{cap:null}],capNow),
  {total:4,measured:3,recent:1,older:1,other:1,missing:1});
+
+const {matchesOperatorListingMode}=await import('../web/listing-filter.mjs');
+assert(!matchesOperatorListingMode('all','unconfirmed'));
+assert(matchesOperatorListingMode('all','dealer_only'));
+assert(!matchesOperatorListingMode('book','dealer_only'));
+assert(matchesOperatorListingMode('book','both'));
+assert(matchesOperatorListingMode('unconfirmed','unconfirmed'));
+console.log('Operator-specific listing mode evidence never promotes another venue’s order-book document.');
