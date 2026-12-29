@@ -22,6 +22,7 @@ from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
+from ci.volume_direction_example import report as volume_direction_case, guide_reference as volume_direction_reference
 from ci.return_windows import report as return_windows_report
 from ci.drawdown_report import drawdown_report, select_window, path_episode, episode_fields
 from ci.close_extremes import render as close_extremes, compute as extreme_data
@@ -427,6 +428,10 @@ def verify(revision):
                     or f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page
                     or not any(f'href="{parent}{suffix}"' in page for suffix in ('', '#volume-surge', '#spot-modes'))):
                 raise ValueError(f'Editorial guide is missing a reciprocal or contextual link on {route}')
+        if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[0]][language]:
+            example = volume_direction_reference(market,language)
+            if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
+                raise ValueError(f'Volume direction guide example mismatch on {route}')
         if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]:
             values = observed_minimum_order_values(language, market)
             if (values and values not in page) or (not values and 'id="observed-minimum-order-values"' in page):
@@ -548,6 +553,9 @@ def verify(revision):
         btc_relation=btc_correlation(market,language)
         if (btc_relation and btc_relation not in page) or (not btc_relation and 'id="btc-altcoin-correlation"' in page):
             raise ValueError(f'BTC-altcoin correlation differs from independently sourced aligned closes on {route}')
+        example=volume_direction_case(market,language)
+        if (example and example not in page) or (not example and 'id="volume-direction-case"' in page):
+            raise ValueError(f'Dated DEX volume direction example mismatch on {route}')
         activity=activity_price_report(market,language)
         if (activity and activity not in page) or (not activity and 'id="activity-price"' in page):
             raise ValueError(f'Published activity-price comparison differs from same-edition observations on {route}')

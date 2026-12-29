@@ -19,6 +19,7 @@ from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.btc_comovement import render as btc_correlation
 from ci.briefing import href, instant, signed, timestamp, JST
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
+from ci.volume_direction_example import report as volume_direction_case
 from ci.policy import SOURCE_LEDGER
 from ci.operators import HISTORICAL_NOTICES, ZAIF_DELIST, BITTRADE_DELIST
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
@@ -644,6 +645,7 @@ def price_move_report(market, language, slugs=()):
     volatility=volatility_report(market,language,slugs)
     links=[]
     if recovery: links.append(('#recovery-holdout-evidence','低迷からの回復：7日後の上昇・下落比較' if ja else 'Recovery from weakness: seven-day results'))
+    if volume_direction_case(market,language): links.append(('#volume-direction-case','出来高2倍と価格方向：GRAM/USDT実例' if ja else 'Observed 2× volume and close direction'))
     if activity: links.append(('#activity-price','出来高増加と価格方向を比較' if ja else 'Activity and price direction'))
     if windows: links.append(('#return-windows','7日・30日・60日騰落率を比較' if ja else '7-, 30- and 60-day returns'))
     if extremes: links.append(('#close-extremes','7日・30日高値・安値更新銘柄' if ja else 'New 7- and 30-day closing highs/lows'))
@@ -666,6 +668,7 @@ def price_move_report(market, language, slugs=()):
     result += activity + windows + extremes + volatility
     result += current_rule_coverage(market, language)
     result += seven_day_evidence(study, market['signals']['rules'], language)
+    result += volume_direction_case(market,language)
     result += historical_risk
     result += btc_relation + comovement
     result += recovery

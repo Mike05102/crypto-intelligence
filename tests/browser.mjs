@@ -1103,6 +1103,14 @@ try {
     for (const language of ['ja','en']) {
       const route = (language === 'en' ? '/en' : '') + '/price-move-research/';
       await page.goto(new URL(route, process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/').href);
+      const volumeCase=page.locator('#volume-direction-case');
+      if(await volumeCase.count()){
+        assert.equal(await volumeCase.locator('table').count(),2);
+        assert.equal(await volumeCase.locator('table').first().locator('tbody tr').count(),2);
+        assert.match(await volumeCase.textContent(),/STON\.fi v2/);
+        assert.match(await volumeCase.textContent(),/GRAM\/USDT/);
+        assert(await volumeCase.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      }
       const quick=page.locator('#surge-quick-answer');
       assert(await page.title().then(value=>language==='ja'?value.includes('急騰・急落の前兆'):value.includes('Crypto Surge Signals')));
       if(await quick.count()){

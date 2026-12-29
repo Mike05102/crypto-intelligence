@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from ci.asset_price_reference import observation as reference_price_observation
+from ci.volume_direction_example import guide_reference as volume_direction_reference
 from html import escape
 from math import isclose, isfinite
 
@@ -617,7 +618,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
             i = language == 'en'
             title, description = TITLES[n][i], DESCRIPTIONS[n][i]
             body=page(language,listing_available)
-            if n==0:body+=published_example(language,turnover or {},slugs)
+            if n==0:body=volume_direction_reference(market,language)+body+published_example(language,turnover or {},slugs)
             if n==2:
                 values=observed_minimum_order_values(language, market)
                 if values:
