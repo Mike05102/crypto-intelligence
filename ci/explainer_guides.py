@@ -305,6 +305,50 @@ def observed_minimum_order_values(language, market):
             + f'<ul>{"".join(evidence)}</ul><p>{note}</p><p>{link(SPECTRUM_LIVE,"CoinSpectrum · CC BY 4.0")} · {link(ECB_FX,"ECB")}</p></section>')
 
 
+JPY_WITHDRAWAL_FEES = (
+    ("GMOコイン（通常）", "GMO Coin (standard)", 0, 0),
+    ("SBI VCトレード", "SBI VC Trade", 0, 0),
+    ("bitFlyer（三井住友銀行）", "bitFlyer (SMBC)", 220, 440),
+    ("bitFlyer（他行）", "bitFlyer (other banks)", 550, 770),
+    ("Coincheck", "Coincheck", 407, 407),
+)
+
+
+def jpy_withdrawal_comparison(language, listing_available=True):
+    """Dated official fees, not a promise of withdrawal eligibility or arrival."""
+    ja = language == "ja"
+    def cost(fee, amount):
+        percent = format(Decimal(fee)*100/Decimal(amount), "f")
+        return f"¥{fee:,} ({percent}%)"
+    rows = [(jp if ja else en, cost(fee_10k, 10000), cost(fee_100k, 100000))
+            for jp, en, fee_10k, fee_100k in JPY_WITHDRAWAL_FEES]
+    heading = "仮想通貨取引所から日本円を出金する手数料：国内4社比較" if ja else "JPY bank withdrawal fees at four Japanese crypto exchanges"
+    summary = ("2026年12月29日に4社の公式案内を照合。暗号資産を売った後の日本円残高を銀行へ1回出金する場合の公表手数料と、申請額に対する手数料の割合です。"
+               "1万円の例では0～550円、10万円では0～770円。暗号資産の外部送付・売買の手数料とは別です。" if ja else
+               "Official terms checked December 29, 2026. Compare published fees for a single bank withdrawal of JPY already held in an exchange account, with each fee as a percentage of the requested amount. "
+               "Examples range from ¥0–550 at ¥10,000 and ¥0–770 at ¥100,000. Excludes trading costs and crypto transfers.")
+    constraints = ("GMOコインの通常出金は1回1万円以上（全残高出金は例外）。大口出金は別条件で400円。SBI VCは1,000円以上、1日1回、処理目安は3銀行営業日後。"
+                   "bitFlyerは3万円を境に料金が変わり、出金先が三井住友銀行か他行かでも異なります。Coincheckは残高が手数料未満の場合は出金手続きできません。" if ja else
+                   "GMO Coin’s regular minimum is ¥10,000, with an exception for full-balance withdrawals; large withdrawals have separate terms and a ¥400 fee. "
+                   "SBI VC has a ¥1,000 minimum, one request per day, and an indicated three banking-business-day processing time. "
+                   "bitFlyer fees change at ¥30,000 and by the receiving bank. Coincheck cannot process a withdrawal if the JPY balance is below its fee.")
+    note = ("割合＝公表手数料÷申請額。実際の着金額、必要残高、受付・処理時刻は各社の条件によって異なります。"
+            "本人確認・銀行口座登録・資産移動制限・メンテナンスなども確認対象です。購入・送金・出金を勧めるものではありません。" if ja else
+            "Percentage = posted fee ÷ requested amount. Actual bank receipt, required balance and processing depend on venue terms, verification, registered bank account, movement restrictions and maintenance. No purchase, transfer or withdrawal recommendation.")
+    refs = ((("https://coin.z.com/jp/corp/guide/fees/","GMO手数料","GMO fees"),
+             ("https://coin.z.com/jp/corp/guide/deposit-withdrawal/","GMO出金条件","GMO withdrawal terms"),
+             ("https://www.sbivc.co.jp/services/service-overview","SBI VC 出金条件","SBI VC withdrawal terms"),
+             ("https://bitflyer.com/ja-jp/s/commission","bitFlyer手数料","bitFlyer fees"),
+             ("https://coincheck.com/ja/info/fee","Coincheck手数料","Coincheck fees"),
+             ("https://faq.coincheck.com/answer/685d3eaab25950057fe11946/","Coincheck出金条件","Coincheck withdrawal terms")))
+    sources = " · ".join(link(url, jp if ja else en) for url, jp, en in refs)
+    holiday = (f'<p>{link(local(language,"/japan-crypto-listings/#year-end-withdrawals-2026"),"2026–27年末年始の出金日程6社比較" if ja else "2026–27 year-end schedules at six venues")}</p>' if listing_available else "")
+    return (f'<section id="jpy-bank-withdrawal-fees"><h2>{heading}</h2><p>{summary}</p>'
+            + table(("業者・条件" if ja else "Venue / condition", "¥10,000", "¥100,000"),rows,
+                    "公表手数料と申請額に対する割合" if ja else "Published fee and share of the requested amount")
+            + f'<p>{constraints}</p><p>{note}</p><p>{sources}</p>{holiday}</section>')
+
+
 def minimum_order_comparison(language):
     """Dated rules for selected JPY spot order books; not live execution."""
     ja=language=='ja'
@@ -407,7 +451,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -578,15 +622,16 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 values=observed_minimum_order_values(language, market)
                 if values:
                     body=values+body
+                body='<p>'+link('#jpy-bank-withdrawal-fees','日本円出金手数料4社比較' if language=='ja' else 'JPY bank withdrawal fees at four venues')+'</p>'+body
                 body='<p>'+link('#minimum-spot-order','国内現物3社の最小注文数量' if language=='ja' else 'Minimum spot order sizes at three operators')+'</p>'+body
                 aligned=aligned_currency_comparison(language,reference_fx or {},slugs)
                 if aligned:
                     jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
                     body='<p>'+jump+'</p>'+body
-                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の手数料・3社の最小注文数量、往復費用と7・30日のドル・参考円騰落率を実データで比較。' if language=='ja' else 'Compare Japanese spot order minimums, four official fee schedules, round-trip costs and observed USD versus JPY returns.')
+                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の現物・日本円出金手数料、3社の最小注文数量、参考価格での円換算と7・30日騰落率を比較。' if language=='ja' else 'Compare four Japanese spot and JPY bank withdrawal fee schedules, order minimums, indicative JPY values and observed USD versus JPY returns.')
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-27' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-29' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]

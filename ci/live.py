@@ -18,7 +18,7 @@ from ci.seo_audit import Page
 from ci.seo_lastmod import verify_dates
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
-from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values
+from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
@@ -431,6 +431,8 @@ def verify(revision):
             values = observed_minimum_order_values(language, market)
             if (values and values not in page) or (not values and 'id="observed-minimum-order-values"' in page):
                 raise ValueError(f'Minimum order indicative values disagree with saved observations on {route}')
+            if jpy_withdrawal_comparison(language) not in page:
+                raise ValueError(f'Official JPY bank withdrawal fee comparison missing or different on {route}')
             if crypto_transfer_fee_comparison(language) not in page:
                 raise ValueError(f'Official crypto external transfer fee comparison missing or different on {route}')
             if minimum_order_comparison(language) not in page:

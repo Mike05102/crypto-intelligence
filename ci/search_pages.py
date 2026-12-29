@@ -1278,6 +1278,7 @@ def japan_listing_report(registry, slugs, language):
              href('#planned-delisting-2027', '2027年の取扱廃止予定・送金締切' if ja else '2027 delisting and transfer deadlines') + ' · ' +
              href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金6社比較' if ja else '2026–27 year-end JPY withdrawals: six exchanges') + ' · ' +
              href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
+             href(base + 'guides/japan-crypto-spot-check/#jpy-bank-withdrawal-fees', '日本円出金手数料4社比較' if ja else 'JPY withdrawal fees at four operators') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#official-spot-fees', '国内4社の現物手数料比較' if ja else 'Spot fees at four operators') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#crypto-transfer-fees','BTC・ETH・XRP送付手数料・最小数量' if ja else 'BTC/ETH/XRP transfer fees and minimums'))
     # A reader searching for a coin or exchange should encounter the actual

@@ -1717,6 +1717,13 @@ try {
         assert.match(await minimumValues.textContent(),/CoinSpectrum/);
         assert(await minimumValues.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       }
+      const yenFees=page.locator('#jpy-bank-withdrawal-fees');
+      assert.equal(await yenFees.locator('tbody tr').count(),5);
+      assert.equal(await yenFees.locator('thead th').count(),3);
+      assert.match(await yenFees.textContent(),/407.*4\.07%/s);
+      assert.match(await yenFees.textContent(),/770.*0\.77%/s);
+      assert.equal(await yenFees.locator('a[href*="year-end-withdrawals-2026"]').count(),1);
+      assert(await yenFees.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const transfers=page.locator('#crypto-transfer-fees');
       assert.equal(await transfers.locator('tbody tr').count(),3);
       assert.equal(await transfers.locator('thead th').count(),4);

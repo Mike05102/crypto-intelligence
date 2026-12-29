@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE, SPECTRUM_LIVE
 
@@ -90,6 +90,21 @@ class ExplainerGuideTests(unittest.TestCase):
         bad_source = deepcopy(series)
         bad_source['ETH']['source_urls'][0] = 'https://example.com/'
         self.assertEqual(published_currency_example('ja',bad_source,('eth',)), '')
+
+    def test_jpy_bank_withdrawal_fee_comparison_is_separate_and_exact(self):
+        for language in ("ja","en"):
+            page=jpy_withdrawal_comparison(language)
+            self.assertIn('id="jpy-bank-withdrawal-fees"',page)
+            for value in ("¥220 (2.2%)","¥440 (0.44%)","¥550 (5.5%)","¥770 (0.77%)","¥407 (4.07%)","¥407 (0.407%)"):
+                self.assertIn(value,page)
+            self.assertIn("https://coin.z.com/jp/corp/guide/deposit-withdrawal/",page)
+            self.assertIn("https://www.sbivc.co.jp/services/service-overview",page)
+            self.assertIn("https://bitflyer.com/ja-jp/s/commission",page)
+            self.assertIn("https://coincheck.com/ja/info/fee",page)
+            self.assertIn("/japan-crypto-listings/#year-end-withdrawals-2026",page)
+            self.assertNotIn("year-end-withdrawals-2026",jpy_withdrawal_comparison(language,False))
+            self.assertEqual(page.count("<tbody><tr>"),1)
+            self.assertEqual(page.count("<tr>"),6)
 
     def test_minimum_order_quantity_does_not_conflate_order_increment(self):
         for lang in ('ja','en'):
