@@ -44,6 +44,10 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
                         self.assertIn('id="official-spot-fees"', source)
+                        self.assertIn('id="historical-spread-evidence"', source)
+                        self.assertIn('tokei_20260930.pdf#page=35', source)
+                        for observation in ('0.54', '12.85%', '0.08%', '1.05', '20.00%'):
+                            self.assertIn(observation, source)
                         self.assertIn('www.sbivc.co.jp/services/fee', source)
                         self.assertIn('coincheck.com/ja/exchange/fee', source)
                         self.assertIn('BTC / ETH / XRP / DAI', source)

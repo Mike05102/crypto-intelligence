@@ -1712,6 +1712,12 @@ try {
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(guide.href);
+      const historical=page.locator('#historical-spread-evidence');
+      assert.equal(await historical.count(),1);
+      assert.match(await historical.textContent(),/0\.54[–〜]12\.85%/);
+      assert.match(await historical.textContent(),/1\.05[–〜]20\.00%/);
+      assert.equal(await historical.locator('a[href$="tokei_20260930.pdf#page=35"]').count(),1);
+      assert(await historical.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const fees = page.locator('#official-spot-fees');
       assert.equal(await fees.locator('tbody tr').count(), 6);
       assert.equal(await fees.locator('thead th').count(), 4);

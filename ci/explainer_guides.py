@@ -191,6 +191,25 @@ def execution_cost(language):
             f'<p>{sources}</p><p>{caveat}</p>')
 
 
+def historical_spread_evidence(language):
+    """A small, attributed extract of historical survey facts, not a quote feed."""
+    ja=language=='ja'
+    title='販売所のスプレッドと取引所手数料：実績調査では？' if ja else 'What did the historical dealer-spread and exchange-fee survey find?'
+    source=link('https://jvcea.or.jp/cms2026/wp-content/uploads/2026/09/tokei_20260930.pdf#page=35',
+                'JVCEA「暗号資産取引についての年間報告 2025年度」p.35（2026年9月30日公表）' if ja else
+                'JVCEA Annual Report on Cryptoasset Trading, FY2025, p.35 (September 30, 2026)')
+    body=('2025年4月〜2026年3月の国内現物取引の調査例です。BTCで各会員の実勢手数料の中間値を集計した販売所スプレッドの範囲は0.54〜12.85%、取引所手数料は0〜0.08%でした。SOLでは販売所の同じ範囲が1.05〜20.00%でした。'
+          if ja else
+          'In the Japanese spot-market survey for April 2025–March 2026, BTC dealer spreads ranged from 0.54–12.85% across member-level midpoints, while the exchange-fee measure ranged from 0–0.08%. The corresponding dealer range for SOL was 1.05–20.00%.')
+    caveat=('報告全体は32会員を対象としていますが、この表の銘柄別集計社数は記載されていません。異常値の影響を抑えるため、個々の取引の最大・最小でなく各会員の中間値の範囲です。'
+            '販売所の買値・売値の差と取引所の明示手数料は異なる尺度で、後者にも板の価格差が別途あります。現在の提示価格、各社の最小・最大や総費用・約定を示す値ではありません。事前に実際の売買見積額と手数料を確認し、下の計算機で同数量の往復を比較してください。'
+            if ja else
+            'The report covers 32 members overall but does not state this table’s member count by asset. It uses the range of member-level midpoints to reduce the effect of outliers, not individual transaction minima and maxima. '
+            'A dealer’s buy/sell price gap and an explicit exchange fee are different measures; exchange orders also face the book’s price gap. These are not today’s quotes, operator-specific bounds, total costs or guaranteed fills. Compare actual buy/sell quote amounts and fees for the same quantity using the calculator below.')
+    return f'<section id="historical-spread-evidence"><h2>{escape(title)}</h2><p>{escape(body)}</p><p>{escape(caveat)}</p><p>{source}</p></section>'
+
+
+
 def official_fee_comparison(language):
     """Dated selection of official spot fee schedules, not live spread or execution."""
     ja = language == 'ja'
@@ -452,7 +471,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
