@@ -23,6 +23,7 @@ from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
 from ci.volume_direction_example import report as volume_direction_case, guide_reference as volume_direction_reference
+from ci.planned_access import render as planned_access_projection
 from ci.return_windows import report as return_windows_report
 from ci.drawdown_report import drawdown_report, select_window, path_episode, episode_fields
 from ci.close_extremes import render as close_extremes, compute as extreme_data
@@ -413,6 +414,10 @@ def verify(revision):
             if (f'href="{LISTING_CSV}" download' not in page
                     or evidence.get('distribution',{}).get('contentUrl')!=ORIGIN+LISTING_CSV):
                 raise ValueError(f'Missing documented spot-access CSV or Dataset on {route}')
+        if route in JAPAN_LISTING_PAGES.values():
+            projection=planned_access_projection(market["registry"],market["built_at"],language)
+            if (projection and projection not in page) or (not projection and 'id="planned-access-projection"' in page):
+                raise ValueError(f"Conditional listing access projection differs from published observations on {route}")
         if route in JAPAN_LISTING_PAGES.values() and planned_delisting_schedule(language) not in page:
             raise ValueError(f"Announced delisting and transfer schedule missing or different on {route}")
         if route in JAPAN_LISTING_PAGES.values() and year_end_withdrawal_schedule(language) not in page:

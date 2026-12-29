@@ -660,3 +660,7 @@
 #asset-directory-clear { min-height:44px; }
 #asset-directory-count { font-size:.82rem; color:var(--muted); margin:.35rem 0; }
 .market-directory li[hidden] { display:none !important; }
+
+#planned-access-projection .search-report-table th:first-child{width:17%}
+#planned-access-projection .search-report-table ul{margin:0;padding-inline-start:1rem}
+#planned-access-projection .search-report-table :is(td,th){overflow-wrap:anywhere}

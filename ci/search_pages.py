@@ -20,6 +20,7 @@ from ci.btc_comovement import render as btc_correlation
 from ci.briefing import href, instant, signed, timestamp, JST
 from ci.explainer_guides import crosslinks, guide_link, write_explainers
 from ci.volume_direction_example import report as volume_direction_case
+from ci.planned_access import render as planned_access_projection
 from ci.policy import SOURCE_LEDGER
 from ci.operators import HISTORICAL_NOTICES, ZAIF_DELIST, BITTRADE_DELIST
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, research_footer, spot_mode_counts
@@ -1177,7 +1178,7 @@ def operator_breadth_report(registry, slugs, language):
     return listing_breadth_render(multi_asset_evidence(reviewed,registry['operators'],slugs),language,last_review)
 
 
-def japan_listing_report(registry, slugs, language):
+def japan_listing_report(registry, slugs, language, observed_at=None):
     ja = language == 'ja'
     base = '/' if ja else '/en/'
     evidence = registry['retail_evidence']
@@ -1279,6 +1280,7 @@ def japan_listing_report(registry, slugs, language):
              href('#registered-operators', '業者別一覧・登録確認' if ja else 'Operator list and registration checks') + ' · ' +
              (href('#operator-notice-history', '過去の取引停止・終了発表' if ja else 'Historical service notices') + ' · ' if historical else '') +
              href('#planned-delisting-2027', '2027年の取扱廃止予定・送金締切' if ja else '2027 delisting and transfer deadlines') + ' · ' +
+             (href('#planned-access-projection', '停止予定後に残る国内取扱資料' if ja else 'Hypothetical remaining spot evidence') + ' · ' if planned_access_projection(registry,observed_at,language) else '') +
              href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金6社比較' if ja else '2026–27 year-end JPY withdrawals: six exchanges') + ' · ' +
              href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#jpy-bank-withdrawal-fees', '日本円出金手数料4社比較' if ja else 'JPY withdrawal fees at four operators') + ' · ' +
@@ -1292,7 +1294,7 @@ def japan_listing_report(registry, slugs, language):
               f'{download}{focus}{listing_mode_distribution((row[2] for row in rows), language)}'
               f'<h2 id="registered-operators">{operator_heading}</h2>{operator_verification_guide(registry, language)}'
               f'{table(operator_labels, providers)}{historical}'
-              f'<div id="listing-research-context">{planned_delisting_schedule(language)}{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
+              f'<div id="listing-research-context">{planned_delisting_schedule(language)}{planned_access_projection(registry, observed_at, language)}{year_end_withdrawal_schedule(language)}{listing_access_distribution(by_asset, slugs, language)}</div>'
               f'<h2>{"集計方法" if ja else "Method"}</h2><p>{escape(mode_explanation)}</p>'
               f'<p>{retrieved_label} {timestamp(registry.get("retrieved_at"), language)}</p>')
     result += crosslinks(language, (2, 1), '取扱を調べたら、次は価格の見方' if ja else 'Once you find a venue, read its prices')
@@ -1396,7 +1398,7 @@ def write_search_pages(output, origin, public, market, slugs):
             if market.get('built_at') and '2026-12-20' <= instant(market['built_at']).astimezone(JST).date().isoformat() <= '2027-01-04':
                 description += (' 2026–27年末年始の日本円出金6社比較。' if ja else ' Compare six year-end 2026–27 JPY withdrawal schedules.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
-                       japan_listing_report(registry, slugs, language), search=f'{title} | Crypto Intelligence',
+                       japan_listing_report(registry, slugs, language, market.get('built_at')), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',
                        extra_schema=(listing_dataset(registry,language,origin),))
     return [*PRICE_MOVE_PAGES.values(), *(JAPAN_LISTING_PAGES.values() if registry.get('retail_evidence') else ()),

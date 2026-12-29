@@ -1039,6 +1039,13 @@ try {
     assert(await compare.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     const lookup = page.locator('#listing-query');
     await lookup.waitFor();
+    const projected=page.locator('#planned-access-projection');
+    if(await projected.count()){
+      assert(await projected.locator('tbody tr').count()>0);
+      assert.equal(await projected.locator('thead th').count(),3);
+      assert(await projected.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      assert(await page.locator('a[href="#planned-access-projection"]').count());
+    }
     const delist=page.locator('#planned-delisting-2027');
     assert.equal(await delist.locator('tbody tr').count(),5);
     assert.equal(await delist.locator('a[href="https://corp.zaif.jp/info/20261225-1"]').count(),4);
