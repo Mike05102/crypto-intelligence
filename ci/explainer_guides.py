@@ -24,21 +24,21 @@ TITLES = (
      'How to Read a Crypto Volume Spike: Price, Venue and Follow-Through'),
     ('仮想通貨の板が薄いとは？スプレッド・板の厚さ・約定価格の見方',
      'What Is a Thin Crypto Order Book? Spread, Depth and Execution'),
-    ('日本円の暗号資産価格を確認する手順｜販売所・現物板・受付状況',
-     'How to Verify a Japanese Crypto Quote: JPY Spot, Dealer and Exchange Status'),
+    ('仮想通貨の手数料比較｜販売所のスプレッドと取引所の往復コスト',
+     'Japan Crypto Trading Fees: Dealer Spreads and Round-Trip Costs'),
 )
 DESCRIPTIONS = (
     ('出来高5倍の意味は取引規模や終値で変わります。同じペア・同じ時間で比べ、次の確定足と別の現物市場で見直す手順を、3つの架空例と過去検証へのリンクで解説。',
      'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
     ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
      'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
-    ('暗号資産の円価格を見比べる前に、銘柄、通貨ペア、現物板・販売所の別、時刻、数量、受付状況を確認。国内4社の現物手数料、BTC・ETH・XRPの外部送付手数料と最小数量を公式資料で比較。',
-     'Before comparing JPY crypto prices, check the asset, pair, venue type, timestamp, size and order status. Compare official spot fees, BTC/ETH/XRP withdrawal fees and transfer minimums at Japanese operators.'),
+    ('国内4社の現物手数料と送付・円出金条件を公式資料で比較。JVCEAの過去のスプレッド調査と、同じ数量の買値・売値・手数料から往復コストを計算するツール。現在の提示価格ではありません。',
+     'Compare four Japanese operators’ published spot fees, funding and transfer terms, historical JVCEA spread evidence and a same-quantity round-trip cost calculator. Not live quotes.'),
 )
 LABELS = (
     ('出来高急増を読む', 'Read a volume spike'),
     ('板とスプレッドを読む', 'Read depth and spread'),
-    ('国内の円価格を確認', 'Verify a Japan spot quote'),
+    ('国内取引の手数料・円価格を確認', 'Japan spot fees and price checks'),
 )
 
 
@@ -648,8 +648,13 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 if aligned:
                     jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
                     body='<p>'+jump+'</p>'+body
-                    description = ('暗号資産の国内円価格・販売所・現物板を確認。4社の現物・日本円出金手数料、3社の最小注文数量、参考価格での円換算と7・30日騰落率を比較。' if language=='ja' else 'Compare four Japanese spot and JPY bank withdrawal fee schedules, order minimums, indicative JPY values and observed USD versus JPY returns.')
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
+                direct = ('手数料無料でも買値と売値の差が費用になります。4社の公表料率と、過去のJVCEA調査を別々に確認し、同じ数量の往復費用を自分の見積額で比べられます。' if language=='ja' else
+                          'Zero explicit fees do not eliminate the bid–ask gap. Compare published rates from four operators and historical JVCEA evidence separately, or enter actual estimates for the same quantity.')
+                jumps=(( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
+                       ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
+                       ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'))
+                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+body
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,

@@ -44,6 +44,9 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('coin.z.com/jp/corp/guide/fees/', source)
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
                         self.assertIn('id="official-spot-fees"', source)
+                        self.assertIn('仮想通貨の手数料比較' if lang=='ja' else 'Japan Crypto Trading Fees',source)
+                        for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence'):
+                            self.assertIn(anchor,page.links)
                         self.assertIn('id="historical-spread-evidence"', source)
                         self.assertIn('tokei_20260930.pdf#page=35', source)
                         for observation in ('0.54', '12.85%', '0.08%', '1.05', '20.00%'):
