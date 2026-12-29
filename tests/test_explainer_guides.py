@@ -45,8 +45,12 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
                         self.assertIn('id="official-spot-fees"', source)
                         self.assertIn('仮想通貨の手数料比較' if lang=='ja' else 'Japan Crypto Trading Fees',source)
-                        for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence'):
+                        for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence','#transfer-availability'):
                             self.assertIn(anchor,page.links)
+                        self.assertIn('id="transfer-availability"', source)
+                        for term in ('bitflyer.com/ja-jp/faq/send_bitcoin', 'sbivc.co.jp/services/transfer', '685d3eaa9a7733bf8d59dee0', '696f0722ac700fe5e2dcc5b3', '2026年12月30日' if lang=='ja' else 'December 30, 2026'):
+                            self.assertIn(term, source)
+                        self.assertIn('分類AではBTC・ETHは送付対象、XRP・SOLは対象外' if lang=='ja' else 'BTC and ETH are listed for destination group A, but XRP and SOL are not',source)
                         self.assertIn('id="historical-spread-evidence"', source)
                         self.assertIn('tokei_20260930.pdf#page=35', source)
                         for observation in ('0.54', '12.85%', '0.08%', '1.05', '20.00%'):

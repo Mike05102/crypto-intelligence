@@ -278,6 +278,37 @@ def crypto_transfer_fee_comparison(language):
     return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,warning))+f'<p>{sources}</p></section>'
 
 
+
+def transfer_availability_check(language):
+    """Official account and destination restrictions, not a route around them."""
+    ja = language == 'ja'
+    title = '仮想通貨を送金できない・反映されない理由：国内4社の確認条件' if ja else 'Why a crypto transfer may be unavailable or delayed: four Japanese operators'
+    intro = ('送金手数料が無料でも、送付できるとは限りません。2026年12月30日に公式案内を確認。取引所側の送付条件とチェーン上の処理・受取側での反映を分けて確認します。'
+             if ja else 'A zero transfer fee does not establish availability. Official operator guidance reviewed December 30, 2026; distinguish exchange-level approval, network settlement and receiver-side credit.')
+    examples = (
+        ('GMOコイン' if ja else 'GMO Coin',
+         '新規宛先の審査完了通知後24時間は送付不可。ペイジー入金相当の暗号資産は7日間送付制限。' if ja else 'New destinations are restricted for 24 hours after approval notification; assets equivalent to a Pay-easy deposit are subject to a seven-day transfer hold.',
+         'https://coin.z.com/jp/corp/guide/deposit-withdrawal/'),
+        ('bitFlyer',
+         '外部業者は事前審査済みの送付先一覧に限定。宛先の分類AではBTC・ETHは送付対象、XRP・SOLは対象外。分類Bではいずれも送付対象。本人確認から90日未満の個人には円入金後48時間の一部制限もある。' if ja else 'External operators must be on its approved list. BTC and ETH are listed for destination group A, but XRP and SOL are not; all four are listed for group B. Individuals verified less than 90 days ago can also have a partial 48-hour restriction following a JPY deposit.',
+         'https://bitflyer.com/ja-jp/faq/send_bitcoin'),
+        ('SBI VCトレード' if ja else 'SBI VC Trade',
+         '出庫アドレス登録時に送付人・受取人等の必要情報を提出。対象ネットワークや入出庫条件を各銘柄の案内と照合。' if ja else 'Address registration requires the relevant sender and receiver information; check the supported network and deposit/withdrawal terms for the particular asset.',
+         'https://www.sbivc.co.jp/services/transfer'),
+        ('Coincheck',
+         '宛先登録時のサービス名一覧にない外部業者への送金は不可。通知や安全確認中は処理が進まない場合があり、数日を要することもある。' if ja else 'External providers absent from the destination service list are not eligible. Pending notifications or safety reviews can delay processing, sometimes for several days.',
+         'https://faq.coincheck.com/answer/685d3eaa9a7733bf8d59dee0'),
+    )
+    headers = ('国内業者','確認する条件') if ja else ('Operator','Condition to check')
+    check = ('まだ送付申請前なら、希望したネットワーク、宛先タグ（XRP）やメモ（XLM）、宛先一覧、最小数量、入金・本人確認後の制限を確認。申請済みで未反映なら、送付元の処理状況、TxIDの有無、受取側の入金条件を照合し、重複送付はせず公式サポートへ。'
+             if ja else 'Before requesting a transfer, verify the network, XRP destination tag or XLM memo, permitted destination list, minimum amount and account/funding restrictions. If a request is already pending, check sender status, transaction ID availability and receiver deposit terms; avoid duplicate transfers and consult official support.')
+    finish = ('各社の審査・制限を回避する方法ではありません。A/BはbitFlyer独自の分類で、当該宛先が現在どの分類かは送付先一覧で確認してください。記載は送付を保証しません。' if ja else 'This does not advise circumventing restrictions. Group A/B is specific to bitFlyer; confirm the destination’s current classification in its list. These conditions do not guarantee transfer availability.')
+    sources = ' · '.join(link(url, provider + (' 公式案内' if ja else ' official guidance')) for provider, _, url in examples)
+    cc = 'https://faq.coincheck.com/answer/696f0722ac700fe5e2dcc5b3'
+    sources += ' · ' + link(cc, 'Coincheck 送付先一覧の制限' if ja else 'Coincheck destination list restrictions')
+    return f'<section id="transfer-availability"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' + table(headers, [(p,c) for p,c,_ in examples], '送付制限・確認時間の例' if ja else 'Examples of transfer eligibility and review delays') + f'<p>{escape(check)}</p><p>{escape(finish)}</p><p>{sources}</p></section>'
+
+
 MINIMUM_SPOT_QUANTITIES = (
     ("GMOコイン", "GMO Coin", ("0.00001", "0.001", "1")),
     ("SBI VCトレード", "SBI VC Trade", ("0.00000001", "0.00001", "1")),
@@ -471,7 +502,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -653,10 +684,11 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                           'Zero explicit fees do not eliminate the bid–ask gap. Compare published rates from four operators and historical JVCEA evidence separately, or enter actual estimates for the same quantity.')
                 jumps=(( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
                        ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
-                       ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'))
+                       ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
+                       ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'))
                 body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+body
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-29' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-30' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
