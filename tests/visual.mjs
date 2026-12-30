@@ -27,7 +27,9 @@ async function screens(viewport, homeOnly = false) {
     await page.getByRole('heading', {name:'MACD (12, 26, 9)'}).waitFor();
     await page.screenshot({path:join(directory, 'asset-chart.png')});
     await page.locator('#analysis-sections button').nth(1).tap();
-    await page.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
+    await page.locator('#asset-analysis-panel .fundamental-figures').first().waitFor();
+    await page.locator('#asset-analysis-panel').getByRole('heading',{name:'何に使う？'}).waitFor();
+    if(await page.locator('#asset-analysis-panel .topic-comparison').count())throw Error('Quantum comparison remains in fundamentals');
     await page.screenshot({path:join(directory, 'asset-fundamentals.png')});
     await page.locator('#analysis-sections button').nth(2).tap();
     await page.getByRole('heading', {name:/2027年の優先事項/}).waitFor();
@@ -37,6 +39,8 @@ async function screens(viewport, homeOnly = false) {
     const picker = page.locator('#market-signal-choice');
     await picker.waitFor();
     await page.locator('#signal-lead').screenshot({path:join(directory, 'signals.png')});
+    await page.locator('#rule-list > article').last().waitFor();
+    await page.locator('#rule-list').screenshot({path:join(directory, 'eight-signal-results.png')});
     const chart = page.locator('.signal-rule-selected');
     for (const id of ['CI-S02', 'CI-S03', 'CI-S04', 'CI-S05', 'CI-S06', 'CI-S07', 'CI-S08']) {
       await picker.selectOption(id);

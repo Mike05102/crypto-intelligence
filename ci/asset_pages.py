@@ -557,15 +557,22 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                        '<span id="asset-shared" role="status"></span></nav>')
             if market and (targeted_metadata:=asset_access_search_metadata(registry,symbol,title,language,has_moves=has_moves)):
                 search,description=targeted_metadata
-            if lesson := visual_use(symbol, language):
+            if lesson := visual_use(symbol, language, market):
                 intro = lesson + intro
                 modified[path] = max(modified.get(path, ''), USE_REVIEWED)
                 has_reference = bool(market and reference)
-                search = (('リップル（XRP）とは？送金の仕組み・参考円価格' if has_reference else 'リップル（XRP）とは？送金の仕組み')
-                          if language == 'ja' else
-                          ('What is XRP? Bridge Payments and Indicative Price' if has_reference else 'What is XRP? Bridge Payments')) + ' | Crypto Intelligence'
-                description = ('XRPを使う送金の仕組みと、直接交換・中継の違いを図解。' if language == 'ja' else
-                               'See how XRP can bridge cross-currency payments with a visual worked example. ')
+                if symbol == 'ETH':
+                    search = (('イーサリアム（ETH）とは？ガス代・手数料と参考円価格' if has_reference else 'イーサリアム（ETH）とは？ガス代と手数料')
+                              if language == 'ja' else
+                              ('What is Ethereum? ETH Gas Fees and Indicative Price' if has_reference else 'What is Ethereum? ETH Gas Fees')) + ' | Crypto Intelligence'
+                    description = ('ETHの使い道とガス代の仕組み、基本料金の焼却を図解。' if language == 'ja' else
+                                   'Learn what ETH does, how gas fees work and why the base fee is burned. ')
+                else:
+                    search = (('リップル（XRP）とは？送金の仕組み・参考円価格' if has_reference else 'リップル（XRP）とは？送金の仕組み')
+                              if language == 'ja' else
+                              ('What is XRP? Bridge Payments and Indicative Price' if has_reference else 'What is XRP? Bridge Payments')) + ' | Crypto Intelligence'
+                    description = ('XRPを使う送金の仕組みと、直接交換・中継の違いを図解。' if language == 'ja' else
+                                   'See how XRP can bridge cross-currency payments with a visual worked example. ')
                 if has_reference:
                     description += ('参考円価格も出典付きで掲載。' if language == 'ja' else 'Includes sourced indicative prices. ')
                 if access:
