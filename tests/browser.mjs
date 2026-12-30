@@ -799,11 +799,20 @@ try {
       await assetSignals.selectOption('');
       const recent = market.chain_activity.ARB.daily.slice(-14);
       if (recent.length === 14 && recent.every((row, i) => Date.parse(row.time) === Date.parse(recent[0].time) + i * 86400000)) {
-        const heading = panel.getByRole('heading', {name:'ネットワーク利用の週間比較'});
-        await heading.waitFor();
-        const weekly = heading.locator('xpath=following-sibling::div[1]');
-        const total = recent.slice(7).reduce((sum, row) => sum + row.transactions, 0);
-        assert.match(await weekly.innerText(), new RegExp(new Intl.NumberFormat('ja-JP', {maximumSignificantDigits:7}).format(total)));
+        const card=panel.locator('[data-metric="weekly-1"]').filter({has:page.getByText('7日間の取引件数 前週比',{exact:true})});
+        await card.waitFor();
+        const total=recent.slice(7).reduce((sum,row)=>sum+row.transactions,0);
+        const prior=recent.slice(0,7).reduce((sum,row)=>sum+row.transactions,0);
+        const pct=new Intl.NumberFormat('ja-JP',{style:'percent',maximumFractionDigits:2});
+        const expected=prior>0?pct.format(total/prior-1):'—';
+        assert.equal(await card.locator('dd').innerText(),expected);
+        const detail=panel.locator('details.signal-evidence-method');
+        assert.equal(await detail.locator('table:visible').count(),0);
+        await detail.locator('summary').click();
+        const row=detail.locator('tr').filter({has:page.getByText('7日間の取引件数',{exact:true})});
+        const format=new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:7});
+        assert.deepEqual(await row.locator('td').allTextContents(),['7日間の取引件数',format.format(total),format.format(prior),expected]);
+        await detail.locator('summary').click();
       }
     }
     await page.locator('#signal-asset').selectOption('XRP');
