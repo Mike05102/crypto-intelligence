@@ -65,31 +65,23 @@ async function verifyMarketCapExample(page, market, language) {
 }
 
 async function verifyFirstScreenPulse(page,viewport){
-  const visible=await page.evaluate(()=>{
-    const pulse=document.querySelector('#market-pulse'),coverage=document.querySelector('#breadth-coverage');
-    if(!pulse)return null;
-    const value=name=>Number(pulse.querySelector('[data-pulse-'+name+']')?.getAttribute('data-pulse-'+name));
-    const counts=['up','down','flat','missing'].map(value);
-    const groups=['up','down','flat'].map(name=>Number(document.querySelector('[data-breadth-group="'+name+'"]')?.dataset.count));
-    const r=pulse.getBoundingClientRect();
-    return {state:pulse.dataset.state,eligible:Number(pulse.dataset.eligible),measured:Number(pulse.dataset.measured),counts,groups,
-      breadthMeasured:Number(coverage?.dataset.measured),time:pulse.querySelector('time')?.dateTime,breadthTime:[...document.querySelectorAll('#breadth-time time')].at(-1)?.dateTime,
-      winner:pulse.querySelector('[data-pulse-winners]')?.dataset.pulseWinners,loser:pulse.querySelector('[data-pulse-losers]')?.dataset.pulseLosers,
-      fullWinner:document.querySelector('[data-breadth-winner]')?.dataset.breadthWinner,fullLoser:document.querySelector('[data-breadth-loser]')?.dataset.breadthLoser,
-      bottom:r.bottom,top:r.top,viewportHeight:innerHeight,overflow:pulse.scrollWidth>pulse.clientWidth+1};
-  });
-  assert(visible);assert(!visible.overflow);
-  if(visible.state==='insufficient')assert(!visible.time);
-  else {
-    assert(['saved','observed'].includes(visible.state));
-    assert.equal(visible.measured,visible.breadthMeasured);assert(visible.measured>=10);
-    assert.deepEqual(visible.counts.slice(0,3),visible.groups);
-    assert.equal(visible.counts.reduce((a,b)=>a+b,0),visible.eligible);
-    assert.equal(visible.counts[3],visible.eligible-visible.measured);
-    assert.equal(visible.winner,visible.fullWinner);assert.equal(visible.loser,visible.fullLoser);
-    assert.equal(Date.parse(visible.time),Date.parse(visible.breadthTime));
-  }
-  if(viewport.width===390)assert(visible.top>=-1&&visible.bottom<=visible.viewportHeight,'Market direction and coverage require scrolling');
+  const home=page.locator('#home');
+  assert(await home.isVisible());
+  assert(!await home.locator('#market-pulse').isVisible());
+  assert(!await home.locator('#market-breadth').isVisible());
+  assert(!await home.locator('#research-links').isVisible());
+  assert(!await home.locator('.market-news').isVisible());
+  assert(!await home.locator('#home-quotes').isVisible());
+  assert(await home.locator('#gainers-list').isVisible());
+  assert(await home.locator('#market-table table').isVisible());
+  assert.equal(await home.locator('#market-table table').count(),1);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+}
+
+async function openMarketDetail(page){
+  await page.evaluate(()=>location.hash='home-details');
+  await page.locator('#home.detail-mode').waitFor();
+  await page.locator('#research-links').waitFor();
 }
 
 async function verifyOperatorBreadth(page,viewport,language){
@@ -260,6 +252,7 @@ try {
       await verifyFirstScreenPulse(page,viewport);
     }
 
+    await openMarketDetail(page);
     const hub = page.locator('#research-links');
     assert.deepEqual(await hub.locator('[data-research-path]').evaluateAll(rows=>rows.map(row=>row.dataset.researchPath)),
       ['market','access','history','assets']);
@@ -431,6 +424,7 @@ try {
     await page.locator('#comparison > details > summary').click();
     assert.equal(await page.locator('#comparison-table table:visible').count(), 1);
     await page.locator('#navigation a[href="#home"]').click();
+    await openMarketDetail(page);
     assert.equal(await page.locator('#heat').count(), 0);
     assert.equal(await page.locator('#home .chart-periods').count(), 0);
     assert.equal(market.home_market.end - market.home_market.start, 90 * 86400);
@@ -650,6 +644,14 @@ try {
     await resetPeriod.click();
     assert.equal(await clock.isVisible(), false);
     await panel.getByRole('heading', {name:'RSI (14)'}).waitFor();
+    const quickRead = panel.locator('.analysis-at-a-glance');
+    assert.deepEqual(await quickRead.locator('dt').allTextContents(), ['確定終値','7日騰落率','30日騰落率']);
+    assert.equal(await quickRead.locator('dd:visible').count(), 3);
+    const chartMethods = panel.locator('.signal-evidence-method').filter({hasText:'指標・観測方法・出典'});
+    assert.equal(await chartMethods.locator('table:visible').count(),0);
+    await chartMethods.locator('summary').click();
+    assert(await chartMethods.locator('table:visible').count() >= 2);
+    await chartMethods.locator('summary').click();
     if (market.chart_history?.BTC) {
       assert(!market.history.BTC && market.chart_history.BTC.display_only);
       assert(await panel.getByRole('link', {name:'The Bitcoin Time Machine (CC BY 4.0)'}).isVisible());
@@ -808,6 +810,10 @@ try {
       await detail.click();
     }
     const study = page.locator('#spike-analysis');
+    const studyStats = study.locator('details').filter({hasText:'検証の詳細・統計表'});
+    assert.equal(await studyStats.locator('table:visible').count(), 0);
+    await studyStats.locator('summary').click();
+    assert.equal(await studyStats.locator('table:visible').count(),2);
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
     await study.getByLabel('評価期間').selectOption('24');
     assert.equal(await study.locator('table').first().locator('tbody tr').count(), 4);
@@ -816,6 +822,10 @@ try {
     assert.equal(await study.locator('table').nth(1).locator('tbody tr').count(), 2);
     await study.getByLabel('評価期間').selectOption('2160');
     await study.getByText(/全損・価格のない廃止銘柄は評価不能/).waitFor();
+    // The expanded table persists through choice changes.
+    assert.equal(await studyStats.locator('table:visible').count(),2);
+    await studyStats.locator('summary').click();
+    assert.equal(await studyStats.locator('table:visible').count(),0);
     const balanceRank = page.locator('.signal-card').filter({has:page.getByRole('heading', {name:'大口残高の7日間変化'})});
     await balanceRank.getByRole('link', {name:'GRAM', exact:true}).waitFor();
     assert.match(await balanceRank.innerText(), /比較先なし/);
@@ -880,6 +890,13 @@ try {
       assert(await selected.locator('.signal-coverage-reasons').isVisible());
     }
     await rules.selectOption('CI-S06');
+    const historical24 = market.signals.performance['CI-S06'].find(row => row.hours===24);
+    if (historical24?.count) {
+      const quick = selected.locator('.market-analysis-at-a-glance');
+      assert.deepEqual(await quick.locator('dt').allTextContents(), ['検出24時間後の平均','検証件数']);
+      assert.equal(await quick.locator('dd:visible').count(),2);
+      assert((await quick.textContent()).includes(new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:7}).format(historical24.count)));
+    }
     await selected.locator('.plot-threshold').waitFor({state:'attached'});
     assert(await selected.locator('.plot-detection').count());
     await rules.selectOption('CI-S07');
@@ -1576,10 +1593,10 @@ try {
         await page.getByRole('heading', {name:path === '/' ? '24時間上昇率 TOP3' : 'Top 3 24-hour gainers'}).waitFor();
         const cards = page.locator('#gainers-list > a[data-asset]');
         if (state === 'missing') {
-          await page.locator('#gainers-note').getByText(/直近1時間に表示できる/).waitFor();
-          assert.equal(await cards.count(), 0);
+          await page.waitForFunction(()=>/保存観測|直近1時間に表示できる/.test(document.querySelector('#gainers-note').textContent));
+          if(await cards.count()) assert.match(await page.locator('#gainers-note').textContent(),/保存観測/);
         } else {
-          await cards.nth(2).waitFor();
+          await page.waitForFunction(expected=>JSON.stringify([...document.querySelectorAll('#gainers-list > a[data-asset]')].map(item=>item.dataset.asset))===JSON.stringify(expected),symbols);
           assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.asset)), symbols);
           await page.waitForFunction(() => [...document.querySelectorAll('#gainers-list img')]
             .filter(image => image.closest('.asset-portrait')).every(image => image.complete && image.naturalWidth > 0));
@@ -1640,6 +1657,7 @@ try {
       assert(result.ok());
       const englishMarket = await result.json();
       await englishHome.goto(homeURL.href);
+      await openMarketDetail(englishHome);
       await verifyMarketCapExample(englishHome, englishMarket, 'en');
       const englishFeeds=englishHome.locator('#price-feed-comparison');
       if(await englishFeeds.count()){
@@ -1648,30 +1666,13 @@ try {
         assert(await englishFeeds.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       }
 
-      const capSaved=englishHome.locator('#saved-cap-ranking');
-      if(await capSaved.count()){
-        const rows=await capSaved.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Number(r.dataset.capUsd)));
-        assert.equal(rows.length,Math.min(10,Number(await capSaved.getAttribute('data-cap-count'))));
-        assert.deepEqual(rows,[...rows].sort((a,b)=>b-a));
-        assert.match(await capSaved.textContent(),/not a global ranking/);
-        assert(await capSaved.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
-      }
       const saved=englishHome.locator('#saved-market-prices');
       if(await saved.count()){
         assert(await saved.isVisible());
-        assert(await saved.locator('tbody tr').count()>0);
+        assert.equal(await saved.locator('table').count(),1);
+        assert.equal(await saved.locator('thead th').count(),4);
         assert.equal(await saved.locator('tbody tr').count(),Number(await saved.getAttribute('data-saved-count')));
-        const more=saved.locator('#saved-market-more');
-        if(await more.count()){
-          assert(await more.locator('summary').isVisible());
-          await more.locator('summary').click();
-          assert(await more.locator('tbody tr').first().isVisible());
-          assert(await more.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-        }
-
-        assert(await saved.locator('time').first().isVisible());
-        assert.match(await saved.textContent(),/Not current or executable prices/);
-        assert.equal(await saved.locator('a[href="https://alternative.me/crypto/api/"]').count(),1);
+        assert.match(await saved.textContent(),/not current quotes/);
       }
     } finally { await englishHome.close(); }
     if(viewport.width===390){
@@ -1680,30 +1681,19 @@ try {
         const homeUrl=new URL(process.env.CI_TEST_URL??'http://127.0.0.1:3000/');
         await noMarket.route(url=>url.pathname==='/market.json'||url.origin!==homeUrl.origin,route=>route.abort());
         await noMarket.goto(homeUrl.href);
-        const capSaved=noMarket.locator('#saved-cap-ranking');
-        if(await capSaved.count()){
-          assert(await capSaved.isVisible());
-          await noMarket.locator('#load.load-error').waitFor();
-          assert(await capSaved.isVisible());
-          assert.equal(await capSaved.locator('tbody tr').count(),Math.min(10,Number(await capSaved.getAttribute('data-cap-count'))));
-          assert(await capSaved.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
-        }
         const fallback=noMarket.locator('#saved-market-prices');
         if(await fallback.count()){
           assert(await fallback.isVisible());
           await noMarket.locator('#load.load-error').waitFor();
           assert(await fallback.isVisible());
-          assert(await fallback.locator('time').first().isVisible());
+          assert.equal(await fallback.locator('table').count(),1);
+          assert.equal(await fallback.locator('thead th').count(),4);
+          assert(await fallback.locator('.saved-observation-label time').isVisible());
           assert.equal(await noMarket.locator('#market-table table[data-order]').count(),0);
           assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           assert.equal(await fallback.locator('tbody tr').count(),Number(await fallback.getAttribute('data-saved-count')));
-          const more=fallback.locator('#saved-market-more');
-          if(await more.count()){
-            await more.locator('summary').click();
-            assert(await more.locator('tbody tr').first().isVisible());
-            assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-          }
-
+          assert(await noMarket.locator('#gainers-list a[data-asset]').count()>0);
+          assert(await noMarket.locator('#gainers-list img').first().isVisible());
         }
       }finally{await noMarket.close();}
     }

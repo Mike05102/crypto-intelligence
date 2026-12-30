@@ -120,9 +120,12 @@ export function mountAssetAnalysis(market, ui) {
     const day = observationAxis(start, end);
     chartBlock(host, title, 'USD', [{rows:visible, label:t('参考価格', 'Reference price'), color:colors[0]}],
       start, end, {value:usd, day, minimumSpan:slot});
-    host.append(node('p', t('6時間枠に保存した複数市場のUSD中央値です。時刻は日本時間で、空白は未観測の区間です。',
-      'USD multi-venue medians saved in six-hour windows. Times are in JST, with gaps for missing observations.'), 'caption'),
+    const source = node('details', null, 'signal-evidence-method');
+    source.append(node('summary', t('出典・観測方法', 'Source and method')),
+      node('p', t('6時間枠に保存した複数市場のUSD中央値です。時刻は日本時間で、空白は未観測の区間です。',
+        'USD multi-venue medians saved in six-hour windows. Times are in JST, with gaps for missing observations.'), 'caption'),
       link('CoinSpectrum · CC BY 4.0', market.sources[archive.source_url]?.attribution ?? archive.source_url));
+    host.append(source);
   }
 
   async function turnoverChart(symbol, host, details, revision, baseline) {
@@ -167,37 +170,43 @@ export function mountAssetAnalysis(market, ui) {
   }
 
   async function charts(symbol, host, revision) {
+    const context = node('details', null, 'signal-evidence-method');
+    context.append(node('summary', t('観測条件・出典', 'Observation conditions and sources')));
     const alias = market.price_series_aliases?.[symbol];
     const chartSymbol = alias?.symbol ?? symbol;
     const series = market.history[chartSymbol] ?? market.chart_history?.[chartSymbol];
     if (series?.display_only) {
       const cutoff = series.rows.at(-1)?.end;
       const archived = series.archive_kind === 'saved_primary';
-      const notice = node('p', archived
+      context.append(node('p', archived
         ? t('通常の履歴が取得できないため、保存済の確定UTC日足をチャート専用に表示します。現在価格・シグナル・時価評価に使用しません。',
           'The primary history is unavailable. This chart uses saved closed UTC days only, not current prices, signal evaluations or market-cap estimates.')
-        : t('通常の価格履歴が取得できないため、別の公開資料の確定UTC日足をチャート専用に表示します。シグナルの過去検証や時価評価には使用しません。', 'The primary history is unavailable. This chart uses a separate public record of closed UTC days, not the research backtests or market-cap estimates.'), 'caption');
+        : t('通常の価格履歴が取得できないため、別の公開資料の確定UTC日足をチャート専用に表示します。シグナルの過去検証や時価評価には使用しません。', 'The primary history is unavailable. This chart uses a separate public record of closed UTC days, not the research backtests or market-cap estimates.'), 'caption'));
+      const notice = node('p', t('保存日足（参考）', 'Saved daily closes (reference)'), 'caption');
       if (archived) notice.setAttribute('data-chart-archive-symbol',chartSymbol);
       notice.append(' · ', link(series.publisher + ' (' + series.license + ')', series.attribution), ' · ',
-        t('最終日足終了 ', 'Last daily close ') + (cutoff ? date(cutoff * 1000) : '—'),
-        ' · ' + t('取得 ', 'Retrieved ') + date(Date.parse(series.retrieved_at)));
+        cutoff ? date(cutoff * 1000) : '—');
+      context.append(node('p', t('取得 ', 'Retrieved ') + date(Date.parse(series.retrieved_at)), 'caption'));
       host.append(notice);
     }
-    if (alias) host.append(node('p', t('同じネイティブ資産の旧TON名で配信される日足を使用。',
-      'Daily closes are provided under the former TON name of the same native asset.'), 'caption'),
-      link(t('名称変更の出典', 'Native asset identity'), alias.identity_source));
+    if (alias) {
+      const aliasLine = node('p', t('旧TON名の日足', 'Daily prices under the former TON name') + ' · ', 'caption');
+      aliasLine.append(link(t('名称変更の出典', 'Native asset identity'), alias.identity_source));
+      host.append(aliasLine);
+    }
     const seriesHost = node('div');
     const coverage = market.quote_audit?.by_asset?.[symbol];
     if (coverage?.price === 'unavailable') {
-      const status = node('p', t('参考価格は未収録。', 'Live reference is unavailable. ') + coverageReason(t, coverage.live), 'caption');
-      host.append(status);
-      if (coverage.live !== coverage.snapshot) host.append(node('p', t('銘柄別データ。', 'Asset snapshot. ') +
+      host.append(node('p', t('参考価格は未収録', 'Live reference unavailable'), 'caption'));
+      context.append(node('p', coverageReason(t, coverage.live), 'caption'));
+      if (coverage.live !== coverage.snapshot) context.append(node('p', t('銘柄別データ。', 'Asset snapshot. ') +
         coverageReason(t, coverage.snapshot), 'caption'));
     }
     if (!series?.rows?.length) {
       host.append(priceReference(symbol, {includeTurnover:false}),
         node('p', t('日足履歴は未収録です。', 'Daily price history is unavailable.'), 'caption'));
       await referenceChart(symbol, host, revision);
+      if (revision === generation && context.childElementCount > 1) host.append(context);
       return;
     }
     const periods = node('div');
@@ -229,8 +238,21 @@ export function mountAssetAnalysis(market, ui) {
     const macdValue = latest(technical.macd);
     const signalValue = latest(technical.signal);
     const signedPct = v => v == null ? '—' : (v > 0 ? '+' : '') + pct(v);
-    const technicalDetails = node('details', null, 'signal-evidence-method');
-    technicalDetails.append(node('summary', t('騰落率・指標・出典', 'Returns, indicators and sources')),
+    const overview = node('dl', null, 'signal-figures analysis-at-a-glance');
+    for (const [label,reading] of [
+      [t('確定終値', 'Last close'), value(rows.at(-1).close)],
+      [t('7日騰落率', '7-day change'), signedPct(returns[7])],
+      [t('30日騰落率', '30-day change'), signedPct(returns[30])],
+    ]) {
+      const metric = node('div');
+      metric.append(node('dt', label), node('dd', reading));
+      overview.append(metric);
+    }
+    seriesHost.append(overview, node('p', date(end * 1000) + ' · ' +
+      t('確定日足', 'Confirmed daily close'), 'caption'));
+    const technicalDetails = context;
+    technicalDetails.querySelector('summary').textContent = t('指標・観測方法・出典', 'Indicators, methods and sources');
+    technicalDetails.append(
       table([t('指標', 'Metric'), t('観測値', 'Value'), t('読み方', 'Interpretation')], [
         ...Object.entries(returns).map(([days, change]) => [
           days + t('日騰落率', '-day return'), signedPct(change),
@@ -275,7 +297,7 @@ export function mountAssetAnalysis(market, ui) {
       start, end, {signed:true, references:[{value:0}], value, axis});
     if (macd) technicalDetails.append(node('p', t('青は12日・26日指数移動平均の差。黄はその9日指数移動平均。',
       'Blue is the 12-day minus 26-day exponential moving average. Yellow is its nine-day exponential average.'), 'caption'));
-    if (!rsi || !macd) seriesHost.append(node('p', t('連続した日足が不足している指標は表示しません。',
+    if (!rsi || !macd) technicalDetails.append(node('p', t('連続した日足が不足している指標は表示しません。',
       'Indicators need uninterrupted daily closes before they can be shown.'), 'caption'));
     seriesHost.append(technicalDetails);
   }
@@ -352,8 +374,9 @@ export function mountAssetAnalysis(market, ui) {
           dailyAxis.format((end - finish * DAY) * 1000) + ' UTC';
         host.append(node('h3', t('ネットワーク利用の週間比較', 'Weekly network activity comparison') +
           (activities.length > 1 ? ' · ' + activityName(activity) : '')),
-          table([t('指標', 'Metric'), range(7,1), range(14,8), t('前週比', 'Change')], readings));
-        context.append(node('p', t('複数日に利用した同一アドレスは各日で集計します。',
+          table([t('指標', 'Metric'), t('直近7日','Last 7 days'), t('前7日','Prior 7 days'), t('前週比', 'Change')], readings));
+        context.append(node('p', t('対象期間：', 'Periods: ') + range(7,1) + ' / ' + range(14,8), 'caption'),
+          node('p', t('複数日に利用した同一アドレスは各日で集計します。',
           'Sender counts are daily averages. A sender active on several days can be counted on each day.'), 'caption'));
       }
       const definition = token ? t('Ethereum契約上の移転イベントと、その送受信に関わったアドレスです。別チェーンの活動は対象外です。',

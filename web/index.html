@@ -32,6 +32,7 @@
 <main class="world-main">
   <p id="load" role="status"></p>
   <section id="home">
+    <span id="home-details"></span>
     <div class="market-heading"><h1 data-ja="仮想通貨・暗号資産の価格一覧" data-en="Crypto prices in Japan">仮想通貨・暗号資産の価格一覧</h1>
       <div id="market-freshness"><div id="observed" hidden></div><p id="market-refresh-alert" hidden></p></div></div>
     <!-- market-observation-summary -->
@@ -45,7 +46,7 @@
     <div class="market-overview">
       <section class="market-news"><header class="market-section-heading"><h2 data-ja="暗号資産ニュース" data-en="Latest crypto news">暗号資産ニュース</h2><!-- news-report-link --><a href="#news" data-ja="ニュース一覧" data-en="All news">ニュース一覧</a><!-- /news-report-link --></header>
         <div id="today-news"></div></section>
-      <section class="market-list"><header class="market-section-heading"><h2 data-ja="仮想通貨の日本円参考価格一覧" data-en="Crypto indicative JPY prices">仮想通貨の日本円参考価格一覧</h2></header>
+      <section class="market-list"><header class="market-section-heading"><h2 data-ja="価格・時価総額" data-en="Prices and market caps">価格・時価総額</h2></header>
       <section id="market-breadth" aria-labelledby="breadth-title">
         <h3 id="breadth-title" data-ja="仮想通貨24時間値上がり・値下がりランキングと市場全体" data-en="Crypto 24-hour gainers, losers and market breadth">仮想通貨24時間値上がり・値下がりランキングと市場全体</h3>
         <div id="market-breadth-data"></div>
@@ -122,7 +123,7 @@
     <p id="news-status" class="caption" role="status" hidden></p>
     <div class="news-layout"><div id="news-list"></div><aside id="news-themes" tabindex="-1"></aside></div>
   </section>
-  <section id="about" aria-labelledby="about-heading" hidden class="world-article"><h2 id="about-heading" class="tab-heading" data-ja="出典・利用条件" data-en="Sources and terms">出典・利用条件</h2>
+  <section id="about" aria-labelledby="about-heading" hidden class="world-article"><p><a href="#home-details" data-ja="詳細な市場データ・分析資料" data-en="Detailed market data and research">詳細な市場データ・分析資料</a></p><h2 id="about-heading" class="tab-heading" data-ja="出典・利用条件" data-en="Sources and terms">出典・利用条件</h2>
     <section><h2 data-ja="出典" data-en="Sources"></h2><ul><li><a href="https://www.fsa.go.jp/policy/virtual_currency02/index.html">金融庁 / Japan FSA</a></li><li><a href="https://www.fsa.go.jp/rules/">PDL 1.0</a></li><li><a href="https://github.com/bitcoin-data/stale-blocks">bitcoin-data · CC0</a></li></ul><p data-ja="取得時刻と観測時刻を区別し、15分を超えた価格を古い観測として扱います。取引規模は直近約定価格と基軸通貨出来高の積です。" data-en="Retrieval and observation times are recorded separately. Quotes older than 15 minutes are stale. Approximate turnover is last price × base-asset volume."></p></section>
     <details id="data-coverage" class="motion-panel"><summary data-ja="データ取得率と欠測" data-en="Market data coverage and gaps"></summary><div id="data-coverage-body"></div></details>
     <p><a href="/market-brief.json" data-ja="引用・配信用データ（JSON）" data-en="Market briefing data (JSON)"></a></p>

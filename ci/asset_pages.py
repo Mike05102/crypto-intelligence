@@ -14,6 +14,7 @@ from ci.asset_compare import CARDS, comparison as purpose_comparison
 from ci.asset_price_reference import render as price_reference
 from ci.asset_data_status import status as asset_data_status
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
+from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
 
@@ -556,6 +557,19 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                        '<span id="asset-shared" role="status"></span></nav>')
             if market and (targeted_metadata:=asset_access_search_metadata(registry,symbol,title,language,has_moves=has_moves)):
                 search,description=targeted_metadata
+            if lesson := visual_use(symbol, language):
+                intro = lesson + intro
+                modified[path] = max(modified.get(path, ''), USE_REVIEWED)
+                has_reference = bool(market and reference)
+                search = (('リップル（XRP）とは？送金の仕組み・参考円価格' if has_reference else 'リップル（XRP）とは？送金の仕組み')
+                          if language == 'ja' else
+                          ('What is XRP? Bridge Payments and Indicative Price' if has_reference else 'What is XRP? Bridge Payments')) + ' | Crypto Intelligence'
+                description = ('XRPを使う送金の仕組みと、直接交換・中継の違いを図解。' if language == 'ja' else
+                               'See how XRP can bridge cross-currency payments with a visual worked example. ')
+                if has_reference:
+                    description += ('参考円価格も出典付きで掲載。' if language == 'ja' else 'Includes sourced indicative prices. ')
+                if access:
+                    description += ('国内取扱の公式資料も確認できます。' if language == 'ja' else 'See documented Japan spot access.')
             social_description = description
             ticker = (market or {}).get('latest_tickers', {}).get(symbol, {})
             if 'change_24h' in ticker and ticker['source_url'] == MARKET_TICKERS:

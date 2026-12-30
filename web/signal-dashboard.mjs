@@ -181,13 +181,12 @@ export function mountSignalDashboard(host, market, ui) {
     if (!rows.length) { target.append(unavailable()); return; }
     const message = t('回復条件を検出', 'Recovery detected');
     const ruleLevel = event.values.trigger;
-    target.append(node('p', t('検出前の下落 ', 'Prior drawdown ') + signed(event.values.drawdown), 'signal-keyline'));
+    const outcome = event.outcomes?.find(row => row.hours === 24);
+    target.append(node('p', t('検出前 ', 'Before detection ') + signed(event.values.drawdown) +
+      ' · ' + t('24時間後 ', '24h after ') + (outcome ? signed(outcome.change) : t('未確定', 'Pending')), 'signal-keyline'));
     plot(target, event.symbol + ' ' + t('日足終値', 'daily closes'), 'USD',
       rows, {references:[{value:ruleLevel}], detections:[{end:event.time, value:event.values.close, label:message}], value:v => '$' + formatNumber(v)});
     target.append(node('p', t('● 検出点　┄ 直前7日高値', '● Detection · ┄ Prior seven-day high'), 'caption'));
-    const outcome = event.outcomes?.find(row => row.hours === 24);
-    target.append(node('p', t('この検出の24時間結果 ', '24h result for this detection ') +
-      (outcome ? signed(outcome.change) : t('未確定', 'Pending')), 'caption'));
   }
 
   const recoveryCard = card(t('回復初動シグナル', 'Recovery signals'));
@@ -234,7 +233,7 @@ export function mountSignalDashboard(host, market, ui) {
           btc.samples.map(row => ({end:Date.parse(row.observed_at) / 1000, value:row.current_balance})));
         supporting.append(link('CryptoKeyhole · CC BY 4.0', market.sources[btc.source_url].attribution));
       }
-      target.append(node('p', t('残高増加には保管や移動も含まれます。', 'Balance increases can include custody and transfers.'), 'caption'));
+      supporting.append(node('p', t('残高増加には保管や移動も含まれます。', 'Balance increases can include custody and transfers.'), 'caption'));
     }
     if (id === 'CI-S02' && market.large_transfers) {
       const tape = market.large_transfers;
@@ -418,6 +417,19 @@ export function mountSignalDashboard(host, market, ui) {
     const heading = node('header', null, 'signal-heading');
     heading.append(node('h3', name(id)), node('span', currentState(id), 'asset-signal-status'));
     selected.replaceChildren(heading);
+    const result = sample(id);
+    if (result?.count) {
+      const summary = node('dl', null, 'signal-figures market-analysis-at-a-glance');
+      for (const [label, reading] of [
+        [t('検出24時間後の平均', 'Mean 24h after detection'), signed(result.mean)],
+        [t('検証件数', 'Historical samples'), formatNumber(result.count)],
+      ]) {
+        const metric = node('div');
+        metric.append(node('dt', label), node('dd', reading));
+        summary.append(metric);
+      }
+      selected.append(summary);
+    }
     const supporting = node('details', null, 'signal-evidence-method');
     selectedChart(selected, supporting, id);
     if (supporting.childElementCount) {
@@ -521,16 +533,22 @@ export function mountSignalDashboard(host, market, ui) {
       const periods = [[t('分割前','Earlier'),selected.early], [t('分割後','Later'),selected.late]];
       const rows = periods.flatMap(([period,group]) => [[t('該当','Matched'),group.matched],
         [t('比較','Comparison'),group.comparison]].map(([label,row]) => ({period,label,row,tail:row.tails[threshold.value][direction.value]})));
+      const stats = node('details', null, 'signal-evidence-method');
+      const wasOpen = results.querySelector('details')?.open ?? false;
+      stats.open = wasOpen;
+      stats.append(node('summary', t('検証の詳細・統計表', 'Detailed research statistics')),
+        node('p', selected.minimum_met ?
+          t('両期間の各群で10標本以上。集計は記述統計で、対象銘柄・市場環境の差が残ります。',
+            'All groups in both periods have at least ten observations. This is descriptive and remains subject to differences in assets and market conditions.') :
+          t('標本不足。両期間の各群で10標本が揃うまでは探索結果です。',
+            'Insufficient samples. The results remain exploratory until each group in both periods has ten observations.'), 'caption'));
       results.replaceChildren(node('p', selected.minimum_met ?
-        t('両期間の各群で10標本以上。集計は記述統計で、対象銘柄・市場環境の差が残ります。',
-          'All groups in both periods have at least ten observations. This is descriptive and remains subject to differences in assets and market conditions.') :
-        t('標本不足。両期間の各群で10標本が揃うまでは探索結果です。',
-          'Insufficient samples. The results remain exploratory until each group in both periods has ten observations.'), 'caption'));
+        t('過去の検証結果', 'Historical outcomes') : t('標本不足・参考結果', 'Exploratory · small sample'), 'signal-keyline'));
       if (!rows[0].tail.estimable) results.append(node('p', t('正の終値がある観測を使用するため、全損・価格のない廃止銘柄は評価不能です。',
         'Total loss and delistings without prices cannot be measured from this positive-close sample.'), 'caption'));
       else rankBars(results, rows.filter(({tail}) => tail.rate != null).map(({period,label,row,tail}) => ({label:period + ' · ' + label,
         value:tail.rate, text:pct(tail.rate), note:tail.hits + '/' + row.count})), {baseline:1});
-      results.append(table([t('期間と条件','Period and group'), 'N', t('該当率（95%区間）','Rate (95% interval)'),
+      stats.append(table([t('期間と条件','Period and group'), 'N', t('該当率（95%区間）','Rate (95% interval)'),
         t('平均','Mean'), t('中央値','Median'), t('上昇割合','Share up'), t('対BTC平均差','Mean versus BTC'),
         t('費用後平均','Mean after costs')], rows.map(({period,label,row,tail}) => [period + ' · ' + label,
           row.count, tail.rate == null ? '—' : pct(tail.rate) + ' (' + tail.wilson_95.map(pct).join('–') + ')',
@@ -539,13 +557,14 @@ export function mountSignalDashboard(host, market, ui) {
       const points = value => (value * 100).toFixed(2) + ' pp';
       const ratio = value => value == null ? '—' : value.toFixed(2) + '×';
       const interval = (range, display) => range.map(display).join(' – ');
-      results.append(node('p', t('該当群と比較群の差・比率。括弧は多重比較を補正した95%区間です。相関の記述です。',
+      stats.append(node('p', t('該当群と比較群の差・比率。括弧は多重比較を補正した95%区間です。相関の記述です。',
         'Difference and ratio for matched versus comparison groups. Parentheses show multiplicity-adjusted 95% intervals. Results describe associations.'), 'caption'),
         table([t('期間','Period'), t('絶対割合差','Absolute rate difference'), t('比率','Rate ratio')], periods.map(([period,group]) => {
           const result = group.contrasts[threshold.value][direction.value];
           return result ? [period, points(result.rate_difference) + ' (' + interval(result.difference_adjusted_interval, points) + ')',
             ratio(result.risk_ratio) + ' (' + interval(result.ratio_adjusted_interval, ratio) + ')'] : [period, '—', '—'];
         })));
+      results.append(stats);
     }
     pattern.addEventListener('change', showStudy);
     horizon.addEventListener('change', () => { setThresholds(); showStudy(); });

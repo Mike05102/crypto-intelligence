@@ -73,8 +73,15 @@ export function hourlyPostTickers(post, eligible, now = Date.now()) {
 export function renderGainers(ranked, loading, {node, $, t, link, date, names, makePortrait}) {
   const list = $('gainers-list');
   const note = $('gainers-note');
+  // Keep the last verified cards while mobile/remote requests are unavailable.
+  if (!ranked.length && list.querySelector('a[data-asset]')) {
+    const times = [...list.querySelectorAll('time')].map(el=>el.dateTime).filter(Boolean).sort();
+    if (times.length) note.textContent = t('保存観測 · ', 'Saved observation · ') + date(times.at(-1));
+    return false;
+  }
+  if (ranked.length) delete list.dataset.savedRank;
   const status = loading ? t('最新の24時間騰落率を確認中です。', 'Checking the latest 24-hour returns.') : ranked.length ?
-    t('国内現物・USD建て', 'Domestic spot access · USD returns') :
+    t('USD建て · ', 'USD returns · ') + date(ranked[0][1].time) :
     t('直近1時間に表示できる上昇銘柄はありません。', 'No eligible gainers with observations in the past hour.');
   if (note.textContent !== status) note.textContent = status;
   const signature = JSON.stringify(ranked.map(([symbol, quote]) => [symbol, Date.parse(quote.time), quote.change_24h]));

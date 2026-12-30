@@ -31,6 +31,7 @@ from ci.activity_price import report as activity_price_report
 from ci.return_windows import report as return_windows_report
 from ci.volatility_report import report as volatility_report
 from ci.seo_lastmod import merge_dates
+from ci.home_simple import render_saved_table, render_saved_gainers
 
 ORIGIN = re.compile(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev')
 PUBLISHER = re.compile(r'pub-[0-9]{16}')
@@ -689,7 +690,11 @@ def metadata(output, registry=None, *, market=None):
         if market:
             english = language == 'en'
             content = content.replace('<div id="market-table"></div>',
-                '<div id="market-table">' + saved_cap_ranking(market, language, slugs) + price_fallback(market, language, slugs) + '</div>')
+                '<div id="market-table">' + render_saved_table(market, language, slugs) + '</div>')
+            cards, rank_note = render_saved_gainers(output, market, language, slugs)
+            if cards:
+                content = content.replace('<div id="gainers-list"></div>', '<div id="gainers-list" data-saved-rank="true">'+cards+'</div>')
+                content = re.sub(r'(<p id="gainers-note"[^>]*>).*?(</p>)', lambda m: re.sub(r' data-(?:ja|en)="[^"]*"','',m[1])+rank_note+m[2], content, count=1)
             content = content.replace('<div id="market-breadth-data"></div>',
                 '<div id="market-breadth-data">' + render_breadth(market, language) + '</div>')
             content = content.replace('<!-- coinlore-comparison -->',coinlore_render(market,index,language))

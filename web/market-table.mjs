@@ -55,7 +55,7 @@ export function mountMarketTable(ui, readTickers) {
 
 
   const table = node('table');
-  const headings = [t('銘柄', 'Asset'), t('時価総額', 'Market cap'), t('参考価格 円', 'Price JPY'), t('24h騰落', '24h change')];
+  const headings = [t('銘柄', 'Asset'), t('時価総額 USD', 'Market cap USD'), t('参考円価格', 'Price JPY'), t('24h騰落', '24h change')];
   table.setAttribute('aria-label', t('市場一覧・時価総額降順', 'Market overview, ordered by market cap'));
   const header = table.createTHead().insertRow();
   for (const title of headings) {
@@ -160,7 +160,7 @@ export function mountMarketTable(ui, readTickers) {
         (access.warning?t('、停止・予定の告知あり',', suspension or cutoff notices'):''));
       name.append(evidence);
       row.append(name);
-      measure(row.insertCell(), cap && ((commonYen ? '¥' : '$') + capFormat.format(cap.amount_usd * (commonYen || 1))),
+      measure(row.insertCell(), cap && ('$' + capFormat.format(cap.amount_usd)),
         cap?.time, now - Date.parse(cap?.time) > 36 * 3600000, cap?.estimated);
       measure(row.insertCell(), quote && '¥' + quoteFormat.format(quote.value), quote?.time,
         now - Date.parse(quote?.time) > 3600000);

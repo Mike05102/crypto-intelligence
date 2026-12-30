@@ -20,7 +20,7 @@ async function screens(viewport, homeOnly = false) {
   const page = await newQaPage(browser,{viewport, isMobile:viewport.width < 1000, hasTouch:viewport.width < 1000},base);
   try {
     await page.goto(base + '#home');
-    await page.locator('#home-quote-grid article').first().waitFor();
+    await page.locator('#market-table table tbody tr').first().waitFor();
     await page.screenshot({path:join(directory, 'homepage.png'), fullPage:true});
     if (homeOnly) return;
     await page.goto(base + '#signals/XRP/chart');

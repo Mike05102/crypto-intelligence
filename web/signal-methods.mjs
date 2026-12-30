@@ -126,7 +126,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
         figures.append(metric);
       }
       const chart = node('div', null, 'signal-evidence-data');
-      item.append(figures);
+      item.append(figures, node('p', t('判定日 ', 'Checked ') + date(row.latest * 1000), 'caption'));
       if (id === 'CI-S08' && row.sources[0]) method.append(node('p', row.values.operator, 'caption'),
         link(t('取扱開始の公式発表', 'Official opening announcement'),
         row.values.notice_url ?? row.sources[0]));
@@ -175,7 +175,7 @@ export function assetSignalDetails(market, ui, symbol, ids) {
     }
     if (historical.length || forward) item.append(results);
     else if (row) item.append(node('p',
-      t('価格への影響は未検証', 'Price impact unverified'), 'caption'));
+      t('価格への影響は未検証', 'Price impact unverified'), 'signal-keyline'));
     if (historical.length || forward?.settled.length) method.append(node('p',
       t('指定の日足終値が揃い、銘柄内で期間が重ならない標本を集計。対BTCは同期間の差（ポイント）。',
         'Uses complete daily closes and non-overlapping windows within the asset. The BTC comparison is the difference for matched windows in percentage points.') +

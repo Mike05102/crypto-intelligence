@@ -41,6 +41,8 @@ let activeRoute;
 function route() {
   const fragment = location.hash.slice(1).split('/')[0];
   const active = routes.includes(fragment) ? fragment : 'home';
+  const detail = fragment !== '' && fragment !== 'home' && active === 'home';
+  $('home').classList.toggle('detail-mode', detail);
   for (const id of routes) $(id).hidden = id !== active;
   for (const anchor of $('navigation').children) {
     if (anchor.hash === '#' + active) anchor.setAttribute('aria-current', 'page');
