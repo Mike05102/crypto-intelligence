@@ -567,6 +567,12 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                               ('What is Ethereum? ETH Gas Fees and Indicative Price' if has_reference else 'What is Ethereum? ETH Gas Fees')) + ' | Crypto Intelligence'
                     description = ('ETHの使い道とガス代の仕組み、基本料金の焼却を図解。' if language == 'ja' else
                                    'Learn what ETH does, how gas fees work and why the base fee is burned. ')
+                elif symbol == 'SOL':
+                    search = (('ソラナ（SOL）の送金手数料はいくら？ 基本・優先料金と参考円価格' if has_reference else 'ソラナ（SOL）の送金手数料はいくら？ 基本・優先料金')
+                              if language == 'ja' else
+                              ('Solana (SOL) Transfer Fees: Base, Priority and Indicative JPY' if has_reference else 'Solana (SOL) Transfer Fees: Base and Priority')) + ' | Crypto Intelligence'
+                    description = ('SOL送金の基本手数料は1署名で0.000005 SOL。優先手数料の計算例とネットワーク料金・取引所出庫料金の違いを解説。' if language == 'ja' else
+                                   'One signature costs a base fee of 0.000005 SOL. Compare worked priority-fee examples and network versus exchange withdrawal charges. ')
                 else:
                     search = (('リップル（XRP）とは？送金の仕組み・参考円価格' if has_reference else 'リップル（XRP）とは？送金の仕組み')
                               if language == 'ja' else

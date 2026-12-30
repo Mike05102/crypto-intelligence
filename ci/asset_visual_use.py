@@ -3,6 +3,7 @@ from decimal import Decimal
 from datetime import datetime, timezone
 from math import isfinite
 from ci.briefing import href
+from ci.solana_fee import render as solana_lesson
 
 REVIEWED = '2026-12-30'
 XRP_PAYMENT = 'https://xrpl.org/docs/concepts/payment-types/cross-currency-payments'
@@ -23,6 +24,8 @@ def compare_paths(amount, direct_rate, xrp_rate, target_rate):
 
 
 def render(symbol, language, market=None):
+    if symbol == 'SOL':
+        return solana_lesson(language, market)
     if symbol == 'ETH':
         return eth_lesson(language, market)
     if symbol != 'XRP':

@@ -666,11 +666,12 @@ def verify(revision):
                     or 'noindex,nofollow' in landing or visual_use('XRP', 'en' if route.startswith('/en/') else 'ja') not in landing):
                 raise ValueError(f'Shared content or crawler metadata is missing on {route}')
     for base,language in (('/assets/','ja'),('/en/assets/','en')):
-        route=base+'eth/'
-        landing=get(route,revision).decode('utf-8')
-        if (visual_use('ETH',language,market) not in landing or
-                f'<link rel="canonical" href="{ORIGIN}{route}">' not in landing):
-            raise ValueError('ETH use lesson or same-day source observations differ on '+route)
+        for symbol in ('ETH','SOL'):
+            route=base+symbol.lower()+'/'
+            landing=get(route,revision).decode('utf-8')
+            if (visual_use(symbol,language,market) not in landing or
+                    f'<link rel="canonical" href="{ORIGIN}{route}">' not in landing):
+                raise ValueError(symbol+' use lesson or reference observations differ on '+route)
     for item in brief['rankings']['reference_turnover']:
         source = market['rolling_turnover'][item['symbol']]
         if (item['values']['baseline_usd'] != source['volume_median_usd_30d'] or
