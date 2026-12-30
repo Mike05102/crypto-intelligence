@@ -279,6 +279,17 @@
         "/assets/xrp/",
         "/en/assets/xrp/"
       ]
+    },
+    {
+      "date": "2026-12-30",
+      "source_commit": "1700a6c6b1fabed9c1206fe4e286642c0efcb6cc",
+      "reason": "Added a same-publication turnover ratio top-five table with comparable USD price changes and source-linked method, plus a reciprocal research-guide link in both languages.",
+      "paths": [
+        "/guides/crypto-volume-spike/",
+        "/en/guides/crypto-volume-spike/",
+        "/price-move-research/",
+        "/en/price-move-research/"
+      ]
     }
   ]
 }
