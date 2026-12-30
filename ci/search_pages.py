@@ -1054,9 +1054,15 @@ def planned_delisting_schedule(language):
 
 
 def year_end_withdrawal_schedule(language):
-    """A dated comparison of six official 2026–27 JPY service schedules (JST)."""
+    """A dated comparison of eight official 2026–27 JPY service schedules (JST)."""
     ja = language == 'ja'
     rows = [
+        ('BTCBOX', 'BTCBOX', 'https://blog.btcbox.jp/?p=18966',
+         '12月28日14:00が年内最終受付、12月29日〜1月3日は日本円出金休止',
+         'Last year-end request Dec 28, 14:00; JPY withdrawals paused Dec 29–Jan 3',
+         '締切を過ぎた出金は1月4日以降順次反映。暗号資産出庫は1月4〜5日に順次処理',
+         'Later JPY requests reflected from Jan 4; crypto withdrawals processed Jan 4–5',
+         '11月25日', 'Nov 25'),
         ('SBI VCトレード', 'SBI VC Trade', 'https://www.sbivc.co.jp/newsview/u4icihgqhg',
          '12月30日 07:00までに申請完了', 'Complete request by Dec 30, 07:00',
          '以降は1月4日から順次対応', 'Later requests handled from Jan 4',
@@ -1076,6 +1082,12 @@ def year_end_withdrawal_schedule(language):
          '12月31日〜1月3日は銀行により1月4日着金の場合あり。大口の1振込は1億円未満',
          'Dec 31–Jan 3 receipts may be delayed until Jan 4 depending on the receiving bank. Large withdrawals are limited to less than JPY100m per transfer during the holiday.',
          '12月18日', 'Dec 18'),
+        ('bitbank', 'bitbank', 'https://bitbank.cc/blog/articles/544215134',
+         '12月29日〜1月3日も日本円の出金手続きは通常営業',
+         'Normal JPY withdrawal service Dec 29–Jan 3',
+         '受取銀行の稼働状況次第で1月4日の着金。サポート窓口は12月29日〜1月3日休業',
+         'Receipt may be Jan 4 depending on the bank; customer support closed Dec 29–Jan 3',
+         '12月21日', 'Dec 21'),
         ('Zaif', 'Zaif', 'https://corp.zaif.jp/info/-new-year-schedule-2026-2027',
          '12月29日23:59までの申請は原則12月30日処理', 'Requests through Dec 29, 23:59 are generally processed Dec 30',
          '12月30日〜1月3日の申請は1月4日以降。前日までの申請も確認状況で年明けとなる場合あり',
@@ -1089,15 +1101,17 @@ def year_end_withdrawal_schedule(language):
          '12月18日', 'Dec 18'),
     ]
     heading = '仮想通貨取引所の年末年始の日本円出金比較（2026–2027）' if ja else 'Japan crypto exchanges: year-end JPY withdrawals (2026–2027)'
-    intro = ('取引ができても銀行口座に円が届くとは限りません。6社の公式発表を2026年12月27日に確認し、出金申請と処理・着金を区別して比較しました。時刻は日本時間です。'
-             if ja else 'Trading availability does not guarantee yen will reach a bank account. We checked six operators’ announcements on December 27, 2026, separating withdrawal requests from processing and bank receipt. All times are JST.')
+    intro = ('取引ができても銀行口座に円が届くとは限りません。8社の公式発表（6社は12月27日、BTCBOX・bitbankは12月31日確認）を比較。申請・処理・着金は別です。時刻は日本時間です。'
+             if ja else 'Trading availability does not guarantee yen will reach a bank account. Eight operator announcements (six reviewed Dec 27, BTCBOX and bitbank reviewed Dec 31, 2026). Requests, processing and bank receipt are distinct. All times are JST.')
+    holiday_answer = ('12月31日〜1月3日：GMOコインとbitbankは通常処理予定、ビットトレードは1,000万円未満で原則即時処理。BTCBOX・SBI VCトレード・Coincheck・bitFlyer・Zaifは年明け対応。受取銀行や審査、メンテナンスによる遅れは別に確認してください。'
+                      if ja else 'Dec 31–Jan 3: GMO Coin and bitbank plan normal processing; BitTrade generally processes requests below JPY10m immediately. BTCBOX, SBI VC Trade, Coincheck, bitFlyer and Zaif resume processing in January. Bank hours, checks and maintenance may delay receipt.')
     labels = ('取引所・発表日', '申請・営業日程', '処理・着金の注意') if ja else ('Exchange and announcement date', 'Request and operating schedule', 'Processing and receipt')
     cells = [(href(row[2], row[0] if ja else row[1]) + ' (' + row[7 if ja else 8] + ')',
               escape(row[3 if ja else 4]), escape(row[5 if ja else 6])) for row in rows]
     note = ('年内に必要な資金がある場合は、各社の最新案内と銀行の営業状況を確認し、境界時刻には余裕を持ってください。上表は銀行着金の保証ではなく、暗号資産そのものの送付日程とも異なります。'
             if ja else 'For funds needed before year-end, check the latest operator notice and receiving bank hours before the cutoff. These schedules do not guarantee bank receipt and do not cover crypto transfers.')
     return (f'<section id="year-end-withdrawals-2026"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
-            + table(labels, cells) + f'<p>{escape(note)}</p></section>')
+            + f'<p class="research-answer">{escape(holiday_answer)}</p>' + table(labels, cells) + f'<p>{escape(note)}</p></section>')
 
 
 def operator_identity_cell(operator, language):
@@ -1281,7 +1295,7 @@ def japan_listing_report(registry, slugs, language, observed_at=None):
              (href('#operator-notice-history', '過去の取引停止・終了発表' if ja else 'Historical service notices') + ' · ' if historical else '') +
              href('#planned-delisting-2027', '2027年の取扱廃止予定・送金締切' if ja else '2027 delisting and transfer deadlines') + ' · ' +
              (href('#planned-access-projection', '停止予定後に残る国内取扱資料' if ja else 'Hypothetical remaining spot evidence') + ' · ' if planned_access_projection(registry,observed_at,language) else '') +
-             href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金6社比較' if ja else '2026–27 year-end JPY withdrawals: six exchanges') + ' · ' +
+             href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金8社比較' if ja else '2026–27 year-end JPY withdrawals: eight exchanges') + ' · ' +
              href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#jpy-bank-withdrawal-fees', '日本円出金手数料4社比較' if ja else 'JPY withdrawal fees at four operators') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#official-spot-fees', '国内4社の現物手数料比較' if ja else 'Spot fees at four operators') + ' · ' +
@@ -1396,7 +1410,7 @@ def write_search_pages(output, origin, public, market, slugs):
             description = ('国内仮想通貨取引所の取扱銘柄数を1社・2社の重複を除いて比較。現物板取引・販売所別の根拠を確認し、BTC・ETH・XRPなど複数銘柄を業者別に検索。金融庁登録と一次資料つきCSVを公開。'
                            if ja else 'Compare which Japan exchanges document spot access for all your selected assets, or search by name, operator and mode. Check FSA corporate numbers and historical service notices; download the source-linked evidence CSV.')
             if market.get('built_at') and '2026-12-20' <= instant(market['built_at']).astimezone(JST).date().isoformat() <= '2027-01-04':
-                description += (' 2026–27年末年始の日本円出金6社比較。' if ja else ' Compare six year-end 2026–27 JPY withdrawal schedules.')
+                description += (' 2026–27年末年始の日本円出金8社比較。' if ja else ' Compare eight year-end 2026–27 JPY withdrawal schedules.')
             write_page(output, origin, public, language, JAPAN_LISTING_PAGES, title, description, 'Crypto Intelligence',
                        japan_listing_report(registry, slugs, language, market.get('built_at')), search=f'{title} | Crypto Intelligence',
                        guide_breadcrumb=False, breadcrumb_title='国内取扱銘柄' if ja else 'Japan listings',

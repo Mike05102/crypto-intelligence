@@ -1130,9 +1130,11 @@ try {
     assert(await page.locator('a[href="#planned-delisting-2027"]').count());
     assert(await delist.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     const holiday=page.locator('#year-end-withdrawals-2026');
-    assert.equal(await holiday.locator('tbody tr').count(),6);
+    assert.equal(await holiday.locator('tbody tr').count(),8);
     assert.equal(await holiday.locator('a[href="https://corp.zaif.jp/info/-new-year-schedule-2026-2027"]').count(),1);
     assert.equal(await holiday.locator('a[href*="support.bittrade.co.jp/hc/ja/articles/64655471932185"]').count(),1);
+    assert.equal(await holiday.locator('a[href="https://blog.btcbox.jp/?p=18966"]').count(),1);
+    assert.equal(await holiday.locator('a[href="https://bitbank.cc/blog/articles/544215134"]').count(),1);
     assert(await page.locator('a[href="#year-end-withdrawals-2026"]').count());
     assert(await holiday.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     const listingRows = page.locator('#listing-assets tbody tr');

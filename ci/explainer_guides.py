@@ -430,7 +430,7 @@ def jpy_withdrawal_comparison(language, listing_available=True):
              ("https://coincheck.com/ja/info/fee","Coincheck手数料","Coincheck fees"),
              ("https://faq.coincheck.com/answer/685d3eaab25950057fe11946/","Coincheck出金条件","Coincheck withdrawal terms")))
     sources = " · ".join(link(url, jp if ja else en) for url, jp, en in refs)
-    holiday = (f'<p>{link(local(language,"/japan-crypto-listings/#year-end-withdrawals-2026"),"2026–27年末年始の出金日程6社比較" if ja else "2026–27 year-end schedules at six venues")}</p>' if listing_available else "")
+    holiday = (f'<p>{link(local(language,"/japan-crypto-listings/#year-end-withdrawals-2026"),"2026–27年末年始の出金日程8社比較" if ja else "2026–27 year-end schedules at eight venues")}</p>' if listing_available else "")
     return (f'<section id="jpy-bank-withdrawal-fees"><h2>{heading}</h2><p>{summary}</p>'
             + table(("業者・条件" if ja else "Venue / condition", "¥10,000", "¥100,000"),rows,
                     "公表手数料と申請額に対する割合" if ja else "Published fee and share of the requested amount")
