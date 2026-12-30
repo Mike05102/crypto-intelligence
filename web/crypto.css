@@ -681,7 +681,14 @@
 
 /* The default homepage is a market screen, not an article.
    Detailed data remain visible on the opt-in #home-details view. */
-#home:not(.detail-mode):not(:has(#home-details:target)) :is(#market-freshness,#market-observation-summary,#home-shortcuts,.market-news,#market-breadth,#market-access-note,#market-period-returns,#market-reading-resources,#coinlore-comparison,#home-quotes,#research-links,#market-basics,#market-order-controls,#market-search-controls,.market-access-link,.market-stale,.gainer-name,#market-gainers > p:last-child) { display:none; }
+/* Allowlist the visible sections at every home layout level; newly added
+   research panels belong only in the opt-in detail view. */
+#home:not(.detail-mode):not(:has(#home-details:target)) > :not(.market-heading,#market-gainers,.market-overview),
+#home:not(.detail-mode):not(:has(#home-details:target)) .market-heading > :not(h1),
+#home:not(.detail-mode):not(:has(#home-details:target)) .market-overview > :not(.market-list),
+#home:not(.detail-mode):not(:has(#home-details:target)) .market-list > :not(.market-section-heading,#market-table,#market-expand),
+#home:not(.detail-mode):not(:has(#home-details:target)) #market-gainers > :not(.market-section-heading,#gainers-list,#gainers-note),
+#home:not(.detail-mode):not(:has(#home-details:target)) :is(.market-access-link,.market-stale,.gainer-name,#market-table tbody time,#gainers-list time) { display:none !important; }
 #home:not(.detail-mode):not(:has(#home-details:target)) .market-overview { display:block; border:0; }
 #home:not(.detail-mode):not(:has(#home-details:target)) .market-list { padding:.35rem 0 0; border:0; }
 #home:not(.detail-mode):not(:has(#home-details:target)) .market-heading { padding:.2rem 0; border:0; }

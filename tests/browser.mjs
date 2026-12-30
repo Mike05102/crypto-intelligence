@@ -75,6 +75,19 @@ async function verifyFirstScreenPulse(page,viewport){
   assert(await home.locator('#gainers-list').isVisible());
   assert(await home.locator('#market-table table').isVisible());
   assert.equal(await home.locator('#market-table table').count(),1);
+  // The complete screen, including BELOW the price table, must have exactly
+  // one visible table and no explanatory/research panels even after expansion.
+  assert.equal(await home.locator('table:visible').count(),1);
+  for (const selector of [
+    '#market-close-extremes','#drawdown-case-home','#market-period-returns',
+    '.home-disclosure','.market-reading-resources','#market-reading-resources',
+    '#market-access-note','#coinlore-comparison','#market-basics'
+  ]) assert.equal(await home.locator(selector+':visible').count(),0,selector);
+  const visibleChildren=await home.locator('.market-list > :visible').evaluateAll(nodes=>
+    nodes.map(n=>n.id||n.className));
+  assert(visibleChildren.every(id=>['market-section-heading','market-table','market-expand'].includes(id)),
+    'unexpected market-list child: '+visibleChildren.join(','));
+  assert.equal(await home.locator('#market-table tbody time:visible').count(),0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 }
 
@@ -252,6 +265,13 @@ try {
       await verifyFirstScreenPulse(page,viewport);
     }
 
+    const compactExpand=page.locator('#market-expand');
+    if(await compactExpand.isVisible()){
+      await compactExpand.click();
+      await verifyFirstScreenPulse(page,viewport);
+      await compactExpand.click();
+      await verifyFirstScreenPulse(page,viewport);
+    }
     await openMarketDetail(page);
     const hub = page.locator('#research-links');
     assert.deepEqual(await hub.locator('[data-research-path]').evaluateAll(rows=>rows.map(row=>row.dataset.researchPath)),
