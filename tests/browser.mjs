@@ -268,9 +268,14 @@ try {
 
     const compactExpand=page.locator('#market-expand');
     if(await compactExpand.isVisible()){
+      // Assert the button state and wait for each actual table transition,
+      // rather than treating two taps as proof that the responsive table collapsed.
+      assert.equal(await compactExpand.getAttribute('aria-expanded'),'false');
       await compactExpand.click();
+      await page.waitForFunction(()=>document.querySelector('#market-expand')?.getAttribute('aria-expanded')==='true'&&document.querySelectorAll('#market-table tbody tr').length>10);
       await verifyFirstScreenPulse(page,viewport);
       await compactExpand.click();
+      await page.waitForFunction(()=>document.querySelector('#market-expand')?.getAttribute('aria-expanded')==='false'&&document.querySelectorAll('#market-table tbody tr').length<=10);
       await verifyFirstScreenPulse(page,viewport);
     }
     await openMarketDetail(page);
@@ -510,6 +515,11 @@ try {
     assert.equal(new Set(feeds.map(feed => feed.source)).size, feeds.length);
     assert.equal(await page.locator('#map, .market-map').count(), 0);
     const marketTable = page.locator('#market-table');
+    const expandForDetail=page.locator('#market-expand');
+    if(await expandForDetail.getAttribute('aria-expanded')==='true'){
+      await expandForDetail.click();
+      await page.waitForFunction(()=>document.querySelector('#market-expand')?.getAttribute('aria-expanded')==='false'&&document.querySelectorAll('#market-table tbody tr').length<=10);
+    }
     assert.equal(await marketTable.locator('tbody tr').count(), Math.min(10, market.data_coverage.candidates));
     const caps = await marketTable.locator('tbody tr').evaluateAll(rows => rows.map(row => Number(row.dataset.capUsd ?? 0)));
     assert(caps.every((cap,i) => i === 0 || cap <= caps[i-1]));
