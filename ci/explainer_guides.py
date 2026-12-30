@@ -255,9 +255,9 @@ def crypto_transfer_fee_comparison(language):
     flyer='https://bitflyer.com/ja-jp/s/commission'
     sbi='https://www.sbivc.co.jp/services/service-overview'
     check='https://coincheck.com/ja/info/fee'
-    title='仮想通貨の送金手数料・最小送付数量を比較：BTC・ETH・XRP' if ja else 'Japan crypto withdrawal fees and minimum transfers: BTC, ETH and XRP'
-    desc=('国内3社の個人口座の外部送付について2026年12月27日に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
-          'Official terms for external crypto transfers from individual accounts at three Japan operators, reviewed December 27, 2026. Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
+    title='仮想通貨の送金手数料・最小送付数量を比較：BTC・ETH・XRP・BCH・LTC' if ja else 'Japan crypto withdrawal fees and minimum transfers: BTC, ETH, XRP, BCH and LTC'
+    desc=('国内3社の個人口座の外部送付について2026年12月27日（BCH・LTCは31日）に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
+          'Official terms for external crypto transfers from individual accounts at three Japan operators, reviewed December 27, 2026 (BCH/LTC December 31). Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
     headers=('取引所','BTC','ETH','XRP') if ja else ('Operator','BTC','ETH','XRP')
     free='無料' if ja else 'Free';minimum='最小' if ja else 'min.'
     rows=[
@@ -265,6 +265,17 @@ def crypto_transfer_fee_comparison(language):
         ('bitFlyer',f'0.0004 BTC / {minimum} 0.001 BTC',f'0.005 ETH / {minimum} 0.001 ETH',f'{free} / {minimum} 20 XRP'),
         ('SBI VCトレード' if ja else 'SBI VC Trade',f'{free} / {minimum} 0.00000547 BTC',f'{free} / {minimum} 0.000000000000000001 ETH',f'{free} / {minimum} 10 XRP'),
     ]
+    additional_headers=('取引所','BCH','LTC') if ja else ('Operator','BCH','LTC')
+    additional_rows=[
+        ('GMOコイン' if ja else 'GMO Coin',f'{free} / {minimum} 0.02 BCH',f'{free} / {minimum} 0.1 LTC'),
+        ('bitFlyer',f'0.0002 BCH / {minimum} 0.001 BCH',f'0.001 LTC / {minimum} 0.001 LTC'),
+        ('SBI VCトレード' if ja else 'SBI VC Trade',f'{free} / {minimum} 0.00000547 BCH',f'{free} / {minimum} 0.0000547 LTC'),
+    ]
+    additional_caption='ビットコインキャッシュ・ライトコイン：送付手数料／通常の最小数量' if ja else 'Bitcoin Cash and Litecoin: published withdrawal fee / ordinary minimum'
+    additional_note=('bitFlyerで0.001 BCH／0.001 LTCの送付を希望する例では、手数料の希望数量比は20%／100%。GMOの残高全量送付の例外でも外部送付は0.00000546 BCH・0.0000546 LTCを超える必要があります。'
+                     if ja else 'For a desired transfer of 0.001 BCH or 0.001 LTC at bitFlyer, the fee-to-desired-quantity ratio is 20% or 100%, respectively. Even the GMO whole-balance minimum exception requires external transfers above 0.00000546 BCH and 0.0000546 LTC.')
+    network_note=('取引所の公表送付手数料とブロックチェーン上の実測平均手数料は別です。' if ja else 'Published exchange withdrawal fees are distinct from observed blockchain network averages.')
+    network_link=link('#network-fee-observations','ネットワーク平均手数料の実測比較' if ja else 'Compare observed network fees')
     caption='各回の外部送付：公表手数料／通常の最小数量' if ja else 'Per external transfer: published fee / ordinary minimum amount'
     constraints = ('GMOコインは会員ページ・アプリの料金。API送付は1回220円相当を別途徴収し、残高全量の外部送付には通常最小数量の例外があります（BTCはネットワーク下限あり）。新規宛先は審査完了後24時間の制限があります。'
                    'bitFlyerのBTCは優先確認用追加手数料の設定があり得ます。SBIのETHはEthereumメインネットのみでL2・サイドチェーン非対応です。'
@@ -277,7 +288,7 @@ def crypto_transfer_fee_comparison(language):
     warning=('送付可否は本人確認、宛先審査、停止・利用制限、受取側の最低額やネットワーク、XRPの宛先タグ等に依存します。公表条件を比較したもので、送付・取引や銘柄選択を勧めるものではありません。実行前は各社の最新案内と受取先の条件を照合してください。' if ja else
              'Availability depends on identity/destination checks, suspensions, receiver minimums, network compatibility and XRP destination tags. This compares published terms, not a recommendation to transfer, trade or choose a token. Verify current operator and receiver requirements first.')
     sources=' · '.join(link(url,label) for url,label in ((gmo,'GMOコイン 公式入出金' if ja else 'GMO official transfer terms'),(flyer,'bitFlyer 公式手数料' if ja else 'bitFlyer official fees'),(sbi,'SBI VC 公式サービス概要' if ja else 'SBI VC official service terms'),(check,'Coincheck 公式手数料' if ja else 'Coincheck official fees')))
-    return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,warning))+f'<p>{sources}</p></section>'
+    return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+table(additional_headers,additional_rows,additional_caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,additional_note,warning))+f'<p>{escape(network_note)} {network_link}</p><p>{sources}</p></section>'
 
 
 
