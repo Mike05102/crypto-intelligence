@@ -418,6 +418,11 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             intro = ''
             body = ''.join(f'<section><h2>{heading}</h2><p>{escape(text)}</p></section>'
                            for heading, text in zip(sections, guide[language]))
+            if symbol == 'XRP':
+                tag_href = base + 'guides/japan-crypto-spot-check/#xrp-destination-tag'
+                tag_label = ('XRP宛先タグを忘れた・間違えた場合：国内4社の公式案内比較' if language == 'ja'
+                             else 'Missing or incorrect XRP destination tags: four Japanese operator policies')
+                body = f'<p class="research-answer" id="xrp-destination-tag-link">{href(tag_href,tag_label)}</p>' + body
             if market:
                 details, day = candidate_snapshot(market, symbol, language, (news or {}).get(symbol, []))
                 if details:

@@ -45,9 +45,12 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('bitflyer.com/ja-jp/s/commission', source)
                         self.assertIn('id="official-spot-fees"', source)
                         self.assertIn('仮想通貨の手数料比較' if lang=='ja' else 'Japan Crypto Trading Fees',source)
-                        for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence','#transfer-availability'):
+                        for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence','#transfer-availability','#xrp-destination-tag'):
                             self.assertIn(anchor,page.links)
                         self.assertIn('id="transfer-availability"', source)
+                        self.assertIn('id="xrp-destination-tag"', source)
+                        for source_url in ('support.coin.z.com/hc/ja/articles/115012950248', 'bitflyer.com/ja-jp/faq/5-7', 'sbivc.co.jp/faqs/content/k90-e805d7c6', 'faq.coincheck.com/answer/685bcc1ed6e3ed45acbe6324', 'xrpl.org/docs/concepts/transactions/source-and-destination-tags'):
+                            self.assertIn(source_url, source)
                         for term in ('bitflyer.com/ja-jp/faq/send_bitcoin', 'sbivc.co.jp/services/transfer', '685d3eaa9a7733bf8d59dee0', '696f0722ac700fe5e2dcc5b3', '2026年12月30日' if lang=='ja' else 'December 30, 2026'):
                             self.assertIn(term, source)
                         self.assertIn('分類AではBTC・ETHは送付対象、XRP・SOLは対象外' if lang=='ja' else 'BTC and ETH are listed for destination group A, but XRP and SOL are not',source)
@@ -63,6 +66,18 @@ class ExplainerGuideTests(unittest.TestCase):
                         self.assertIn('0.10%', source)
                         self.assertIn('10–150', source)
                         self.assertIn('2026年12月27日' if lang == 'ja' else 'December 27, 2026', source)
+
+    def test_xrp_currency_page_points_to_destination_tag_comparison(self):
+        from ci.asset_pages import write_pages
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            registry = {'operators': [{'id': 'example', 'name': 'Example', 'assets': {'XRP': 'XRP'}}]}
+            write_pages(root, ORIGIN, True, registry)
+            for lang, prefix in (('ja', '/'), ('en', '/en/')):
+                path = root / (prefix + 'assets/xrp/index.html').lstrip('/')
+                rendered = path.read_text()
+                self.assertIn(prefix + 'guides/japan-crypto-spot-check/#xrp-destination-tag', Page(rendered).links)
+                self.assertIn('id="xrp-destination-tag-link"', rendered)
 
     def test_observed_fx_example_requires_aligned_exact_days_and_reconciled_values(self):
         def row(day, dollars, rate, fx_day=None):

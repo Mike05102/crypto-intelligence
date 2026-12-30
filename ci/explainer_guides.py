@@ -309,6 +309,29 @@ def transfer_availability_check(language):
     return f'<section id="transfer-availability"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' + table(headers, [(p,c) for p,c,_ in examples], '送付制限・確認時間の例' if ja else 'Examples of transfer eligibility and review delays') + f'<p>{escape(check)}</p><p>{escape(finish)}</p><p>{sources}</p></section>'
 
 
+
+def xrp_destination_tag_check(language):
+    """Separate validated ledger settlement from credit to an exchange customer."""
+    ja = language == 'ja'
+    title = 'XRP宛先タグとは？ 忘れた・間違えた場合の国内4社比較' if ja else 'XRP destination tags: missing or incorrect tags at four Japanese exchanges'
+    intro = ('XRP Ledgerでは取引所が1つのアドレスを複数顧客で共有する場合があります。宛先タグ（Destination Tag）は取引所内の入金先を識別する番号です。タグを要求する設定のアドレスでは、タグなしの送付自体が台帳で拒否されます。一方、指定したタグの内容が正しい顧客を示すかは取引所側の処理であり、台帳で承認されたことだけでは残高への反映を保証しません。'
+             if ja else 'XRP Ledger exchanges may use one address for multiple customers. A destination tag identifies which customer should be credited. An address configured to require a tag rejects an untagged payment on the ledger. The receiver’s own accounting determines whether a supplied tag corresponds to the correct customer; ledger validation alone does not establish exchange credit.')
+    venues = (
+        ('GMOコイン' if ja else 'GMO Coin', 'タグなし・誤ったタグでは預入の確認ができないと案内。' if ja else 'Its deposit guidance states it cannot confirm deposits with a missing or incorrect tag.', 'https://support.coin.z.com/hc/ja/articles/115012950248'),
+        ('bitFlyer', 'タグの省略は口座に反映されないと案内。誤ったタグでも反映されない。' if ja else 'Its FAQ says a missing tag will not be credited; the deposit FAQ also warns about an incorrect tag.', 'https://bitflyer.com/ja-jp/faq/5-7'),
+        ('SBI VCトレード' if ja else 'SBI VC Trade', '入庫先のアドレスと宛先タグを指定。アドレス・タグの誤りは対応不可と案内。' if ja else 'Specify the deposit address and destination tag; its FAQ states it cannot handle incorrect addresses or tags.', 'https://www.sbivc.co.jp/faqs/content/k90-e805d7c6'),
+        ('Coincheck', 'タグの未入力・誤入力では残高反映や返還ができないと明示。' if ja else 'Its receiving guidance explicitly states that credit or return is not possible for an omitted or incorrect tag.', 'https://faq.coincheck.com/answer/685bcc1ed6e3ed45acbe6324'),
+    )
+    steps = ('まだ送付していない場合は、受取先の公式入金画面に表示されたアドレス・タグ・ネットワークを確認し、不明なら操作を止める。送付済みの場合は送付元履歴の状態とTxIDを保存し、送付元・受取先の正規窓口へ状況を確認してください。重複送付や、資金を取り戻すと称する第三者への追加送金は行わない。回収可能性を保証するものではありません。'
+             if ja else 'Before sending, compare the address, tag and network shown by the receiver’s official deposit screen; stop if unclear. For an already-submitted payment, retain the sender’s transaction status and transaction ID and consult the official support channels of both operators. Do not make a duplicate transfer or pay a third party claiming to recover the funds. Recovery is not guaranteed.')
+    note = ('2026年12月30日に4社の公式案内を確認。受取側の案内の比較であり、入金の推奨・送付処理の代行ではありません。' if ja else 'Official receiver guidance reviewed December 30, 2026. This compares published deposit rules rather than recommending a transfer.')
+    headers = ('受取側の取引所','公式案内で確認できる扱い') if ja else ('Receiving operator','What its official guidance states')
+    sources = ' · '.join([link('https://xrpl.org/docs/concepts/transactions/source-and-destination-tags','XRP Ledger 公式技術資料' if ja else 'XRP Ledger technical documentation')] +
+                        [link(u, name + (' 公式FAQ' if ja else ' official FAQ')) for name, _, u in venues])
+    return f'<section id="xrp-destination-tag"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' + table(headers, [(name, summary) for name, summary, _ in venues], 'XRPの受取側の扱い' if ja else 'Receiver-side destination tag rules') + f'<p>{escape(steps)}</p><p>{escape(note)}</p><p>{sources}</p></section>'
+
+
+
 MINIMUM_SPOT_QUANTITIES = (
     ("GMOコイン", "GMO Coin", ("0.00001", "0.001", "1")),
     ("SBI VCトレード", "SBI VC Trade", ("0.00000001", "0.00001", "1")),
@@ -502,7 +525,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -685,7 +708,8 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 jumps=(( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
                        ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
-                       ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'))
+                       ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
+                       ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))
                 body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+body
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
