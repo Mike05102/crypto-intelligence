@@ -14,9 +14,9 @@ QUANTITIES = {
     'DOGE': ('1','10','100'),
 }
 
-def observation(market, symbol):
+def observation(market, symbol, *, allow_generic=False):
     """Require a matched original USD observation and reconciled saved ECB conversion."""
-    if not market or symbol not in QUANTITIES:
+    if not market or (symbol not in QUANTITIES and not allow_generic):
         return None
     try:
         usd = market['indicative_usd'][symbol]

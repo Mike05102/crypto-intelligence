@@ -19,6 +19,7 @@ from ci.seo_lastmod import verify_dates
 from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_count,
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
+from ci.network_fee_compare import render as network_fee_observations
 from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
@@ -441,6 +442,8 @@ def verify(revision):
             if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
                 raise ValueError(f'Volume direction guide example mismatch on {route}')
         if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]:
+            if network_fee_observations(market,language) not in page:
+                raise AssertionError('network fee observations differ from published market')
             if jpy_price_sources(market,language) not in page:
                 raise ValueError(f'Official domestic price links or same-FX comparison differ on {route}')
             values = observed_minimum_order_values(language, market)

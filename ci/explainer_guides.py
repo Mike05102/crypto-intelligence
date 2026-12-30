@@ -4,6 +4,7 @@ from decimal import Decimal
 from ci.asset_price_reference import observation as reference_price_observation
 from ci.volume_direction_example import guide_reference as volume_direction_reference
 from ci.jpy_price_check import render as jpy_price_sources
+from ci.network_fee_compare import render as network_fee_observations
 from html import escape
 from math import isclose, isfinite
 
@@ -710,11 +711,12 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
                        ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
+                       ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
                        ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))
-                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body
-                description += (' 国内円価格の公式確認先と参考円価格一覧も掲載。' if language=='ja' else
-                                ' Find the official domestic price sources and indicative JPY comparison.')
+                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
+                description += (' 国内円価格の公式確認先と参考円価格、実測ネットワーク手数料も掲載。' if language=='ja' else
+                                ' Find official domestic price sources, indicative JPY prices and observed network fees.')
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
