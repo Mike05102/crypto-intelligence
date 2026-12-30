@@ -37,8 +37,8 @@ DESCRIPTIONS = (
      'A fivefold volume spike can mean different things. Match the pair and window, compare the close, then check another spot market and the next complete bar.'),
     ('最良の買値・売値と、注文が何円で約定するかは別です。架空の板で平均約定価格とスプレッドを計算し、出来高と板の厚さを見分けます。',
      'The best quote may cover only part of your order. Work through a sample book to separate spread, depth, weighted average execution and past trading volume.'),
-    ('国内4社の現物手数料と送付・円出金条件を公式資料で比較。JVCEAの過去のスプレッド調査と、同じ数量の買値・売値・手数料から往復コストを計算するツール。現在の提示価格ではありません。',
-     'Compare four Japanese operators’ published spot fees, funding and transfer terms, historical JVCEA spread evidence and a same-quantity round-trip cost calculator. Not live quotes.'),
+    ('国内4社の現物手数料と送付・円出金条件を公式資料で比較。BTC・ETH・XRP・SOLなど8銘柄は希望数量の送付手数料を計算可能。JVCEAの過去のスプレッド調査と、同じ数量の買値・売値・手数料から往復コストを計算するツール。現在の提示価格ではありません。',
+     'Compare four Japanese operators’ published spot fees, funding and transfer terms, an eight-asset crypto withdrawal cost calculator, historical JVCEA spread evidence and a same-quantity round-trip cost calculator. Not live quotes.'),
 )
 LABELS = (
     ('出来高急増を読む', 'Read a volume spike'),
@@ -258,9 +258,9 @@ def crypto_transfer_fee_comparison(language):
     flyer='https://bitflyer.com/ja-jp/s/commission'
     sbi='https://www.sbivc.co.jp/services/service-overview'
     check='https://coincheck.com/ja/info/fee'
-    title='仮想通貨の送金手数料・最小送付数量を比較：BTC・ETH・XRP・BCH・LTC' if ja else 'Japan crypto withdrawal fees and minimum transfers: BTC, ETH, XRP, BCH and LTC'
-    desc=('国内3社の個人口座の外部送付について2026年12月27日（BCH・LTCは31日）に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
-          'Official terms for external crypto transfers from individual accounts at three Japan operators, reviewed December 27, 2026 (BCH/LTC December 31). Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
+    title='仮想通貨の送金手数料・最小送付数量を比較：BTC・ETH・XRP・BCH・LTC・SOL・DOT・LINK' if ja else 'Japan crypto withdrawal fees and minimum transfers: BTC, ETH, XRP, BCH, LTC, SOL, DOT and LINK'
+    desc=('国内3社・8銘柄の個人口座の外部送付について2026年12月31日に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
+          'Official terms for external transfers of eight assets from individual accounts at three Japan operators, reviewed December 31, 2026. Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
     headers=('取引所','BTC','ETH','XRP') if ja else ('Operator','BTC','ETH','XRP')
     rows=terms_rows(language,('BTC','ETH','XRP'))
     additional_headers=('取引所','BCH','LTC') if ja else ('Operator','BCH','LTC')
@@ -268,6 +268,11 @@ def crypto_transfer_fee_comparison(language):
     additional_caption='ビットコインキャッシュ・ライトコイン：送付手数料／通常の最小数量' if ja else 'Bitcoin Cash and Litecoin: published withdrawal fee / ordinary minimum'
     additional_note=('bitFlyerで0.001 BCH／0.001 LTCの送付を希望する例では、手数料の希望数量比は20%／100%。GMOの残高全量送付の例外でも外部送付は0.00000546 BCH・0.0000546 LTCを超える必要があります。'
                      if ja else 'For a desired transfer of 0.001 BCH or 0.001 LTC at bitFlyer, the fee-to-desired-quantity ratio is 20% or 100%, respectively. Even the GMO whole-balance minimum exception requires external transfers above 0.00000546 BCH and 0.0000546 LTC.')
+    alt_headers=('取引所','SOL','DOT','LINK') if ja else ('Operator','SOL','DOT','LINK')
+    alt_rows=terms_rows(language,('SOL','DOT','LINK'))
+    alt_caption='ソラナ・ポルカドット・チェーンリンク：送付手数料／通常の最小数量' if ja else 'Solana, Polkadot and Chainlink: fee / ordinary minimum'
+    alt_note=('0.01 SOLの例は3社とも手数料無料ですが、通常の最低数量はGMOが0.1 SOL、bitFlyerが0.002 SOL、SBIが0.000000001 SOL。GMOの全残高外部送付でもSOLは0.001 SOL、DOTは0.01 DOTが下限です。'
+              if ja else 'For a planned 0.01 SOL, all three publish zero fees, but GMO’s ordinary minimum is 0.1 SOL, bitFlyer’s 0.002 SOL and SBI’s 0.000000001 SOL. Even whole-balance external withdrawals at GMO require at least 0.001 SOL or 0.01 DOT.')
     network_note=('取引所の公表送付手数料とブロックチェーン上の実測平均手数料は別です。' if ja else 'Published exchange withdrawal fees are distinct from observed blockchain network averages.')
     network_link=link('#network-fee-observations','ネットワーク平均手数料の実測比較' if ja else 'Compare observed network fees')
     caption='各回の外部送付：公表手数料／通常の最小数量' if ja else 'Per external transfer: published fee / ordinary minimum amount'
@@ -282,7 +287,9 @@ def crypto_transfer_fee_comparison(language):
     warning=('送付可否は本人確認、宛先審査、停止・利用制限、受取側の最低額やネットワーク、XRPの宛先タグ等に依存します。公表条件を比較したもので、送付・取引や銘柄選択を勧めるものではありません。実行前は各社の最新案内と受取先の条件を照合してください。' if ja else
              'Availability depends on identity/destination checks, suspensions, receiver minimums, network compatibility and XRP destination tags. This compares published terms, not a recommendation to transfer, trade or choose a token. Verify current operator and receiver requirements first.')
     sources=' · '.join(link(url,label) for url,label in ((gmo,'GMOコイン 公式入出金' if ja else 'GMO official transfer terms'),(flyer,'bitFlyer 公式手数料' if ja else 'bitFlyer official fees'),(sbi,'SBI VC 公式サービス概要' if ja else 'SBI VC official service terms'),(check,'Coincheck 公式手数料' if ja else 'Coincheck official fees')))
-    return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+table(additional_headers,additional_rows,additional_caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,additional_note,warning))+f'<p>{escape(network_note)} {network_link}</p><p>{sources}</p></section>'
+    closure=link('https://www.bitpoint.co.jp/news/info/info-2026111901/','BITPOINTサービス終了の公式通知' if ja else 'Official BITPOINT closure notice')
+    retired=('BITPOINTは2026年12月23日13時にサービスが終了したため、現在の比較には含めません。' if ja else 'BITPOINT ended its service at 13:00 JST on December 23, 2026; it is excluded from the current comparison.')
+    return f'<section id="crypto-transfer-fees"><h2>{escape(title)}</h2><p>{escape(desc)}</p>'+table(headers,rows,caption)+table(additional_headers,additional_rows,additional_caption)+table(alt_headers,alt_rows,alt_caption)+''.join(f'<p>{escape(x)}</p>' for x in (constraints,variable,example,additional_note,alt_note,warning))+f'<p>{escape(network_note)} {network_link}</p><p>{escape(retired)} {closure}</p><p>{sources}</p></section>'
 
 
 

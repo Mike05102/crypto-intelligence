@@ -9,14 +9,13 @@ from datetime import datetime,timedelta
 from ci.asset_price_reference import observation
 from ci.briefing import timestamp
 from ci.sources import ECB_FX,SPECTRUM_LIVE
-from decimal import Decimal
-ASSETS=('BTC','ETH','XRP','BCH','LTC')
+ASSETS=('BTC','ETH','XRP','BCH','LTC','SOL','DOT','LINK')
 OPERATORS=(
- ('GMOコイン','GMO Coin',(('0','0.02'),('0','0.1'),('0','50'),('0','0.02'),('0','0.1'))),
- ('bitFlyer','bitFlyer',(('0.0004','0.001'),('0.005','0.001'),('0','20'),('0.0002','0.001'),('0.001','0.001'))),
- ('SBI VCトレード','SBI VC Trade',(('0','0.00000547'),('0','0.000000000000000001'),('0','10'),('0','0.00000547'),('0','0.0000547'))),
+ ('GMOコイン','GMO Coin',(('0','0.02'),('0','0.1'),('0','50'),('0','0.02'),('0','0.1'),('0','0.1'),('0','0.01'),('0','1'))),
+ ('bitFlyer','bitFlyer',(('0.0004','0.001'),('0.005','0.001'),('0','20'),('0.0002','0.001'),('0.001','0.001'),('0','0.002'),('0.1','1'),('1','1'))),
+ ('SBI VCトレード','SBI VC Trade',(('0','0.00000547'),('0','0.000000000000000001'),('0','10'),('0','0.00000547'),('0','0.0000547'),('0','0.000000001'),('0','0.01'),('0','0.000000000000000001'))),
 )
-DEFAULTS={'BTC':'0.001','ETH':'0.01','XRP':'50','BCH':'0.001','LTC':'0.01'}
+DEFAULTS={'BTC':'0.001','ETH':'0.01','XRP':'50','BCH':'0.001','LTC':'0.01','SOL':'0.01','DOT':'1','LINK':'1'}
 
 def terms_rows(language, assets):
     ja=language=='ja';free='無料' if ja else 'Free';minimum='最小' if ja else 'min.'

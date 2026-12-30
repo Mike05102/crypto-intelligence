@@ -9,6 +9,10 @@ class TransferCost(unittest.TestCase):
         data=calculator_data({},'ja')
         self.assertEqual(data['BTC']['terms'][1],{'name':'bitFlyer','fee':'0.0004','minimum':'0.001'})
         self.assertEqual(data['LTC']['terms'][1]['fee'],'0.001')
+        self.assertEqual(len(data),8)
+        self.assertEqual(data['SOL']['terms'][1]['minimum'],'0.002')
+        self.assertEqual(data['DOT']['terms'][1]['fee'],'0.1')
+        self.assertEqual(data['LINK']['terms'][2]['minimum'],'0.000000000000000001')
         self.assertIn('id="transfer-cost-calculator"',render({},'ja'))
         self.assertIsNone(data['BTC']['rate'])
 

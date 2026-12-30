@@ -1844,12 +1844,16 @@ try {
       assert(await yenFees.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const transfers=page.locator('#crypto-transfer-fees');
       const transferTables=transfers.locator('table');
-      assert.equal(await transferTables.count(),2);
+      assert.equal(await transferTables.count(),3);
       assert.equal(await transferTables.nth(0).locator('tbody tr').count(),3);
       assert.equal(await transferTables.nth(0).locator('thead th').count(),4);
       assert.equal(await transferTables.nth(1).locator('tbody tr').count(),3);
       assert.equal(await transferTables.nth(1).locator('thead th').count(),3);
-      assert.equal(await transfers.locator('a[href^="https://"]').count(),4);
+      assert.equal(await transferTables.nth(2).locator('tbody tr').count(),3);
+      assert.equal(await transferTables.nth(2).locator('thead th').count(),4);
+      for (const value of ['0.1 SOL','0.002 SOL','0.000000001 SOL','0.01 DOT','0.1 DOT','1 LINK']) assert((await transferTables.nth(2).textContent()).includes(value));
+      assert.equal(await transfers.locator('a[href^="https://"]').count(),5);
+      assert.equal(await transfers.locator('a[href*="info-2026111901"]').count(),1);
       assert.equal(await transfers.locator('a[href="#network-fee-observations"]').count(),1);
       const additionalFees=await transferTables.nth(1).textContent();
       for (const value of ['0.02 BCH','0.1 LTC','0.0002 BCH','0.001 BCH','0.001 LTC','0.00000547 BCH','0.0000547 LTC']) {
@@ -1870,6 +1874,10 @@ try {
       assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),/100%/);
       await transferCalc.locator('#transfer-quantity').fill('0.0001');
       assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),language==='ja'?/最小未満/:/Below min/);
+      await transferCalc.locator('#transfer-asset').selectOption('SOL');
+      await transferCalc.locator('#transfer-quantity').fill('0.01');
+      assert.match(await transferCalc.locator('tbody tr').nth(0).textContent(),language==='ja'?/最小未満/:/Below min/);
+      assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),/0%/);
       assert(await transferCalc.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const calculator = page.locator('#round-trip-cost');
       await calculator.locator('[data-cost-controls]').waitFor();
