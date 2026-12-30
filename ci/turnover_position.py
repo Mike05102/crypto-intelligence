@@ -1,4 +1,5 @@
 """Comparable spot-turnover ranking and reciprocal per-asset context."""
+import csv
 from datetime import timedelta
 from html import escape
 from math import isfinite, isclose
@@ -64,3 +65,43 @@ def ranked_asset_link(ranked, symbol, language):
     comparison='全銘柄の倍率・価格変化を比較' if ja else 'Compare ratios and price changes'
     return (f'<p id="turnover-relative-position" data-rank="{position}" data-count="{len(rows)}">'
             f'{escape(label)} · {timestamp(when.isoformat(),language)} · <a href="{url}">{comparison}</a></p>')
+
+TURNOVER_CSV='/crypto-turnover-ranking.csv'
+TURNOVER_FIELDS=('rank','symbol','observed_at_utc','snapshot_built_at_utc',
+                 'volume_usd_24h','median_volume_usd_30d','turnover_ratio',
+                 'approx_24h_price_change_pct','source_publisher','source_url',
+                 'source_license','source_license_url','attribution_url','derived_by','asset_guide')
+
+def turnover_csv_rows(market, slugs, origin):
+    """Reproducible analysis from the same selected publication as the HTML."""
+    when, ranked=turnover_rank_rows(market,slugs)
+    for rank,(symbol,ratio,volume,change) in enumerate(ranked,1):
+        source=market['rolling_turnover'][symbol]
+        yield (rank,symbol,when.isoformat(),instant(market['built_at']).isoformat(),
+               volume,source['volume_median_usd_30d'],ratio,
+               '' if change is None else change*100,
+               'CoinSpectrum',SPECTRUM_LIVE,'CC BY 4.0',
+               'https://creativecommons.org/licenses/by/4.0/',
+               'https://coin-spectrum.com/api/','Crypto Intelligence',
+               origin+'/assets/'+symbol.lower()+'/')
+
+def write_turnover_csv(output, market, slugs, origin):
+    with (output/TURNOVER_CSV.lstrip('/')).open('w',encoding='utf-8-sig',newline='') as f:
+        writer=csv.writer(f,lineterminator='\n')
+        writer.writerow(TURNOVER_FIELDS)
+        writer.writerows(turnover_csv_rows(market,slugs,origin))
+
+def turnover_dataset(market, slugs, origin, language):
+    when,ranked=turnover_rank_rows(market,slugs)
+    if not ranked:return {}
+    ja=language=='ja'
+    path=('/' if ja else '/en/')+'guides/crypto-volume-spike/'
+    return {'@type':'Dataset','@id':origin+'/guides/crypto-volume-spike/#dataset',
+            'name':'暗号資産の出来高倍率・価格変化比較データ' if ja else 'Crypto turnover ratios and price direction dataset',
+            'description':('同一時刻の24時間参考USD出来高と30日中央値の比。国内現物取扱の資料がある銘柄に限定したCoinSpectrumデータの派生集計。'
+                if ja else 'Derived comparison of the same publication’s 24-hour global reference USD turnover and 30-day median, restricted to assets with documented Japan spot access.'),
+            'url':origin+path,'temporalCoverage':when.isoformat(),
+            'creator':{'@type':'Organization','name':'Crypto Intelligence','url':origin+'/'},
+            'isBasedOn':SPECTRUM_LIVE,'creditText':'Source: CoinSpectrum (CC BY 4.0); derived ranks and ratios: Crypto Intelligence.',
+            'isAccessibleForFree':True,
+            'distribution':{'@type':'DataDownload','contentUrl':origin+TURNOVER_CSV,'encodingFormat':'text/csv'}}

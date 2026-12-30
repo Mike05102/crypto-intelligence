@@ -40,6 +40,12 @@
   X-Content-Type-Options: nosniff
   Content-Disposition: attachment; filename="japan-spot-evidence.csv"
 
+/crypto-turnover-ranking.csv
+  Content-Type: text/csv; charset=utf-8
+  Cache-Control: public, max-age=300, must-revalidate
+  X-Content-Type-Options: nosniff
+  Content-Disposition: attachment; filename="crypto-turnover-ranking.csv"
+
 /news-index-saved.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=300, must-revalidate

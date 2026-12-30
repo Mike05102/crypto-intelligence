@@ -20,7 +20,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations, matched_rows as measured_network_fee_rows, asset_summary as measured_network_fee_summary
-from ci.turnover_position import turnover_rank_rows, ranked_asset_link
+from ci.turnover_position import turnover_rank_rows, ranked_asset_link, TURNOVER_FIELDS, TURNOVER_CSV, turnover_csv_rows, turnover_dataset
 from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
@@ -444,6 +444,13 @@ def verify(revision):
             ranking = turnover_rank(market,language,slugs)
             if (ranking and ranking not in page) or (not ranking and 'id="turnover-ratio-ranking"' in page):
                 raise ValueError(f'Turnover ranking differs from public source observations on {route}')
+            match=re.search(r'<script type="application/ld\+json">(.*?)</script>',page,re.S)
+            graph=json.loads(match[1])['@graph'] if match else []
+            dataset=next((item for item in graph if item['@type']=='Dataset'),{})
+            if dataset!=turnover_dataset(market,slugs,ORIGIN,language):
+                raise ValueError(f'Turnover dataset metadata differs on {route}')
+            if ranking and f'href="{TURNOVER_CSV}" download' not in page:
+                raise ValueError(f'Missing complete turnover CSV download on {route}')
             example = volume_direction_reference(market,language)
             if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
                 raise ValueError(f'Volume direction guide example mismatch on {route}')
@@ -637,6 +644,10 @@ def verify(revision):
         expected = market_cap_example(market, language)
         if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):
             raise ValueError(f'Market cap comparison differs from same-time provider observations for {language}')
+    turnover_table=csv.reader(io.StringIO(get(TURNOVER_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
+    if tuple(next(turnover_table,[]))!=TURNOVER_FIELDS or list(turnover_table)!=[
+            [str(v) for v in r] for r in turnover_csv_rows(market,slugs,ORIGIN)]:
+        raise ValueError('Published turnover CSV differs from the ranking source')
     table=csv.reader(io.StringIO(get(LISTING_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
     headers = tuple(next(table, []))
     listing_rows = list(table)

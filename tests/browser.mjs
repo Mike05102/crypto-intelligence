@@ -1775,6 +1775,7 @@ try {
         assert.equal(await turnoverRanking.locator('thead th').count(),4);
         assert.equal(await turnoverRanking.locator('tbody a[href*="#turnover"]').count(),rankCount);
         assert.equal(await turnoverRanking.locator('a[href="/market.json"]').count(),1);
+        assert.equal(await turnoverRanking.locator('a[href="/crypto-turnover-ranking.csv"][download]').count(),1);
         assert(await turnoverRanking.locator('time').isVisible());
         const ratios=await rows.evaluateAll(rs=>rs.map(r=>Number(r.querySelectorAll('td')[1].textContent.replace('×',''))));
         assert(ratios.every((x,i)=>Number.isFinite(x)&&(!i||x<=ratios[i-1])));

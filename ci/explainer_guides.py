@@ -9,7 +9,7 @@ from html import escape
 from math import isclose, isfinite
 
 from ci.asset_pages import write_page
-from ci.turnover_position import turnover_rank_rows
+from ci.turnover_position import turnover_rank_rows, TURNOVER_CSV, write_turnover_csv, turnover_dataset
 from ci.briefing import instant, spot_symbols, timestamp
 from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES, SPECTRUM_LIVE
 
@@ -730,6 +730,7 @@ def turnover_rank(market, language, slugs):
                'Approximate 24-hour change uses the same provider’s comparable USD prices. Not the formal CI-S01 20-day surge rule, a domestic executable quote, or a forecast.')
     src = link(SPECTRUM_LIVE, 'CoinSpectrum · CC BY 4.0')
     data = link('/market.json', '集計元データ' if ja else 'Source observations')
+    download=f'<a href="{TURNOVER_CSV}" download>{escape("全銘柄のCSVを保存" if ja else "Download all assets as CSV")}</a>'
     remaining = []
     for i, (symbol, ratio, turnover, change) in enumerate(ranked[5:], 6):
         href = link(local(language, f'/assets/{symbol.lower()}/#turnover'), f'{i}. {symbol}')
@@ -745,10 +746,11 @@ def turnover_rank(market, language, slugs):
             f'<p>{timestamp(when.isoformat(),language)} · {escape(note)}</p>'
             f'<table class="search-report-table"><caption>{escape("倍率の高い順" if ja else "Descending ratio")}</caption><thead><tr>{h}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table><p class="research-answer">{escape(summary)}</p>'
-            f'<p>{escape(caution)} {src} · {data}</p></section>'+more)
+            f'<p>{download} · {src} · {data}</p><p>{escape(caution)}</p></section>'+more)
 
 
 def write_explainers(output, origin, public, listing_available, *, turnover=None, reference_fx=None, slugs=(), market=None):
+    write_turnover_csv(output,market,slugs,origin)
     for n, page in enumerate((volume, order_book, spot)):
         slug = SLUGS[n]
         for language in ('ja', 'en'):
@@ -784,8 +786,9 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
                 description += (' 国内円価格の公式確認先と参考円価格、実測ネットワーク手数料も掲載。' if language=='ja' else
                                 ' Find official domestic price sources, indicative JPY prices and observed network fees.')
+            dataset=turnover_dataset(market,slugs,origin,language) if n==0 else {}
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-31' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-31' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article', extra_schema=(dataset,) if dataset else ())
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
