@@ -809,9 +809,11 @@ try {
         const detail=panel.locator('details.signal-evidence-method');
         assert.equal(await detail.locator('table:visible').count(),0);
         await detail.locator('summary').click();
-        const row=detail.locator('tr').filter({has:page.getByText('7日間の取引件数',{exact:true})});
+        const rows=await detail.locator('tbody tr').evaluateAll(trs=>trs.map(tr=>Array.from(tr.cells,cell=>{
+          const clean=cell.cloneNode(true);clean.querySelectorAll('.mobile-field').forEach(x=>x.remove());return clean.textContent.trim();
+        })));
         const format=new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:7});
-        assert.deepEqual(await row.locator('td').allTextContents(),['7日間の取引件数',format.format(total),format.format(prior),expected]);
+        assert.deepEqual(rows.find(row=>row[0]==='7日間の取引件数'),['7日間の取引件数',format.format(total),format.format(prior),expected]);
         await detail.locator('summary').click();
       }
     }
@@ -938,9 +940,21 @@ try {
     assert.match(await selected.innerText(), /データ不足/);
     assert.equal(await selected.locator('table:visible').count(), 0);
     assert.equal(await selected.getByRole('link', {name:'国内取扱は銘柄一覧へ'}).getAttribute('href'), '#directory');
-    await page.locator('#signal-methods > summary').click();
-    await page.waitForSelector('#rule-list > details');
-    assert.equal(await page.locator('#rule-list > details').count(), 8);
+    await page.waitForSelector('#rule-list > article');
+    const allRules=page.locator('#rule-list > article');
+    assert.equal(await allRules.count(),8);
+    assert.equal(await allRules.locator('.rule-criterion:visible').count(),8);
+    assert.equal(await allRules.locator('.rule-status:visible').count(),8);
+    assert.equal(await allRules.locator('.rule-quick-figures dd:visible').count(),24);
+    assert.equal(await allRules.locator('details[open]').count(),0);
+    for(const id of Object.keys(market.signals.rules)){
+      const row=page.locator('#rule-list > article[data-rule="'+id+'"]');
+      const sample=market.signals.performance[id].find(x=>x.hours===24);
+      const f=new Intl.NumberFormat('ja-JP',{maximumSignificantDigits:7});
+      const percent=new Intl.NumberFormat('ja-JP',{style:'percent',maximumFractionDigits:2});
+      assert.equal(await row.locator('[data-metric="count"] dd').innerText(),f.format(sample?.count??0));
+      assert.equal(await row.locator('[data-metric="mean"] dd').innerText(),sample?.count?(sample.mean>0?'+':'')+percent.format(sample.mean):'—');
+    }
     await page.locator('#analysis-views a').first().click();
     await page.locator('#analysis-sections').getByRole('button', {name:'チャート分析'}).click();
     await page.locator('#signal-asset').selectOption('ZPGPT');
@@ -949,24 +963,25 @@ try {
     const spread = panel.locator('#asset-CI-S07');
     assert.match(await spread.locator('.asset-signal-status').innerText(), /データ不足/);
     assert.equal(await spread.locator('svg').count(), 0);
-    const dexRule = page.locator('#rule-list > details').filter({hasText: 'CI-S01'});
+    const dexRule = page.locator('#rule-list > article[data-rule="CI-S01"] > details');
     if (await dexRule.getAttribute('open') === null) await dexRule.locator(':scope > summary').click();
     await dexRule.getByRole('heading', {name:'GRAM/USDT 日足出来高', exact:true}).waitFor();
     assert(await dexRule.locator('svg rect').count() >= 21);
     await dexRule.getByRole('heading', {name:'2DEXの直接約定 · GRAM/USDT', exact:true}).waitFor();
-    const holderRule = page.locator('#rule-list > details').filter({hasText: 'CI-S02'});
+    const holderRule = page.locator('#rule-list > article[data-rule="CI-S02"] > details');
     await holderRule.locator('summary').click();
     await holderRule.locator('.holder-result').first().waitFor();
     assert(await holderRule.locator('.holder-result').first().evaluate(element =>
       element.clientWidth >= element.scrollWidth));
-    const emptyRule = page.locator('#rule-list > details').filter({hasText: 'CI-S07'});
+    const emptyRule = page.locator('#rule-list > article[data-rule="CI-S07"] > details');
+    await emptyRule.locator(':scope > summary').click();
+    await emptyRule.getByText(/判定条件を満たす入力が揃っていません/).waitFor();
     assert.equal(await emptyRule.locator('table').count(), 0);
     await page.locator('#language').click();
     await panel.getByText('Insufficient data', {exact:true}).waitFor();
     await assetSignals.selectOption('');
     await panel.getByRole('heading', {name:'ZPGPT · Chart analysis'}).waitFor();
-    await page.locator('#signal-methods > summary').click();
-    await page.waitForSelector('#rule-list > details');
+    await page.waitForSelector('#rule-list > article');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(new URL(page.url()).hash, '#signals/ZPGPT/chart');
     await page.locator('#navigation a[href="#profiles"]').click();
@@ -984,16 +999,16 @@ try {
     assert(registry.length >= 118);
     assert.deepEqual(registry.filter(symbol => !profiles.includes(symbol)), []);
     await page.locator('#navigation a[href="#signals"]').click();
-    const listing = page.locator('#rule-list > details').filter({hasText: 'CI-S08'});
+    const listing = page.locator('#rule-list > article[data-rule="CI-S08"] > details');
     if (!(await listing.getAttribute('open') !== null)) await listing.locator('summary').click();
     await listing.getByRole('row').filter({hasText: 'SNPT'}).getByRole('link', {name: 'Official announcement'}).waitFor();
     await listing.getByRole('row').filter({hasText: 'SUI'}).getByRole('link', {name: 'Price-index source'}).waitFor();
     assert((await listing.textContent()).includes('SNPT'));
-    const recovery = page.locator('#rule-list > details').filter({hasText: 'CI-S06'});
+    const recovery = page.locator('#rule-list > article[data-rule="CI-S06"] > details');
     if (await recovery.getAttribute('open') === null) await recovery.locator('summary').click();
     await recovery.getByRole('heading', {name:'Recovery outcomes by prior BTC trend'}).waitFor();
     await recovery.locator('.recovery-group').filter({hasText: 'BTC flat or down'}).first().waitFor();
-    const unlock = page.locator('#rule-list > details').filter({hasText: 'CI-S05'});
+    const unlock = page.locator('#rule-list > article[data-rule="CI-S05"] > details');
     if (await unlock.getAttribute('open') === null) await unlock.locator('summary').click();
     await unlock.getByRole('row').filter({hasText: 'ARB'}).getByRole('link', {name: 'Dated primary source'}).waitFor();
 
@@ -1673,12 +1688,11 @@ try {
       try {
         await page.goto(new URL('/en/#signals/XRP/news', base).href, {waitUntil:'domcontentloaded'});
         await page.locator('#analysis-views a[href="#signals/market"]').click();
-        await page.locator('#signal-methods > summary').click();
         assert.equal(await page.locator('#market-signal-choice').count(), 0);
-        assert.equal(await page.locator('#rule-list > details').count(), 0);
+        assert.equal(await page.locator('#rule-list > article').count(), 0);
       } finally { releaseMarket(); }
       await page.locator('#market-signal-choice').waitFor();
-      await page.locator('#rule-list > details').first().waitFor();
+      await page.locator('#rule-list > article').first().waitFor();
     }
     // This is initial-HTML evidence, so check the English page with scripting
     // disabled in an isolated context. Avoid abandoning the dynamic news

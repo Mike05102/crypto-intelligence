@@ -217,9 +217,61 @@ export function renderSignalMethods(market, ui) {
   const holderActivity = market.holder_activity;
   const bookCount = market.spreads?.compared.length ?? 0;
   const gaps = requiredInputs(t);
+  const shortRules = {
+    'CI-S01':['出来高が平常の2倍以上、価格変動は±3%以内','Volume ≥2× usual, price move within ±3%'],
+    'CI-S02':['大口の残高が7日間で2%以上増加','Tracked large balances rise ≥2% in 7 days'],
+    'CI-S03':['利用アドレス・取引件数がともに平常の1.5倍以上','Both addresses and transactions ≥1.5× usual'],
+    'CI-S04':['利用当たり時価評価が同種銘柄の中央値の半分以下','Value per activity ≤half the peer median'],
+    'CI-S05':['7日以内の公式放出予定が流通量の1%以上','Official releases within 7 days ≥1% of supply'],
+    'CI-S06':['30日高値から15%以上下落した後、7日高値を突破','After a ≥15% fall from the 30-day high, breaks the prior 7-day high'],
+    'CI-S07':['同じ数量を売買した場合の手数料後価格差が0.5%以上','Fee-adjusted price gap ≥0.5% for the same quantity'],
+    'CI-S08':['国内現物取扱の開始を公式発表で確認','Official domestic spot opening confirmed'],
+  };
+  const built = Date.parse(market.built_at)/1000;
+  $('rule-list').replaceChildren();
   for (const [id, [ja, en, ruleJa, ruleEn]] of Object.entries(signals.rules)) {
-    const details = node('details', null, 'motion-panel');
-    details.append(node('summary', id + ' · ' + t(ja, en)), node('p', t(ruleJa, ruleEn)));
+    const card = node('article', null, 'rule-overview');
+    card.dataset.rule = id;
+    card.append(node('h3', t(ja,en)),node('p', t(...shortRules[id]), 'rule-criterion'));
+    const rows = Object.entries(signals.coverage?.[id]??{});
+    const fresh = rows.filter(([,row])=>Number.isFinite(row.latest)&&row.latest<=built&&row.latest>=built-7*86400);
+    const matches = fresh.filter(([,row])=>row.matched);
+    const evaluated = signals.evaluated.includes(id);
+    const state = evaluated && fresh.length ?
+      t('直近7日：','Last 7 days: ')+matches.length+'/'+fresh.length+t('銘柄が該当',' assets matched') :
+      evaluated ? t('直近の判定なし','No recent checks') : t('データ不足','Insufficient data');
+    const result = node('p',state,'rule-status');
+    if(matches.length){
+      const ticker = node('span',null,'rule-match-symbols');
+      const section = ['CI-S02','CI-S03','CI-S04','CI-S05'].includes(id)?'fundamentals':id==='CI-S08'?'news':'chart';
+      matches.slice(0,4).forEach(([symbol], i)=>{
+        if(i)ticker.append(' · ');
+        ticker.append(link(symbol,'#signals/'+encodeURIComponent(symbol)+'/'+section+'/'+id));
+      });
+      if(matches.length>4)ticker.append(t(' ほか ',' + ')+(matches.length-4));
+      result.append(' ',ticker);
+    }
+    card.append(result);
+    const measured = signals.performance[id]?.find(row=>row.hours===24);
+    const stats=node('dl',null,'signal-figures rule-quick-figures');
+    const metrics=[
+      [t('過去の24時間平均','Historical 24h mean'), measured?.count&&Number.isFinite(measured.mean)?(measured.mean>0?'+':'')+pct(measured.mean):'—','mean'],
+      [t('検証件数','Samples'),format.format(measured?.count??0),'count'],
+      [t('上昇割合','Positive share'),measured?.count&&Number.isFinite(measured.up_probability)?pct(measured.up_probability):'—','positive'],
+    ];
+    for(const [label,value,key] of metrics){
+      const cell=node('div');cell.dataset.metric=key;
+      cell.append(node('dt',label),node('dd',value));stats.append(cell);
+    }
+    card.append(stats);
+    const details = node('details', null, 'rule-research-details');
+    details.append(node('summary',t('検証データ・根拠','Research and evidence')));
+    // Render long evidence tables and charts only if requested. All eight
+    // decision summaries are already visible without touching any disclosure.
+    details.addEventListener('toggle', function loadResearch(){
+      if(!details.open)return;
+      details.removeEventListener('toggle',loadResearch);
+      details.append(node('p', t(ruleJa, ruleEn)));
     if (id === 'CI-S01' && Object.keys(market.rolling_turnover ?? {}).length) {
       const turnover = Object.entries(market.rolling_turnover).sort((a, b) =>
         b[1].volume_usd_24h - a[1].volume_usd_24h);
@@ -532,6 +584,8 @@ export function renderSignalMethods(market, ui) {
         settled.map(row => [row.hours, row.count, pct(row.up_probability), pct(row.mean), pct(row.median),
           pct(row.max_adverse), row.wilson_95?.map(pct).join(' – '), pct(row.btc_mean_difference)])));
     }
-    $('rule-list').append(details);
+    });
+    card.append(details);
+    $('rule-list').append(card);
   }
 }

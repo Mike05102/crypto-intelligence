@@ -716,3 +716,15 @@
 .fundamental-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;border-block:1px solid var(--line);padding:.6rem 0}
 .fundamental-figures dd{font-size:clamp(1rem,4.3vw,1.4rem);overflow-wrap:anywhere}
 .fundamental-date{font-size:.78rem;color:var(--muted);margin:.15rem 0 .6rem}
+
+#signal-methods>h2{font-size:1.18rem;margin:.9rem 0 .4rem}
+#rule-list{padding-top:.25rem;gap:.55rem}
+.rule-overview{min-width:0;border:1px solid var(--line);background:#0d1927;border-radius:.65rem;padding:.7rem .8rem}
+.rule-overview h3{font-size:1.05rem;margin:0 0 .25rem}
+.rule-criterion,.rule-status{margin:.2rem 0;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.rule-status{font-weight:650;color:#b3d8e5}
+.rule-quick-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;padding:.4rem 0;margin:.25rem 0 0;border-top:1px solid var(--line)}
+.rule-quick-figures dt{font-size:.74rem;line-height:1.25}
+.rule-quick-figures dd{font-size:clamp(.94rem,3.7vw,1.3rem);overflow-wrap:anywhere}
+.rule-research-details>summary{color:var(--muted);font-size:.85rem;cursor:pointer}
+.rule-match-symbols{font-weight:500;overflow-wrap:anywhere}

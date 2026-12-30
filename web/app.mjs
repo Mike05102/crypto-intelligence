@@ -1348,17 +1348,12 @@ function render(market, openingTickers, initialDirect) {
     if (analysisView && !$('signal-methods').dataset.ready) {
       const methods = $('signal-methods');
       methods.dataset.ready = 'true';
-      function loadMethods() {
-        if (!methods.open) return;
-        methods.removeEventListener('toggle', loadMethods);
-        import('./signal-methods.mjs').then(({renderSignalMethods}) => {
-          renderSignalMethods(market, {names, symbols, venues, t, date, chartLabels, format, node, table, missing, pct, link, $});
-        }).catch(() => {
-          $('rule-list').append(node('p', t('判定方法を読み込めませんでした。', 'Unable to load the methods.')));
-        });
-      }
-      methods.addEventListener('toggle', loadMethods);
-      loadMethods();
+      import('./signal-methods.mjs').then(({renderSignalMethods}) => {
+        renderSignalMethods(market, {names, symbols, venues, t, date, chartLabels, format, node, table, missing, pct, link, $});
+      }).catch(() => {
+        delete methods.dataset.ready;
+        $('rule-list').append(node('p', t('判定結果を読み込めませんでした。', 'Unable to load signal results.')));
+      });
     }
     if (!$('profiles').hidden && !profilesRequested) {
       profilesRequested = true;
