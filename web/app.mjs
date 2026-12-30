@@ -830,15 +830,6 @@ function render(market, openingTickers, initialDirect) {
       group.append(entries);
       host.append(group);
     }
-    const comparison = node('div');
-    topicComparison(comparison, symbol);
-    if (comparison.childElementCount) {
-      const group = node('details', null, 'motion-panel');
-      group.dataset.group = 'quantum';
-      group.open = open.has('quantum');
-      group.append(node('summary', t('量子耐性比較', 'Post-quantum comparison')), comparison);
-      host.append(group);
-    }
   }
   function renderToday() {
     if ($('home').hidden) return;
@@ -1299,7 +1290,6 @@ function render(market, openingTickers, initialDirect) {
       const current = liveMarket?.volume?.[symbol];
       return current?.volume_usd_24h > 0 && (!saved || Date.parse(current.time) >= Date.parse(saved.time)) ? current : saved;
     },
-    topicComparison,
     assetNews: (parent, symbol) => {
       officialAssetHost = node('div');
       officialAssetHost.dataset.asset = symbol;

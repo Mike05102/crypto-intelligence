@@ -25,9 +25,20 @@ const supplyNotes = {
     'Includes issuer, treasury and vesting balances, which can be outside the tradable float.'],
 };
 
+// Same-source, same-observation market capitalization and circulating supply.
+export function fundamentalTicker(market, symbol) {
+  const q = market.latest_tickers?.[symbol];
+  const time = Date.parse(q?.time), retrieved = Date.parse(q?.retrieved_at), built = Date.parse(market.built_at);
+  if (q?.source_url !== 'https://api.alternative.me/v2/ticker/?limit=0' ||
+      ![time,retrieved,built].every(Number.isFinite) || time > retrieved || retrieved > built ||
+      ![q.amount_usd,q.reported_circulating,q.cap_usd].every(v=>Number.isFinite(v)&&v>0) ||
+      Math.abs(q.amount_usd*q.reported_circulating-q.cap_usd) > .02*Math.max(q.amount_usd*q.reported_circulating,q.cap_usd)) return null;
+  return q;
+}
+
 export function mountAssetAnalysis(market, ui) {
   const {node, table, t, date, format, pct, link, $, names, symbols, guideNames,
-    chartLabels, periodControl, loadHistory, priceReference, assetNews, topicComparison} = ui;
+    chartLabels, periodControl, loadHistory, priceReference, assetNews} = ui;
   const picker = $('signal-asset');
   const signalPicker = $('asset-signal-choice');
   const sectionPicker = $('analysis-sections');
@@ -313,28 +324,57 @@ export function mountAssetAnalysis(market, ui) {
     const context = node('details', null, 'signal-evidence-method');
     context.append(node('summary', t('観測の詳細・出典', 'Observation details and sources')));
     const supply = market.supplies?.[symbol];
+    const ticker = fundamentalTicker(market, symbol);
+    const compact = new Intl.NumberFormat(document.documentElement.lang,
+      {notation:'compact', maximumSignificantDigits:4});
     const rows = [];
-    if (cap) rows.push([t('時価評価', 'Market valuation'), (cap.estimated ? t('推計 ', 'Estimated ') : '') + usd(cap.amount_usd),
+    const figure = (parent, title, reading, key) => {
+      const cell = node('div');
+      cell.dataset.metric = key;
+      cell.append(node('dt',title),node('dd',reading));
+      parent.append(cell);
+    };
+    // The fundamental case is visible immediately: what the asset does,
+    // market size and supply, and actual network activity where observed.
+    if (guide) {
+      host.append(node('h3',t('何に使う？','What is it for?')));
+      host.append(node('p',t(guide.ja,guide.en)[2],'fundamental-purpose'));
+    }
+    const metrics = node('dl',null,'signal-figures fundamental-figures');
+    if (ticker) {
+      figure(metrics,t('時価総額','Market cap'),'$'+compact.format(ticker.cap_usd),'market-cap');
+      figure(metrics,t('流通量','Circulating supply'),compact.format(ticker.reported_circulating)+' '+symbol,'circulating');
+      const source = market.sources[ticker.source_url]?.attribution ?? 'https://alternative.me/crypto/api/';
+      rows.push([t('提供元の時価総額','Provider market cap'),usd(ticker.cap_usd),date(ticker.time),link('Alternative.me',source)],
+        [t('提供元の流通量','Provider circulating supply'),format.format(ticker.reported_circulating)+' '+symbol,date(ticker.time),link('Alternative.me',source)]);
+    } else {
+      figure(metrics,t('時価評価','Market valuation'),cap?.amount_usd>0?(cap.estimated?t('約 ','≈ '):'')+'$'+compact.format(cap.amount_usd):'—','market-cap');
+      figure(metrics,t('供給量','Supply'),supply?.amount>0?compact.format(supply.amount)+' '+symbol:'—','supply');
+    }
+    if(cap) rows.push([t('時価評価', 'Market valuation'), (cap.estimated ? t('推計 ', 'Estimated ') : '') + usd(cap.amount_usd),
       date(cap.time), link(t('出典', 'Source'), cap.attribution)]);
-    if (supply) rows.push([t(...supplyLabels[supply.scope]), format.format(supply.amount) + ' ' + symbol,
-      date(supply.time), link('CryptoKeyhole', supply.attribution)]);
-    for (const activity of activities) {
-      if (!activity?.latest) continue;
-      const source = activity.source_urls[0];
-      const scope = activityName(activity);
-      const observed = activity.latest;
+    if(supply) rows.push([t(...supplyLabels[supply.scope]), format.format(supply.amount)+' '+symbol,
+      date(supply.time),link('CryptoKeyhole',supply.attribution)]);
+    host.append(node('h3',t('規模・供給','Market size and supply')),metrics);
+    if(ticker) host.append(node('p', date(ticker.time), 'fundamental-date'));
+    host.append(node('h3',t('ネットワーク利用','Network activity')));
+    const validActivities = activities.filter(activity=>activity?.latest&&
+      Number.isFinite(activity.latest.active_addresses)&&Number.isFinite(activity.latest.transactions));
+    if (!validActivities.length) host.append(node('p',t('実測データなし','No observations available'),'fundamental-date'));
+    for (const activity of validActivities) {
+      const source = activity.source_urls[0], scope = activityName(activity), observed = activity.latest;
       const hint = activity.stale ? t(' · 3日以上前', ' · more than 3 days old') : '';
-      rows.push([scope, t('活動アドレス ', 'Active addresses ') + format.format(observed.active_addresses) + ' · ' +
-        t('取引・移転 ', 'Transactions or transfers ') + format.format(observed.transactions),
-      date(observed.time) + hint, link(activity.chain ? 'growthepie' : t('出典', 'Source'), market.sources[source]?.attribution ?? source)]);
+      const senderLabel=activity.chain?t('送信アドレス','Sending addresses'):t('活動アドレス','Active addresses');
+      const txLabel=activity.scope==='ethereum_token_transfers'?t('移転件数','Transfer events'):t('取引件数','Transactions');
+      if(validActivities.length>1)host.append(node('h4',scope));
+      const figures=node('dl',null,'signal-figures fundamental-figures');
+      figure(figures,senderLabel,compact.format(observed.active_addresses),'addresses');
+      figure(figures,txLabel,compact.format(observed.transactions),'transactions');
+      host.append(figures,node('p',date(observed.time),'fundamental-date'));
+      rows.push([scope,senderLabel+' '+format.format(observed.active_addresses)+' · '+txLabel+' '+format.format(observed.transactions),
+        date(observed.time)+hint,link(activity.chain?'growthepie':t('出典','Source'),market.sources[source]?.attribution??source)]);
     }
-    if (rows.length) {
-      host.append(table([t('指標', 'Metric'), t('観測値', 'Measurement')], rows.map(([label, value]) => [label, value])));
-      context.append(table([t('指標', 'Metric'), t('観測時点', 'Observed'), t('出典', 'Source')],
-        rows.map(([label, , time, source]) => [label, time, source])));
-    }
-    else host.append(node('p', t('時価評価、供給、利用の許諾済み観測値は未収録です。',
-      'Licensed observations for valuation, supply and usage are unavailable.'), 'caption'));
+    if (rows.length) context.append(table([t('指標','Metric'),t('観測値','Measurement'),t('観測時点','Observed'),t('出典','Source')],rows));
     if (cap?.recent?.length > 1) {
       const points = cap.recent.map(row => ({end:row.end,value:row.amount_usd}));
       const title = cap.estimated ? t('推計時価評価の推移', 'Estimated market valuation over time') :
@@ -372,9 +412,10 @@ export function mountAssetAnalysis(market, ui) {
         });
         const range = (start, finish) => dailyAxis.format((end - start * DAY) * 1000) + '–' +
           dailyAxis.format((end - finish * DAY) * 1000) + ' UTC';
-        host.append(node('h3', t('ネットワーク利用の週間比較', 'Weekly network activity comparison') +
-          (activities.length > 1 ? ' · ' + activityName(activity) : '')),
-          table([t('指標', 'Metric'), t('直近7日','Last 7 days'), t('前7日','Prior 7 days'), t('前週比', 'Change')], readings));
+        const weekly=node('dl',null,'signal-figures fundamental-figures');
+        readings.forEach(([title,current,previous,change],i)=>figure(weekly,title+' '+t('前週比','weekly change'),change,'weekly-'+i));
+        host.append(node('h4',t('直近7日 vs 前7日','Last 7 days vs prior 7 days')+(activities.length>1?' · '+activityName(activity):'')),weekly);
+        context.append(table([t('指標','Metric'),t('直近7日','Last 7 days'),t('前7日','Prior 7 days'),t('前週比','Change')],readings));
         context.append(node('p', t('対象期間：', 'Periods: ') + range(7,1) + ' / ' + range(14,8), 'caption'),
           node('p', t('複数日に利用した同一アドレスは各日で集計します。',
           'Sender counts are daily averages. A sender active on several days can be counted on each day.'), 'caption'));
@@ -411,7 +452,6 @@ export function mountAssetAnalysis(market, ui) {
       }
       host.append(updates);
     }
-    topicComparison(host, symbol);
     if (context.childElementCount > 1) host.append(context);
   }
 

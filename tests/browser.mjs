@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {fundamentalTicker} from '../web/asset-analysis.mjs';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {matchesListing, matchesListingMode, matchesOperatorListingMode, matchingOperators, operatorCoveragePair, selectedCoveragePlan} from '../web/listing-filter.mjs';
@@ -726,13 +727,18 @@ try {
     await page.locator('#analysis-sections').getByRole('button', {name:'ファンダメンタルズ'}).click();
     await panel.getByRole('heading', {name:'BTC · ファンダメンタルズ', exact:true}).waitFor();
     assert.equal(await panel.locator('.asset-signal-result').count(), 0);
-    await panel.getByRole('heading', {name:'量子耐性への移行'}).waitFor();
-    const readiness = panel.locator('.topic-comparison table');
-    await readiness.waitFor();
-    assert.equal(await readiness.locator('tbody tr').count(), market.news.topics.find(topic => topic.id === 'post-quantum').rows.length);
-    assert.equal(await readiness.locator('thead th').count(), 3);
-    assert.doesNotMatch(await panel.locator('.topic-comparison').innerText(), /NIST|新規発表なし|前回の差分/);
-    assert(await readiness.evaluate(table => table.parentElement.scrollWidth <= table.parentElement.clientWidth + 1));
+    assert.equal(await panel.locator('.topic-comparison').count(),0);
+    assert.equal(await panel.locator('.quantum-summary').count(),0);
+    await panel.getByRole('heading',{name:'何に使う？'}).waitFor();
+    assert.match(await panel.locator('.fundamental-purpose').innerText(),/価値の保有と送金/);
+    assert.equal(await panel.locator('[data-metric="market-cap"]').count(),1);
+    const savedTicker=fundamentalTicker(market,'BTC');
+    if(savedTicker){
+      assert.notEqual(await panel.locator('[data-metric="market-cap"] dd').innerText(),'—');
+      assert.notEqual(await panel.locator('[data-metric="circulating"] dd').innerText(),'—');
+    }
+    assert.equal(await panel.locator('details[open]').count(),0);
+    assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await assetSignals.selectOption('CI-S03');
     const usageCoverage = market.signals.coverage['CI-S03'];
     const verifyUsage = async (symbol, source) => {

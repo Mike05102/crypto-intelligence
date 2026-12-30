@@ -711,3 +711,8 @@
 .analysis-at-a-glance {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.65rem 0 .2rem}
 .analysis-at-a-glance dd{font-size:clamp(.9rem,4vw,1.35rem);overflow-wrap:anywhere}
 .market-analysis-at-a-glance{gap:.5rem 1.2rem}
+
+.fundamental-purpose{font-size:.99rem;line-height:1.55;margin:.35rem 0 .85rem}
+.fundamental-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;border-block:1px solid var(--line);padding:.6rem 0}
+.fundamental-figures dd{font-size:clamp(1rem,4.3vw,1.4rem);overflow-wrap:anywhere}
+.fundamental-date{font-size:.78rem;color:var(--muted);margin:.15rem 0 .6rem}
