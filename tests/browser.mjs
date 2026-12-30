@@ -80,7 +80,7 @@ async function verifyFirstScreenPulse(page,viewport){
 
 async function openMarketDetail(page){
   await page.evaluate(()=>location.hash='home-details');
-  await page.locator('#home.detail-mode').waitFor();
+  await page.locator('#home.detail-mode, #home:has(#home-details:target)').waitFor();
   await page.locator('#research-links').waitFor();
 }
 
@@ -1657,7 +1657,11 @@ try {
       assert(result.ok());
       const englishMarket = await result.json();
       await englishHome.goto(homeURL.href);
+      await verifyFirstScreenPulse(englishHome,viewport);
+      // Static HTML must retain the compact home, and the explicit fragment
+      // must expose the detailed readings even if JavaScript is disabled.
       await openMarketDetail(englishHome);
+      assert(await englishHome.locator('#home:has(#home-details:target)').isVisible());
       await verifyMarketCapExample(englishHome, englishMarket, 'en');
       const englishFeeds=englishHome.locator('#price-feed-comparison');
       if(await englishFeeds.count()){
