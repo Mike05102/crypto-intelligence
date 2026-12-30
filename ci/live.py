@@ -20,7 +20,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations, matched_rows as measured_network_fee_rows, asset_summary as measured_network_fee_summary
-from ci.explainer_guides import GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
+from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
@@ -439,6 +439,9 @@ def verify(revision):
                     or not any(f'href="{parent}{suffix}"' in page for suffix in ('', '#volume-surge', '#spot-modes'))):
                 raise ValueError(f'Editorial guide is missing a reciprocal or contextual link on {route}')
         if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[0]][language]:
+            ranking = turnover_rank(market,language,slugs)
+            if (ranking and ranking not in page) or (not ranking and 'id="turnover-ratio-ranking"' in page):
+                raise ValueError(f'Turnover ranking differs from public source observations on {route}')
             example = volume_direction_reference(market,language)
             if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
                 raise ValueError(f'Volume direction guide example mismatch on {route}')

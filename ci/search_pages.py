@@ -633,7 +633,7 @@ def price_move_report(market, language, slugs=()):
               'with a separate BTC benchmark and a round-trip cost scenario.')
     result += surge_quick_answer(study,language,market['signals']['rules'])
     result += f'<h2>{question}</h2><p>{answer}</p>'
-    live_link = guide_link(language, 0, '実際の出来高急増を見分ける3ステップ' if ja else 'three checks for an observed volume spike')
+    live_link = guide_link(language, 0, '出来高倍率ランキングと実際の急増の見方' if ja else 'turnover ratio ranking and volume-spike checks')
     live_lead = ('今起きている変化を読みたいときは、' if ja else 'If you are looking at a move happening now, start with ')
     result += f'<p>{live_lead}{live_link}{("から。" if ja else ".")}</p>'
     recovery = recovery_regime_evidence(study, market['signals']['rules'], language)

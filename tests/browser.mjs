@@ -1762,6 +1762,25 @@ try {
     }
 
     for (const language of ['ja','en']) {
+      const volumeGuide = new URL((language === 'en' ? '/en' : '') + '/guides/crypto-volume-spike/',
+        process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
+      await page.goto(volumeGuide.href);
+      const turnoverRanking=page.locator('#turnover-ratio-ranking');
+      if(await turnoverRanking.count()){
+        const total=Number(await turnoverRanking.getAttribute('data-turnover-count'));
+        const rows=turnoverRanking.locator('tbody tr[data-turnover-symbol]');
+        const rankCount=Math.min(total,5);
+        assert(Number.isInteger(total)&&total>0);
+        assert.equal(await rows.count(),rankCount);
+        assert.equal(await turnoverRanking.locator('thead th').count(),4);
+        assert.equal(await turnoverRanking.locator('tbody a[href*="#turnover"]').count(),rankCount);
+        assert.equal(await turnoverRanking.locator('a[href="/market.json"]').count(),1);
+        assert(await turnoverRanking.locator('time').isVisible());
+        const ratios=await rows.evaluateAll(rs=>rs.map(r=>Number(r.querySelectorAll('td')[1].textContent.replace('×',''))));
+        assert(ratios.every((x,i)=>Number.isFinite(x)&&(!i||x<=ratios[i-1])));
+        assert(await turnoverRanking.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      }
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(guide.href);
