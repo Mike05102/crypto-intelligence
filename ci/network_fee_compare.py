@@ -73,3 +73,26 @@ def render(market,language):
     coverage=f'<p>{("同じ条件で未収録" if ja else "Not available on matching terms")}: {", ".join(missing)}.</p>' if missing else ''
     sources=' · '.join(href(f'{KEYHOLE_PAGE}/charts/{r["symbol"].lower()}/?metric={r["symbol"].lower()}.FeesTotal',r["symbol"]+' fees')+' / '+href(f'{KEYHOLE_PAGE}/charts/{r["symbol"].lower()}/?metric={r["symbol"].lower()}.TransactionCount',('件数' if ja else 'count')) for r in rows)
     return f'<section id="network-fee-observations"><h2>{title}</h2><p>{lead}</p><div class="table-scroll"><table><caption>{stamp} · CryptoKeyhole CC BY 4.0</caption><thead><tr>{headers}</tr></thead><tbody>{"".join(table_rows)}</tbody></table></div>{coverage}<details class="source-details"><summary>{("計算方法・出典" if ja else "Method and sources")}</summary><p>{caveat}</p>{detail}<p>{sources}</p></details></section>'
+
+
+def asset_summary(row, language):
+    """One concise sourced result and reciprocal comparison link; no inferred fee."""
+    if not row:
+        return ''
+    ja=language=='ja';base='/' if ja else '/en/'
+    target=base+'guides/japan-crypto-spot-check/#network-fee-observations'
+    label=('ネットワーク平均手数料の比較・収録状況' if ja else
+           'Network fee comparison and coverage')
+    if row['symbol']=='ETH':
+        # ETH already has a source-backed average in its gas lesson.
+        # The shared table has the stricter same-day comparison conditions.
+        return f'<p id="asset-network-fee-comparison">{href(target,label)}</p>'
+    s=row['symbol'];day=row['day'].date().isoformat()
+    value=f'{row["mean"]:.8f} {s}'
+    stamp=(f'UTC日足終了 {day}' if ja else f'UTC daily close {day}')
+    lead=('1取引あたりの実測平均手数料' if ja else 'Observed mean network fee per transaction')
+    note=('過去の日平均、個別送付料金ではありません。' if ja else
+          'Historical daily average, not an individual transfer fee.')
+    source=href(f'{KEYHOLE_PAGE}/charts/{s.lower()}/?metric={s.lower()}.FeesTotal','CryptoKeyhole CC BY 4.0')
+    return (f'<p id="asset-network-fee-comparison"><strong>{lead}: {value}</strong> · '
+            f'{stamp} · {source} · {note} {href(target,label)}</p>')

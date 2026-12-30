@@ -1,6 +1,6 @@
 import copy,unittest
 from decimal import Decimal
-from ci.network_fee_compare import matched_rows,render
+from ci.network_fee_compare import matched_rows,render,asset_summary
 from ci.sources import ECB_FX,SPECTRUM_LIVE
 
 class NetworkFeeComparison(unittest.TestCase):
@@ -34,3 +34,20 @@ class NetworkFeeComparison(unittest.TestCase):
         m=copy.deepcopy(self.m);m['indicative_jpy']['BCH']['fx_day']='2026-12-28'
         self.assertTrue(all(r['yen'] is None for r in matched_rows(m)))
         self.assertEqual(matched_rows(None),[])
+
+    def test_asset_discovery_exact_native_mean_and_no_false_fee(self):
+        rows=matched_rows(self.m)
+        for language,base in [('ja','/'),('en','/en/')]:
+            target=base+'guides/japan-crypto-spot-check/#network-fee-observations'
+            for row in rows:
+                html=asset_summary(row,language)
+                self.assertIn(target,html)
+                self.assertIn('id="asset-network-fee-comparison"',html)
+                if row['symbol']!='ETH':
+                    self.assertIn(f'{row["mean"]:.8f} {row["symbol"]}',html)
+                    self.assertIn('2026-12-30',html)
+                    self.assertIn('CryptoKeyhole CC BY 4.0',html)
+                    self.assertIn('個別送付料金ではありません' if language=='ja' else 'not an individual transfer fee',html)
+                else:
+                    self.assertNotIn('0.015',html)
+            self.assertEqual(asset_summary(None,language),'')

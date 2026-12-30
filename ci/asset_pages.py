@@ -14,6 +14,7 @@ from ci.asset_compare import CARDS, comparison as purpose_comparison
 from ci.asset_price_reference import render as price_reference
 from ci.asset_data_status import status as asset_data_status
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
+from ci.network_fee_compare import matched_rows as network_fee_rows, asset_summary as network_fee_summary
 from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
@@ -393,6 +394,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
         records[symbol] = guide
 
     previews = social_previews(output, market, registry, records)
+    measured_network_fees = {r["symbol"]:r for r in network_fee_rows(market)}
     risk = risk_study(market) if market and price_report else None
     symbols = list(records)
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
@@ -583,6 +585,9 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                     description += ('参考円価格も出典付きで掲載。' if language == 'ja' else 'Includes sourced indicative prices. ')
                 if access:
                     description += ('国内取扱の公式資料も確認できます。' if language == 'ja' else 'See documented Japan spot access.')
+            if symbol in measured_network_fees:
+                intro += network_fee_summary(measured_network_fees[symbol],language)
+                modified[path] = max(modified.get(path,''),'2026-12-31')
             social_description = description
             ticker = (market or {}).get('latest_tickers', {}).get(symbol, {})
             if 'change_24h' in ticker and ticker['source_url'] == MARKET_TICKERS:
