@@ -45,7 +45,9 @@ from ci.reference_archive import MAX_BYTES as REFERENCE_BYTES, coverage as refer
 from ci.search_pages import (JAPAN_LISTING_PAGES, NEWS_PAGES, PRICE_MOVE_PAGES, LISTING_CSV,
                              LISTING_FIELDS, listing_evidence_rows, listing_mode_distribution, recovery_regime_evidence, year_end_withdrawal_schedule, planned_delisting_schedule, surge_quick_answer, operator_breadth_report, multi_asset_compare, multi_asset_evidence, multi_asset_coverage_plan)
 from ci.site import (CORE_GUIDES, PRODUCTION_ORIGIN, QUANTUM_PAGES, SITEMAP_GROUPS, SITEMAP_INDEX, SITEMAP_MIRROR,
-                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, price_fallback, saved_cap_ranking, news_saved_projection)
+                     SITEMAP_XML_MIRROR, market_cap_example, sitemap_locations, news_saved_projection)
+from ci.home_simple import render_saved_table, render_saved_gainers
+from ci.asset_visual_use import render as visual_use
 from ci.refresh_receipt import read as read_refresh_receipt
 from ci.turnover import MAX_BYTES as TURNOVER_BYTES, coverage as turnover_coverage
 
@@ -598,16 +600,21 @@ def verify(revision):
             raise ValueError(f'First-screen market pulse differs from the saved complete cohort on {language}')
         if render_breadth(market,language) not in page:
             raise ValueError(f'Published same-source breadth and declines do not match the saved market snapshot for {language}')
-        caps=saved_cap_ranking(market,language,slugs)
-        if (caps and caps not in page) or (not caps and 'id="saved-cap-ranking"' in page):
-            raise ValueError(f'Saved market cap ranking differs from verified source observations on {language}')
-        if caps:
-            coverage=re.search(r'data-cap-count="([0-9]+)" data-eligible-count="([0-9]+)"',caps)
-            ranked=re.findall(r'data-saved-cap-symbol="([^"]+)" data-cap-usd="([^"]+)"',caps)
-            print(f'Saved ticker cap ranking {language}: {coverage[1]}/{coverage[2]} assets; {ranked}')
-        fallback=price_fallback(market,language,slugs)
+        fallback=render_saved_table(market,language,slugs)
         if (fallback and fallback not in page) or (not fallback and 'id="saved-market-prices"' in page):
-            raise ValueError(f'Saved HTML reference prices differ from eligible source observations on {language}')
+            raise ValueError(f'Saved unified HTML table differs from eligible source observations on {language}')
+        if 'id="saved-cap-ranking"' in page:
+            raise ValueError(f'Obsolete separate saved cap ranking is present on {language}')
+        if fallback:
+            coverage=re.search(r'data-saved-count="([0-9]+)" data-eligible-count="([0-9]+)"',fallback)
+            ranked=re.findall(r'data-saved-symbol="([^"]+)" data-cap-usd="([^"]+)"',fallback)
+            print(f'Saved unified market table {language}: {coverage[1]}/{coverage[2]} assets; {ranked}')
+        cards,note=render_saved_gainers(Path('web'),market,language,slugs)
+        if cards and (cards not in page or note not in page or 'data-saved-rank="true"' not in page):
+            raise ValueError(f'Saved TOP3 characters or observations differ from eligible ticker rows on {language}')
+        if not cards and 'data-saved-rank="true"' in page:
+            raise ValueError(f'Unverified saved TOP3 on {language}')
+        if cards: print('Saved TOP3',language,re.findall(r'data-asset="([^"]+)" data-change=',cards))
         secondary=coinlore_render(market,{},language)
         if (secondary and secondary not in page) or (not secondary and 'id="coinlore-comparison"' in page):
             raise ValueError(f'Published CoinLore comparison differs from independently verified observations for {language}')
@@ -656,7 +663,7 @@ def verify(revision):
                     or not any(f'<meta property="og:image" content="{ORIGIN}/art/{prefix}xrp.webp">' in landing
                                for prefix in ('','share/'))
                     or 'src="/asset-share.mjs"' not in landing or 'id="asset-copy"' not in landing
-                    or 'noindex,nofollow' in landing):
+                    or 'noindex,nofollow' in landing or visual_use('XRP', 'en' if route.startswith('/en/') else 'ja') not in landing):
                 raise ValueError(f'Shared content or crawler metadata is missing on {route}')
     for item in brief['rankings']['reference_turnover']:
         source = market['rolling_turnover'][item['symbol']]

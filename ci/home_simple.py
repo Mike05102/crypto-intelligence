@@ -56,8 +56,8 @@ def render_saved_table(market, language, slugs):
     # One table with all available saved rows. CSS/JS can replace atomically.
     label='保存参考値（現在値ではありません）' if ja else 'Saved indicative values (not current quotes)'
     return (f'<section id="saved-market-prices" data-saved-count="{len(rows)}" data-eligible-count="{len(eligible)}">'
-            f'<table aria-label="{label}">{header}<tbody>{body(rows)}</tbody></table>'
-            f'<p class="saved-observation-label">{label} · {timestamp(max(r[4] for r in rows).isoformat(),language)} · {href("https://alternative.me/crypto/api/","Alternative.me")}</p></section>')
+            f'<p class="saved-observation-label">{label} · {timestamp(max(r[4] for r in rows).isoformat(),language)} · {href("https://alternative.me/crypto/api/","Alternative.me")}</p>'
+            f'<table aria-label="{label}">{header}<tbody>{body(rows)}</tbody></table></section>')
 
 
 def render_saved_gainers(output, market, language, slugs):
