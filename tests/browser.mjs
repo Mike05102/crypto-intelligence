@@ -1799,9 +1799,19 @@ try {
       assert.equal(await yenFees.locator('a[href*="year-end-withdrawals-2026"]').count(),1);
       assert(await yenFees.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const transfers=page.locator('#crypto-transfer-fees');
-      assert.equal(await transfers.locator('tbody tr').count(),3);
-      assert.equal(await transfers.locator('thead th').count(),4);
-      assert.equal(await transfers.locator('a').count(),4);
+      const transferTables=transfers.locator('table');
+      assert.equal(await transferTables.count(),2);
+      assert.equal(await transferTables.nth(0).locator('tbody tr').count(),3);
+      assert.equal(await transferTables.nth(0).locator('thead th').count(),4);
+      assert.equal(await transferTables.nth(1).locator('tbody tr').count(),3);
+      assert.equal(await transferTables.nth(1).locator('thead th').count(),3);
+      assert.equal(await transfers.locator('a[href^="https://"]').count(),4);
+      assert.equal(await transfers.locator('a[href="#network-fee-observations"]').count(),1);
+      const additionalFees=await transferTables.nth(1).textContent();
+      for (const value of ['0.02 BCH','0.1 LTC','0.0002 BCH','0.001 BCH','0.001 LTC','0.00000547 BCH','0.0000547 LTC']) {
+        assert(additionalFees.includes(value),value);
+      }
+      assert.match(await transfers.textContent(),/20%.*100%/s);
       assert.match(await transfers.textContent(),/0\.00000547 BTC/);
       assert.match(await transfers.textContent(),/0\.0004 BTC/);
       assert.match(await transfers.textContent(),/0\.016 BTC/);
