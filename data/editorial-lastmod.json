@@ -268,6 +268,17 @@
         "/",
         "/en/"
       ]
+    },
+    {
+      "date": "2026-12-30",
+      "source_commit": "7f6a46e2f9e91b64e310feee8412178006ae1478",
+      "reason": "Official domestic exchange destination-tag comparison in both spot guides and new reciprocal XRP links in both asset pages, verified on production.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/",
+        "/assets/xrp/",
+        "/en/assets/xrp/"
+      ]
     }
   ]
 }

@@ -94,6 +94,23 @@ jobs:
       - run: python -m ci.seo_audit dist
       - if: github.event_name == 'push'
         run: python -m ci.live "$GITHUB_SHA"
+      - name: Notify participating search engines about verified editorial updates
+        if: github.event_name == 'push' && github.run_attempt == 1
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$BEFORE_SHA" == 0000000000000000000000000000000000000000 ]]; then
+            echo 'No comparable prior release; no IndexNow submission.'
+            exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "$BEFORE_SHA"; then
+            echo 'Prior release unavailable; skip IndexNow.'
+            exit 0
+          fi
+          git show "$BEFORE_SHA:data/editorial-lastmod.json" > "$RUNNER_TEMP/editorial-before.json" || exit 0
+          python -m ci.editorial_discovery "$RUNNER_TEMP/editorial-before.json" data/editorial-lastmod.json dist/sitemap.xml
+
 
   webkit:
     # Browser and OS dependencies come from the version-matched official image.
