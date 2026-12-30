@@ -728,3 +728,13 @@
 .rule-quick-figures dd{font-size:clamp(.94rem,3.7vw,1.3rem);overflow-wrap:anywhere}
 .rule-research-details>summary{color:var(--muted);font-size:.85rem;cursor:pointer}
 .rule-match-symbols{font-weight:500;overflow-wrap:anywhere}
+
+.transfer-calc-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem .7rem}
+.transfer-calc-controls[hidden]{display:none}
+.transfer-calc-controls label{font-size:.9rem;align-self:end}
+.transfer-calc-controls label[for="transfer-asset"]{grid-column:1;grid-row:1}
+.transfer-calc-controls label[for="transfer-quantity"]{grid-column:2;grid-row:1}
+.transfer-calc-controls select,.transfer-calc-controls input{grid-row:2;min-width:0;width:100%;min-height:44px}
+.transfer-calc-controls table,.transfer-calc-controls p{grid-column:1/-1;min-width:0}
+
+#transfer-cost-calculator .search-report-table th:first-child{width:28%}

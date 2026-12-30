@@ -9,6 +9,7 @@ from html import escape
 from math import isclose, isfinite
 
 from ci.asset_pages import write_page
+from ci.transfer_cost import terms_rows, render as transfer_calculator
 from ci.turnover_followthrough import render as followthrough_report
 from ci.turnover_position import turnover_rank_rows, TURNOVER_CSV, write_turnover_csv, turnover_dataset
 from ci.briefing import instant, spot_symbols, timestamp
@@ -261,18 +262,9 @@ def crypto_transfer_fee_comparison(language):
     desc=('国内3社の個人口座の外部送付について2026年12月27日（BCH・LTCは31日）に公式資料を確認。各セルは「送付手数料／通常の最小送付数量」です。銀行への日本円出金や売買手数料とは別です。' if ja else
           'Official terms for external crypto transfers from individual accounts at three Japan operators, reviewed December 27, 2026 (BCH/LTC December 31). Each cell shows the transfer fee and ordinary minimum quantity. These are distinct from JPY bank withdrawals and trading fees.')
     headers=('取引所','BTC','ETH','XRP') if ja else ('Operator','BTC','ETH','XRP')
-    free='無料' if ja else 'Free';minimum='最小' if ja else 'min.'
-    rows=[
-        ('GMOコイン' if ja else 'GMO Coin',f'{free} / {minimum} 0.02 BTC',f'{free} / {minimum} 0.1 ETH',f'{free} / {minimum} 50 XRP'),
-        ('bitFlyer',f'0.0004 BTC / {minimum} 0.001 BTC',f'0.005 ETH / {minimum} 0.001 ETH',f'{free} / {minimum} 20 XRP'),
-        ('SBI VCトレード' if ja else 'SBI VC Trade',f'{free} / {minimum} 0.00000547 BTC',f'{free} / {minimum} 0.000000000000000001 ETH',f'{free} / {minimum} 10 XRP'),
-    ]
+    rows=terms_rows(language,('BTC','ETH','XRP'))
     additional_headers=('取引所','BCH','LTC') if ja else ('Operator','BCH','LTC')
-    additional_rows=[
-        ('GMOコイン' if ja else 'GMO Coin',f'{free} / {minimum} 0.02 BCH',f'{free} / {minimum} 0.1 LTC'),
-        ('bitFlyer',f'0.0002 BCH / {minimum} 0.001 BCH',f'0.001 LTC / {minimum} 0.001 LTC'),
-        ('SBI VCトレード' if ja else 'SBI VC Trade',f'{free} / {minimum} 0.00000547 BCH',f'{free} / {minimum} 0.0000547 LTC'),
-    ]
+    additional_rows=terms_rows(language,('BCH','LTC'))
     additional_caption='ビットコインキャッシュ・ライトコイン：送付手数料／通常の最小数量' if ja else 'Bitcoin Cash and Litecoin: published withdrawal fee / ordinary minimum'
     additional_note=('bitFlyerで0.001 BCH／0.001 LTCの送付を希望する例では、手数料の希望数量比は20%／100%。GMOの残高全量送付の例外でも外部送付は0.00000546 BCH・0.0000546 LTCを超える必要があります。'
                      if ja else 'For a desired transfer of 0.001 BCH or 0.001 LTC at bitFlyer, the fee-to-desired-quantity ratio is 20% or 100%, respectively. Even the GMO whole-balance minimum exception requires external transfers above 0.00000546 BCH and 0.0000546 LTC.')
@@ -775,12 +767,15 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                     jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
                     body='<p>'+jump+'</p>'+body
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
+                transfer_block=crypto_transfer_fee_comparison(language)
+                body=body.replace(transfer_block,transfer_block+transfer_calculator(market,language),1)
                 direct = ('手数料無料でも買値と売値の差が費用になります。4社の公表料率と、過去のJVCEA調査を別々に確認し、同じ数量の往復費用を自分の見積額で比べられます。' if language=='ja' else
                           'Zero explicit fees do not eliminate the bid–ask gap. Compare published rates from four operators and historical JVCEA evidence separately, or enter actual estimates for the same quantity.')
                 jumps=(( '#jpy-price-sources','国内円価格の公式確認先・参考円価格一覧','Official domestic price sources and JPY references'),
                        ( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
                        ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
+                       ('#transfer-cost-calculator','送付数量で手数料を比較','Compare transfer fees by quantity'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
                        ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))

@@ -20,6 +20,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations, matched_rows as measured_network_fee_rows, asset_summary as measured_network_fee_summary
+from ci.transfer_cost import render as transfer_calculator
 from ci.turnover_followthrough import summarize as turnover_followthrough, render as followthrough_report
 from ci.turnover_position import turnover_rank_rows, ranked_asset_link, TURNOVER_FIELDS, TURNOVER_CSV, turnover_csv_rows, turnover_dataset
 from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
@@ -470,6 +471,8 @@ def verify(revision):
                 raise ValueError(f'Official JPY bank withdrawal fee comparison missing or different on {route}')
             if crypto_transfer_fee_comparison(language) not in page:
                 raise ValueError(f'Official crypto external transfer fee comparison missing or different on {route}')
+            if transfer_calculator(market,language) not in page:
+                raise ValueError(f'Transfer calculator inputs do not match public observations on {route}')
             if minimum_order_comparison(language) not in page:
                 raise ValueError(f'Official minimum spot order comparison missing or different on {route}')
             if official_fee_comparison(language) not in page:

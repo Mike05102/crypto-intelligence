@@ -1861,6 +1861,16 @@ try {
       assert.match(await transfers.textContent(),/0\.016 BTC/);
       assert.match(await transfers.textContent(),/40%/);
       assert(await transfers.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+      const transferCalc=page.locator('#transfer-cost-calculator');
+      await transferCalc.locator('[data-transfer-controls]').waitFor();
+      assert.equal(await transferCalc.locator('tbody tr').count(),3);
+      assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),/40%/);
+      await transferCalc.locator('#transfer-asset').selectOption('LTC');
+      await transferCalc.locator('#transfer-quantity').fill('0.001');
+      assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),/100%/);
+      await transferCalc.locator('#transfer-quantity').fill('0.0001');
+      assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),language==='ja'?/最小未満/:/Below min/);
+      assert(await transferCalc.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const calculator = page.locator('#round-trip-cost');
       await calculator.locator('[data-cost-controls]').waitFor();
       const output = calculator.locator('[data-cost-result]');
