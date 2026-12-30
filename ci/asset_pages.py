@@ -18,6 +18,7 @@ from ci.network_fee_compare import matched_rows as network_fee_rows, asset_summa
 from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
+from ci.turnover_position import turnover_rank_rows, ranked_asset_link
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -397,6 +398,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
     measured_network_fees = {r["symbol"]:r for r in network_fee_rows(market)}
     risk = risk_study(market) if market and price_report else None
     symbols = list(records)
+    turnover_positions = turnover_rank_rows(market, {s.lower() for s in symbols})
     for language, (index_title, home_label, sources, view, sections) in LABELS.items():
         lang_index = 0 if language == 'ja' else 1
         base = '/' if language == 'ja' else '/en/'
@@ -429,6 +431,12 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if market:
                 details, day = candidate_snapshot(market, symbol, language, (news or {}).get(symbol, []))
                 if details:
+                    relative_position=ranked_asset_link(turnover_positions,symbol,language)
+                    if relative_position and 'id="turnover"' in details:
+                        # A single reciprocal link, inside the existing data disclosure.
+                        start=details.index('id="turnover"')
+                        end=details.index('</details>',start)
+                        details=details[:end]+relative_position+details[end:]
                     body = '<section class="asset-evidence">' + details + '</section>' + body
                     body += ('<details class="source-details" id="cite"><summary>引用・共有</summary><p>引用には銘柄ページ、観測時刻、元データの出典を添えてください。'
                              'データ・グラフの再利用は出典ごとの許諾条件をご確認ください。</p>' if language == 'ja' else

@@ -1,6 +1,7 @@
 from unittest import TestCase
 from ci.explainer_guides import turnover_rank, turnover_rank_rows
 from ci.sources import SPECTRUM_LIVE
+from ci.turnover_position import ranked_asset_link
 
 class TurnoverRanking(TestCase):
     def setUp(self):
@@ -19,6 +20,13 @@ class TurnoverRanking(TestCase):
             self.assertEqual(html.count('data-turnover-symbol='),5)
             self.assertIn('4.00×',html);self.assertIn('-10.00%',html);self.assertIn('+20.00%',html)
             self.assertNotIn('data-turnover-symbol="ZZZ"',html);self.assertNotIn('data-turnover-symbol="EEE"',html)
+            self.assertEqual(html.count('data-turnover-all-symbol='),1)
+            self.assertIn('data-turnover-all-symbol="EEE"',html)
+            self.assertIn('id="turnover-remaining"',html)
+            self.assertIn('data-rank="6" data-count="6"',ranked_asset_link((when,rows),'EEE',lang))
+            self.assertIn('data-rank="4" data-count="6"',ranked_asset_link((when,rows),'DDD',lang))
+            self.assertEqual(ranked_asset_link((when,rows),'ZZZ',lang),'')
+            self.assertIn('guides/crypto-volume-spike/#turnover-ratio-ranking',ranked_asset_link((when,rows),'AAA',lang))
     def test_never_mix_times_or_use_stale_and_missing(self):
         rows=self.market['rolling_turnover']
         rows['AAA']['time']='2026-12-30T15:20:00+00:00'
@@ -30,5 +38,6 @@ class TurnoverRanking(TestCase):
         _,ranked=turnover_rank_rows(self.market,self.slugs)
         self.assertEqual([(x[0],x[3]) for x in ranked],[('EEE',None)])
         self.assertIn('—',turnover_rank(self.market,'ja',self.slugs))
+        self.assertNotIn('turnover-remaining',turnover_rank(self.market,'ja',self.slugs))
         self.market['built_at']='2026-12-31T17:30:00+00:00'
         self.assertEqual(turnover_rank(self.market,'ja',self.slugs),'')

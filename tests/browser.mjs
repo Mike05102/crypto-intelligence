@@ -1779,6 +1779,30 @@ try {
         const ratios=await rows.evaluateAll(rs=>rs.map(r=>Number(r.querySelectorAll('td')[1].textContent.replace('×',''))));
         assert(ratios.every((x,i)=>Number.isFinite(x)&&(!i||x<=ratios[i-1])));
         assert(await turnoverRanking.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+        const remaining=page.locator('#turnover-remaining');
+        if(total>5){
+          assert.equal(await remaining.count(),1);
+          assert(!(await remaining.locator('table').isVisible()));
+          await remaining.locator('summary').click();
+          assert(await remaining.locator('table').isVisible());
+          const otherRows=remaining.locator('tbody tr[data-turnover-all-symbol]');
+          assert.equal(await otherRows.count(),total-5);
+          const tail=await otherRows.evaluateAll(rs=>rs.map(r=>Number(r.querySelectorAll('td')[1].textContent.replace('×',''))));
+          assert(tail.every((x,i)=>Number.isFinite(x)&&x<=(i?tail[i-1]:ratios.at(-1))));
+          assert.equal(await remaining.locator('tbody a[href*="#turnover"]').count(),total-5);
+          assert(await remaining.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
+          await remaining.locator('summary').click();
+        }else assert.equal(await remaining.count(),0);
+        const assetURL=await rows.first().locator('a').getAttribute('href');
+        await page.goto(new URL(assetURL,volumeGuide.href).href);
+        const assetTurnover=page.locator('#turnover');
+        if(!(await assetTurnover.evaluate(el=>el.open)))await assetTurnover.locator('summary').click();
+        const position=assetTurnover.locator('#turnover-relative-position');
+        assert.equal(await position.getAttribute('data-rank'),'1');
+        assert.equal(await position.getAttribute('data-count'),String(total));
+        assert(await position.isVisible());
+        assert.equal(await position.locator('a[href*="#turnover-ratio-ranking"]').count(),1);
+        await page.goto(volumeGuide.href);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       }
       const guide = new URL((language === 'en' ? '/en' : '') + '/guides/japan-crypto-spot-check/#round-trip-cost',

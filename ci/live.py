@@ -20,6 +20,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations, matched_rows as measured_network_fee_rows, asset_summary as measured_network_fee_summary
+from ci.turnover_position import turnover_rank_rows, ranked_asset_link
 from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
@@ -379,6 +380,7 @@ def verify(revision):
     reference_fx = json.loads(get('/reference-fx.json', revision))
     market = json.loads(get('/market.json', revision))
     network_fee_lookup={r['symbol']:r for r in measured_network_fee_rows(market)}
+    turnover_positions=turnover_rank_rows(market,slugs)
     listing_pages = {}
     research_pages = {}
     asset_pages = {}
@@ -729,6 +731,9 @@ def verify(revision):
                     raise ValueError(f'Reference archive count differs for {slug} on {route}')
         else:
             symbol = route.rstrip('/').rsplit('/', 1)[-1].upper()
+            position_expected=ranked_asset_link(turnover_positions,symbol,language)
+            if (position_expected and position_expected not in page) or (not position_expected and 'id="turnover-relative-position"' in page):
+                raise ValueError(f'Turnover relative position mismatch for {symbol}/{language}')
             fee_expected=measured_network_fee_summary(network_fee_lookup.get(symbol),language)
             if (fee_expected and fee_expected not in page) or (not fee_expected and 'id="asset-network-fee-comparison"' in page):
                 raise ValueError(f'Asset network fee discovery differs from matched observations on {route}')

@@ -9,6 +9,7 @@ from html import escape
 from math import isclose, isfinite
 
 from ci.asset_pages import write_page
+from ci.turnover_position import turnover_rank_rows
 from ci.briefing import instant, spot_symbols, timestamp
 from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES, SPECTRUM_LIVE
 
@@ -697,50 +698,6 @@ def published_example(language, turnover, slugs):
     return ''
 
 
-def turnover_rank_rows(market, slugs):
-    """Only one provider publication; 24h USD turnover / its 30-day median."""
-    if not isinstance(market, dict) or not market.get('built_at'):
-        return None, []
-    try:
-        now = instant(market['built_at'])
-        eligible = spot_symbols(market.get('registry', {}).get('venue_notices', []))
-    except (ValueError, TypeError, KeyError):
-        return None, []
-    groups = {}
-    def valid_num(x):
-        return type(x) in (float, int) and isfinite(x)
-    for symbol, row in market.get('rolling_turnover', {}).items():
-        if symbol not in eligible or symbol.lower() not in slugs or row.get('source_url') != SPECTRUM_LIVE:
-            continue
-        v, baseline = row.get('volume_usd_24h'), row.get('volume_median_usd_30d')
-        if not valid_num(v) or v < 0 or not valid_num(baseline) or baseline <= 0 or row.get('volume_median_days') != 30:
-            continue
-        try:
-            observed, retrieved = instant(row['time']), instant(row['retrieved_at'])
-            if not now-timedelta(hours=1) <= observed <= retrieved <= now:
-                continue
-        except (ValueError, TypeError, KeyError):
-            continue
-        change = None
-        ctx = row.get('price_context') or {}
-        try:
-            prior_at, price, prior = instant(ctx['prior_at']), row['amount_usd'], ctx['prior_usd']
-            delta = observed-prior_at
-            if (timedelta(hours=23) <= delta <= timedelta(hours=25)
-                and valid_num(price) and price > 0 and valid_num(prior) and prior > 0
-                and valid_num(ctx.get('change')) and isclose(price/prior-1, ctx['change'], rel_tol=1e-7, abs_tol=1e-9)):
-                change = price/prior-1
-        except (ValueError, TypeError, KeyError):
-            pass
-        ratio = v/baseline
-        if isfinite(ratio):
-            groups.setdefault(observed, []).append((symbol, ratio, v, change))
-    if not groups:
-        return None, []
-    when = max(groups)
-    return when, sorted(groups[when], key=lambda x: (-x[1], x[0]))
-
-
 def turnover_rank(market, language, slugs):
     """Dated, descriptive ranking. Not a formal daily CI-S01 signal."""
     when, ranked = turnover_rank_rows(market, slugs)
@@ -773,11 +730,22 @@ def turnover_rank(market, language, slugs):
                'Approximate 24-hour change uses the same provider’s comparable USD prices. Not the formal CI-S01 20-day surge rule, a domestic executable quote, or a forecast.')
     src = link(SPECTRUM_LIVE, 'CoinSpectrum · CC BY 4.0')
     data = link('/market.json', '集計元データ' if ja else 'Source observations')
+    remaining = []
+    for i, (symbol, ratio, turnover, change) in enumerate(ranked[5:], 6):
+        href = link(local(language, f'/assets/{symbol.lower()}/#turnover'), f'{i}. {symbol}')
+        price = f'{change:+.2%}' if change is not None else '—'
+        amount = f'${turnover/1_000_000:,.2f}M' if turnover>=1_000_000 else '$<1' if 0<turnover<1 else f'${turnover:,.0f}'
+        remaining.append(f'<tr data-turnover-all-symbol="{escape(symbol,quote=True)}"><th scope="row">{href}</th><td>{escape(amount)}</td><td>{ratio:.2f}×</td><td>{price}</td></tr>')
+    more = ''
+    if remaining:
+        label = f'6位以下（残り{len(remaining)}銘柄）' if ja else f'6th and below ({len(remaining)} assets)'
+        more=(f'<details id="turnover-remaining" class="source-details"><summary>{escape(label)}</summary>'
+              f'<table class="search-report-table"><caption>{escape(label)}</caption><thead><tr>{h}</tr></thead><tbody>{"".join(remaining)}</tbody></table></details>')
     return (f'<section id="turnover-ratio-ranking" data-turnover-count="{len(ranked)}"><h2>{title}</h2>'
             f'<p>{timestamp(when.isoformat(),language)} · {escape(note)}</p>'
             f'<table class="search-report-table"><caption>{escape("倍率の高い順" if ja else "Descending ratio")}</caption><thead><tr>{h}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table><p class="research-answer">{escape(summary)}</p>'
-            f'<p>{escape(caution)} {src} · {data}</p></section>')
+            f'<p>{escape(caution)} {src} · {data}</p></section>'+more)
 
 
 def write_explainers(output, origin, public, listing_available, *, turnover=None, reference_fx=None, slugs=(), market=None):
@@ -791,7 +759,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 ranking=turnover_rank(market,language,slugs)
                 if ranking:
                     title=('仮想通貨の出来高倍率ランキング｜急増と価格の見方' if language=='ja' else 'Crypto Turnover Ratio Ranking: Volume Spikes and Price')
-                    description=('国内取扱銘柄の24時間参考出来高を30日中央値と比較した倍率TOP5。価格の上昇・下落との違い、実測例と過去検証を解説。' if language=='ja' else 'Top five documented Japan spot assets by reference 24-hour turnover relative to the 30-day median; compare price direction and historical evidence.')
+                    description=('国内取扱銘柄の24時間参考出来高を30日中央値と比較した倍率TOP5と6位以下の全比較。価格の上昇・下落との違い、実測例と過去検証を解説。' if language=='ja' else 'Top five and full comparison of documented Japan spot assets by 24-hour reference turnover versus the 30-day median; compare price direction and historical evidence.')
                 body=ranking+volume_direction_reference(market,language)+body+published_example(language,turnover or {},slugs)
             if n==2:
                 values=observed_minimum_order_values(language, market)
