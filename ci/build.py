@@ -19,6 +19,8 @@ from ci.market_table import SLUGS, collect as collect_tickers
 from ci.market_search import asset_search_names
 from ci.market_periods import period_payload
 from ci.home import panels as home_panels
+from ci.briefing import spot_symbols
+from ci.turnover_followthrough import summarize as turnover_followthrough
 from ci.official_news import catalog as news_catalog
 from ci.reference_archive import coverage, last_saved, read as read_reference_archive, write as write_reference_archive
 from ci.sources import SOL_TURNOVER, SPECTRUM_LIVE, TON_NATIVE_IDENTITY
@@ -131,7 +133,8 @@ def main():
     turnover = read_turnover()
     if inbox := os.getenv('CI_TURNOVER_INBOX'):
         turnover = merge_turnover(turnover, read_turnover(Path(inbox)), market['built_at'])
-    turnover = append_turnover(turnover, market['rolling_turnover'], market['built_at'])
+    turnover = append_turnover(turnover, market['rolling_turnover'], market['built_at'],
+        ranking_symbols=spot_symbols(market['registry'].get('venue_notices',[])))
     if persist:
         write_turnover(turnover, TURNOVER_ARCHIVE)
         save_daily(turnover)
@@ -149,7 +152,8 @@ def main():
                 previous_turnover[symbol] = dict(volume_usd_24h=amount, time=row['observed'], retrieved=row['retrieved'],
                                                  venues=venues, source_url=SPECTRUM_LIVE)
     market['turnover_archive'] = dict(turnover_coverage(turnover), previous=previous_turnover,
-                                      path='turnover-observations.json', baselines=baseline_progress(turnover))
+                                      path='turnover-observations.json', baselines=baseline_progress(turnover),
+                                      followthrough=turnover_followthrough(turnover,market['built_at']))
     durable = {row['observed'] // SLOT: row for row in turnover}
     durable.update({row['observed'] // SLOT: row for row in saved_rows()})
     market['signal_inputs'] = timed_inputs.merge(market['signal_inputs'], persist=persist)

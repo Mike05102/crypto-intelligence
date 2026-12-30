@@ -20,6 +20,7 @@ from ci.asset_pages import (SYMBOL, asset_reference_coverage, reference_archive_
                             reference_directory_summary, asset_access_quick, asset_access_search_metadata)
 from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations, matched_rows as measured_network_fee_rows, asset_summary as measured_network_fee_summary
+from ci.turnover_followthrough import summarize as turnover_followthrough, render as followthrough_report
 from ci.turnover_position import turnover_rank_rows, ranked_asset_link, TURNOVER_FIELDS, TURNOVER_CSV, turnover_csv_rows, turnover_dataset
 from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
@@ -451,6 +452,9 @@ def verify(revision):
                 raise ValueError(f'Turnover dataset metadata differs on {route}')
             if ranking and f'href="{TURNOVER_CSV}" download' not in page:
                 raise ValueError(f'Missing complete turnover CSV download on {route}')
+            report=followthrough_report(market,language)
+            if (report and report not in page) or (not report and 'id="turnover-followthrough"' in page):
+                raise ValueError(f'Prospective turnover report differs on {route}')
             example = volume_direction_reference(market,language)
             if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
                 raise ValueError(f'Volume direction guide example mismatch on {route}')
@@ -644,6 +648,9 @@ def verify(revision):
         expected = market_cap_example(market, language)
         if ((expected and expected not in page) or (not expected and 'id="market-cap-example"' in page)):
             raise ValueError(f'Market cap comparison differs from same-time provider observations for {language}')
+    archived_turnover=json.loads(get('/turnover-observations.json',revision))
+    if market['turnover_archive'].get('followthrough')!=turnover_followthrough(archived_turnover['rows'],market['built_at']):
+        raise ValueError('Prospective turnover summary does not reproduce from saved observations')
     turnover_table=csv.reader(io.StringIO(get(TURNOVER_CSV,revision,media_type='text/csv').decode('utf-8-sig')))
     if tuple(next(turnover_table,[]))!=TURNOVER_FIELDS or list(turnover_table)!=[
             [str(v) for v in r] for r in turnover_csv_rows(market,slugs,ORIGIN)]:

@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
+from math import isfinite
 
 from ci.network_signals import timestamp
 from ci.reference_archive import SLOT, SLOTS
@@ -57,7 +58,7 @@ def merge(rows, incoming, until):
     return [retained[key] for key in sorted(retained) if slot - SLOTS < key <= slot]
 
 
-def append(rows, turnover, built_at):
+def append(rows, turnover, built_at, *, ranking_symbols=()):
     cutoff = timestamp(built_at)
     slot = cutoff // SLOT
     if any(row['observed'] // SLOT == slot for row in rows):
@@ -74,6 +75,17 @@ def append(rows, turnover, built_at):
     row = dict(observed=observed.pop(), retrieved=max(timestamp(item['retrieved_at']) for item in valid.values()),
                values={symbol: [item['amount_usd'], item['volume_usd_24h'], item['venues']]
                        for symbol, item in sorted(valid.items())})
+    # Keep the provider's actual 30-day median at the observation time,
+    # exclusively for the prospectively registered comparison. Never retrofit
+    # earlier snapshots with a later median or current venue eligibility.
+    eligible=set(ranking_symbols)
+    medians={symbol:item['volume_median_usd_30d'] for symbol,item in valid.items()
+             if symbol in eligible and item.get('volume_median_days')==30
+             and type(item.get('volume_median_usd_30d')) in (int,float)
+             and isfinite(item['volume_median_usd_30d']) and item['volume_median_usd_30d']>0
+             and type(item['amount_usd']) in (int,float) and isfinite(item['amount_usd']) and item['amount_usd']>0
+             and type(item['volume_usd_24h']) in (int,float) and isfinite(item['volume_usd_24h']) and item['volume_usd_24h']>=0}
+    if medians:row['provider_median30']=medians
     return sorted([*(item for item in rows if item['observed'] // SLOT > slot - SLOTS), row],
                   key=lambda item: item['observed'])
 

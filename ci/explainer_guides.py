@@ -9,6 +9,7 @@ from html import escape
 from math import isclose, isfinite
 
 from ci.asset_pages import write_page
+from ci.turnover_followthrough import render as followthrough_report
 from ci.turnover_position import turnover_rank_rows, TURNOVER_CSV, write_turnover_csv, turnover_dataset
 from ci.briefing import instant, spot_symbols, timestamp
 from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES, SPECTRUM_LIVE
@@ -762,7 +763,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 if ranking:
                     title=('仮想通貨の出来高倍率ランキング｜急増と価格の見方' if language=='ja' else 'Crypto Turnover Ratio Ranking: Volume Spikes and Price')
                     description=('国内取扱銘柄の24時間参考出来高を30日中央値と比較した倍率TOP5と6位以下の全比較。価格の上昇・下落との違い、実測例と過去検証を解説。' if language=='ja' else 'Top five and full comparison of documented Japan spot assets by 24-hour reference turnover versus the 30-day median; compare price direction and historical evidence.')
-                body=ranking+volume_direction_reference(market,language)+body+published_example(language,turnover or {},slugs)
+                body=ranking+followthrough_report(market,language)+volume_direction_reference(market,language)+body+published_example(language,turnover or {},slugs)
             if n==2:
                 values=observed_minimum_order_values(language, market)
                 if values:
