@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from ci.asset_price_reference import observation as reference_price_observation
 from ci.volume_direction_example import guide_reference as volume_direction_reference
+from ci.jpy_price_check import render as jpy_price_sources
 from html import escape
 from math import isclose, isfinite
 
@@ -705,14 +706,17 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
                 direct = ('手数料無料でも買値と売値の差が費用になります。4社の公表料率と、過去のJVCEA調査を別々に確認し、同じ数量の往復費用を自分の見積額で比べられます。' if language=='ja' else
                           'Zero explicit fees do not eliminate the bid–ask gap. Compare published rates from four operators and historical JVCEA evidence separately, or enter actual estimates for the same quantity.')
-                jumps=(( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
+                jumps=(( '#jpy-price-sources','国内円価格の公式確認先・参考円価格一覧','Official domestic price sources and JPY references'),
+                       ( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
                        ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
                        ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))
-                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+body
+                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body
+                description += (' 国内円価格の公式確認先と参考円価格一覧も掲載。' if language=='ja' else
+                                ' Find the official domestic price sources and indicative JPY comparison.')
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2026-12-30' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
+                       breadcrumb_title=LABELS[n][i], updated='2026-12-31' if n == 2 else '2026-12-24' if n == 1 else '2026-12-21', page_type='Article')
     return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
