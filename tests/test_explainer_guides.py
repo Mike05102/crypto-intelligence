@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison, annual_trade_records
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison, annual_trade_records, stablecoin_transfers
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE, SPECTRUM_LIVE
 
@@ -14,6 +14,31 @@ ORIGIN = 'https://crypto-intelligence.pages.dev'
 
 
 class ExplainerGuideTests(unittest.TestCase):
+
+    def test_stablecoin_transfers(self):
+        ja, en = (stablecoin_transfers(lang) for lang in ('ja','en'))
+        for section in (ja,en):
+            self.assertEqual(section.count('<tr>'), 4)
+            self.assertEqual(section.count('<a href='), 5)
+            self.assertIn('999,999,999 JPYSC', section)
+            self.assertIn('https://www.sbivc.co.jp/newsview/antclunyhe', section)
+            self.assertIn('https://www.sbivc.co.jp/faqs/content/a-xap5i2387', section)
+        self.assertIn('現在は入出庫不可', ja)
+        self.assertIn('XRPL未対応', ja)
+        self.assertIn('1月6日16時頃の開始予定', ja)
+        self.assertIn('No transfers yet', en)
+        self.assertIn('XRPL not supported', en)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_explainers(root, ORIGIN, True, True)
+            for lang in ('ja','en'):
+                route = PATHS[SLUGS[2]][lang]
+                html = (root / route.lstrip('/') / 'index.html').read_text()
+                self.assertEqual(html.count('id="stablecoin-transfers"'), 1)
+                self.assertIn('href="#stablecoin-transfers"', html)
+                self.assertIn('id="annual-trade-records"', html)
+                self.assertIn('id="round-trip-cost"', html)
+
 
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))

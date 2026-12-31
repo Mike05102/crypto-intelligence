@@ -522,6 +522,45 @@ def annual_trade_records(language):
             + f'<p>{escape(note)}</p><p>{sources}</p></section>')
 
 
+def stablecoin_transfers(language):
+    ja = language == 'ja'
+    title = ('USDC・RLUSD・JPYSCの違い｜国内送金と対応チェーン' if ja else
+             'USDC vs RLUSD vs JPYSC: sending stablecoins in Japan')
+    intro = ('2027年1月1日（日本時間）確認。SBI VCトレードの公表情報を比較します。'
+             'JPYSCの外部入出庫は1月6日16時頃の開始予定で、現時点では口座内での利用に限られます。' if ja else
+             'Checked Jan 1, 2027 JST, using SBI VC Trade’s published service information. '
+             'External JPYSC transfers are scheduled for about 4 p.m. JST on Jan 6; currently it is limited to the operator’s account service.')
+    rows = (
+        ('USDC', '米ドル／Circle', 'Ethereumのみ', '出庫1回100万円相当まで'),
+        ('RLUSD', '米ドル／Standard Custody & Trust Company', 'Ethereumのみ（XRPL未対応）', '出庫1回100万円相当まで'),
+        ('JPYSC', '日本円／SBI新生信託銀行', '現在は入出庫不可。1月6日からEthereum予定', '開始後は100万円制限なし。1回最大999,999,999 JPYSC'),
+    ) if ja else (
+        ('USDC', 'USD / Circle', 'Ethereum only', 'JPY 1 million equivalent per withdrawal'),
+        ('RLUSD', 'USD / Standard Custody & Trust Company', 'Ethereum only (XRPL not supported)', 'JPY 1 million equivalent per withdrawal'),
+        ('JPYSC', 'JPY / SBI Shinsei Trust Bank', 'No transfers yet; Ethereum scheduled for Jan 6', 'After launch: no JPY 1m restriction; max 999,999,999 JPYSC per withdrawal'),
+    )
+    compare = ('RLUSD自体はXRP Ledgerにも発行されていますが、この取引所のRLUSD入出庫はEthereumのみです。'
+               'XRPとは別の銘柄です。JPYSCの開始予定もEthereumの主ネットワークのみで、L2やサイドチェーンは対象外です。' if ja else
+               'RLUSD is issued on XRP Ledger as well, but this operator supports RLUSD transfers only on Ethereum. '
+               'RLUSD is distinct from XRP. The planned JPYSC route is also Ethereum mainnet only, excluding L2s and sidechains.')
+    caution = ('開始の告知と実際の受付状況は別です。送付前に銘柄・ネットワーク・受取可否を公式画面で確認してください。'
+               'ステーブルコインは法定通貨そのものではなく、価値変動や送付先の誤りによる損失の可能性があります。' if ja else
+               'A scheduled launch is not proof of actual availability. Check the token, network and receiving service before sending. '
+               'Stablecoins are not legal tender and losses can result from price changes or incorrect destinations.')
+    refs = (
+        ('https://www.sbivc.co.jp/faqs/content/a-xap5i2387','SBI VC対応ネットワーク','SBI VC supported networks'),
+        ('https://www.sbivc.co.jp/services/handling-electronic-payment','3銘柄の発行者','Three issuers'),
+        ('https://www.sbivc.co.jp/newsview/antclunyhe','JPYSC 1月6日開始予定','JPYSC Jan 6 launch announcement'),
+        ('https://www.fsa.go.jp/singi/digital_2026/shiryo/261102/hearing_2.pdf#page=7','2026年11月 SBI VCの金融庁提出資料','Nov 2026 SBI VC submission to FSA'),
+        ('https://www.fsa.go.jp/menkyo/menkyoj/denshikessaisyudan.pdf','金融庁の電子決済手段に関する注意','FSA cautions on electronic payment instruments'),
+    )
+    columns = ('銘柄','連動通貨／発行者','SBI VC対応チェーン','出庫上限') if ja else ('Token','Peg / issuer','SBI VC transfer network','Withdrawal limit')
+    sources = ' · '.join(link(url, jp if ja else en) for url, jp, en in refs)
+    return (f'<section id="stablecoin-transfers"><h2>{escape(title)}</h2><p class="research-answer">{escape(intro)}</p>'
+            + table(columns, rows, '国内3銘柄の公表条件' if ja else 'Published conditions for three tokens in Japan')
+            + f'<p>{escape(compare)}</p><p>{escape(caution)}</p><p>{sources}</p></section>')
+
+
 def cost_comparison(language):
     ja = language == 'ja'
     start = ('手数料が低い方式ほど往復コストが小さいとは限りません。同じ数量を同時に比較するもう一つの架空例です。'
@@ -595,7 +634,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) + annual_trade_records(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) + annual_trade_records(language) + stablecoin_transfers(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -842,11 +881,12 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
                        ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'),
-                       ('#annual-trade-records','2026年分の年間取引報告書・履歴','2026 annual transaction records'))
+                       ('#annual-trade-records','2026年分の年間取引報告書・履歴','2026 annual transaction records'),
+                       ('#stablecoin-transfers','USDC・RLUSD・JPYSCの送金比較','USDC, RLUSD and JPYSC transfer comparison'))
                 primary='<p id="fee-quick-links">'+' · '.join(link(h,j if not i else e) for h,j,e in primary_jumps)+'</p>'
                 body='<p class="research-answer">'+escape(direct)+'</p>'+primary+transfer_widget+'<p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
-                description += (' 国内円価格の公式確認先・実測ネットワーク手数料・2026年分の年間取引報告書の取得方法も掲載。' if language=='ja' else
-                                ' Find official domestic price sources, observed network fees and where to retrieve 2026 annual transaction records.')
+                description += (' 国内円価格・実測ネットワーク手数料・2026年分取引報告書の取得方法・USDC/RLUSD/JPYSC送金比較。' if language=='ja' else
+                                ' Find domestic price sources, observed network fees, 2026 annual records and USDC/RLUSD/JPYSC transfer conditions.')
             dataset=turnover_dataset(market,slugs,origin,language) if n==0 else {}
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
