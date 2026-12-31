@@ -1,8 +1,8 @@
 {
-  "slot": "v2:2026-12-31/1",
+  "slot": "v2:2026-12-31/2",
   "trigger": "workflow_dispatch",
-  "run_id": "52917486192",
-  "recorded_at": "2026-12-31T06:41:01.896845+00:00",
+  "run_id": "52974871073",
+  "recorded_at": "2026-12-31T13:41:09.051303+00:00",
   "deployment_attempt": 1,
   "requested_by": "hourly_market_recovery",
   "last_scheduled": {
