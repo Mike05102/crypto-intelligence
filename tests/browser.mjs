@@ -1868,6 +1868,12 @@ try {
       assert.match(await transfers.textContent(),/40%/);
       assert(await transfers.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const transferCalc=page.locator('#transfer-cost-calculator');
+      const quickFees=page.locator('#fee-quick-links');
+      assert.equal(await quickFees.locator('a').count(),4);
+      assert.equal(await quickFees.locator('a[href="#crypto-transfer-fees"]').count(),1);
+      assert(await transferCalc.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#jpy-price-sources'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await page.locator('#fee-quick-links a[href="#transfer-cost-calculator"]').click();
+      assert.equal(new URL(page.url()).hash,'#transfer-cost-calculator');
       await transferCalc.locator('[data-transfer-controls]').waitFor();
       assert.equal(await transferCalc.locator('tbody tr').count(),3);
       assert.match(await transferCalc.locator('tbody tr').nth(1).textContent(),/40%/);

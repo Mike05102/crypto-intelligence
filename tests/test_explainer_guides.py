@@ -48,6 +48,12 @@ class ExplainerGuideTests(unittest.TestCase):
                         for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence','#transfer-availability','#xrp-destination-tag'):
                             self.assertIn(anchor,page.links)
                         self.assertIn('id="transfer-availability"', source)
+                        for anchor in ('fee-quick-links','transfer-cost-calculator','crypto-transfer-fees','jpy-price-sources'):
+                            self.assertEqual(source.count('id="'+anchor+'"'),1)
+                        self.assertLess(source.index('id="fee-quick-links"'),source.index('id="transfer-cost-calculator"'))
+                        self.assertLess(source.index('id="transfer-cost-calculator"'),source.index('id="jpy-price-sources"'))
+                        self.assertLess(source.index('id="transfer-cost-calculator"'),source.index('id="crypto-transfer-fees"'))
+                        self.assertIn('#crypto-transfer-fees',page.links)
                         self.assertIn('id="xrp-destination-tag"', source)
                         for source_url in ('support.coin.z.com/hc/ja/articles/115012950248', 'bitflyer.com/ja-jp/faq/5-7', 'sbivc.co.jp/faqs/content/k90-e805d7c6', 'faq.coincheck.com/answer/685bcc1ed6e3ed45acbe6324', 'xrpl.org/docs/concepts/transactions/source-and-destination-tags'):
                             self.assertIn(source_url, source)

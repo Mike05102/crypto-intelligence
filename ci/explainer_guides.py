@@ -774,19 +774,20 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                     jump=link('#aligned-fx-returns','ドルと参考円の7・30日騰落率を比較' if language=='ja' else 'Compare USD and indicative JPY returns')
                     body='<p>'+jump+'</p>'+body
                 body+=published_currency_example(language,reference_fx or {},slugs)+aligned
-                transfer_block=crypto_transfer_fee_comparison(language)
-                body=body.replace(transfer_block,transfer_block+transfer_calculator(market,language),1)
-                direct = ('手数料無料でも買値と売値の差が費用になります。4社の公表料率と、過去のJVCEA調査を別々に確認し、同じ数量の往復費用を自分の見積額で比べられます。' if language=='ja' else
-                          'Zero explicit fees do not eliminate the bid–ask gap. Compare published rates from four operators and historical JVCEA evidence separately, or enter actual estimates for the same quantity.')
-                jumps=(( '#jpy-price-sources','国内円価格の公式確認先・参考円価格一覧','Official domestic price sources and JPY references'),
-                       ( '#official-spot-fees','4社の現物手数料比較','Four-operator spot fee comparison'),
-                       ('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
+                transfer_widget=transfer_calculator(market,language)
+                direct = ('送金手数料は銘柄・希望数量で変わります。8銘柄・国内3社の公表固定手数料と通常最小数量を、下の計算機で比較できます。売買手数料とスプレッドも別に比較できます。' if language=='ja' else
+                          'Transfer fees depend on the asset and intended quantity. Compare published fixed fees and ordinary minimums for eight assets at three Japanese operators below. Trading fees and spreads are separate comparisons.')
+                primary_jumps=(('#transfer-cost-calculator','8銘柄の送金手数料を計算','Calculate transfer fees for eight assets'),
+                       ('#crypto-transfer-fees','3社の送金手数料一覧','Three-operator transfer fee table'),
+                       ('#jpy-price-sources','国内円価格の公式確認先','Official domestic JPY price sources'),
+                       ('#official-spot-fees','4社の売買手数料比較','Four-operator trading fee comparison'))
+                jumps=(('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
-                       ('#transfer-cost-calculator','送付数量で手数料を比較','Compare transfer fees by quantity'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
                        ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))
-                body='<p class="research-answer">'+escape(direct)+'</p><p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
+                primary='<p id="fee-quick-links">'+' · '.join(link(h,j if not i else e) for h,j,e in primary_jumps)+'</p>'
+                body='<p class="research-answer">'+escape(direct)+'</p>'+primary+transfer_widget+'<p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
                 description += (' 国内円価格の公式確認先と参考円価格、実測ネットワーク手数料も掲載。' if language=='ja' else
                                 ' Find official domestic price sources, indicative JPY prices and observed network fees.')
             dataset=turnover_dataset(market,slugs,origin,language) if n==0 else {}
