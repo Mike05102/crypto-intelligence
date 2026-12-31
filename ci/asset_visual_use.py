@@ -2,10 +2,15 @@
 from decimal import Decimal
 from datetime import datetime, timezone
 from math import isfinite
-from ci.briefing import href
+from ci.briefing import href, timestamp
+from ci.turnover_position import turnover_rank_rows
 from ci.solana_fee import render as solana_lesson
 
 REVIEWED = '2026-12-30'
+ENJ_REVIEWED = '2026-12-31'
+ENJ_COIN='https://docs.enjin.io/enjin-products/enjin-coin'
+ENJ_FUEL='https://docs.enjin.io/guides/platform/managing-users/using-fuel-tanks'
+ENJ_UPGRADE='https://enjin.io/blog/enjin-blockchain-fort-canning-upgrade'
 XRP_PAYMENT = 'https://xrpl.org/docs/concepts/payment-types/cross-currency-payments'
 XRP_PATHS = 'https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths'
 ETH_GAS = 'https://ethereum.org/ja/developers/docs/gas/'
@@ -24,6 +29,8 @@ def compare_paths(amount, direct_rate, xrp_rate, target_rate):
 
 
 def render(symbol, language, market=None):
+    if symbol == 'ENJ':
+        return enjin_lesson(language, market)
     if symbol == 'SOL':
         return solana_lesson(language, market)
     if symbol == 'ETH':
@@ -124,3 +131,33 @@ def eth_lesson(language, market=None):
 <div class="asset-visual-route"><strong>{pay}: {total:.6f} ETH</strong><div><span>{burn} {burned:.6f} ETH</span><b aria-hidden="true">+</b><span>{reward} {tip:.6f} ETH</span></div><small>21,000 × (20 + 2) Gwei</small></div>
 <p>{info}</p><p>{note}</p></details>
 <p class="asset-visual-source">{source} · {spec} · <time datetime="{REVIEWED}">{'12/30確認' if ja else 'Reviewed Dec 30'}</time></p></section>'''
+
+def enjin_lesson(language, market=None):
+    """ENJ utility, separating saved market observations from protocol mechanics."""
+    ja=language=='ja'
+    heading='エンジンコイン（ENJ）は何に使う？' if ja else 'What is Enjin Coin (ENJ) used for?'
+    lead=('ゲーム内のアイテムをNFTとして発行・移転するための通貨。運営側がFuel TankにENJを入れれば、対象プレイヤーの取引手数料を負担できる。' if ja else
+          'ENJ pays for creating and moving blockchain game items. A developer can fund a Fuel Tank to cover eligible players’ transaction fees.')
+    when,rows=turnover_rank_rows(market,{'enj'})
+    row=next((r for r in rows if r[0]=='ENJ'),None)
+    evidence=''
+    if row and when:
+        _,ratio,volume,change=row
+        median=market['rolling_turnover']['ENJ']['volume_median_usd_30d']
+        title='ENJの価格・出来高の変化' if ja else 'ENJ price and turnover'
+        labels=('24時間出来高','通常の出来高（30日中央値）','出来高倍率','約24時間価格変化') if ja else ('24h turnover','30-day median turnover','Turnover ratio','Approx. 24h price move')
+        numbers=[f'${volume:,.0f}',f'${median:,.0f}',f'{ratio:.2f}×']
+        if change is not None: numbers.append(f'{change:+.2%}')
+        items=''.join(f'<li><strong>{label}</strong>：{value}</li>' for label,value in zip(labels,numbers))
+        caveat=('出来高や価格の変化は市場の観測値。買い手・売り手の動機や急騰の原因は、この数字だけでは判定できない。' if ja else
+                'These are observed changes in market activity, not evidence of buyers’ or sellers’ motives or the cause of a rally.')
+        evidence=f'<div class="asset-visual-route" id="enj-market-observation"><strong>{title}</strong><ul>{items}</ul><p>{caveat}</p><p>{timestamp(when.isoformat(),language)} · {href("https://coin-spectrum.com/api/","CoinSpectrum · CC BY 4.0")}</p></div>'
+    examples=('例えば100個のゲームアイテムを発行し、各1個に5 ENJを任意で組み込むなら500 ENJがアイテムに固定される。所有者は対応するアイテムを破棄して組み込まれたENJを取り戻せる。' if ja else
+              'For example, minting 100 game items infused with a hypothetical 5 ENJ each ties up 500 ENJ. A holder may melt an infused item to retrieve its backing ENJ.')
+    tank=('Fuel Tankは対象の取引・利用者・支払い上限を指定できる。無料になるのは対応するプレイヤー側の手数料で、運営側のENJは必要。' if ja else
+          'The tank can limit eligible transactions, accounts and spending. Players may avoid paying directly, but the sponsor still needs ENJ.')
+    new=('2026年11月16日の公式更新では、NFTの期限付き貸し出しなども稼働したと報告。実際のゲーム利用者の増加や価格への影響とは別。' if ja else
+         'The November 16, 2026 upgrade reports that fixed-term NFT lending is live. That does not establish growth in real player activity or any price impact.')
+    summary='仕組みと計算例' if ja else 'How it works: a worked example'
+    src=' · '.join((href(ENJ_COIN,'ENJ公式の用途' if ja else 'ENJ utility'),href(ENJ_FUEL,'Fuel Tankの公式仕様' if ja else 'Fuel Tank specification'),href(ENJ_UPGRADE,'11/16更新' if ja else 'Nov 16 upgrade')))
+    return f'''<section id="enj-fuel-tanks" class="asset-visual-use"><div class="asset-visual-lead"><img src="/art/enj.webp" width="512" height="1024" alt="ENJ" decoding="async"><div><h2>{heading}</h2><p>{lead}</p></div></div>{evidence}<details class="source-details"><summary>{summary}</summary><p>{tank}</p><div class="asset-visual-route"><div><span>100 NFT</span><b>×</b><span>5 ENJ</span><b>=</b><span>500 ENJ</span></div><p>{examples}</p></div><p>{new}</p></details><p class="asset-visual-source">{src} · <time datetime="{ENJ_REVIEWED}">{'12/31確認' if ja else 'Reviewed Dec 31'}</time></p></section>'''

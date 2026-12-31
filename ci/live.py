@@ -699,7 +699,7 @@ def verify(revision):
                     or 'noindex,nofollow' in landing or visual_use('XRP', 'en' if route.startswith('/en/') else 'ja') not in landing):
                 raise ValueError(f'Shared content or crawler metadata is missing on {route}')
     for base,language in (('/assets/','ja'),('/en/assets/','en')):
-        for symbol in ('ETH','SOL'):
+        for symbol in ('ETH','SOL','ENJ'):
             route=base+symbol.lower()+'/'
             landing=get(route,revision).decode('utf-8')
             if (visual_use(symbol,language,market) not in landing or

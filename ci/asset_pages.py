@@ -15,7 +15,7 @@ from ci.asset_price_reference import render as price_reference
 from ci.asset_data_status import status as asset_data_status
 from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
 from ci.network_fee_compare import matched_rows as network_fee_rows, asset_summary as network_fee_summary
-from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED
+from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED, ENJ_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.turnover_position import turnover_rank_rows, ranked_asset_link
@@ -569,7 +569,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 search,description=targeted_metadata
             if lesson := visual_use(symbol, language, market):
                 intro = lesson + intro
-                modified[path] = max(modified.get(path, ''), USE_REVIEWED)
+                modified[path] = max(modified.get(path, ''), ENJ_REVIEWED if symbol=='ENJ' else USE_REVIEWED)
                 has_reference = bool(market and reference)
                 if symbol == 'ETH':
                     search = (('イーサリアム（ETH）とは？ガス代・手数料と参考円価格' if has_reference else 'イーサリアム（ETH）とは？ガス代と手数料')
@@ -577,6 +577,11 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                               ('What is Ethereum? ETH Gas Fees and Indicative Price' if has_reference else 'What is Ethereum? ETH Gas Fees')) + ' | Crypto Intelligence'
                     description = ('ETHの使い道とガス代の仕組み、基本料金の焼却を図解。' if language == 'ja' else
                                    'Learn what ETH does, how gas fees work and why the base fee is burned. ')
+                elif symbol == 'ENJ':
+                    observed='id="enj-market-observation"' in lesson
+                    search = (('エンジンコイン（ENJ）とは？使い道・価格変動と出来高' if observed else 'エンジンコイン（ENJ）とは？使い道とゲームNFT') if language=='ja' else ('What is Enjin Coin (ENJ)? Uses, Price Moves and Turnover' if observed else 'What is Enjin Coin (ENJ)? Uses and Gaming NFTs')) + ' | Crypto Intelligence'
+                    description = ('ゲームNFTの取引手数料を運営が肩代わりするFuel Tankと、ENJをアイテムに組み込む仕組みを解説。' if language=='ja' else 'Understand Fuel Tanks that sponsor game NFT transactions and ENJ infusion. ')
+                    if observed: description+=('出典付き価格変動・出来高も掲載。' if language=='ja' else 'Includes dated market price and turnover observations. ')
                 elif symbol == 'SOL':
                     search = (('ソラナ（SOL）の送金手数料はいくら？ 基本・優先料金と参考円価格' if has_reference else 'ソラナ（SOL）の送金手数料はいくら？ 基本・優先料金')
                               if language == 'ja' else

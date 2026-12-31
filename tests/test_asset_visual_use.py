@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 from ci.asset_visual_use import (compare_paths, render, XRP_PAYMENT, XRP_PATHS, gas_split,
-                                  observed_eth_fee, ETH_FEE_SOURCE, ETH_TX_SOURCE, ETH_EIP)
+                                  observed_eth_fee, ETH_FEE_SOURCE, ETH_TX_SOURCE, ETH_EIP, ENJ_COIN, ENJ_FUEL, ENJ_UPGRADE)
 
 class VisualUseTests(unittest.TestCase):
     def test_hypothetical_routes_both_outcomes(self):
@@ -40,3 +40,24 @@ class VisualUseTests(unittest.TestCase):
         feed['daily_fees']['end']='2026-12-29T00:00:00+00:00'
         self.assertIsNone(observed_eth_fee(market))
         self.assertNotIn('0.00200000',render('ETH','ja',market))
+
+    def test_enjin_utility_and_explicit_price_limits(self):
+        for language in ('ja','en'):
+            page=render('ENJ',language)
+            for value in ('enj-fuel-tanks','/art/enj.webp','100 NFT','5 ENJ','500 ENJ',ENJ_COIN,ENJ_FUEL,ENJ_UPGRADE,'2026-12-31'):
+                self.assertIn(value,page)
+            self.assertNotIn('enj-market-observation',page)
+            self.assertNotIn('<script',page)
+            self.assertIn('価格への影響とは別' if language=='ja' else 'any price impact',page)
+
+    def test_enjin_market_snapshot_and_stale_rejection(self):
+        from ci.sources import SPECTRUM_LIVE
+        when='2026-12-31T04:38:00+00:00'
+        m={'built_at':'2026-12-31T04:40:00+00:00','registry':{'venue_notices':[{'symbol':'ENJ','state':'spot_modes_listed','retail_account_source_url':'https://example.test/terms','modes':['order_book']}]},'rolling_turnover':{'ENJ':{'source_url':SPECTRUM_LIVE,'time':when,'retrieved_at':when,'volume_usd_24h':2000,'volume_median_usd_30d':100,'volume_median_days':30,'amount_usd':2,'price_context':{'prior_at':'2026-12-30T04:38:00+00:00','prior_usd':1,'change':1}}}}
+        for l in ('ja','en'):
+            h=render('ENJ',l,m)
+            self.assertIn('20.00×',h)
+            self.assertIn('+100.00%',h)
+            self.assertIn('$2,000',h)
+        m['built_at']='2026-12-31T06:00:00+00:00'
+        self.assertNotIn('enj-market-observation',render('ENJ','ja',m))
