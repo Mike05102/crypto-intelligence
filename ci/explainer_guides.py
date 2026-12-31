@@ -466,6 +466,62 @@ def minimum_order_comparison(language):
             +f'<p>{example}</p><p>{extra}</p><p>{gmo} · {sbi} · {flyer}</p></section>')
 
 
+def annual_trade_records(language):
+    """Official record retrieval instructions, not tax calculations or filing advice."""
+    ja = language == 'ja'
+    # Do not infer the 2026 delivery date from a previous year's notice.
+    rows = (
+        ('GMOコイン', '通常は翌年1月中旬以降。2026年分の具体日は未確認。',
+         'ブラウザ会員ページの明細 → 帳票（PDF）。受信日2026年12月31日を含めて検索。アプリ不可。',
+         'GMO Coin', 'Usually mid-January or later; exact 2026 date unconfirmed.',
+         'Member website: statements → documents (PDF). Include Dec 31, 2026 in the date filter. App not supported.'),
+        ('bitFlyer', '2026年分の具体日は未確認。',
+         'Webのお取引レポートからPDF。アプリのアカウント履歴からWebへ移動。',
+         'bitFlyer', 'Exact 2026 date unconfirmed.',
+         'Download a PDF from the web transaction reports; the app account-history menu opens the website.'),
+        ('Coincheck', '現物の年間取引報告書は発行なし。確定した12月分は1月に取得。',
+         'PCブラウザの取引履歴からCSV。スマホアプリ・スマホブラウザは不可。',
+         'Coincheck', 'No annual report for spot trades. Final December records are available in January.',
+         'Download transaction-history CSV in a desktop browser; mobile apps and browsers are unsupported.'),
+        ('bitbank', '通常は翌年1月中旬ごろ。2026年分の具体日は未確認。',
+         'ログイン後の資産画面からダウンロード。端末条件は公式FAQで未確認。',
+         'bitbank', 'Normally around mid-January; exact 2026 date unconfirmed.',
+         'Download from the asset screen after signing in. Device requirements are not specified in the cited FAQ.'),
+        ('SBI VCトレード', '2026年分の具体日は未確認（2025年分は2026年1月19日交付）。',
+         'Webまたはアプリの年間損益報告書。損益計算用データはWeb版で取得。',
+         'SBI VC Trade', 'Exact 2026 date unconfirmed; the 2025 report was issued Jan 19, 2026.',
+         'Annual P&L report in the app or web interface; download calculation data in web modes.'),
+        ('旧BITPOINT', '旧BITPOINT取引の2026年分は2027年1月上旬以降の予定。',
+         '旧アプリ・Webは2026年12月23日終了。VCTRADEのPC用トレーダーモードで口座移管帳票を確認。',
+         'Former BITPOINT', 'Annual records for 2026 BITPOINT trades scheduled for early January 2027 or later.',
+         'Old app and web service ended Dec 23, 2026. Check migrated-account documents in the VCTRADE desktop trader mode.'),
+    )
+    selected = [row[:3] if ja else row[3:] for row in rows]
+    heading = ('仮想通貨の2026年分 年間取引報告書はどこ？ 5社・旧BITPOINTの取得方法'
+               if ja else 'Where to get 2026 crypto annual transaction records: five exchanges and former BITPOINT')
+    intro = ('2026年12月31日に公式案内を確認。Coincheckの現物取引はCSV、旧BITPOINTの取引は移管先で確認します。'
+             if ja else 'Official guidance checked December 31, 2026. Coincheck spot traders need CSV; former BITPOINT users need the receiving service.')
+    note = ('Coincheckでは貸暗号資産口座のステーキング報酬受取履歴は標準CSVの対象外です。報酬履歴を別途確認してください。'
+            if ja else 'Coincheck’s standard CSV excludes staking rewards credited to its lending account; check the reward history separately.')
+    refs = (
+        ('https://support.coin.z.com/hc/ja/articles/360011968494','GMOコイン取得方法','GMO Coin records'),
+        ('https://bitflyer.com/ja-jp/faq/9-29','bitFlyer取得方法','bitFlyer records'),
+        ('https://faq.coincheck.com/answer/687eeb5de236345854cccb12/','Coincheck現物報告書','Coincheck spot reports'),
+        ('https://faq.coincheck.com/answer/6886c1998ba5d4dd821f7452','Coincheck CSV取得条件','Coincheck CSV instructions'),
+        ('https://support.bitbank.cc/hc/ja/articles/360016077973','bitbank取得方法','bitbank records'),
+        ('https://www.sbivc.co.jp/faqs/content/e6vz-8vae19','SBI VC確認方法','SBI VC records'),
+        ('https://www.sbivc.co.jp/faqs/content/x137u9ikrau9','SBI VC 2025年実績','SBI VC 2025 issuance'),
+        ('https://www.sbivc.co.jp/newsview/y-lpmkm6e','旧BITPOINT日程（12/22公表）','BITPOINT migration notice (Dec 22)'),
+        ('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/','国税庁：令和8年12月版の資料・計算書','NTA: December 2026 guidance and worksheets'),
+    )
+    summary = '公表された交付案内と取得先' if ja else 'Published delivery guidance and retrieval instructions'
+    columns = ('サービス','交付時期・確認状況','取得方法') if ja else ('Service','Delivery guidance','Where to retrieve')
+    sources = ' · '.join(link(url, jp if ja else en) for url, jp, en in refs)
+    return (f'<section id="annual-trade-records"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
+            + table(columns, selected, summary)
+            + f'<p>{escape(note)}</p><p>{sources}</p></section>')
+
+
 def cost_comparison(language):
     ja = language == 'ja'
     start = ('手数料が低い方式ほど往復コストが小さいとは限りません。同じ数量を同時に比較するもう一つの架空例です。'
@@ -539,7 +595,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) + annual_trade_records(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -785,11 +841,12 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
                        ('#transfer-availability','送金できない原因・確認方法','Transfer restrictions and delays'),
-                       ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'))
+                       ('#xrp-destination-tag','XRP宛先タグ忘れ・誤入力','XRP destination tag errors'),
+                       ('#annual-trade-records','2026年分の年間取引報告書・履歴','2026 annual transaction records'))
                 primary='<p id="fee-quick-links">'+' · '.join(link(h,j if not i else e) for h,j,e in primary_jumps)+'</p>'
                 body='<p class="research-answer">'+escape(direct)+'</p>'+primary+transfer_widget+'<p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
-                description += (' 国内円価格の公式確認先と参考円価格、実測ネットワーク手数料も掲載。' if language=='ja' else
-                                ' Find official domestic price sources, indicative JPY prices and observed network fees.')
+                description += (' 国内円価格の公式確認先・実測ネットワーク手数料・2026年分の年間取引報告書の取得方法も掲載。' if language=='ja' else
+                                ' Find official domestic price sources, observed network fees and where to retrieve 2026 annual transaction records.')
             dataset=turnover_dataset(market,slugs,origin,language) if n==0 else {}
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,

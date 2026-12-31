@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
+from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison, annual_trade_records
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE, SPECTRUM_LIVE
 
@@ -14,6 +14,29 @@ ORIGIN = 'https://crypto-intelligence.pages.dev'
 
 
 class ExplainerGuideTests(unittest.TestCase):
+
+    def test_annual_trade_records(self):
+        ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
+        for section in (ja, en):
+            self.assertEqual(section.count('<tr>'), 7)
+            self.assertEqual(section.count('<a href='), 9)
+            self.assertIn('annual-trade-records', section)
+            self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
+            self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
+        self.assertIn('スマホアプリ・スマホブラウザは不可', ja)
+        self.assertIn('mobile apps and browsers are unsupported', en)
+        self.assertIn('2027年1月上旬以降の予定', ja)
+        self.assertIn('early January 2027 or later', en)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_explainers(root, ORIGIN, True, True)
+            for lang in ('ja','en'):
+                route = PATHS[SLUGS[2]][lang]
+                html = (root / route.lstrip('/') / 'index.html').read_text()
+                self.assertEqual(html.count('id="annual-trade-records"'), 1)
+                self.assertIn('href="#annual-trade-records"', html)
+                self.assertIn('id="round-trip-cost"', html)
+
     def test_expected_hreflang_and_context(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
