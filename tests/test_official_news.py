@@ -12,11 +12,11 @@ from PIL import Image
 from ci.briefing import hourly_post_material
 from ci.news_timing import NEWS_PAGES, on_publication, prepare, verify
 from ci.news import MARKET_BRIEFINGS
-from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, optech_newsletters, refresh, solana_proposals, strategy_filings
+from ci.official_news import BRIEF_FEEDS, PROJECT_FEEDS, URLS, catalog, entries, ethereum_meetings, item_key, market_readings, optech_newsletters, refresh, solana_proposals, strategy_filings
 from ci.news_context import BASE_QUANTUM, BOJ_DECISION, ECB_DECISION, SEC_EQUINITI, SOL_FINALITY_PROPOSAL, SOL_UPDATE, STRATEGY_PURCHASE
 from ci.outreach import top3_posts
 from ci.share_art import POST_ART_LIMIT, save_top3_image
-from ci.sources import BASE_NEWS, BITMINER_ENFORCEMENT, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, OPTECH_NEWS, SEC_CRYPTO, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
+from ci.sources import BASE_NEWS, BITMINER_ENFORCEMENT, ETH_MEETINGS, FEDERAL_REGISTER_CRYPTO, MARKET_TICKERS, SPECTRUM_LIVE, OPTECH_NEWS, SEC_CRYPTO, SEC_NEWS, SOLANA_NEWS, SOLANA_PROPOSALS, STRATEGY_FILINGS
 
 FEED = """<rss><channel>
 <item><title>SEC digital assets notice</title><link>https://www.sec.gov/abc</link>
@@ -48,6 +48,33 @@ def payload(url):
 
 
 class OfficialNews(unittest.TestCase):
+    def test_hourly_turnover_inbox_keeps_medians_for_eligible_assets_without_retrofitting(self):
+        now = datetime(2027, 1, 1, 6, 10, tzinfo=timezone.utc)
+        quote = dict(source_url=SPECTRUM_LIVE, time=now.isoformat(), retrieved_at=now.isoformat(),
+                     amount_usd=2, volume_usd_24h=60, venues=4,
+                     volume_median_days=30, volume_median_usd_30d=20)
+        values = {'BTC': quote, 'ETH': quote | {'volume_median_usd_30d': 30}}
+        with TemporaryDirectory() as d:
+            path = Path(d, 'turnover-observations.json')
+            with patch('ci.official_news.datetime', wraps=datetime) as clock, \
+                 patch('ci.official_news.collect_quotes', return_value=({}, values, {'feeds':{'live':{'state':'observed'}}})), \
+                 patch('ci.official_news.collect_rate', return_value=({}, {}, {})), \
+                 patch('ci.official_news.quote_conversion', return_value=None), \
+                 patch('ci.official_news.collect_sol', return_value=None), \
+                 patch('ci.official_news.collect_market_table', return_value={}), \
+                 patch('ci.official_news.coinlore.collect', return_value={}):
+                clock.now.return_value = now
+                market_readings(now, {}, path, ranking_symbols={'BTC'})
+                before = path.read_bytes()
+                self.assertEqual(json.loads(before)['rows'][0]['provider_median30'], {'BTC':20})
+                self.assertEqual(set(json.loads(before)['rows'][0]['values']), {'BTC','ETH'})
+                market_readings(now, {}, path, ranking_symbols={'BTC','ETH'})
+                self.assertEqual(path.read_bytes(), before)
+                # No registry evidence, no ranking enrollment. Price/volume
+                # archive stays available without fabricating eligibility.
+                other = Path(d, 'unknown.json')
+                market_readings(now, {}, other)
+                self.assertNotIn('provider_median30', json.loads(other.read_bytes())['rows'][0])
     def test_news_edition_surfaces_stable_security_releases_and_labels_market_reporting(self):
         now = datetime(2026, 12, 21, 3, tzinfo=timezone.utc)
         url = 'https://github.com/near/nearcore/releases/tag/2.15.3'

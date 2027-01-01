@@ -670,10 +670,11 @@ def refresh(previous, now, fetch=get, *, trigger=None, run_id=None, names=None, 
     return report
 
 
-def market_readings(now, previous, inbox=None):
+def market_readings(now, previous, inbox=None, *, ranking_symbols=()):
     quotes, volumes, audit = collect_quotes(set(IDENTITIES), now)
     if inbox is not None:
-        saved = turnover_archive.append(turnover_archive.read(inbox), volumes, datetime.now(timezone.utc).isoformat())
+        saved = turnover_archive.append(turnover_archive.read(inbox), volumes, datetime.now(timezone.utc).isoformat(),
+                                        ranking_symbols=ranking_symbols)
         turnover_archive.write(saved, inbox)
         print('Turnover inbox:', len(saved), 'slots;',
               len(saved[-1]['values']) if saved else 0, 'assets in latest slot')
@@ -752,11 +753,17 @@ def main():
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     guides = guide_catalog()
     alternate_names = dict(CORE_NAMES, **{symbol: row['name'] for symbol, row in guides.items() if 'name' in row})
+    ranking_symbols = set()
     try:
         source, _ = get(FSA, 3600)
         _, operators = registry(source)
         from ci.operators import SUPPLEMENTAL_ASSETS
         names = name_map(dict(operators=operators, supplemental_assets=SUPPLEMENTAL_ASSETS))
+        # The hourly inbox often captures a slot before the market build. Save
+        # contemporaneous provider medians there too, using the same verified
+        # domestic spot eligibility. Never infer a median for an old slot.
+        _, _, notices, _ = documented_spot(operators, datetime.now(timezone.utc))
+        ranking_symbols = spot_symbols(notices)
     except (URLError, TimeoutError, ValueError, KeyError, TypeError, StopIteration, BadZipFile):
         names = {}
     names = {symbol: names.get(symbol, symbol) for symbol in guides}
@@ -776,7 +783,7 @@ def main():
     report['quantum'] = watch_quantum(previous.get('quantum', {}), report['sources'], datetime.now(timezone.utc),
                                       fetch=workflow_fetch)
     report['market'] = market_readings(datetime.now(timezone.utc), previous.get('market', {}),
-                                       path.with_name('turnover-observations.json'))
+                                       path.with_name('turnover-observations.json'), ranking_symbols=ranking_symbols)
     report['post_material'] = hourly_post_material(report['market']['table'], datetime.now(timezone.utc),
                                                    'https://crypto-intelligence.pages.dev')
     publish_posts(path.with_name('market-posts.json'), report)
