@@ -1905,8 +1905,16 @@ try {
       assert(await transfers.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const transferCalc=page.locator('#transfer-cost-calculator');
       const quickFees=page.locator('#fee-quick-links');
-      assert.equal(await quickFees.locator('a').count(),4);
-      assert.equal(await quickFees.locator('a[href="#crypto-transfer-fees"]').count(),1);
+      assert.deepEqual(await quickFees.locator('a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),[
+        '#transfer-cost-calculator','#crypto-transfer-fees','#jpy-price-sources','#official-spot-fees','#annual-trade-records',
+      ]);
+      await quickFees.locator('a[href="#annual-trade-records"]').click();
+      assert.equal(new URL(page.url()).hash,'#annual-trade-records');
+      const annualRecords=page.locator('#annual-trade-records');
+      assert.equal(await annualRecords.locator('tbody tr').count(),8);
+      assert.equal(await annualRecords.locator('a[href^="https://"]').count(),13);
+      assert.match(await annualRecords.textContent(),language==='ja'?/楽天ウォレット/:/Rakuten Wallet/);
+      assert.match(await annualRecords.textContent(),/Zaif/);
       assert(await transferCalc.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#jpy-price-sources'))&Node.DOCUMENT_POSITION_FOLLOWING)));
       await page.locator('#fee-quick-links a[href="#transfer-cost-calculator"]').click();
       assert.equal(new URL(page.url()).hash,'#transfer-cost-calculator');
