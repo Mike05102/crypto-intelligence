@@ -43,11 +43,22 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 7)
-            self.assertEqual(section.count('<a href='), 9)
+            self.assertEqual(section.count('<tr>'), 9)
+            self.assertEqual(section.count('<a href='), 13)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
+            for official in ('https://www.rakuten-wallet.co.jp/news/2026/121801/',
+                             'https://corp.zaif.jp/info/20261229-1',
+                             'https://support.zaif.jp/hc/ja/articles/360017634874',
+                             'https://support.bitbank.cc/hc/ja/articles/360016527753'):
+                self.assertIn(official, section)
+        self.assertIn('楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定', ja)
+        self.assertIn('交付完了は未確認', ja)
+        self.assertIn('PC推奨', ja)
+        self.assertIn('Rakuten Wallet targets early January; Zaif schedules mid-to-late January', en)
+        self.assertIn('issuance unconfirmed', en)
+        self.assertIn('PC recommended', en)
         self.assertIn('スマホアプリ・スマホブラウザは不可', ja)
         self.assertIn('mobile apps and browsers are unsupported', en)
         self.assertIn('2027年1月上旬以降の予定', ja)
@@ -59,7 +70,8 @@ class ExplainerGuideTests(unittest.TestCase):
                 route = PATHS[SLUGS[2]][lang]
                 html = (root / route.lstrip('/') / 'index.html').read_text()
                 self.assertEqual(html.count('id="annual-trade-records"'), 1)
-                self.assertIn('href="#annual-trade-records"', html)
+                self.assertEqual(html.count('href="#annual-trade-records"'), 1)
+                self.assertLess(html.index('href="#annual-trade-records"'), html.index('id="transfer-cost-calculator"'))
                 self.assertIn('id="round-trip-cost"', html)
 
     def test_expected_hreflang_and_context(self):
