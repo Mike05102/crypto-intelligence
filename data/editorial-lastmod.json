@@ -299,6 +299,19 @@
         "/guides/japan-crypto-spot-check/",
         "/en/guides/japan-crypto-spot-check/"
       ]
+    },
+    {
+      "date": "2027-01-01",
+      "source_commit": "9087236769dcd475eb2bf87bc7d21639f6ceca2b",
+      "reason": "Moved the annual transaction-report comparison into a focused bilingual canonical guide, added OKJ official retrieval information, and linked it from the existing comparison and listing guides.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/",
+        "/japan-crypto-listings/",
+        "/en/japan-crypto-listings/",
+        "/guides/crypto-annual-trade-records/",
+        "/en/guides/crypto-annual-trade-records/"
+      ]
     }
   ]
 }
