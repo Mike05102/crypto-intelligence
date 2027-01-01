@@ -18,7 +18,12 @@ from ci.sources import ECB_FX, KEYHOLE, MAKETO, SOURCES, SPECTRUM_LIVE
 
 SLUGS = ('crypto-volume-spike', 'crypto-order-book-liquidity', 'japan-crypto-spot-check')
 PATHS = {slug: {'ja': f'/guides/{slug}/', 'en': f'/en/guides/{slug}/'} for slug in SLUGS}
-GUIDE_ROUTES = {url for paths in PATHS.values() for url in paths.values()}
+# This focused guide is reached from the existing fee and listings guides, not
+# added to the user's deliberately minimal homepage navigation.
+ANNUAL_RECORD_PATHS = {'ja':'/guides/crypto-annual-trade-records/',
+                       'en':'/en/guides/crypto-annual-trade-records/'}
+ANNUAL_RECORD_REVIEW_DATE = '2027-01-01'
+GUIDE_ROUTES = {url for paths in PATHS.values() for url in paths.values()} | set(ANNUAL_RECORD_PATHS.values())
 
 REFERENCE = {
     'order_book': 'https://api.coin.z.com/docs/en/',
@@ -504,14 +509,19 @@ def annual_trade_records(language):
          'ログイン後、各種サービス → 年間取引報告書 → 2026年のZIPを保存。通常はPDF。',
          'Zaif', 'Scheduled for mid-to-late January 2027 (announced Dec 29); availability unconfirmed.',
          'After signing in, open services → annual transaction report → save the 2026 ZIP, normally containing a PDF.'),
+        ('OKJ', '通常は翌年1月中旬〜下旬ごろ。2026年分の具体日は未確認。',
+         'ログイン後、資産管理ページから年次PDF。年次集計の締めは12月31日16時。',
+         'OKJ', 'Normally mid-to-late January; exact 2026 date unconfirmed.',
+         'After signing in, open asset management for the annual PDF. The annual reporting cut-off is 4 p.m. on Dec 31.'),
     )
     selected = [row[:3] if ja else row[3:] for row in rows]
-    heading = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？ 国内7社・旧BITPOINTの取得方法'
-               if ja else 'When and where to get 2026 crypto annual transaction records: seven exchanges and former BITPOINT')
+    heading = ('交付予定・取得方法と公式確認先' if ja else 'Delivery schedules, download steps and official sources')
     intro = ('2027年1月1日確認。楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定。'
-             '予定と実際の交付完了は別です。Coincheckの現物取引はCSV、旧BITPOINTの取引は移管先で確認します。'
+             '旧BITPOINTの2026年分はSBI VCトレードで1月上旬以降の予定です。この3件はいずれも予定で、交付完了の確認ではありません。'
+             'Coincheckの現物取引は年次報告書ではなくCSVを取得します。'
              if ja else 'Checked January 1, 2027. Rakuten Wallet targets early January; Zaif schedules mid-to-late January. '
-             'Planned issuance is not proof of availability. Coincheck spot traders need CSV; former BITPOINT users need the receiving service.')
+             'Former BITPOINT records for 2026 are scheduled for early January or later at SBI VC Trade. '
+             'These are three announced plans, not verified releases. Coincheck spot traders need transaction CSV instead of an annual report.')
     note = ('Coincheckでは貸暗号資産口座のステーキング報酬受取履歴は標準CSVの対象外です。報酬履歴を別途確認してください。'
             '楽天ウォレットのアプリにある確定申告情報（概算）は報告書の代用にはなりません。'
             'Zaifでは日本円の入出金は年間取引報告書の対象外なので、必要なら別の入出金履歴を取得します。'
@@ -519,27 +529,57 @@ def annual_trade_records(language):
             'Rakuten Wallet’s in-app estimated tax information is not a substitute for the report. '
             'Zaif excludes JPY deposits and withdrawals from its annual report; obtain the separate funding history if needed.')
     refs = (
-        ('https://support.coin.z.com/hc/ja/articles/360011968494','GMOコイン取得方法','GMO Coin records'),
-        ('https://bitflyer.com/ja-jp/faq/9-29','bitFlyer取得方法','bitFlyer records'),
-        ('https://faq.coincheck.com/answer/687eeb5de236345854cccb12/','Coincheck現物報告書','Coincheck spot reports'),
-        ('https://faq.coincheck.com/answer/6886c1998ba5d4dd821f7452','Coincheck CSV取得条件','Coincheck CSV instructions'),
-        ('https://support.bitbank.cc/hc/ja/articles/360016077973','bitbank取得方法','bitbank records'),
-        ('https://support.bitbank.cc/hc/ja/articles/360016527753','bitbankのPC推奨','bitbank PC recommendation'),
-        ('https://www.sbivc.co.jp/faqs/content/e6vz-8vae19','SBI VC確認方法','SBI VC records'),
-        ('https://www.sbivc.co.jp/faqs/content/x137u9ikrau9','SBI VC 2025年実績','SBI VC 2025 issuance'),
-        ('https://www.sbivc.co.jp/newsview/y-lpmkm6e','旧BITPOINT日程（12/22公表）','BITPOINT migration notice (Dec 22)'),
-        ('https://www.rakuten-wallet.co.jp/news/2026/121801/','楽天ウォレットの交付予定・取得手順（12/18公表）','Rakuten Wallet schedule and retrieval (Dec 18)'),
-        ('https://corp.zaif.jp/info/20261229-1','Zaifの交付予定（12/29公表）','Zaif schedule (Dec 29)'),
-        ('https://support.zaif.jp/hc/ja/articles/360017634874','Zaifの取得手順・対象外項目','Zaif retrieval and excluded items'),
-        ('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/','国税庁：令和8年12月版の資料・計算書','NTA: December 2026 guidance and worksheets'),
+        (('https://support.coin.z.com/hc/ja/articles/360011968494','公式取得手順','Official instructions'),),
+        (('https://bitflyer.com/ja-jp/faq/9-29','公式取得手順','Official instructions'),),
+        (('https://faq.coincheck.com/answer/687eeb5de236345854cccb12/','現物報告書の案内','Spot report policy'),
+         ('https://faq.coincheck.com/answer/6886c1998ba5d4dd821f7452','CSV取得手順','CSV instructions')),
+        (('https://support.bitbank.cc/hc/ja/articles/360016077973','公式取得手順','Official instructions'),
+         ('https://support.bitbank.cc/hc/ja/articles/360016527753','PC推奨','PC recommendation')),
+        (('https://www.sbivc.co.jp/faqs/content/e6vz-8vae19','公式取得手順','Official instructions'),
+         ('https://www.sbivc.co.jp/faqs/content/x137u9ikrau9','2025年実績','2025 issuance')),
+        (('https://www.sbivc.co.jp/newsview/y-lpmkm6e','口座移管の告知（12/22）','Migration notice (Dec 22)'),),
+        (('https://www.rakuten-wallet.co.jp/news/2026/121801/','交付予定・取得手順（12/18）','Schedule and retrieval (Dec 18)'),),
+        (('https://corp.zaif.jp/info/20261229-1','交付予定（12/29）','Schedule (Dec 29)'),
+         ('https://support.zaif.jp/hc/ja/articles/360017634874','取得手順・対象外項目','Retrieval and exclusions')),
+        (('https://support.okj.com/hc/ja/articles/59000199559321','年次報告書の公式案内','Annual report FAQ'),
+         ('https://support.okj.com/hc/ja/articles/59000177407257','日次取引報告書','Daily report FAQ')),
     )
-    summary = '公表された交付案内と取得先' if ja else 'Published delivery guidance and retrieval instructions'
-    columns = ('サービス','交付時期・確認状況','取得方法') if ja else ('Service','Delivery guidance','Where to retrieve')
-    sources = ' · '.join(link(url, jp if ja else en) for url, jp, en in refs)
-    return (f'<section id="annual-trade-records"><h2>{escape(heading)}</h2><p>{escape(intro)}</p>'
-            + table(columns, selected, summary)
-            + f'<p>{escape(note)}</p><p>{sources}</p></section>')
+    columns = ('サービス','交付時期・確認状況','取得方法・公式情報') if ja else ('Service','Delivery guidance','Retrieval and official sources')
+    headers = ''.join(f'<th scope="col">{escape(label)}</th>' for label in columns)
+    cells = []
+    for (name, timing, instructions), sources in zip(selected, refs, strict=True):
+        official = ' · '.join(link(url, jp if ja else en) for url,jp,en in sources)
+        cells.append(f'<tr><th scope="row">{escape(name)}</th><td>{escape(timing)}</td>'
+                     f'<td>{escape(instructions)}<br>{official}</td></tr>')
+    comparison = (f'<table class="search-report-table"><caption>{escape(heading)}</caption>'
+                  f'<thead><tr>{headers}</tr></thead><tbody>{"".join(cells)}</tbody></table>')
+    phone = ('スマホ：楽天ウォレット・SBI VCはアプリから報告書を確認できます。bitFlyerはアプリからWebへ。'
+             'GMOコインはアプリではなく会員Web。CoincheckのCSVと旧BITPOINTの移管帳票はPC用です。bitbankもPC推奨。'
+             'Zaif・OKJの年次書面について、スマホでの動作可否はここでは未確認です。'
+             if ja else 'On a phone: Rakuten Wallet and SBI VC report menus support the app; bitFlyer opens the website from its app. '
+             'GMO Coin uses its member website rather than the app. Coincheck CSV and former BITPOINT migrated records require a PC; bitbank recommends one. '
+             'Mobile availability of Zaif and OKJ annual documents is unconfirmed here.')
+    cutoff = ('年末の時刻：Zaifの2026年分は12月31日23時59分59秒まで、OKJの年次集計は同日16時まで。'
+              'OKJで締め時刻付近の明細を探す場合、日次報告書も確認できます。これは書類の集計範囲の違いであり、税務上の計上時期の判定ではありません。'
+              if ja else 'Year-end cut-off: Zaif’s 2026 report ends on Dec 31 at 23:59:59; OKJ’s annual report closes at 16:00 that day. '
+              'For details around OKJ’s cut-off, its daily report is also available. This compares document coverage, not tax recognition dates.')
+    nta = link('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/',
+               '国税庁：令和8年12月版の資料・計算書' if ja else 'NTA: December 2026 guidance and worksheets')
+    return (f'<section id="annual-trade-records"><p class="research-answer">{escape(intro)}</p>'
+            f'<h2>{escape(heading)}</h2>{comparison}'
+            f'<h2>{"スマホとPCの違い" if ja else "Phone versus desktop"}</h2><p>{escape(phone)}</p>'
+            f'<h2>{"年末の取引時刻・報告書に載らない履歴" if ja else "Year-end times and records excluded from reports"}</h2>'
+            f'<p>{escape(cutoff)}</p><p>{escape(note)}</p><p>{nta}</p></section>')
 
+
+def annual_records_teaser(language):
+    # Keep all old fragment links functional, without duplicating the table.
+    ja = language == 'ja'
+    label = ('2026年分の年間取引報告書・履歴の取得方法' if ja else '2026 annual transaction records')
+    teaser = ('国内8社・旧BITPOINTの発表済み日程、ダウンロード方法、スマホ対応の比較を専用ページにまとめました。'
+              if ja else 'Compare announced schedules, retrieval steps and mobile access at eight current exchanges and former BITPOINT.')
+    return (f'<section id="annual-trade-records"><h2>{escape(label)}</h2><p>{escape(teaser)} '
+            f'{link(ANNUAL_RECORD_PATHS[language],"9サービスの公式情報比較を見る" if ja else "Compare official information for nine services")}</p></section>')
 
 def stablecoin_transfers(language):
     ja = language == 'ja'
@@ -653,7 +693,7 @@ def spot(language, listing_available):
             wrap('2. 正しい種類の価格を同じ条件で比べる' if ja else '2. Compare quotes on like-for-like terms', ()) +
             table(('見ている数字', '何を表す？', '一緒に残す情報') if ja else ('Displayed price', 'What it represents', 'Record alongside it'),
                   rows, '同じ円表示でも、対象が異なる三つの価格' if ja else 'Three prices that can appear in yen') +
-            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) + annual_trade_records(language) + stablecoin_transfers(language) +
+            f'<p>{second}</p>' + execution_cost(language) + historical_spread_evidence(language) + official_fee_comparison(language) + minimum_order_comparison(language) + crypto_transfer_fee_comparison(language) + transfer_availability_check(language) + xrp_destination_tag_check(language) + jpy_withdrawal_comparison(language, listing_available) + cost_comparison(language) + annual_records_teaser(language) + stablecoin_transfers(language) +
             wrap('3. 取引の受付状況を公式情報で確かめる' if ja else '3. Check whether that market is accepting orders', (third,)))
 
 
@@ -917,7 +957,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#crypto-transfer-fees','3社の送金手数料一覧','Three-operator transfer fee table'),
                        ('#jpy-price-sources','国内円価格の公式確認先','Official domestic JPY price sources'),
                        ('#official-spot-fees','4社の売買手数料比較','Four-operator trading fee comparison'),
-                       ('#annual-trade-records','2026年分の年間取引報告書・履歴8サービス','2026 annual transaction records at eight services'))
+                       ('#annual-trade-records','2026年分の年間取引報告書・履歴9サービス','2026 annual transaction records at nine services'))
                 jumps=(('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
@@ -926,11 +966,25 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#stablecoin-transfers','USDC・RLUSD・JPYSCの送金比較','USDC, RLUSD and JPYSC transfer comparison'))
                 primary='<p id="fee-quick-links">'+' · '.join(link(h,j if not i else e) for h,j,e in primary_jumps)+'</p>'
                 body='<p class="research-answer">'+escape(direct)+'</p>'+primary+transfer_widget+'<p>'+' · '.join(link(h,j if not i else e) for h,j,e in jumps)+'</p>'+jpy_price_sources(market,language)+body.replace('<section id="transfer-availability">',network_fee_observations(market,language)+'<section id="transfer-availability">',1)
-                description += (' 国内円価格・実測ネットワーク手数料・2026年分取引報告書8サービスの取得方法・USDC/RLUSD/JPYSC送金比較。' if language=='ja' else
-                                ' Find domestic price sources, observed network fees, 2026 annual records at eight services and USDC/RLUSD/JPYSC transfer conditions.')
+                description += (' 国内円価格・実測ネットワーク手数料・USDC/RLUSD/JPYSC送金比較。' if language=='ja' else
+                                ' Find domestic price sources, observed network fees and USDC/RLUSD/JPYSC transfer conditions.')
             dataset=turnover_dataset(market,slugs,origin,language) if n==0 else {}
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
                        breadcrumb_title=LABELS[n][i], updated='2027-01-01' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article', extra_schema=(dataset,) if dataset else ())
-    return [PATHS[slug][language] for slug in SLUGS for language in ('ja', 'en')]
+    for language in ('ja','en'):
+        ja = language == 'ja'
+        title = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？9サービスの取得比較'
+                 if ja else 'Japan Crypto Annual Transaction Reports 2026: When and Where to Download')
+        description = ('2027年1月の交付予定と取得方法を国内8社・旧BITPOINTで比較。楽天ウォレット、Zaif、OKJほか、アプリ・PCブラウザの違い、PDF・CSV、年末の集計時刻を公式資料で確認。'
+                       if ja else 'Compare 2026 annual record schedules and download routes at nine Japan services: PDF or CSV, mobile or desktop, and year-end reporting cut-offs. Official source links by operator.')
+        contextual = ('<p>'+link(PATHS[SLUGS[2]][language]+'#annual-trade-records','国内取引の確認ガイド' if ja else 'Japan spot trading guide')+'</p>')
+        if listing_available:
+            contextual += ('<p>'+link(local(language,'/japan-crypto-listings/'),'国内取扱銘柄比較' if ja else 'Japan exchange asset coverage')+'</p>')
+        write_page(output, origin, public, language, ANNUAL_RECORD_PATHS,title,description,'Crypto Intelligence',
+                   annual_trade_records(language)+contextual,
+                   search=f'{title} | Crypto Intelligence',guide_breadcrumb=False,
+                   breadcrumb_title='2026年分年間取引報告書' if ja else '2026 annual crypto records',
+                   updated=ANNUAL_RECORD_REVIEW_DATE,page_type='Article')
+    return [*[PATHS[slug][language] for slug in SLUGS for language in ('ja','en')],*ANNUAL_RECORD_PATHS.values()]

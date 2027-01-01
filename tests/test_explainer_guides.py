@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from copy import deepcopy
 
-from ci.explainer_guides import GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison, annual_trade_records, stablecoin_transfers
+from ci.explainer_guides import ANNUAL_RECORD_PATHS, annual_records_teaser, GUIDE_ROUTES, PATHS, SLUGS, crosslinks, write_explainers, published_currency_example, aligned_currency_comparison, minimum_order_comparison, observed_minimum_order_values, jpy_withdrawal_comparison, annual_trade_records, stablecoin_transfers
 from ci.seo_audit import Page
 from ci.sources import ECB_FX, KEYHOLE, SPECTRUM_LIVE
 
@@ -43,15 +43,23 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 9)
-            self.assertEqual(section.count('<a href='), 13)
+            self.assertEqual(section.count('<tr>'), 10)
+            self.assertEqual(section.count('<a href='), 15)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
+            from xml.etree import ElementTree as ET
+            rows = ET.fromstring(section.replace('<br>','<br/>')).findall('.//tbody/tr')
+            self.assertEqual(len(rows),9)
+            self.assertTrue(all(row.findall('.//a') for row in rows))
+            okj = next(row for row in rows if row.find('th').text=='OKJ')
+            self.assertEqual(len(okj.findall('.//a')),2)
             for official in ('https://www.rakuten-wallet.co.jp/news/2026/121801/',
                              'https://corp.zaif.jp/info/20261229-1',
                              'https://support.zaif.jp/hc/ja/articles/360017634874',
-                             'https://support.bitbank.cc/hc/ja/articles/360016527753'):
+                             'https://support.bitbank.cc/hc/ja/articles/360016527753',
+                             'https://support.okj.com/hc/ja/articles/59000199559321',
+                             'https://support.okj.com/hc/ja/articles/59000177407257'):
                 self.assertIn(official, section)
         self.assertIn('楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定', ja)
         self.assertIn('交付完了は未確認', ja)
@@ -73,6 +81,22 @@ class ExplainerGuideTests(unittest.TestCase):
                 self.assertEqual(html.count('href="#annual-trade-records"'), 1)
                 self.assertLess(html.index('href="#annual-trade-records"'), html.index('id="transfer-cost-calculator"'))
                 self.assertIn('id="round-trip-cost"', html)
+                self.assertIn(annual_records_teaser(lang), html)
+                self.assertNotIn(annual_trade_records(lang), html)
+                self.assertNotIn('59000199559321', html)
+                new_route = ANNUAL_RECORD_PATHS[lang]
+                landing = (root / new_route.lstrip('/') / 'index.html').read_text()
+                page=Page(landing)
+                self.assertEqual(page.canonical,[ORIGIN+new_route])
+                self.assertEqual(page.alternates,{'ja':ORIGIN+ANNUAL_RECORD_PATHS['ja'],
+                                                 'en':ORIGIN+ANNUAL_RECORD_PATHS['en'],
+                                                 'x-default':ORIGIN+ANNUAL_RECORD_PATHS['ja']})
+                self.assertEqual(len(page.h1),1)
+                self.assertIn(annual_trade_records(lang), landing)
+                self.assertIn(new_route, Page(html).links)
+                self.assertIn(route+'#annual-trade-records',page.links)
+                self.assertNotIn('noindex', landing)
+                self.assertIn('"dateModified": "2027-01-01"',landing)
 
     def test_expected_hreflang_and_context(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -280,6 +304,9 @@ class ExplainerGuideTests(unittest.TestCase):
             self.assertIn('noindex,nofollow', source)
             self.assertNotIn('japan-crypto-listings/', source)
             self.assertIn('https://www.fsa.go.jp/', source)
+            landing=(root / ANNUAL_RECORD_PATHS['ja'].lstrip('/') / 'index.html').read_text()
+            self.assertIn('noindex,nofollow',landing)
+            self.assertNotIn('japan-crypto-listings/',landing)
         self.assertIn('href="/en/guides/', crosslinks('en', (0, 2)))
 
 

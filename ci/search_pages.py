@@ -18,7 +18,7 @@ from ci.volatility_report import report as volatility_report
 from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.btc_comovement import render as btc_correlation
 from ci.briefing import href, instant, signed, timestamp, JST
-from ci.explainer_guides import crosslinks, guide_link, write_explainers
+from ci.explainer_guides import ANNUAL_RECORD_PATHS, crosslinks, guide_link, write_explainers
 from ci.volume_direction_example import report as volume_direction_case
 from ci.planned_access import render as planned_access_projection
 from ci.policy import SOURCE_LEDGER
@@ -1296,7 +1296,7 @@ def japan_listing_report(registry, slugs, language, observed_at=None):
              href('#planned-delisting-2027', '2027年の取扱廃止予定・送金締切' if ja else '2027 delisting and transfer deadlines') + ' · ' +
              (href('#planned-access-projection', '停止予定後に残る国内取扱資料' if ja else 'Hypothetical remaining spot evidence') + ' · ' if planned_access_projection(registry,observed_at,language) else '') +
              href('#year-end-withdrawals-2026', '2026–27年末年始の日本円出金8社比較' if ja else '2026–27 year-end JPY withdrawals: eight exchanges') + ' · ' +
-             href(base + 'guides/japan-crypto-spot-check/#annual-trade-records', '2026年分の年間取引報告書・履歴の取得方法' if ja else 'Where to find 2026 annual transaction records') + ' · ' +
+             href(ANNUAL_RECORD_PATHS[language], '2026年分の年間取引報告書・履歴の取得方法' if ja else 'Where to find 2026 annual transaction records') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#stablecoin-transfers', 'USDC・RLUSD・JPYSCの送金比較' if ja else 'USDC, RLUSD and JPYSC transfer comparison') + ' · ' +
              href('#spot-access-distribution', '国内取扱の集中度' if ja else 'Spot listing concentration') + ' · ' +
              href(base + 'guides/japan-crypto-spot-check/#jpy-bank-withdrawal-fees', '日本円出金手数料4社比較' if ja else 'JPY withdrawal fees at four operators') + ' · ' +

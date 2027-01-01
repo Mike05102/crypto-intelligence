@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ci.answers import market_answers, quantum_comparison
 from ci.asset_pages import write_page, write_pages
-from ci.explainer_guides import LABELS as EXPLAINER_LABELS, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
+from ci.explainer_guides import ANNUAL_RECORD_PATHS, ANNUAL_RECORD_REVIEW_DATE, LABELS as EXPLAINER_LABELS, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS
 from ci.briefing import DISCOVERY, TOPICS, discovery_topic, export, href, instant, linked_news, name_map, public_index, spot_symbols, timestamp
 from ci.news_context import BASE_QUANTUM, SOL_UPDATE, ZCASH_NU8
 from ci.policy import write_policies
@@ -784,6 +784,8 @@ def metadata(output, registry=None, *, market=None):
         checked = next(row['reviewed_on'] for row in market['news']['topics'] if row['id'] == 'post-quantum')
         modified.update(dict.fromkeys(quantum_paths, checked))
     all_paths=[*entry_paths,*asset_paths]
+    # Source-verified review date accompanies the dedicated annual records page.
+    modified.update({path: ANNUAL_RECORD_REVIEW_DATE for path in ANNUAL_RECORD_PATHS.values() if path in search_paths})
     # Use actual source/verified editorial dates, never deployment time.
     modified=merge_dates(all_paths,modified,(market or {}).get('built_at'))
     write_sitemaps(output, origin, all_paths, slugs, core_entries, modified)

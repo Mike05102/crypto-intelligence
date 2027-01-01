@@ -23,7 +23,7 @@ from ci.network_fee_compare import render as network_fee_observations, matched_r
 from ci.transfer_cost import render as transfer_calculator
 from ci.turnover_followthrough import summarize as turnover_followthrough, render as followthrough_report
 from ci.turnover_position import turnover_rank_rows, ranked_asset_link, TURNOVER_FIELDS, TURNOVER_CSV, turnover_csv_rows, turnover_dataset
-from ci.explainer_guides import turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
+from ci.explainer_guides import ANNUAL_RECORD_PATHS, annual_trade_records, annual_records_teaser, turnover_rank, GUIDE_ROUTES, PATHS as EXPLAINER_PATHS, SLUGS as EXPLAINER_SLUGS, published_currency_example, official_fee_comparison, aligned_currency_comparison, minimum_order_comparison, crypto_transfer_fee_comparison, observed_minimum_order_values, jpy_withdrawal_comparison
 from ci.market_topics import QUANTUM
 from ci.market_comovement import comovement_report
 from ci.activity_price import report as activity_price_report
@@ -431,7 +431,17 @@ def verify(revision):
             raise ValueError(f"Announced delisting and transfer schedule missing or different on {route}")
         if route in JAPAN_LISTING_PAGES.values() and year_end_withdrawal_schedule(language) not in page:
             raise ValueError(f'Published dated withdrawal comparison differs from verified editorial evidence on {route}')
-        if route in GUIDE_ROUTES:
+        if route in JAPAN_LISTING_PAGES.values() and f'href="{ANNUAL_RECORD_PATHS[language]}"' not in page:
+            raise ValueError(f'Annual transaction records are not linked from listings on {route}')
+        if route in ANNUAL_RECORD_PATHS.values():
+            counterpart = ANNUAL_RECORD_PATHS['ja' if language == 'en' else 'en']
+            other = 'ja' if language == 'en' else 'en'
+            parent = EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]+'#annual-trade-records'
+            if (annual_trade_records(language) not in page
+                    or f'href="{parent}"' not in page
+                    or f'rel="alternate" hreflang="{other}" href="{ORIGIN}{counterpart}"' not in page):
+                raise ValueError(f'Annual records comparison, reciprocal link or hreflang mismatch on {route}')
+        if route in GUIDE_ROUTES and route not in ANNUAL_RECORD_PATHS.values():
             counterpart = route[3:] if language == 'en' else '/en' + route
             parent = ('/en' if language == 'en' else '') + (
                 '/price-move-research/' if route.endswith('/crypto-volume-spike/') else '/japan-crypto-listings/')
@@ -460,6 +470,8 @@ def verify(revision):
             if (example and example not in page) or (not example and 'id="volume-direction-example-link"' in page):
                 raise ValueError(f'Volume direction guide example mismatch on {route}')
         if route == EXPLAINER_PATHS[EXPLAINER_SLUGS[2]][language]:
+            if annual_records_teaser(language) not in page or annual_trade_records(language) in page:
+                raise ValueError(f'Annual records old anchor missing a direct link or repeats full comparison on {route}')
             if network_fee_observations(market,language) not in page:
                 raise AssertionError('network fee observations differ from published market')
             if jpy_price_sources(market,language) not in page:
