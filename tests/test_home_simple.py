@@ -29,3 +29,17 @@ class SimpleHomeTests(unittest.TestCase):
             self.assertEqual(html.count('data-asset='),3)
             self.assertNotIn('SOL',html)
             self.assertIn('保存観測',note)
+
+    def test_saved_gainers_never_fabricates_winners_in_sparse_markets(self):
+        with TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            for count in (2,1,0):
+                for i,symbol in enumerate(('BTC','XRP','ETH')):
+                    self.m['latest_tickers'][symbol]=dict(self.m['latest_tickers'][symbol],change_24h=(3-i)/100 if i<count else 0)
+                for lang in ('ja','en'):
+                    html,note=render_saved_gainers(p,self.m,lang,['btc','xrp','eth','sol'])
+                    self.assertEqual(html.count('data-asset='),count)
+                    for i,symbol in enumerate(('BTC','XRP','ETH')):
+                        self.assertEqual(f'data-asset="{symbol}"' in html,i<count)
+                    self.assertNotIn('data-asset="SOL"',html)
+                    self.assertEqual(bool(note),bool(count))

@@ -32,6 +32,32 @@ assert.equal(selectedCoveragePlan(pairFixture,['BTC','XRP'],'all').complete,1);
 assert.deepEqual(selectedCoveragePlan(pairFixture,['BTC','DOGE'],'all').missing,['DOGE']);
 
 
+// Match the exact saved snapshot rather than requiring three winners in a falling market.
+function expectedSavedGainers(market) {
+  const cutoff = Date.parse(market.built_at);
+  const eligible = new Set(market.registry.venue_notices.filter(row =>
+    row.retail_account_source_url && row.state === 'spot_modes_listed' &&
+    row.modes?.some(mode => ['dealer','order_book','brokered_dealer'].includes(mode))).map(row => row.symbol));
+  return Object.entries(market.latest_tickers).filter(([symbol, q]) =>
+    eligible.has(symbol) && q.source_url === 'https://api.alternative.me/v2/ticker/?limit=0' &&
+    Number.isFinite(q.change_24h) && q.change_24h > 0 &&
+    cutoff - 3600000 < Date.parse(q.time) && Date.parse(q.time) <= Date.parse(q.retrieved_at) &&
+    Date.parse(q.retrieved_at) <= cutoff).sort(([a,x],[b,y]) =>
+      y.change_24h - x.change_24h || (a < b ? -1 : 1)).slice(0,3).map(([symbol,q]) => ({symbol,change:q.change_24h}));
+}
+
+async function assertSavedGainers(page, market) {
+  const expected = expectedSavedGainers(market);
+  const cards = page.locator('#gainers-list > a[data-asset]');
+  assert.deepEqual(await cards.evaluateAll(items => items.map(item => ({symbol:item.dataset.asset,change:Number(item.dataset.change)}))),expected);
+  if (expected.length) {
+    assert.equal(await page.locator('#gainers-list > *').count(), expected.length);
+    assert.equal(await page.locator('#gainers-list .gainer-missing').count(),0);
+  } else {
+    assert.equal(await page.locator('#gainers-list .gainer-missing').count(),3);
+  }
+}
+
 async function verifyMarketCapExample(page, market, language) {
   const symbols = ['XRP', 'SOL'];
   const quotes = symbols.map(symbol => market.latest_tickers[symbol]);
@@ -1656,6 +1682,7 @@ try {
         const cards = page.locator('#gainers-list > a[data-asset]');
         if (state === 'missing') {
           await page.waitForFunction(()=>/保存観測|直近1時間に表示できる/.test(document.querySelector('#gainers-note').textContent));
+          await assertSavedGainers(page,market);
           if(await cards.count()) assert.match(await page.locator('#gainers-note').textContent(),/保存観測/);
         } else {
           await page.waitForFunction(expected=>JSON.stringify([...document.querySelectorAll('#gainers-list > a[data-asset]')].map(item=>item.dataset.asset))===JSON.stringify(expected),symbols);
@@ -1667,7 +1694,7 @@ try {
           assert.match(await cards.first().getAttribute('href'), /#signals\/LTC\/chart$/);
           assert.match(await cards.first().innerText(), /\+3%/);
         }
-        assert.equal(await page.locator('#gainers-list > *').count(), 3);
+        if (state !== 'missing') assert.equal(await page.locator('#gainers-list > *').count(), 3);
         assert(await page.locator('#gainers-list').evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3));
       }
       await page.goto(new URL('/#about/monitoring',base).href);
@@ -1757,8 +1784,8 @@ try {
           assert.equal(await noMarket.locator('#market-table table[data-order]').count(),0);
           assert(await fallback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           assert.equal(await fallback.locator('tbody tr').count(),Number(await fallback.getAttribute('data-saved-count')));
-          assert(await noMarket.locator('#gainers-list a[data-asset]').count()>0);
-          assert(await noMarket.locator('#gainers-list img').first().isVisible());
+          await assertSavedGainers(noMarket,market);
+          if (expectedSavedGainers(market).length) assert(await noMarket.locator('#gainers-list img').first().isVisible());
         }
       }finally{await noMarket.close();}
     }
