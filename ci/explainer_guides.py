@@ -7,6 +7,7 @@ from ci.jpy_price_check import render as jpy_price_sources
 from ci.network_fee_compare import render as network_fee_observations
 from html import escape
 from math import isclose, isfinite
+from statistics import median
 
 from ci.asset_pages import write_page
 from ci.transfer_cost import terms_rows, render as transfer_calculator
@@ -821,6 +822,28 @@ def turnover_rank(market, language, slugs):
                '出来高が増えても上昇・下落は別々に確認します。' if ja else
                f'Among the top {len(ranked[:5])}, {paired} have comparable price observations: {up} rose, {down} fell, {flat} unchanged. '
                'Turnover and price direction are distinct.')
+    # The full comparable cohort answers the practical question the ranking
+    # alone cannot: are higher-turnover assets actually rising right now?
+    # Never count missing prior prices as flat, and never imply future returns.
+    def direction_group(group):
+        changes = [row[3] for row in group if row[3] is not None]
+        return (len(changes), sum(x > 0 for x in changes), sum(x < 0 for x in changes),
+                sum(x == 0 for x in changes), median(changes) if changes else None)
+    fast = direction_group([r for r in ranked if r[1] >= 2])
+    other = direction_group([r for r in ranked if r[1] < 2])
+    def group_text(label, stats):
+        n, u, d, f, mid = stats
+        if not n:
+            return f'{label}：比較可能0銘柄' if ja else f'{label}: no comparable assets'
+        return (f'{label}：{n}銘柄中 上昇{u}・下落{d}・横ばい{f}、騰落率中央値{mid:+.2%}' if ja
+                else f'{label}: {n} assets, {u} up, {d} down, {f} unchanged; median {mid:+.2%}')
+    paired_total = fast[0] + other[0]
+    group_note = (f'比較できた{paired_total}/{len(ranked)}銘柄。同じ観測時点の値動きで、将来の上昇確率ではありません。' if ja else
+                  f'{paired_total}/{len(ranked)} assets have comparable prices. Same observation, not a future probability.')
+    breadth = (f'<div id="turnover-direction-breadth" data-paired="{paired_total}" data-high-count="{fast[0]}" data-high-up="{fast[1]}" data-high-down="{fast[2]}" data-other-count="{other[0]}" data-other-up="{other[1]}" data-other-down="{other[2]}"><h3>'
+               + ('出来高2倍以上でも価格は上がる？' if ja else 'Does at least twice the turnover mean higher prices?')
+               + '</h3><p>' + escape(group_text('2倍以上' if ja else '2× or more',fast)) + '<br>'
+               + escape(group_text('2倍未満' if ja else 'Below 2×',other)) + '</p><p>' + escape(group_note) + '</p></div>')
     caution = ('約24時間の価格変化は同じ提供元の比較時刻の参考USD価格から算出。これは20日中央値を使う正式なCI-S01急増判定や国内取引所の実約定価格、将来予測ではありません。' if ja else
                'Approximate 24-hour change uses the same provider’s comparable USD prices. Not the formal CI-S01 20-day surge rule, a domestic executable quote, or a forecast.')
     src = link(SPECTRUM_LIVE, 'CoinSpectrum · CC BY 4.0')
@@ -840,7 +863,7 @@ def turnover_rank(market, language, slugs):
     return (f'<section id="turnover-ratio-ranking" data-turnover-count="{len(ranked)}"><h2>{title}</h2>'
             f'<p>{timestamp(when.isoformat(),language)} · {escape(note)}</p>'
             f'<table class="search-report-table"><caption>{escape("倍率の高い順" if ja else "Descending ratio")}</caption><thead><tr>{h}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table><p class="research-answer">{escape(summary)}</p>'
+            f'<tbody>{"".join(body)}</tbody></table><p class="research-answer">{escape(summary)}</p>{breadth}'
             f'<p>{download} · {src} · {data}</p><p>{escape(caution)}</p></section>'+more)
 
 
@@ -856,7 +879,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                 ranking=turnover_rank(market,language,slugs)
                 if ranking:
                     title=('仮想通貨の出来高倍率ランキング｜急増と価格の見方' if language=='ja' else 'Crypto Turnover Ratio Ranking: Volume Spikes and Price')
-                    description=('国内取扱銘柄の24時間参考出来高を30日中央値と比較した倍率TOP5と6位以下の全比較。価格の上昇・下落との違い、実測例と過去検証を解説。' if language=='ja' else 'Top five and full comparison of documented Japan spot assets by 24-hour reference turnover versus the 30-day median; compare price direction and historical evidence.')
+                    description=('国内取扱銘柄の24時間参考出来高を30日中央値と比較した倍率TOP5と6位以下の全比較。出来高2倍以上の上昇・下落銘柄数と騰落率中央値を比較し、過去検証も解説。' if language=='ja' else 'Top five and full comparison of documented Japan spot assets by 24-hour reference turnover versus the 30-day median; compare gainers, losers and median price changes above and below 2× turnover, with historical evidence.')
                 body=ranking+followthrough_report(market,language)+volume_direction_reference(market,language)+body+published_example(language,turnover or {},slugs)
             if n==2:
                 values=observed_minimum_order_values(language, market)

@@ -20,6 +20,7 @@ class TurnoverRanking(TestCase):
         for lang in ('ja','en'):
             html=turnover_rank(self.market,lang,self.slugs)
             self.assertIn('data-turnover-count="6"',html)
+            self.assertIn('id="turnover-direction-breadth" data-paired="6" data-high-count="3" data-high-up="1" data-high-down="1" data-other-count="3" data-other-up="2" data-other-down="1"',html)
             self.assertEqual(html.count('data-turnover-symbol='),5)
             self.assertIn('4.00×',html);self.assertIn('-10.00%',html);self.assertIn('+20.00%',html)
             self.assertNotIn('data-turnover-symbol="ZZZ"',html);self.assertNotIn('data-turnover-symbol="EEE"',html)
@@ -41,6 +42,7 @@ class TurnoverRanking(TestCase):
         _,ranked=turnover_rank_rows(self.market,self.slugs)
         self.assertEqual([(x[0],x[3]) for x in ranked],[('EEE',None)])
         self.assertIn('—',turnover_rank(self.market,'ja',self.slugs))
+        self.assertIn('data-paired="0"',turnover_rank(self.market,'ja',self.slugs))
         self.assertNotIn('turnover-remaining',turnover_rank(self.market,'ja',self.slugs))
         self.market['built_at']='2026-12-31T17:30:00+00:00'
         self.assertEqual(turnover_rank(self.market,'ja',self.slugs),'')
