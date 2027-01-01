@@ -312,6 +312,17 @@
         "/guides/crypto-annual-trade-records/",
         "/en/guides/crypto-annual-trade-records/"
       ]
+    },
+    {
+      "date": "2027-01-02",
+      "source_commit": "180bba635b86f3c4d110381962671799e8ff0441",
+      "reason": "Added source-verified retrieval instructions for former LINE BITMAX records emailed in June 2026, with direct access to the existing annual-record guide and updated four bilingual URLs; no new pages or homepage changes.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/",
+        "/guides/crypto-annual-trade-records/",
+        "/en/guides/crypto-annual-trade-records/"
+      ]
     }
   ]
 }
