@@ -12,6 +12,8 @@ https://crypto-intelligence.pages.dev/guides/crypto-order-book-liquidity/
 https://crypto-intelligence.pages.dev/en/guides/crypto-order-book-liquidity/
 https://crypto-intelligence.pages.dev/guides/japan-crypto-spot-check/
 https://crypto-intelligence.pages.dev/en/guides/japan-crypto-spot-check/
+https://crypto-intelligence.pages.dev/guides/crypto-annual-trade-records/
+https://crypto-intelligence.pages.dev/en/guides/crypto-annual-trade-records/
 https://crypto-intelligence.pages.dev/news/
 https://crypto-intelligence.pages.dev/en/news/
 https://crypto-intelligence.pages.dev/privacy/
