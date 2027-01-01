@@ -43,17 +43,21 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 10)
-            self.assertEqual(section.count('<a href='), 15)
+            self.assertEqual(section.count('<tr>'), 11)
+            self.assertEqual(section.count('<a href='), 16)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
             from xml.etree import ElementTree as ET
             rows = ET.fromstring(section.replace('<br>','<br/>')).findall('.//tbody/tr')
-            self.assertEqual(len(rows),9)
+            self.assertEqual(len(rows),10)
             self.assertTrue(all(row.findall('.//a') for row in rows))
             okj = next(row for row in rows if row.find('th').text=='OKJ')
             self.assertEqual(len(okj.findall('.//a')),2)
+            closed = next(row for row in rows if 'LINE BITMAX' in row.find('th').text)
+            self.assertEqual(len(closed.findall('.//a')),1)
+            self.assertIn('2026', ''.join(closed.itertext()))
+            self.assertIn('https://help2.line.me/BitMax/?contentId=200000926&lang=ja', closed.find('.//a').get('href'))
             for official in ('https://www.rakuten-wallet.co.jp/news/2026/121801/',
                              'https://corp.zaif.jp/info/20261229-1',
                              'https://support.zaif.jp/hc/ja/articles/360017634874',
@@ -96,7 +100,7 @@ class ExplainerGuideTests(unittest.TestCase):
                 self.assertIn(new_route, Page(html).links)
                 self.assertIn(route+'#annual-trade-records',page.links)
                 self.assertNotIn('noindex', landing)
-                self.assertIn('"dateModified": "2027-01-01"',landing)
+                self.assertIn('"dateModified": "2027-01-02"',landing)
 
     def test_expected_hreflang_and_context(self):
         with tempfile.TemporaryDirectory() as folder:

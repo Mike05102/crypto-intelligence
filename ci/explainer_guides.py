@@ -22,7 +22,7 @@ PATHS = {slug: {'ja': f'/guides/{slug}/', 'en': f'/en/guides/{slug}/'} for slug 
 # added to the user's deliberately minimal homepage navigation.
 ANNUAL_RECORD_PATHS = {'ja':'/guides/crypto-annual-trade-records/',
                        'en':'/en/guides/crypto-annual-trade-records/'}
-ANNUAL_RECORD_REVIEW_DATE = '2027-01-01'
+ANNUAL_RECORD_REVIEW_DATE = '2027-01-02'
 GUIDE_ROUTES = {url for paths in PATHS.values() for url in paths.values()} | set(ANNUAL_RECORD_PATHS.values())
 
 REFERENCE = {
@@ -509,6 +509,10 @@ def annual_trade_records(language):
          'ログイン後、各種サービス → 年間取引報告書 → 2026年のZIPを保存。通常はPDF。',
          'Zaif', 'Scheduled for mid-to-late January 2027 (announced Dec 29); availability unconfirmed.',
          'After signing in, open services → annual transaction report → save the 2026 ZIP, normally containing a PDF.'),
+        ('旧LINE BITMAX', 'サービスは2026年6月1日に終了。公式案内では2026年分の年次・4〜6月四半期報告書を同年6月中に送付済み。',
+         'LINEに登録したメールを確認（PDF・取引履歴CSV）。2025年末までの解約者は送付対象外。見つからない場合は公式問い合わせフォームへ。',
+         'Former LINE BITMAX', 'Service closed June 1, 2026. Official guidance says the 2026 annual and April–June quarterly records were emailed during June 2026.',
+         'Check the email address registered with LINE for the PDF and transaction-history CSV. Customers who closed by the end of 2025 were excluded; use the official support form if missing.'),
         ('OKJ', '通常は翌年1月中旬〜下旬ごろ。2026年分の具体日は未確認。',
          'ログイン後、資産管理ページから年次PDF。年次集計の締めは12月31日16時。',
          'OKJ', 'Normally mid-to-late January; exact 2026 date unconfirmed.',
@@ -516,12 +520,12 @@ def annual_trade_records(language):
     )
     selected = [row[:3] if ja else row[3:] for row in rows]
     heading = ('交付予定・取得方法と公式確認先' if ja else 'Delivery schedules, download steps and official sources')
-    intro = ('2027年1月1日確認。楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定。'
+    intro = ('2027年1月2日更新。楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定。'
              '旧BITPOINTの2026年分はSBI VCトレードで1月上旬以降の予定です。この3件はいずれも予定で、交付完了の確認ではありません。'
-             'Coincheckの現物取引は年次報告書ではなくCSVを取得します。'
-             if ja else 'Checked January 1, 2027. Rakuten Wallet targets early January; Zaif schedules mid-to-late January. '
+             'Coincheckの現物取引は年次報告書ではなくCSVを取得します。旧LINE BITMAXは終了済みで、公式案内では2026年6月中に送付されています。'
+             if ja else 'Updated January 2, 2027. Rakuten Wallet targets early January; Zaif schedules mid-to-late January. '
              'Former BITPOINT records for 2026 are scheduled for early January or later at SBI VC Trade. '
-             'These are three announced plans, not verified releases. Coincheck spot traders need transaction CSV instead of an annual report.')
+             'These are three announced plans, not verified releases. Coincheck spot traders need transaction CSV instead of an annual report. Former LINE BITMAX reports were emailed in June 2026 according to its closure FAQ.')
     note = ('Coincheckでは貸暗号資産口座のステーキング報酬受取履歴は標準CSVの対象外です。報酬履歴を別途確認してください。'
             '楽天ウォレットのアプリにある確定申告情報（概算）は報告書の代用にはなりません。'
             'Zaifでは日本円の入出金は年間取引報告書の対象外なので、必要なら別の入出金履歴を取得します。'
@@ -541,6 +545,7 @@ def annual_trade_records(language):
         (('https://www.rakuten-wallet.co.jp/news/2026/121801/','交付予定・取得手順（12/18）','Schedule and retrieval (Dec 18)'),),
         (('https://corp.zaif.jp/info/20261229-1','交付予定（12/29）','Schedule (Dec 29)'),
          ('https://support.zaif.jp/hc/ja/articles/360017634874','取得手順・対象外項目','Retrieval and exclusions')),
+        (('https://help2.line.me/BitMax/?contentId=200000926&lang=ja','終了後の年次報告書・問い合わせ公式案内','Closure report and support FAQ'),),
         (('https://support.okj.com/hc/ja/articles/59000199559321','年次報告書の公式案内','Annual report FAQ'),
          ('https://support.okj.com/hc/ja/articles/59000177407257','日次取引報告書','Daily report FAQ')),
     )
@@ -576,10 +581,10 @@ def annual_records_teaser(language):
     # Keep all old fragment links functional, without duplicating the table.
     ja = language == 'ja'
     label = ('2026年分の年間取引報告書・履歴の取得方法' if ja else '2026 annual transaction records')
-    teaser = ('国内8社・旧BITPOINTの発表済み日程、ダウンロード方法、スマホ対応の比較を専用ページにまとめました。'
-              if ja else 'Compare announced schedules, retrieval steps and mobile access at eight current exchanges and former BITPOINT.')
+    teaser = ('国内8社・旧BITPOINT・旧LINE BITMAXの発表済み日程・送付状況、ダウンロード方法、スマホ対応の比較を専用ページにまとめました。'
+              if ja else 'Compare announced schedules, retrieval steps and mobile access at eight current exchanges, former BITPOINT and former LINE BITMAX.')
     return (f'<section id="annual-trade-records"><h2>{escape(label)}</h2><p>{escape(teaser)} '
-            f'{link(ANNUAL_RECORD_PATHS[language],"9サービスの公式情報比較を見る" if ja else "Compare official information for nine services")}</p></section>')
+            f'{link(ANNUAL_RECORD_PATHS[language],"10サービスの公式情報比較を見る" if ja else "Compare official information for ten services")}</p></section>')
 
 def stablecoin_transfers(language):
     ja = language == 'ja'
@@ -957,7 +962,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#crypto-transfer-fees','3社の送金手数料一覧','Three-operator transfer fee table'),
                        ('#jpy-price-sources','国内円価格の公式確認先','Official domestic JPY price sources'),
                        ('#official-spot-fees','4社の売買手数料比較','Four-operator trading fee comparison'),
-                       ('#annual-trade-records','2026年分の年間取引報告書・履歴9サービス','2026 annual transaction records at nine services'))
+                       ('#annual-trade-records','2026年分の年間取引報告書・履歴10サービス','2026 annual transaction records at ten services'))
                 jumps=(('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
@@ -972,13 +977,13 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
             write_page(output, origin, public, language, PATHS[slug], title, description,
                        'Crypto Intelligence', body,
                        search=f'{title} | Crypto Intelligence', guide_breadcrumb=False,
-                       breadcrumb_title=LABELS[n][i], updated='2027-01-01' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article', extra_schema=(dataset,) if dataset else ())
+                       breadcrumb_title=LABELS[n][i], updated='2027-01-02' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article', extra_schema=(dataset,) if dataset else ())
     for language in ('ja','en'):
         ja = language == 'ja'
-        title = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？9サービスの取得比較'
+        title = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？10サービスの取得比較'
                  if ja else 'Japan Crypto Annual Transaction Reports 2026: When and Where to Download')
-        description = ('2027年1月の交付予定と取得方法を国内8社・旧BITPOINTで比較。楽天ウォレット、Zaif、OKJほか、アプリ・PCブラウザの違い、PDF・CSV、年末の集計時刻を公式資料で確認。'
-                       if ja else 'Compare 2026 annual record schedules and download routes at nine Japan services: PDF or CSV, mobile or desktop, and year-end reporting cut-offs. Official source links by operator.')
+        description = ('2027年1月の交付予定と取得方法を国内8社・旧BITPOINT・旧LINE BITMAXで比較。終了済みLINE BITMAXのメール送付、楽天ウォレット、Zaif、OKJほか、アプリ・PCブラウザの違い、PDF・CSV、年末の集計時刻を公式資料で確認。'
+                       if ja else 'Compare 2026 annual record schedules and download routes at ten Japan services, including former LINE BITMAX: PDF or CSV, mobile or desktop, and year-end reporting cut-offs. Official source links by operator.')
         contextual = ('<p>'+link(PATHS[SLUGS[2]][language]+'#annual-trade-records','国内取引の確認ガイド' if ja else 'Japan spot trading guide')+'</p>')
         if listing_available:
             contextual += ('<p>'+link(local(language,'/japan-crypto-listings/'),'国内取扱銘柄比較' if ja else 'Japan exchange asset coverage')+'</p>')
