@@ -290,6 +290,15 @@
         "/price-move-research/",
         "/en/price-move-research/"
       ]
+    },
+    {
+      "date": "2027-01-01",
+      "source_commit": "71b2b2d49f84fa597901fe14564c8cbfe74c6ffc",
+      "reason": "Added official January 2027 annual-report issuance and retrieval instructions for Rakuten Wallet and Zaif, with clearer device guidance and direct navigation.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/"
+      ]
     }
   ]
 }
