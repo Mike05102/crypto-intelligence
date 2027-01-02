@@ -47,3 +47,11 @@ class ProtocolCaseTests(unittest.TestCase):
             self.assertIn('個人がBATを貯められません' if lang=='ja' else 'cannot accumulate BAT personally',html)
             self.assertIn('翌月8日' if lang=='ja' else 'eighth of the following month',html)
         self.assertEqual(review_date('BAT'),'2027-01-03')
+
+    def test_link_update_conditions_and_example_not_actual_settings(self):
+        from ci.asset_cases import LINK_FEEDS,LINK_HISTORICAL,LINK_API,LINK_DIRECTORY
+        for lang in ('ja','en'):
+            html=case_study('LINK',lang)
+            for term in (LINK_FEEDS,LINK_HISTORICAL,LINK_API,LINK_DIRECTORY,'1%','heartbeat','deviation','updatedAt','2027-01-03'):
+                self.assertIn(term,html)
+            self.assertIn('架空' if lang=='ja' else 'hypothetical',html)

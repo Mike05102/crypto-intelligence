@@ -1817,6 +1817,13 @@ try {
       assert.match(await batCase.textContent(),language==='ja'?/個人がBATを貯められません/:/cannot accumulate BAT personally/);
       assert.equal(await batCase.locator('a[href*="42904749586445"]').count(),1);
       assert(await batCase.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.goto(new URL((language==='en'?'/en':'')+'/assets/link/',process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);
+      const oracleCase=page.locator('#protocol-case-study');
+      assert.equal(await oracleCase.count(),1);
+      assert.match(await oracleCase.textContent(),/updatedAt/);
+      assert.match(await oracleCase.textContent(),language==='ja'?/架空/:/hypothetical/);
+      assert.equal(await oracleCase.locator('a[href="https://data.chain.link/"]').count(),1);
+      assert(await oracleCase.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const volumeGuide = new URL((language === 'en' ? '/en' : '') + '/guides/crypto-volume-spike/',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(volumeGuide.href);

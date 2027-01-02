@@ -6,6 +6,11 @@ from ci.briefing import href
 REVIEWED = '2026-12-27'
 XRP_REVIEWED = '2027-01-03'
 BAT_REVIEWED = '2027-01-03'
+LINK_REVIEWED = '2027-01-03'
+LINK_FEEDS = 'https://docs.chain.link/data-feeds/overview'
+LINK_HISTORICAL = 'https://docs.chain.link/data-feeds/historical-data'
+LINK_API = 'https://docs.chain.link/data-feeds/price-feeds/api-reference'
+LINK_DIRECTORY = 'https://data.chain.link/'
 BAT_JAPAN = 'https://support.brave.app/hc/ja/articles/360034841711'
 BAT_IOS = 'https://support.brave.app/hc/ja/articles/42904749586445'
 BAT_PAYOUT = 'https://bitflyer.com/ja-jp/faq/9-50'
@@ -15,7 +20,7 @@ XRP_FINISH = 'https://xrpl.org/docs/references/protocol/transactions/types/escro
 XRP_REPORT = 'https://ripple.com/insights/q1-2022-xrp-markets-report/'
 
 def review_date(symbol):
-    return {'XRP':XRP_REVIEWED,'BAT':BAT_REVIEWED}.get(symbol,REVIEWED)
+    return {'XRP':XRP_REVIEWED,'BAT':BAT_REVIEWED,'LINK':LINK_REVIEWED}.get(symbol,REVIEWED)
 GALA_PROPOSAL = 'https://news.gala.com/gala/founders-node-vote-the-network-continuity-floor/'
 GALA_VOTE = 'https://news.gala.com/gala/galachain-evolution-community-vote-result/'
 IOST_L2 = 'https://docs.iost.io/layer2-solutions/developer/connect'
@@ -46,6 +51,16 @@ def case_study(symbol, language):
                  'At lower prices, filling a dollar shortfall takes more tokens. That illustrates potential supply pressure, not a price forecast.')
         content=(f'<p>{escape(lead)}</p><p>{escape(formula)}</p><table class="search-report-table"><caption>{escape(caption)}</caption><thead><tr><th scope="col">{labels[0]}</th><th scope="col">{labels[1]}</th></tr></thead><tbody>{rows}</tbody></table><p>{escape(insight)}</p>')
         sources=[(GALA_VOTE,'4月30日承認結果' if ja else 'April 30 vote result'),(GALA_PROPOSAL,'11月19日提案' if ja else 'November 19 proposal')]
+    elif symbol=='LINK':
+        review='2027年1月3日確認' if ja else 'Reviewed January 3, 2027 JST'
+        heading='チェーンリンクの価格オラクル：なぜ価格が毎秒更新されない？' if ja else 'Chainlink price oracles: why prices do not update every second'
+        content=('<p>Chainlink Data Feedsは、外部の価格を集約してオンチェーンで読めるようにします。例えば担保評価のアプリが価格を参照する際、取引所の約定価格そのものではなく、そのフィードの公表値を利用します。</p>'
+                 '<p>代表的な更新条件は、前回公表値からの乖離が設定閾値を超える場合（deviation threshold）と、一定時間が経過した場合（heartbeat）。架空の条件1%・60分で前回100ドルなら、100.5ドルは乖離条件を満たさず、101.1ドルなら超過、変化が小さくても60分経過で時間条件となります。これは説明用で、実際の設定・更新時刻ではありません。</p>'
+                 '<p>公式フィード一覧で対象チェーン・通貨ペアを選び、フィード固有のheartbeat、deviation、最新値・更新時刻を確認できます。EVMのlatestRoundDataではupdatedAtがラウンド更新時刻。更新条件を満たしても遅延や不成立が起こり得るため、利用側はデータ鮮度を確認する必要があります。フィードの更新回数とLINKの市場売買量・収益は同じではありません。</p>' if ja else
+                 '<p>Chainlink Data Feeds aggregate external prices into values that applications can read onchain. A collateral valuation application, for example, consumes a published feed value rather than a specific exchange fill.</p>'
+                 '<p>Typical update triggers are a move beyond a deviation threshold and elapsed heartbeat time. In a hypothetical example with 1% and 60 minutes, starting at $100, $100.50 does not meet the deviation trigger and $101.10 exceeds it. After 60 minutes, the time condition is met even for a small move. These are illustrative settings, not an actual feed configuration or update time.</p>'
+                 '<p>In the official feed directory, select the chain and pair to inspect that feed’s heartbeat, deviation, latest value and update time. On EVM feeds, latestRoundData returns updatedAt for the round update time. Delays or failed updates remain possible, so applications need to check freshness. Update counts are not LINK market turnover or earnings.</p>')
+        sources=[(LINK_FEEDS,'公式Data Feeds解説' if ja else 'Official Data Feeds overview'),(LINK_HISTORICAL,'公式更新条件' if ja else 'Official update conditions'),(LINK_API,'updatedAt公式仕様' if ja else 'Official updatedAt specification'),(LINK_DIRECTORY,'公式フィード検索' if ja else 'Official feed directory')]
     elif symbol=='BAT':
         review='2027年1月3日確認' if ja else 'Reviewed January 3, 2027 JST'
         heading='BATの使い道：日本のBrave Rewards、PC・Android・iPhoneの違い' if ja else 'BAT in practice: Brave Rewards in Japan on desktop, Android and iPhone'

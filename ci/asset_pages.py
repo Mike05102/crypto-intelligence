@@ -520,7 +520,7 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if case := case_study(symbol, language):
                 body = case + body
                 modified[path] = max(modified.get(path, ''), case_review_date(symbol))
-                if symbol != 'BAT':
+                if symbol not in {'BAT','LINK'}:
                     case_subject = {'GALA': ('発行量・ガラの追加発行案', 'GALA supply and issuance proposal'),
                                     'IOST': ('IOST 3.0・BNB Chain L2', 'IOST 3.0 and BNB Chain L2'),
                                     'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case'),
