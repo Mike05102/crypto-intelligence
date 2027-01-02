@@ -1791,6 +1791,12 @@ try {
     }
 
     for (const language of ['ja','en']) {
+      await page.goto(new URL((language==='en'?'/en':'')+'/assets/xrp/',process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);
+      const escrowCase=page.locator('#protocol-case-study');
+      assert.equal(await escrowCase.count(),1);
+      assert.match(await escrowCase.textContent(),/80%/);
+      assert.equal(await escrowCase.locator('a[href*="q1-2022-xrp-markets-report"]').count(),1);
+      assert(await escrowCase.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const volumeGuide = new URL((language === 'en' ? '/en' : '') + '/guides/crypto-volume-spike/',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(volumeGuide.href);

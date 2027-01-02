@@ -26,3 +26,14 @@ class ProtocolCaseTests(unittest.TestCase):
         self.assertEqual(case_study('BTC','ja'),'')
         for s in ('GALA','DEP','IOST'):
             self.assertEqual(len(catalog()[s]['ja']),4)
+
+    def test_xrp_escrow_distinguishes_actual_release_from_sale(self):
+        from ci.asset_cases import XRP_ESCROW, XRP_FINISH, XRP_REPORT, review_date
+        for lang in ('ja','en'):
+            html=case_study('XRP',lang)
+            for term in (XRP_ESCROW,XRP_FINISH,XRP_REPORT,'FinishAfter','EscrowFinish','80%','2027-01-03'):
+                self.assertIn(term,html)
+            for term in (('30億 XRP','24億 XRP','6億 XRP','検証していません') if lang=='ja' else ('3 billion XRP','2.4 billion XRP','0.6 billion XRP','not been verified')):
+                self.assertIn(term,html)
+        self.assertEqual(review_date('GALA'),'2026-12-27')
+        self.assertEqual(review_date('XRP'),'2027-01-03')

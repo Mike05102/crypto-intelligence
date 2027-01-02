@@ -4,6 +4,13 @@ from html import escape
 from ci.briefing import href
 
 REVIEWED = '2026-12-27'
+XRP_REVIEWED = '2027-01-03'
+XRP_ESCROW = 'https://xrpl.org/docs/concepts/payment-types/escrow'
+XRP_FINISH = 'https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish'
+XRP_REPORT = 'https://ripple.com/insights/q1-2022-xrp-markets-report/'
+
+def review_date(symbol):
+    return XRP_REVIEWED if symbol == 'XRP' else REVIEWED
 GALA_PROPOSAL = 'https://news.gala.com/gala/founders-node-vote-the-network-continuity-floor/'
 GALA_VOTE = 'https://news.gala.com/gala/galachain-evolution-community-vote-result/'
 IOST_L2 = 'https://docs.iost.io/layer2-solutions/developer/connect'
@@ -34,6 +41,16 @@ def case_study(symbol, language):
                  'At lower prices, filling a dollar shortfall takes more tokens. That illustrates potential supply pressure, not a price forecast.')
         content=(f'<p>{escape(lead)}</p><p>{escape(formula)}</p><table class="search-report-table"><caption>{escape(caption)}</caption><thead><tr><th scope="col">{labels[0]}</th><th scope="col">{labels[1]}</th></tr></thead><tbody>{rows}</tbody></table><p>{escape(insight)}</p>')
         sources=[(GALA_VOTE,'4月30日承認結果' if ja else 'April 30 vote result'),(GALA_PROPOSAL,'11月19日提案' if ja else 'November 19 proposal')]
+    elif symbol=='XRP':
+        review='2027年1月3日確認' if ja else 'Reviewed January 3, 2027 JST'
+        heading='XRPのエスクロー解除は売却と同じ？' if ja else 'Does an XRP escrow release mean a sale?'
+        content=('<p>時刻条件のあるエスクローはFinishAfterの時刻を過ぎても自動で移転しません。条件を満たした有効なEscrowFinish取引によって指定口座に資産が移ります。解除可能・実行済み・再保管・市場売却は別の事実です。</p>'
+                 '<p>歴史的実績：Rippleの2022年第1四半期報告では、30億 XRPを解除し、24億 XRPを新しいエスクローへ再保管。再保管率は80%、差は6億 XRPです。差分は売却数量や新規発行量ではありません。</p>'
+                 '<p>2027年1月分の実台帳取引・売却数量はこの資料では検証していません。解除量だけで現在の流通増加や価格変動を断定できません。</p>' if ja else
+                 '<p>Reaching FinishAfter does not itself transfer a timed escrow. A valid EscrowFinish satisfying its conditions delivers the funds to the specified destination. Eligibility, actual completion, re-locking and market sales are distinct facts.</p>'
+                 '<p>Historical example: Ripple reported 3 billion XRP released and 2.4 billion XRP put into new escrows in Q1 2022. This is an 80% re-lock ratio and a difference of 0.6 billion XRP, not a quantity sold or newly issued.</p>'
+                 '<p>The actual January 2027 ledger transactions and sales have not been verified here. Release totals alone cannot establish a current circulation change or price effect.</p>')
+        sources=[(XRP_ESCROW,'XRPLの仕組み' if ja else 'XRPL escrow concepts'),(XRP_FINISH,'EscrowFinish公式仕様' if ja else 'EscrowFinish specification'),(XRP_REPORT,'Ripple 2022年第1四半期報告' if ja else 'Ripple Q1 2022 report')]
     elif symbol=='IOST':
         heading='IOST 3.0：IOSTとBNBは何が違う？' if ja else 'IOST 3.0: What is the difference between IOST and BNB?'
         content=('<p>公式接続ガイドでは旧IOST L1とBNB Chain上のL2を別々に案内しています。</p><ul><li>旧L1：IOSTの基盤チェーン。</li><li>新L2：チェーンID182、ガス代に使う資産はBNB。</li><li>BSC上のIOST：BEP-20トークン。新L2のガス資産と同一ではありません。</li></ul><p>「IOSTネットワーク」という呼び方だけで送付経路を決めず、取引所の対応ネットワークを確認します。公式計画は実際の利用者数・取引量を意味しません。</p>' if ja else
@@ -47,4 +64,4 @@ def case_study(symbol, language):
     else:
         return ''
     citations=' · '.join(href(url,label) for url,label in sources)
-    return f'<section id="protocol-case-study"><h2>{escape(heading)}</h2>{content}<p><time datetime="{REVIEWED}">{review}</time> · {citations}</p></section>'
+    return f'<section id="protocol-case-study"><h2>{escape(heading)}</h2>{content}<p><time datetime="{review_date(symbol)}">{review}</time> · {citations}</p></section>'

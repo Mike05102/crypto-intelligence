@@ -13,7 +13,7 @@ from ci.share_art import paste_portrait
 from ci.asset_compare import CARDS, comparison as purpose_comparison
 from ci.asset_price_reference import render as price_reference
 from ci.asset_data_status import status as asset_data_status
-from ci.asset_cases import case_study, REVIEWED as CASE_REVIEWED
+from ci.asset_cases import case_study, review_date as case_review_date
 from ci.network_fee_compare import matched_rows as network_fee_rows, asset_summary as network_fee_summary
 from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED, ENJ_REVIEWED
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
@@ -516,10 +516,11 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                 modified[path] = max(modified.get(path, ''), '2026-12-27')
             if case := case_study(symbol, language):
                 body = case + body
-                modified[path] = max(modified.get(path, ''), CASE_REVIEWED)
+                modified[path] = max(modified.get(path, ''), case_review_date(symbol))
                 case_subject = {'GALA': ('発行量・ガラの追加発行案', 'GALA supply and issuance proposal'),
                                 'IOST': ('IOST 3.0・BNB Chain L2', 'IOST 3.0 and BNB Chain L2'),
-                                'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case')}[symbol][lang_index]
+                                'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case'),
+                                'XRP': ('エスクロー解除と売却', 'Escrow release and sales')}[symbol][lang_index]
                 search = f'{title} · {case_subject} | Crypto Intelligence'
                 description = guide[language][2]
             if risk and (risk_body:=asset_risk_report(risk,symbol,language)):
@@ -590,11 +591,11 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                     description = ('SOL送金の基本手数料は1署名で0.000005 SOL。優先手数料の計算例とネットワーク料金・取引所出庫料金の違いを解説。' if language == 'ja' else
                                    'One signature costs a base fee of 0.000005 SOL. Compare worked priority-fee examples and network versus exchange withdrawal charges. ')
                 else:
-                    search = (('リップル（XRP）とは？送金の仕組み・参考円価格' if has_reference else 'リップル（XRP）とは？送金の仕組み')
+                    search = (('リップル（XRP）とは？送金・エスクロー解除・参考円価格' if has_reference else 'リップル（XRP）とは？送金とエスクロー解除')
                               if language == 'ja' else
-                              ('What is XRP? Bridge Payments and Indicative Price' if has_reference else 'What is XRP? Bridge Payments')) + ' | Crypto Intelligence'
-                    description = ('XRPを使う送金の仕組みと、直接交換・中継の違いを図解。' if language == 'ja' else
-                                   'See how XRP can bridge cross-currency payments with a visual worked example. ')
+                              ('What is XRP? Payments, Escrow and Indicative Price' if has_reference else 'What is XRP? Payments and Escrow')) + ' | Crypto Intelligence'
+                    description = ('XRPを使う送金と直接交換・中継の違いを図解。エスクロー解除と売却の違いをRipple公式の2022年実績で解説。' if language == 'ja' else
+                                   'See XRP bridge payments and the distinction between escrow release and sales using Ripple’s historical Q1 2022 figures. ')
                 if has_reference:
                     description += ('参考円価格も出典付きで掲載。' if language == 'ja' else 'Includes sourced indicative prices. ')
                 if access:
