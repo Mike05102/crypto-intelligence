@@ -254,7 +254,10 @@ def official_fee_comparison(language):
             'This is not a comparison of live quotes, depth, order availability, fills, funding costs or total costs. Check the official terms for the pair.')
     headers = ('業者・対象','Maker','Taker','10万円相当・片道') if ja else ('Operator and scope','Maker','Taker','¥100k, one side')
     caption = '公表料率と片道の手数料相当額（架空約定、選定例）' if ja else 'Published rates and illustrative one-way fee equivalents (selected examples)'
-    return f'<section id="official-spot-fees"><h2>{title}</h2><p>{note}</p>' + table(headers, rows, caption) + f'<p>{gmo} · {sbi} · {check} · {flyer}</p></section>'
+    change = ('GMOコインのSOL現物取引：2027年1月23日の定期メンテナンス後に料率変更予定。Maker −0.03% → −0.01%、Taker 0.09% → 0.05%。10万円相当の片道Taker手数料は90円 → 50円（計算例）。適用基準は発注時ではなく約定時です。SOL以外の現物料率は変更なし。' if ja else
+              'GMO Coin SOL spot trading: a rate change is scheduled after maintenance on January 23, 2027. Maker −0.03% to −0.01%; taker 0.09% to 0.05%. A ¥100,000-equivalent one-way taker execution would change from ¥90 to ¥50 in this example. The new rate applies by execution time, not order placement. Other spot asset rates are unchanged.')
+    notice=link('https://coin.z.com/jp/news/2026/12/16895/', '12月18日の公式変更予定' if ja else 'Official December 18 announcement')
+    return f'<section id="official-spot-fees"><h2>{title}</h2><p>{note}</p>' + table(headers, rows, caption) + f'<p id="gmo-sol-fee-change">{escape(change)} {notice}</p><p>{gmo} · {sbi} · {check} · {flyer}</p></section>'
 
 
 def crypto_transfer_fee_comparison(language):
@@ -326,7 +329,11 @@ def transfer_availability_check(language):
     sources = ' · '.join(link(url, provider + (' 公式案内' if ja else ' official guidance')) for provider, _, url in examples)
     cc = 'https://faq.coincheck.com/answer/696f0722ac700fe5e2dcc5b3'
     sources += ' · ' + link(cc, 'Coincheck 送付先一覧の制限' if ja else 'Coincheck destination list restrictions')
-    return f'<section id="transfer-availability"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' + table(headers, [(p,c) for p,c,_ in examples], '送付制限・確認時間の例' if ja else 'Examples of transfer eligibility and review delays') + f'<p>{escape(check)}</p><p>{escape(finish)}</p><p>{sources}</p></section>'
+    login_change = ('GMOコインは2027年1月23日以降、利用者ごとにパスキー認証の必須化を開始予定。対象日が来ると未設定の場合は取引・円の入出金・暗号資産送付等が利用できなくなります。対象日は登録メールへ1週間前までに通知予定。改定約款への同意受付は開始済みで、1月23日以降は未同意の間も取引・円出金・送付が制限されます。公式サイトの設定案内で確認してください。' if ja else
+                    'From January 23, 2027, GMO Coin plans to roll out mandatory passkeys account by account. Once the account’s date arrives, trading, JPY funding and withdrawals, and crypto transfers will be unavailable without passkey setup. It plans to email the date at least one week beforehand. Acceptance of revised terms is already open; from January 23, users who have not accepted them will also face restrictions on trading, JPY withdrawals and crypto transfers. Check the official setup guidance.')
+    login_notice=link('https://coin.z.com/jp/news/2026/12/16886/', '12月18日の公式案内' if ja else 'Official December 18 announcement')
+    setup=link('https://coin.z.com/jp/corp/about/security/passkey/', 'パスキー設定案内' if ja else 'Passkey setup guidance')
+    return f'<section id="transfer-availability"><h2>{escape(title)}</h2><p>{escape(intro)}</p>' + table(headers, [(p,c) for p,c,_ in examples], '送付制限・確認時間の例' if ja else 'Examples of transfer eligibility and review delays') + f'<p id="gmo-passkey-change">{escape(login_change)} {login_notice} · {setup}</p><p>{escape(check)}</p><p>{escape(finish)}</p><p>{sources}</p></section>'
 
 
 

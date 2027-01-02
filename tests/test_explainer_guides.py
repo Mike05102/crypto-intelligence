@@ -136,6 +136,13 @@ class ExplainerGuideTests(unittest.TestCase):
                         for anchor in ('#official-spot-fees','#round-trip-cost','#historical-spread-evidence','#transfer-availability','#xrp-destination-tag'):
                             self.assertIn(anchor,page.links)
                         self.assertIn('id="transfer-availability"', source)
+                        for section_id, source_url in (('gmo-sol-fee-change','https://coin.z.com/jp/news/2026/12/16895/'),('gmo-passkey-change','https://coin.z.com/jp/news/2026/12/16886/')):
+                            self.assertEqual(source.count('id="'+section_id+'"'),1)
+                            self.assertIn(source_url,source)
+                        self.assertIn('2027年1月23日' if lang=='ja' else 'January 23, 2027',source)
+                        self.assertIn('90円 → 50円' if lang=='ja' else '¥90 to ¥50',source)
+                        self.assertIn('利用者ごとに' if lang=='ja' else 'account by account',source)
+                        self.assertIn('https://coin.z.com/jp/corp/about/security/passkey/',source)
                         for anchor in ('fee-quick-links','transfer-cost-calculator','crypto-transfer-fees','jpy-price-sources'):
                             self.assertEqual(source.count('id="'+anchor+'"'),1)
                         self.assertLess(source.index('id="fee-quick-links"'),source.index('id="transfer-cost-calculator"'))

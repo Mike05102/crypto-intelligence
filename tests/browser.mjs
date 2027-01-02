@@ -1856,7 +1856,11 @@ try {
       const fees = page.locator('#official-spot-fees');
       assert.equal(await fees.locator('tbody tr').count(), 6);
       assert.equal(await fees.locator('thead th').count(), 4);
-      assert.equal(await fees.locator('a').count(), 4);
+      assert.equal(await fees.locator('a').count(), 5);
+      assert.equal(await fees.locator('#gmo-sol-fee-change a[href$="/16895/"]').count(), 1);
+      assert.match(await fees.locator('#gmo-sol-fee-change').textContent(), /2027.*1月23日|January 23, 2027/);
+      assert.equal(await page.locator('#gmo-passkey-change a[href$="/16886/"]').count(), 1);
+      assert.equal(await page.locator('#gmo-passkey-change a[href$="/security/passkey/"]').count(), 1);
       assert.match(await fees.textContent(), /10–150/);
       assert(await fees.evaluate(section => section.scrollWidth <= section.clientWidth + 1));
       const quantities=page.locator('#minimum-spot-order');
