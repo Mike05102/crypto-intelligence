@@ -43,20 +43,23 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 13)
-            self.assertEqual(section.count('<a href='), 21)
+            self.assertEqual(section.count('<tr>'), 14)
+            self.assertEqual(section.count('<a href='), 22)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
             from xml.etree import ElementTree as ET
             rows = ET.fromstring(section.replace('<br>','<br/>')).findall('.//tbody/tr')
-            self.assertEqual(len(rows),12)
+            self.assertEqual(len(rows),13)
             self.assertTrue(all(row.findall('.//a') for row in rows))
             for label,url in (('BitTrade','https://support.bittrade.co.jp/hc/ja/articles/360025740933'),('BTCBOX','https://support.btcbox.co.jp/hc/ja/articles/360000308401')):
                 row=next(row for row in rows if row.find('th').text==label)
                 self.assertEqual(len(row.findall('.//a')),2)
                 self.assertIn(url,[a.get('href') for a in row.findall('.//a')])
                 self.assertIn('2026', ''.join(row.itertext()))
+            bn = next(row for row in rows if row.find('th').text=='Binance Japan')
+            self.assertEqual(bn.find('.//a').get('href'),'https://www.binance.com/ja/support/faq/detail/990afa0a0a9341f78e7a9298a9575163')
+            self.assertIn('7日間' if section is ja else 'seven days',''.join(bn.itertext()))
             okj = next(row for row in rows if row.find('th').text=='OKJ')
             self.assertEqual(len(okj.findall('.//a')),2)
             closed = next(row for row in rows if 'LINE BITMAX' in row.find('th').text)
@@ -107,7 +110,7 @@ class ExplainerGuideTests(unittest.TestCase):
                 self.assertIn(new_route, Page(html).links)
                 self.assertIn(route+'#annual-trade-records',page.links)
                 self.assertNotIn('noindex', landing)
-                self.assertIn('"dateModified": "2027-01-02"',landing)
+                self.assertIn('"dateModified": "2027-01-03"',landing)
 
     def test_expected_hreflang_and_context(self):
         with tempfile.TemporaryDirectory() as folder:

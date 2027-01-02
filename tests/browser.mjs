@@ -1921,8 +1921,8 @@ try {
       assert.equal(new URL(page.url()).pathname,annualPath);
       assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute('href')).pathname,annualPath);
       const annualRecords=page.locator('#annual-trade-records');
-      assert.equal(await annualRecords.locator('tbody tr').count(),12);
-      assert.equal(await annualRecords.locator('a[href^="https://"]').count(),21);
+      assert.equal(await annualRecords.locator('tbody tr').count(),13);
+      assert.equal(await annualRecords.locator('a[href^="https://"]').count(),22);
       assert(await annualRecords.locator('tbody tr').evaluateAll(rows=>rows.every(row=>row.querySelector('a[href^="https://"]'))));
       assert.match(await annualRecords.textContent(),language==='ja'?/楽天ウォレット/:/Rakuten Wallet/);
       assert.match(await annualRecords.textContent(),/Zaif/);
@@ -1930,6 +1930,10 @@ try {
       assert.match(await annualRecords.textContent(),/LINE BITMAX/);
       assert.match(await annualRecords.textContent(),/BitTrade/);
       assert.match(await annualRecords.textContent(),/BTCBOX/);
+      const binanceRecords=annualRecords.locator('tbody tr').filter({hasText:'Binance Japan'});
+      assert.equal(await binanceRecords.count(),1);
+      assert.match(await binanceRecords.textContent(),language==='ja'?/7日間/:/seven days/);
+      assert.equal(await binanceRecords.locator('a[href*="990afa0a0a9341f78e7a9298a9575163"]').count(),1);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await page.locator('a[href="'+guide.pathname+'#annual-trade-records"]').click();
       assert.equal(new URL(page.url()).pathname,guide.pathname);
