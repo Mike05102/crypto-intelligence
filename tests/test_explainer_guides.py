@@ -19,8 +19,10 @@ class ExplainerGuideTests(unittest.TestCase):
         ja, en = (stablecoin_transfers(lang) for lang in ('ja','en'))
         for section in (ja,en):
             self.assertEqual(section.count('<tr>'), 4)
-            self.assertEqual(section.count('<a href='), 5)
+            self.assertEqual(section.count('<a href='), 6)
             self.assertIn('999,999,999 JPYSC', section)
+            self.assertIn('0.000000000000000001 JPYSC',section)
+            self.assertIn('manual-ex_electric-payment-instrument.pdf#page=12',section)
             self.assertIn('https://www.sbivc.co.jp/newsview/antclunyhe', section)
             self.assertIn('https://www.sbivc.co.jp/faqs/content/a-xap5i2387', section)
         self.assertIn('現在は入出庫不可', ja)

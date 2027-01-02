@@ -624,9 +624,9 @@ def stablecoin_transfers(language):
     ja = language == 'ja'
     title = ('USDC・RLUSD・JPYSCの違い｜国内送金と対応チェーン' if ja else
              'USDC vs RLUSD vs JPYSC: sending stablecoins in Japan')
-    intro = ('2027年1月1日（日本時間）確認。SBI VCトレードの公表情報を比較します。'
+    intro = ('2027年1月3日（日本時間）確認。SBI VCトレードの公表情報を比較します。'
              'JPYSCの外部入出庫は1月6日16時頃の開始予定で、現時点では口座内での利用に限られます。' if ja else
-             'Checked Jan 1, 2027 JST, using SBI VC Trade’s published service information. '
+             'Checked Jan 3, 2027 JST, using SBI VC Trade’s published service information. '
              'External JPYSC transfers are scheduled for about 4 p.m. JST on Jan 6; currently it is limited to the operator’s account service.')
     rows = (
         ('USDC', '米ドル／Circle', 'Ethereumのみ', '出庫1回100万円相当まで'),
@@ -641,6 +641,12 @@ def stablecoin_transfers(language):
                'XRPとは別の銘柄です。JPYSCの開始予定もEthereumの主ネットワークのみで、L2やサイドチェーンは対象外です。' if ja else
                'RLUSD is issued on XRP Ledger as well, but this operator supports RLUSD transfers only on Ethereum. '
                'RLUSD is distinct from XRP. The planned JPYSC route is also Ethereum mainnet only, excluding L2s and sidechains.')
+    fees = ('SBI VCの出庫手数料はUSDC・RLUSDともに公表書面では無料。有効小数桁はUSDCが6桁、RLUSDが18桁（最小受付数量とは別）。'
+            'JPYSCは1月6日の開始後、入出庫手数料無料、最小入出庫数量0.000000000000000001 JPYSCの予定です。'
+            '事業者手数料が無料でも、外部ウォレット側のネットワーク費用・受取側の条件とは別です。' if ja else
+            'The published SBI VC disclosure lists no outbound fee for USDC and RLUSD. Their supported fractional precision is six and eighteen digits respectively, not a minimum accepted quantity. '
+            'After the scheduled Jan 6 launch, JPYSC deposits and withdrawals are planned to have no operator fee and a minimum of 0.000000000000000001 JPYSC. '
+            'Zero operator fees do not establish costs in an external wallet or conditions at the recipient.')
     caution = ('開始の告知と実際の受付状況は別です。送付前に銘柄・ネットワーク・受取可否を公式画面で確認してください。'
                'ステーブルコインは法定通貨そのものではなく、価値変動や送付先の誤りによる損失の可能性があります。' if ja else
                'A scheduled launch is not proof of actual availability. Check the token, network and receiving service before sending. '
@@ -649,6 +655,7 @@ def stablecoin_transfers(language):
         ('https://www.sbivc.co.jp/faqs/content/a-xap5i2387','SBI VC対応ネットワーク','SBI VC supported networks'),
         ('https://www.sbivc.co.jp/services/handling-electronic-payment','3銘柄の発行者','Three issuers'),
         ('https://www.sbivc.co.jp/newsview/antclunyhe','JPYSC 1月6日開始予定','JPYSC Jan 6 launch announcement'),
+        ('https://www.sbivc.co.jp/lp7/assets/docs/manual-ex_electric-payment-instrument.pdf#page=12','SBI VC契約前交付書面 p.12（USDC・RLUSD出庫手数料）','SBI VC pre-contract disclosure p.12 (USDC and RLUSD withdrawal fees)'),
         ('https://www.fsa.go.jp/singi/digital_2026/shiryo/261102/hearing_2.pdf#page=7','2026年11月 SBI VCの金融庁提出資料','Nov 2026 SBI VC submission to FSA'),
         ('https://www.fsa.go.jp/menkyo/menkyoj/denshikessaisyudan.pdf','金融庁の電子決済手段に関する注意','FSA cautions on electronic payment instruments'),
     )
@@ -656,7 +663,7 @@ def stablecoin_transfers(language):
     sources = ' · '.join(link(url, jp if ja else en) for url, jp, en in refs)
     return (f'<section id="stablecoin-transfers"><h2>{escape(title)}</h2><p class="research-answer">{escape(intro)}</p>'
             + table(columns, rows, '国内3銘柄の公表条件' if ja else 'Published conditions for three tokens in Japan')
-            + f'<p>{escape(compare)}</p><p>{escape(caution)}</p><p>{sources}</p></section>')
+            + f'<p>{escape(compare)}</p><p>{escape(fees)}</p><p>{escape(caution)}</p><p>{sources}</p></section>')
 
 
 def cost_comparison(language):

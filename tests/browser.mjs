@@ -1915,6 +1915,10 @@ try {
       await quickFees.locator('a[href="#annual-trade-records"]').click();
       assert.equal(new URL(page.url()).hash,'#annual-trade-records');
       const annualPath=(language==='en'?'/en':'')+'/guides/crypto-annual-trade-records/';
+      const stableFees=page.locator('#stablecoin-transfers');
+      assert.match(await stableFees.textContent(),/0\.000000000000000001 JPYSC/);
+      assert.equal(await stableFees.locator('a[href$="manual-ex_electric-payment-instrument.pdf#page=12"]').count(),1);
+      assert(await stableFees.evaluate(section=>section.scrollWidth<=section.clientWidth+1));
       const oldRecords=page.locator('#annual-trade-records');
       assert.equal(await oldRecords.locator('table').count(),0);
       await oldRecords.locator('a[href="'+annualPath+'"]').click();
