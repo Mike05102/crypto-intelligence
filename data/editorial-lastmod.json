@@ -323,6 +323,15 @@
         "/guides/crypto-annual-trade-records/",
         "/en/guides/crypto-annual-trade-records/"
       ]
+    },
+    {
+      "date": "2027-01-02",
+      "source_commit": "0d6e69141cb176567aef231eefa07828c6b1f1fa",
+      "reason": "Documented the scheduled January 23, 2027 GMO Coin SOL spot-fee change and account-by-account passkey rollout, preserving existing current rate comparison and linking official notices.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/"
+      ]
     }
   ]
 }
