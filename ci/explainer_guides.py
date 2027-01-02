@@ -536,6 +536,10 @@ def annual_trade_records(language):
          'Webの資産履歴から履歴を出力。アプリの資産→履歴からも作成可。6か月超は任意期間を指定し、現物・入出金・運用の記録を確認。Webのダウンロードリンクは7日間。',
          'Binance Japan', 'Automatic delivery of a 2026 annual report is unconfirmed; custom-period transaction records can be generated.',
          'Export asset history on the web or use Assets → History in the app. Select a custom period beyond six months; check spot, transfers and earn records. Web download links last seven days.'),
+        ('メルカリ（メルコイン）', '前月分の月次CSV完成時にメール通知。取引なし月も交付。2026年分の年次一括交付は未確認。',
+         'アプリのおさいふ→ビットコイン等→設定→取引報告書から対象月のCSVを保存。iPhoneはファイルに保存。退会後も過去報告書は公式窓口に確認。連携Coincheck口座分も取得可能。',
+         'Mercari (Mercoin)', 'Email notification when the prior month CSV is ready, even for months without trades. A consolidated annual 2026 report is unconfirmed.',
+         'In the app, open Wallet → crypto section → settings → transaction reports; save each month CSV. On iPhone, save to Files. Ask official support for older reports after closure. Linked Coincheck account reports are also available.'),
     )
     selected = [row[:3] if ja else row[3:] for row in rows]
     heading = ('交付予定・取得方法と公式確認先' if ja else 'Delivery schedules, download steps and official sources')
@@ -546,10 +550,12 @@ def annual_trade_records(language):
              'Former BITPOINT records for 2026 are scheduled for early January or later at SBI VC Trade. '
              'These are three announced plans, not verified releases. Coincheck spot traders need transaction CSV instead of an annual report. Former LINE BITMAX reports were emailed in June 2026 according to its closure FAQ.')
     note = ('Coincheckでは貸暗号資産口座のステーキング報酬受取履歴は標準CSVの対象外です。報酬履歴を別途確認してください。'
+            'メルカリと連携Coincheck口座の履歴は口座・取引IDを確認し、同じ取引の二重計上を避けてください。'
             '楽天ウォレットのアプリにある確定申告情報（概算）は報告書の代用にはなりません。'
             'Zaifでは日本円の入出金は年間取引報告書の対象外なので、必要なら別の入出金履歴を取得します。'
             'GMOコインは現物売買損益を直接表示せず、一部の貸暗号資産手数料や日本円で受け取ったキャンペーン等も対象外と公式ヘルプで説明しています。該当する場合は個別履歴も確認してください。'
             if ja else 'Coincheck’s standard CSV excludes staking rewards credited to its lending account; check the reward history separately. '
+            'Check account identity and transaction IDs in Mercari and linked Coincheck records to avoid counting the same trade twice. '
             'Rakuten Wallet’s in-app estimated tax information is not a substitute for the report. '
             'Zaif excludes JPY deposits and withdrawals from its annual report; obtain the separate funding history if needed. '
             'GMO Coin’s help explains that spot trading P&L is not shown directly and some lending fees and JPY campaign credits are excluded. Check separate records if relevant.')
@@ -575,6 +581,7 @@ def annual_trade_records(language):
         (('https://support.btcbox.co.jp/hc/ja/articles/360000308401','年間報告書の取得手順','Annual report retrieval'),
          ('https://support.btcbox.co.jp/hc/ja/articles/360004338134','取引履歴の公式案内','Transaction-history instructions')),
         (('https://www.binance.com/ja/support/faq/detail/990afa0a0a9341f78e7a9298a9575163','公式Web・アプリ取得手順','Official web and app record retrieval'),),
+        (('https://help.jp.mercari.com/guide/articles/1369/','公式月次CSV取得手順','Official monthly CSV instructions'),),
     )
     columns = ('サービス','交付時期・確認状況','取得方法・公式情報') if ja else ('Service','Delivery guidance','Retrieval and official sources')
     headers = ''.join(f'<th scope="col">{escape(label)}</th>' for label in columns)
@@ -587,10 +594,10 @@ def annual_trade_records(language):
                   f'<thead><tr>{headers}</tr></thead><tbody>{"".join(cells)}</tbody></table>')
     phone = ('スマホ：楽天ウォレット・SBI VCはアプリから報告書を確認できます。bitFlyerはアプリからWebへ。'
              'GMOコインはアプリではなく会員Web。CoincheckのCSVと旧BITPOINTの移管帳票はPC用です。bitbankもPC推奨。BitTradeの明細CSV・BTCBOXの年間報告書の公式手順はPC版です。'
-             'Binance JapanはWeb・アプリで履歴作成可。Zaif・OKJの年次書面について、スマホでの動作可否はここでは未確認です。'
+             'Binance JapanはWeb・アプリで履歴作成可。メルカリはアプリで月次CSVを保存できます。Zaif・OKJの年次書面について、スマホでの動作可否はここでは未確認です。'
              if ja else 'On a phone: Rakuten Wallet and SBI VC report menus support the app; bitFlyer opens the website from its app. '
              'GMO Coin uses its member website rather than the app. Coincheck CSV and former BITPOINT migrated records require a PC; bitbank recommends one. The official BitTrade history CSV and BTCBOX annual-report steps are for desktop. '
-             'Binance Japan supports web and app record generation. Mobile availability of Zaif and OKJ annual documents is unconfirmed here.')
+             'Binance Japan supports web and app record generation. Mercari monthly CSV can be saved in the app. Mobile availability of Zaif and OKJ annual documents is unconfirmed here.')
     cutoff = ('年末の時刻：Zaifの2026年分は12月31日23時59分59秒まで、OKJの年次集計は同日16時まで。'
               'OKJで締め時刻付近の明細を探す場合、日次報告書も確認できます。これは書類の集計範囲の違いであり、税務上の計上時期の判定ではありません。'
               if ja else 'Year-end cut-off: Zaif’s 2026 report ends on Dec 31 at 23:59:59; OKJ’s annual report closes at 16:00 that day. '
@@ -608,10 +615,10 @@ def annual_records_teaser(language):
     # Keep all old fragment links functional, without duplicating the table.
     ja = language == 'ja'
     label = ('2026年分の年間取引報告書・履歴の取得方法' if ja else '2026 annual transaction records')
-    teaser = ('国内11社・旧BITPOINT・旧LINE BITMAXの発表済み日程・送付状況、ダウンロード方法、スマホ対応の比較を専用ページにまとめました。'
-              if ja else 'Compare announced schedules, retrieval steps and mobile access at eleven current exchanges, former BITPOINT and former LINE BITMAX.')
+    teaser = ('国内12社・旧BITPOINT・旧LINE BITMAXの発表済み日程・送付状況、ダウンロード方法、スマホ対応の比較を専用ページにまとめました。'
+              if ja else 'Compare announced schedules, retrieval steps and mobile access at twelve current exchanges, former BITPOINT and former LINE BITMAX.')
     return (f'<section id="annual-trade-records"><h2>{escape(label)}</h2><p>{escape(teaser)} '
-            f'{link(ANNUAL_RECORD_PATHS[language],"13サービスの公式情報比較を見る" if ja else "Compare official information for thirteen services")}</p></section>')
+            f'{link(ANNUAL_RECORD_PATHS[language],"14サービスの公式情報比較を見る" if ja else "Compare official information for fourteen services")}</p></section>')
 
 def stablecoin_transfers(language):
     ja = language == 'ja'
@@ -989,7 +996,7 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        ('#crypto-transfer-fees','3社の送金手数料一覧','Three-operator transfer fee table'),
                        ('#jpy-price-sources','国内円価格の公式確認先','Official domestic JPY price sources'),
                        ('#official-spot-fees','4社の売買手数料比較','Four-operator trading fee comparison'),
-                       ('#annual-trade-records','2026年分の年間取引報告書・履歴13サービス','2026 annual transaction records at thirteen services'))
+                       ('#annual-trade-records','2026年分の年間取引報告書・履歴14サービス','2026 annual transaction records at fourteen services'))
                 jumps=(('#round-trip-cost','往復コストを計算','Calculate round-trip cost'),
                        ('#historical-spread-evidence','過去のスプレッド調査','Historical spread survey'),
                        ('#network-fee-observations','実測ネットワーク手数料','Observed network fees'),
@@ -1007,10 +1014,10 @@ def write_explainers(output, origin, public, listing_available, *, turnover=None
                        breadcrumb_title=LABELS[n][i], updated='2027-01-03' if n == 2 else '2026-12-24' if n == 1 else '2026-12-30', page_type='Article', extra_schema=(dataset,) if dataset else ())
     for language in ('ja','en'):
         ja = language == 'ja'
-        title = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？13サービスの取得比較'
+        title = ('仮想通貨の2026年分 年間取引報告書はいつ・どこ？14サービスの取得比較'
                  if ja else 'Japan Crypto Annual Transaction Reports 2026: When and Where to Download')
-        description = ('2027年1月の交付予定と取得方法を国内11社・旧BITPOINT・旧LINE BITMAXで比較。終了済みLINE BITMAXのメール送付、楽天ウォレット、Zaif、OKJ、BitTrade、BTCBOX、Binance Japanほか、アプリ・PCブラウザの違い、PDF・CSV、年末の集計時刻を公式資料で確認。'
-                       if ja else 'Compare 2026 annual record schedules and download routes at thirteen Japan services, including former LINE BITMAX: PDF or CSV, mobile or desktop, and year-end reporting cut-offs. Official source links by operator.')
+        description = ('2027年1月の交付予定と取得方法を国内12社・旧BITPOINT・旧LINE BITMAXで比較。終了済みLINE BITMAXのメール送付、楽天ウォレット、Zaif、OKJ、BitTrade、BTCBOX、Binance Japan、メルカリほか、アプリ・PCブラウザの違い、PDF・CSV、年末の集計時刻を公式資料で確認。'
+                       if ja else 'Compare 2026 annual record schedules and download routes at fourteen Japan services, including former LINE BITMAX: PDF or CSV, mobile or desktop, and year-end reporting cut-offs. Official source links by operator.')
         contextual = ('<p>'+link(PATHS[SLUGS[2]][language]+'#annual-trade-records','国内取引の確認ガイド' if ja else 'Japan spot trading guide')+'</p>')
         if listing_available:
             contextual += ('<p>'+link(local(language,'/japan-crypto-listings/'),'国内取扱銘柄比較' if ja else 'Japan exchange asset coverage')+'</p>')

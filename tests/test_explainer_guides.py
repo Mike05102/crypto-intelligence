@@ -43,14 +43,14 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 14)
-            self.assertEqual(section.count('<a href='), 22)
+            self.assertEqual(section.count('<tr>'), 15)
+            self.assertEqual(section.count('<a href='), 23)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
             from xml.etree import ElementTree as ET
             rows = ET.fromstring(section.replace('<br>','<br/>')).findall('.//tbody/tr')
-            self.assertEqual(len(rows),13)
+            self.assertEqual(len(rows),14)
             self.assertTrue(all(row.findall('.//a') for row in rows))
             for label,url in (('BitTrade','https://support.bittrade.co.jp/hc/ja/articles/360025740933'),('BTCBOX','https://support.btcbox.co.jp/hc/ja/articles/360000308401')):
                 row=next(row for row in rows if row.find('th').text==label)
@@ -60,6 +60,9 @@ class ExplainerGuideTests(unittest.TestCase):
             bn = next(row for row in rows if row.find('th').text=='Binance Japan')
             self.assertEqual(bn.find('.//a').get('href'),'https://www.binance.com/ja/support/faq/detail/990afa0a0a9341f78e7a9298a9575163')
             self.assertIn('7日間' if section is ja else 'seven days',''.join(bn.itertext()))
+            mc = next(row for row in rows if ('メルコイン' in row.find('th').text or 'Mercoin' in row.find('th').text))
+            self.assertEqual(mc.find('.//a').get('href'),'https://help.jp.mercari.com/guide/articles/1369/')
+            self.assertIn('取引なし月' if section is ja else 'months without trades',''.join(mc.itertext()))
             okj = next(row for row in rows if row.find('th').text=='OKJ')
             self.assertEqual(len(okj.findall('.//a')),2)
             closed = next(row for row in rows if 'LINE BITMAX' in row.find('th').text)
