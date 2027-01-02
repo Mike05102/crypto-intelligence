@@ -62,3 +62,15 @@ class AssetComparisonTests(unittest.TestCase):
             for url in STAKE_SOURCES.values(): self.assertIn(url,result)
             for term in (('待ち行列','エポック','ロックしない','全量','出金制限') if lang=='ja' else ('queue','epoch','does not lock','not all','withdrawal restrictions')):
                 self.assertIn(term,result)
+
+    def test_staking_asset_links_are_exact_and_conditional(self):
+        from ci.asset_compare import staking_release_link
+        symbols=('ETH','SOL','ADA','BTC')
+        for lang in ('ja','en'):
+            prefix='/en' if lang=='en' else ''
+            for symbol in ('ETH','SOL','ADA'):
+                html=staking_release_link(symbols,symbol,lang)
+                self.assertIn('id="staking-release-link"',html)
+                self.assertEqual(html.count('href="'+prefix+'/assets/#staking-release-comparison"'),1)
+            self.assertEqual(staking_release_link(symbols,'BTC',lang),'')
+            self.assertEqual(staking_release_link(('ETH','SOL'),'ETH',lang),'')

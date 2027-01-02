@@ -10,7 +10,7 @@ from ci.briefing import (DISCOVERY, JST, TOPICS, analysis_url, candidate_snapsho
 from ci.research_context import FOCUS_ASSETS, SPOT_MODES, spot_mode_counts
 from ci.sources import MARKET_TICKERS, SPECTRUM_LIVE
 from ci.share_art import paste_portrait
-from ci.asset_compare import CARDS, comparison as purpose_comparison
+from ci.asset_compare import CARDS, comparison as purpose_comparison, staking_release_link
 from ci.asset_price_reference import render as price_reference
 from ci.asset_data_status import status as asset_data_status
 from ci.asset_cases import case_study, review_date as case_review_date
@@ -455,6 +455,9 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
                     body = f'<p class="research-answer" id="major-asset-comparison-link">{href(comparison_href,comparison_label)}</p>' + body
                 if day:
                     modified[path] = day
+                if stake_link := staking_release_link(records,symbol,language):
+                    body = stake_link + body
+                    modified[path] = max(modified.get(path,''),'2027-01-03')
                 topics = [topic for asset, topic in DISCOVERY if asset == symbol and discovery_topic(market, symbol, topic)]
                 has_moves = 'id="price-moves"' in details
                 if symbol in FOCUS_ASSETS:

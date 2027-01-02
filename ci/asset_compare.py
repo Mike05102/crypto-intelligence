@@ -120,6 +120,17 @@ STAKE_SOURCES={
     'SBI':'https://www.sbivc.co.jp/services/staking',
 }
 
+def staking_release_link(symbols,symbol,language):
+    if not {'ETH','SOL','ADA'} <= set(symbols) or symbol not in {'ETH','SOL','ADA'}:
+        return ''
+    labels={
+        'ETH':('ETHの終了待ち行列と他銘柄の解除条件を比較','Compare ETH exit queues with other staking rules'),
+        'SOL':('SOLのエポック境界での解除と他銘柄を比較','Compare SOL epoch-boundary deactivation with other staking rules'),
+        'ADA':('ADAの通常委任はロックなし：ETH・SOLとの違い','Ordinary ADA delegation is not locked: compare ETH and SOL'),
+    }
+    url=('/en' if language=='en' else '')+'/assets/#staking-release-comparison'
+    return f'<p class="research-answer" id="staking-release-link">{href(url,labels[symbol][language=="en"])}</p>'
+
 def staking_release_comparison(symbols,language):
     if not {'ETH','SOL','ADA'} <= set(symbols):
         return ''

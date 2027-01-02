@@ -1479,6 +1479,16 @@ try {
         assert(await staking.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         assert(await compareCore.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
       }
+      for(const symbol of ['eth','sol','ada']){
+        await page.goto(new URL(prefix+'/assets/'+symbol+'/', process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);
+        const stakingLink=page.locator('#staking-release-link a');
+        assert.equal(await stakingLink.count(),1);
+        assert.equal(await stakingLink.getAttribute('href'),prefix+'/assets/#staking-release-comparison');
+        await stakingLink.click();
+        assert.equal(new URL(page.url()).pathname,prefix+'/assets/');
+        assert.equal(new URL(page.url()).hash,'#staking-release-comparison');
+        assert.equal(await page.locator('#staking-release-comparison').count(),1);
+      }
       const guideSearch=page.locator('#asset-directory-query');
       await guideSearch.waitFor();
       const guideRows=page.locator('#asset-directory-list li[data-directory-symbol]');
