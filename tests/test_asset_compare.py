@@ -52,3 +52,13 @@ class AssetComparisonTests(unittest.TestCase):
             self.assertIn(('/' if lang=='ja' else '/en/')+'assets/eth/#spot-access',result)
             self.assertEqual(result.count('src="/art/'),6)
         self.assertEqual(comparison(None,registry,records,'ja'),'')
+
+    def test_staking_exit_compare_separates_wallet_and_exchange(self):
+        from ci.asset_compare import staking_release_comparison, STAKE_SOURCES
+        self.assertEqual(staking_release_comparison(['ETH','SOL'],'ja'),'')
+        for lang in ('ja','en'):
+            result=staking_release_comparison(['ETH','SOL','ADA'],lang)
+            self.assertEqual(result.count('<tr>'),4)
+            for url in STAKE_SOURCES.values(): self.assertIn(url,result)
+            for term in (('待ち行列','エポック','ロックしない','全量','出金制限') if lang=='ja' else ('queue','epoch','does not lock','not all','withdrawal restrictions')):
+                self.assertIn(term,result)

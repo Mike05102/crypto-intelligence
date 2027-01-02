@@ -633,6 +633,9 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
         if compare:
             description += (' BTC・ETH・XRP・SOL・ADA・DOGEの用途、合意方式、供給上限の違いを比較。' if language == 'ja' else
                             ' Compare the utility, technology and supply of major assets such as BTC, ETH and XRP.')
+        if 'id="staking-release-comparison"' in compare:
+            description += (' ETH・SOL・ADAのステーキング解除条件も公式資料で比較。' if language=='ja' else ' Compare native staking exit conditions for ETH, SOL and ADA.')
+            modified[routes()[language]] = max(modified.get(routes()[language],''),'2027-01-03')
         directory_heading = '全銘柄の通貨解説一覧' if language == 'ja' else 'All crypto asset guides'
         directory_title = ('ビットコイン・イーサリアム・リップルなど仮想通貨の違い' if language == 'ja' else 'Crypto asset differences: Bitcoin, Ethereum, XRP and more') if compare else index_title
         search_label='名前・銘柄記号を検索' if language=='ja' else 'Search by name or ticker'

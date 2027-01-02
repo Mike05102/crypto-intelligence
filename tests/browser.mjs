@@ -1473,6 +1473,10 @@ try {
           assert.equal(await card.locator('img').count(),1);
           assert.equal(await card.locator('details summary').count(),1);
         }
+        const staking=compareCore.locator('#staking-release-comparison');
+        assert.equal(await staking.locator('tbody tr').count(),3);
+        assert.equal(await staking.locator('a[href^="https://"]').count(),4);
+        assert(await staking.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         assert(await compareCore.evaluate(section=>section.scrollWidth <= section.clientWidth+1));
       }
       const guideSearch=page.locator('#asset-directory-query');

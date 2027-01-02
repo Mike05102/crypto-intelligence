@@ -112,6 +112,42 @@ def quick_comparison(symbols, language):
             + f'<p class="market-meta">{escape(note)} {href("#all-assets","全銘柄を名前で検索" if ja else "Search all asset names")}</p></div>')
 
 
+STAKE_REVIEWED='2027-01-03'
+STAKE_SOURCES={
+    'ETH':'https://ethereum.org/staking/withdrawals/',
+    'SOL':'https://solana.com/developers/docs/references/staking/stake-accounts',
+    'ADA':'https://docs.cardano.org/learn/delegation/',
+    'SBI':'https://www.sbivc.co.jp/services/staking',
+}
+
+def staking_release_comparison(symbols,language):
+    if not {'ETH','SOL','ADA'} <= set(symbols):
+        return ''
+    ja=language=='ja'
+    heading='ETH・SOL・ADAのステーキング解除：同じPoSでも違う' if ja else 'ETH, SOL and ADA: different native staking release rules'
+    rows=(
+        ('ETH','自己運用バリデーターは終了待ち行列を経て全残高を引き出す。混雑で変動。'),
+        ('SOL','委任先を無効化してから引き出す。エポック境界で進み、複数エポック必要な場合あり。'),
+        ('ADA','通常委任ではADAをロックしないため、委任中も使用できる。'),
+    ) if ja else (
+        ('ETH','A self-operated validator exits through a queue before its full withdrawal; timing varies with demand.'),
+        ('SOL','Deactivate delegated stake before withdrawing. Changes occur at epoch boundaries and can take multiple epochs.'),
+        ('ADA','Ordinary delegation does not lock ADA; holders can spend it while delegated.'),
+    )
+    basis=('自己ウォレットや自前バリデーターの仕組みです。ETHのプール・LST（リキッドステーキングトークン）などでは別の契約が適用され、固定の解除日数を保証する比較ではありません。'
+           if ja else 'These are native wallet or independent validator mechanisms. ETH pools and liquid staking tokens have separate arrangements; no fixed exit duration is guaranteed here.')
+    venue=('国内取引所は別の仕組みです。SBI VCトレードは口座保有によるサービスで、売却・売却代金の出金が可能と公表。ETH・SOL等では預かり全量をステーキングしない場合があります。'
+           '実際の受付、約定、出金制限・審査は別であり、オンチェーンの解除待ち時間と同一視できません。'
+           if ja else 'Exchange services are different. SBI VC Trade describes an account-holding service with selling and withdrawal of sale proceeds available; not all custodied ETH or SOL may be staked. Actual order acceptance, execution, withdrawal restrictions and checks remain separate from on-chain exit timing.')
+    head=('銘柄','自己運用・通常委任の解除条件','公式資料') if ja else ('Asset','Native exit conditions','Official source')
+    ref_label='公式仕様' if ja else 'Official docs'
+    trs=''.join(f'<tr><th scope="row">{symbol}</th><td>{escape(note)}</td><td>{href(STAKE_SOURCES[symbol],ref_label)}</td></tr>' for symbol,note in rows)
+    return (f'<section id="staking-release-comparison"><h2>{escape(heading)}</h2><table class="search-report-table"><thead><tr>'
+            +''.join(f'<th scope="col">{escape(x)}</th>' for x in head)+f'</tr></thead><tbody>{trs}</tbody></table>'
+            +f'<p>{escape(basis)}</p><p>{escape(venue)} {href(STAKE_SOURCES["SBI"],"SBI VC公式サービス条件" if ja else "SBI VC official service terms")}</p>'
+            +f'<p><time datetime="{STAKE_REVIEWED}">{"2027年1月3日確認" if ja else "Reviewed January 3, 2027 JST"}</time></p></section>')
+
+
 def comparison(market, registry, records, language):
     if not market:
         return ''
@@ -154,4 +190,4 @@ def comparison(market, registry, records, language):
             f'<p>{href("#all-assets","全銘柄一覧に移動" if ja else "Jump to all asset guides")}</p>'
             f'<p class="research-answer">{escape(explain)}</p>'
             f'<div class="core-asset-grid">{"".join(items)}</div>'
-            f'<p class="market-meta">{escape(observation_note)}</p></section>')
+            f'<p class="market-meta">{escape(observation_note)}</p>' + staking_release_comparison(symbols,language) + '</section>')
