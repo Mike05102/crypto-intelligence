@@ -520,12 +520,13 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if case := case_study(symbol, language):
                 body = case + body
                 modified[path] = max(modified.get(path, ''), case_review_date(symbol))
-                case_subject = {'GALA': ('発行量・ガラの追加発行案', 'GALA supply and issuance proposal'),
-                                'IOST': ('IOST 3.0・BNB Chain L2', 'IOST 3.0 and BNB Chain L2'),
-                                'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case'),
-                                'XRP': ('エスクロー解除と売却', 'Escrow release and sales')}[symbol][lang_index]
-                search = f'{title} · {case_subject} | Crypto Intelligence'
-                description = guide[language][2]
+                if symbol != 'BAT':
+                    case_subject = {'GALA': ('発行量・ガラの追加発行案', 'GALA supply and issuance proposal'),
+                                    'IOST': ('IOST 3.0・BNB Chain L2', 'IOST 3.0 and BNB Chain L2'),
+                                    'DEP': ('DEAPcoinのゲーム用途', 'DEAPcoin gaming use case'),
+                                    'XRP': ('エスクロー解除と売却', 'Escrow release and sales')}[symbol][lang_index]
+                    search = f'{title} · {case_subject} | Crypto Intelligence'
+                    description = guide[language][2]
             if risk and (risk_body:=asset_risk_report(risk,symbol,language)):
                 description += asset_risk_description(risk,symbol,language)
                 evidence_section='<section class="asset-evidence">'+details+'</section>'

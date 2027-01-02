@@ -5,12 +5,17 @@ from ci.briefing import href
 
 REVIEWED = '2026-12-27'
 XRP_REVIEWED = '2027-01-03'
+BAT_REVIEWED = '2027-01-03'
+BAT_JAPAN = 'https://support.brave.app/hc/ja/articles/360034841711'
+BAT_IOS = 'https://support.brave.app/hc/ja/articles/42904749586445'
+BAT_PAYOUT = 'https://bitflyer.com/ja-jp/faq/9-50'
+BAT_FAQ = 'https://support.brave.app/hc/ja/articles/360027276731'
 XRP_ESCROW = 'https://xrpl.org/docs/concepts/payment-types/escrow'
 XRP_FINISH = 'https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish'
 XRP_REPORT = 'https://ripple.com/insights/q1-2022-xrp-markets-report/'
 
 def review_date(symbol):
-    return XRP_REVIEWED if symbol == 'XRP' else REVIEWED
+    return {'XRP':XRP_REVIEWED,'BAT':BAT_REVIEWED}.get(symbol,REVIEWED)
 GALA_PROPOSAL = 'https://news.gala.com/gala/founders-node-vote-the-network-continuity-floor/'
 GALA_VOTE = 'https://news.gala.com/gala/galachain-evolution-community-vote-result/'
 IOST_L2 = 'https://docs.iost.io/layer2-solutions/developer/connect'
@@ -41,6 +46,16 @@ def case_study(symbol, language):
                  'At lower prices, filling a dollar shortfall takes more tokens. That illustrates potential supply pressure, not a price forecast.')
         content=(f'<p>{escape(lead)}</p><p>{escape(formula)}</p><table class="search-report-table"><caption>{escape(caption)}</caption><thead><tr><th scope="col">{labels[0]}</th><th scope="col">{labels[1]}</th></tr></thead><tbody>{rows}</tbody></table><p>{escape(insight)}</p>')
         sources=[(GALA_VOTE,'4月30日承認結果' if ja else 'April 30 vote result'),(GALA_PROPOSAL,'11月19日提案' if ja else 'November 19 proposal')]
+    elif symbol=='BAT':
+        review='2027年1月3日確認' if ja else 'Reviewed January 3, 2027 JST'
+        heading='BATの使い道：日本のBrave Rewards、PC・Android・iPhoneの違い' if ja else 'BAT in practice: Brave Rewards in Japan on desktop, Android and iPhone'
+        content=('<p>Braveは広告閲覧への報酬をBATで提供する任意参加型の仕組みです。日本向け公式手順ではPC・AndroidでbitFlyer口座とRewardsを連携し、対象広告の報酬をBATとして受け取れます。保管口座のBATは対応クリエイターへのチップにも利用可能です。</p>'
+                 '<p><strong>iPhone（iOS）では個人がBATを貯められません。</strong> Brave公式は広告を有効にした場合にクリエイターへの自動分配となると説明。Web閲覧時に広告が表示されることと個人報酬を受け取れることは異なります。</p>'
+                 '<p>bitFlyer案内では支払いは翌月8日以降の数日が目安。広告の配信数や報酬は保証されず、推定報酬と実額は異なる場合もあります。地域、端末、接続条件に依存する利用例で、収益や現在のトークン需要を測定したものではありません。</p>' if ja else
+                 '<p>Brave Rewards is an optional program paying BAT for eligible advertising attention. Japan-specific official instructions describe connecting a bitFlyer account on desktop or Android to receive rewards. BAT in the connected account may also be used to tip eligible creators.</p>'
+                 '<p><strong>iPhone (iOS) users cannot accumulate BAT personally.</strong> Brave says enabled ads instead support automatic distributions to creators. Receiving ads and receiving personal rewards are different.</p>'
+                 '<p>bitFlyer describes a payment window of several days from the eighth of the following month. Ad delivery and earnings are not guaranteed; estimated and paid rewards may differ. Availability depends on region, device and account conditions. This is a documented use case, not a measurement of earnings or current token demand.</p>')
+        sources=[(BAT_JAPAN,'Brave公式日本向け連携手順' if ja else 'Brave official Japan connection instructions'),(BAT_IOS,'Brave公式iOS条件' if ja else 'Brave official iOS rules'),(BAT_PAYOUT,'bitFlyer公式支払い案内' if ja else 'bitFlyer official payment FAQ'),(BAT_FAQ,'Brave報酬FAQ' if ja else 'Brave Rewards FAQ')]
     elif symbol=='XRP':
         review='2027年1月3日確認' if ja else 'Reviewed January 3, 2027 JST'
         heading='XRPのエスクロー解除は売却と同じ？' if ja else 'Does an XRP escrow release mean a sale?'

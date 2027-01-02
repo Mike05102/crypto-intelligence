@@ -1811,6 +1811,12 @@ try {
       assert.match(await escrowCase.textContent(),/80%/);
       assert.equal(await escrowCase.locator('a[href*="q1-2022-xrp-markets-report"]').count(),1);
       assert(await escrowCase.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.goto(new URL((language==='en'?'/en':'')+'/assets/bat/',process.env.CI_TEST_URL??'http://127.0.0.1:3000/').href);
+      const batCase=page.locator('#protocol-case-study');
+      assert.equal(await batCase.count(),1);
+      assert.match(await batCase.textContent(),language==='ja'?/個人がBATを貯められません/:/cannot accumulate BAT personally/);
+      assert.equal(await batCase.locator('a[href*="42904749586445"]').count(),1);
+      assert(await batCase.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const volumeGuide = new URL((language === 'en' ? '/en' : '') + '/guides/crypto-volume-spike/',
         process.env.CI_TEST_URL ?? 'http://127.0.0.1:3000/');
       await page.goto(volumeGuide.href);

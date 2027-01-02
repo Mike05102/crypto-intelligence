@@ -37,3 +37,13 @@ class ProtocolCaseTests(unittest.TestCase):
                 self.assertIn(term,html)
         self.assertEqual(review_date('GALA'),'2026-12-27')
         self.assertEqual(review_date('XRP'),'2027-01-03')
+
+    def test_bat_rewards_japan_device_conditions(self):
+        from ci.asset_cases import BAT_JAPAN,BAT_IOS,BAT_PAYOUT,BAT_FAQ,review_date
+        for lang in ('ja','en'):
+            html=case_study('BAT',lang)
+            for term in (BAT_JAPAN,BAT_IOS,BAT_PAYOUT,BAT_FAQ,'iPhone','Android','2027-01-03'):
+                self.assertIn(term,html)
+            self.assertIn('個人がBATを貯められません' if lang=='ja' else 'cannot accumulate BAT personally',html)
+            self.assertIn('翌月8日' if lang=='ja' else 'eighth of the following month',html)
+        self.assertEqual(review_date('BAT'),'2027-01-03')
