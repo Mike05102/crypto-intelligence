@@ -19,6 +19,7 @@ from ci.asset_visual_use import render as visual_use, REVIEWED as USE_REVIEWED, 
 from ci.asset_risk import compute as risk_study, report as asset_risk_report, description as asset_risk_description
 from ci.btc_coinlore_daily import report as btc_daily_report
 from ci.turnover_position import turnover_rank_rows, ranked_asset_link
+from ci.transfer_cost import asset_summary as transfer_fee_summary
 
 
 SYMBOL = re.compile(r'[A-Z0-9][A-Z0-9.-]*')
@@ -601,6 +602,10 @@ def write_pages(output, origin, public, registry, *, market=None, news=None, lis
             if symbol in measured_network_fees:
                 intro += network_fee_summary(measured_network_fees[symbol],language)
                 modified[path] = max(modified.get(path,''),'2026-12-31')
+            transfer_summary = transfer_fee_summary(symbol,language) if market else ''
+            if transfer_summary:
+                intro += transfer_summary
+                modified[path] = max(modified.get(path,''),'2027-01-02')
             social_description = description
             ticker = (market or {}).get('latest_tickers', {}).get(symbol, {})
             if 'change_24h' in ticker and ticker['source_url'] == MARKET_TICKERS:

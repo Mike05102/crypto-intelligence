@@ -22,6 +22,24 @@ def terms_rows(language, assets):
     return [(op[0 if ja else 1],*(f'{free if op[2][ASSETS.index(s)][0]=="0" else op[2][ASSETS.index(s)][0]+" "+s} / {minimum} {op[2][ASSETS.index(s)][1]} {s}'
                                  for s in assets)) for op in OPERATORS]
 
+def asset_summary(symbol, language):
+    """Single-asset answer from the same dated conditions used by the calculator."""
+    if symbol not in ASSETS:
+        return ''
+    ja=language=='ja'
+    base='/' if ja else '/en/'
+    target=base+'guides/japan-crypto-spot-check/#transfer-cost-calculator'
+    conditions=base+'guides/japan-crypto-spot-check/#crypto-transfer-fees'
+    label='送金手数料・通常最小送付数量' if ja else 'Published withdrawal fee / ordinary minimum'
+    compare='希望数量で3社を比較' if ja else 'Compare three operators for your amount'
+    note=('個人口座の外部送付。2026-12-31公式確認。全残高・API・受取条件は別。' if ja else
+          'Individual external withdrawals; official terms reviewed 2026-12-31. Whole-balance, API and receiver conditions differ.')
+    links= ' · '.join(escape(name)+' '+escape(value) for name,value in terms_rows(language,(symbol,)))
+    source='公式資料・条件' if ja else 'Operator sources and exceptions'
+    return (f'<p id="asset-transfer-fee-comparison"><strong>{symbol} {label}</strong>: {links}. '
+            f'<a href="{target}">{compare}</a> · <a href="{conditions}">{source}</a> · {escape(note)}</p>')
+
+
 def calculator_data(market,language):
     ja=language=='ja';out={}
     for i,s in enumerate(ASSETS):
