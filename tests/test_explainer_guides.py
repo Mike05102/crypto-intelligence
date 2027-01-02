@@ -43,15 +43,20 @@ class ExplainerGuideTests(unittest.TestCase):
     def test_annual_trade_records(self):
         ja, en = (annual_trade_records(lang) for lang in ('ja','en'))
         for section in (ja, en):
-            self.assertEqual(section.count('<tr>'), 11)
-            self.assertEqual(section.count('<a href='), 16)
+            self.assertEqual(section.count('<tr>'), 13)
+            self.assertEqual(section.count('<a href='), 21)
             self.assertIn('annual-trade-records', section)
             self.assertIn('https://www.nta.go.jp/publication/pamph/shotoku/kakuteishinkokukankei/kasoutuka/', section)
             self.assertIn('https://www.sbivc.co.jp/newsview/y-lpmkm6e', section)
             from xml.etree import ElementTree as ET
             rows = ET.fromstring(section.replace('<br>','<br/>')).findall('.//tbody/tr')
-            self.assertEqual(len(rows),10)
+            self.assertEqual(len(rows),12)
             self.assertTrue(all(row.findall('.//a') for row in rows))
+            for label,url in (('BitTrade','https://support.bittrade.co.jp/hc/ja/articles/360025740933'),('BTCBOX','https://support.btcbox.co.jp/hc/ja/articles/360000308401')):
+                row=next(row for row in rows if row.find('th').text==label)
+                self.assertEqual(len(row.findall('.//a')),2)
+                self.assertIn(url,[a.get('href') for a in row.findall('.//a')])
+                self.assertIn('2026', ''.join(row.itertext()))
             okj = next(row for row in rows if row.find('th').text=='OKJ')
             self.assertEqual(len(okj.findall('.//a')),2)
             closed = next(row for row in rows if 'LINE BITMAX' in row.find('th').text)
@@ -68,6 +73,8 @@ class ExplainerGuideTests(unittest.TestCase):
         self.assertIn('楽天ウォレットは1月上旬、Zaifは1月中旬〜下旬が提供予定', ja)
         self.assertIn('交付完了は未確認', ja)
         self.assertIn('PC推奨', ja)
+        self.assertIn('現物売買損益を直接表示せず', ja)
+        self.assertIn('spot trading P&amp;L is not shown directly', en)
         self.assertIn('Rakuten Wallet targets early January; Zaif schedules mid-to-late January', en)
         self.assertIn('issuance unconfirmed', en)
         self.assertIn('PC recommended', en)

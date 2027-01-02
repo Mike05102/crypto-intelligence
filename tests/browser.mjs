@@ -1921,13 +1921,15 @@ try {
       assert.equal(new URL(page.url()).pathname,annualPath);
       assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute('href')).pathname,annualPath);
       const annualRecords=page.locator('#annual-trade-records');
-      assert.equal(await annualRecords.locator('tbody tr').count(),10);
-      assert.equal(await annualRecords.locator('a[href^="https://"]').count(),16);
+      assert.equal(await annualRecords.locator('tbody tr').count(),12);
+      assert.equal(await annualRecords.locator('a[href^="https://"]').count(),21);
       assert(await annualRecords.locator('tbody tr').evaluateAll(rows=>rows.every(row=>row.querySelector('a[href^="https://"]'))));
       assert.match(await annualRecords.textContent(),language==='ja'?/楽天ウォレット/:/Rakuten Wallet/);
       assert.match(await annualRecords.textContent(),/Zaif/);
       assert.match(await annualRecords.textContent(),/OKJ/);
       assert.match(await annualRecords.textContent(),/LINE BITMAX/);
+      assert.match(await annualRecords.textContent(),/BitTrade/);
+      assert.match(await annualRecords.textContent(),/BTCBOX/);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await page.locator('a[href="'+guide.pathname+'#annual-trade-records"]').click();
       assert.equal(new URL(page.url()).pathname,guide.pathname);
