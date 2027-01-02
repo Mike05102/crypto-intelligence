@@ -332,6 +332,17 @@
         "/guides/japan-crypto-spot-check/",
         "/en/guides/japan-crypto-spot-check/"
       ]
+    },
+    {
+      "date": "2027-01-02",
+      "source_commit": "e5c30cf8ace2684e60066e3c463fcb63f4b574fe",
+      "reason": "Added source-verified BitTrade and BTCBOX record retrieval instructions (2026 delivery dates unconfirmed), and GMO Coin annual-report exclusions, in the existing bilingual annual guide and its teaser. No new pages or home layout changes.",
+      "paths": [
+        "/guides/japan-crypto-spot-check/",
+        "/en/guides/japan-crypto-spot-check/",
+        "/guides/crypto-annual-trade-records/",
+        "/en/guides/crypto-annual-trade-records/"
+      ]
     }
   ]
 }
